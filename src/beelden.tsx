@@ -6,7 +6,6 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState 
 import { bruikbareAfmeting } from "./beeld";
 import { beeldViaProxy } from "./beeldhost";
 import { scrollGedrag } from "./beweging";
-import { LruSet } from "./lruset";
 
 // ---------------------------------------------------------------- vooruit laden
 // Tijdens scrollen laden we de eerste foto van de volgende 3 berichten (in de scrollrichting) al helemaal in,
@@ -14,34 +13,37 @@ import { LruSet } from "./lruset";
 // Begrensd: nooit meer dan een handvol tegelijk, dus niet alle 200 foto's in één keer (die bevriezing blijft weg).
 const AHEAD = 3;
 export const MAX_BEELD_ADMIN = 500; // begrensde administratie (#1091): lange sessies laten haar niet eindeloos groeien
-const klaar = new LruSet<string>(MAX_BEELD_ADMIN); // url's die al gedecodeerd zijn (uitgezet = bij nood opnieuw laden)
-// Vangnet: faalt de proxy (bijv. botbescherming van de uitgever), dan één keer rechtstreeks (oude gedrag) voor het wegvallen.
-const rechtstreeks = new LruSet<string>(MAX_BEELD_ADMIN);
+// Beide administraties blijven begrensd, ook tijdens lange sessies.
+const klaar = new Map<string, string>();
+const rechtstreeks = new Map<string, number>();
+const TERUGVAL_MS = 60_000;
+function bewaar<T>(m: Map<string, T>, sleutel: string, waarde: T) {
+  m.delete(sleutel); m.set(sleutel, waarde);
+  while (m.size > MAX_BEELD_ADMIN) m.delete(m.keys().next().value as string);
+}
 export const aantalBeeldAdmin = () => ({ klaar: klaar.size, rechtstreeks: rechtstreeks.size, bezig: bezig.size });
-export const bronUrl = (u: string): string => (rechtstreeks.has(u) ? u : beeldViaProxy(u));
-/** Proxy gefaald: true als er nog een rechtstreekse poging is (nu ingepland), false als dat al geprobeerd is of niet kan.
- *  `huidig` = src-attribuut van de falende <img>: had die nog de proxy-URL, dan altijd één poging, ook als de preload
- *  de URL al in `rechtstreeks` zette (race). Na die poging is huidig === u, dus geen lus. */
+export const bronUrl = (u: string): string => {
+  const tot = rechtstreeks.get(u);
+  if (tot !== undefined && Date.now() < tot) return u;
+  if (tot !== undefined) rechtstreeks.delete(u);
+  return beeldViaProxy(u);
+};
 export function naarRechtstreeks(u: string, huidig?: string | null): boolean {
-  if (beeldViaProxy(u) === u) return false;
-  if (huidig != null) {
-    if (huidig === u) return false;
-    rechtstreeks.add(u); return true;
-  }
-  if (rechtstreeks.has(u)) return false;
-  rechtstreeks.add(u);
+  if (beeldViaProxy(u) === u || huidig === u) return false;
+  if (huidig == null && bronUrl(u) === u) return false;
+  bewaar(rechtstreeks, u, Date.now() + TERUGVAL_MS);
   return true;
 }
 const bezig = new Map<string, Promise<void>>();
 export function preloadBeeld(u: string | undefined): Promise<void> {
-  if (!u || klaar.has(u)) return Promise.resolve();
+  if (!u || klaar.get(u) === bronUrl(u)) return Promise.resolve();
   const p0 = bezig.get(u);
   if (p0) return p0;
   let afgerond = false;
   let im: HTMLImageElement | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const p = new Promise<void>((resolve) => {
-    const stop = (gelukt: boolean) => {
+    const stop = (gelukt: boolean, src?: string) => {
       if (afgerond) return;
       afgerond = true;
       clearTimeout(timer);
@@ -51,7 +53,7 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
         im.onerror = null;
         im = undefined; // referentie loslaten
       }
-      if (gelukt) klaar.add(u);
+      if (gelukt && src) bewaar(klaar, u, src);
       resolve();
     };
     const laad = (src: string) => {
@@ -65,13 +67,13 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
           laad(u);
         } else stop(false);
       };
-      if (im.decode) { im.src = src; im.decode().then(() => stop(true), fout); return; }
+      if (im.decode) { im.src = src; im.decode().then(() => stop(true, src), fout); return; }
       // Zonder decode(): handlers vóór src (een snelle cachehit mag de gebeurtenis niet missen), en een al
       // voltooide afbeelding direct afhandelen.
-      im.onload = () => stop(true);
+      im.onload = () => stop(true, src);
       im.onerror = fout;
       im.src = src;
-      if (im.complete) { if (im.naturalWidth > 0) stop(true); else fout(); }
+      if (im.complete) { if (im.naturalWidth > 0) stop(true, src); else fout(); }
     };
     timer = setTimeout(() => stop(false), 10000);
     laad(bronUrl(u)); // zelfde URL als de <img src>, anders dubbele downloads
@@ -328,7 +330,7 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
                 draggable={false}
                 loading={k === 0 ? "eager" : "lazy"}
                 fetchPriority={voorrang && k === 0 ? "high" : undefined}
-                className={klaar.has(u) ? "in" : undefined}
+                className={klaar.get(u) === bronUrl(u) ? "in" : undefined}
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(e) => { if (naarRechtstreeks(u, e.currentTarget.getAttribute("src"))) { directeFotos.current.add(u); herlaad((n) => n + 1); } else drop(u); }}
