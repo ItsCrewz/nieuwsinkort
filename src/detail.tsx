@@ -152,7 +152,8 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
         <Icon name="share" className="ic-deel" />
         <Icon name="check" className="ic-ok" />
       </button>
-      <span id="deel-instructie" className={`deel-melding${melding ? " toon" : ""}`} role="status" aria-live="polite">{melding || laatsteMelding.current}</span>
+      <span className={`deel-melding${melding ? " toon" : ""}`} aria-hidden="true">{melding || laatsteMelding.current}</span>
+      <span id="deel-instructie" className="sr-only deel-status" role="status" aria-live="polite">{melding}</span>
       {deelStatus === "handmatig" ? <input className="deel-invoer" aria-label="Link om handmatig te kopiëren" aria-describedby="deel-instructie" readOnly value={url} ref={focusInvoer} /> : null}
     </>
   );
