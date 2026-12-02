@@ -106,7 +106,7 @@ for (const naam of ["Vorige foto", "Volgende foto"]) {
   assert.equal(voorkomen, true);
   assert.equal(c.track().scrolls.at(-1), 100, "pijltjestoets bladert naar de volgende foto");
   await act(async () => props(knop).onClick({ stopPropagation() {}, preventDefault() {} }));
-  assert.equal(c.track().scrolls.at(-1), 100);
+  assert.equal(c.track().scrolls.at(-1), 0, "tweede snelle actie telt vanaf het gekozen doel en loopt rond");
   const buiten = new Knoop("button", doc);
   buiten.focus();
   const img = c.beelden().find((b) => b.attrs.src === urls[1])!;
