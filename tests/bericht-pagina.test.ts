@@ -1,3 +1,5 @@
+import { bronrechten } from "../src/bronrechten";
+bronrechten.beeld.push("bron.nl", "cdn-7.motorsport.com", "image.trouw.nl", "image.volkskrant.nl", "images.ad.nl", "images.cdn.nos.nl", "images.nrc.nl", "images.nu.nl", "images.pubble.cloud", "nieuwsinkort.nl", "prod-img.dvhn.nl", "prod-img.noordhollandsdagblad.nl", "prod-img.telegraaf.nl", "redactie.rtl.nl", "schema.org", "webp.br.cdn.pxr.nl", "www.linda.nl");
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { artikelPad } from "../src/artikelid";

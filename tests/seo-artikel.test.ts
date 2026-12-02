@@ -1,3 +1,5 @@
+import { bronrechten } from "../src/bronrechten";
+bronrechten.beeld.push("cdn-7.motorsport.com", "image.trouw.nl", "image.volkskrant.nl", "images.ad.nl", "images.cdn.nos.nl", "images.nrc.nl", "images.nu.nl", "images.pubble.cloud", "nieuwsinkort.nl", "nos.nl", "nu.nl", "prod-img.dvhn.nl", "prod-img.noordhollandsdagblad.nl", "prod-img.telegraaf.nl", "redactie.rtl.nl", "webp.br.cdn.pxr.nl", "www.linda.nl");
 // #779: artikelpagina's vindbaar: unieke beschrijving op woordgrens, NewsArticle met foto/publisher, verwante links, dynamische sitemap.xml.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";

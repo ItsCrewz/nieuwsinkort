@@ -1,3 +1,5 @@
+import { bronrechten } from "../src/bronrechten";
+bronrechten.instagram.push("acct");
 // #452: KV alleen bij wijziging, state/caches/vooraf-log in DO-opslag. Nep-KV die puts telt, nep-DO-opslag, vaste klok, geen netwerk.
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";

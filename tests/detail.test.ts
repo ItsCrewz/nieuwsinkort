@@ -1,3 +1,5 @@
+import { bronrechten } from "../src/bronrechten";
+bronrechten.beeld.push("cdn-7.motorsport.com", "example.com", "image.trouw.nl", "image.volkskrant.nl", "images.ad.nl", "images.cdn.nos.nl", "images.nrc.nl", "images.nu.nl", "images.pubble.cloud", "prod-img.dvhn.nl", "prod-img.noordhollandsdagblad.nl", "prod-img.telegraaf.nl", "redactie.rtl.nl", "webp.br.cdn.pxr.nl", "www.linda.nl", "www.nos.nl");
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
