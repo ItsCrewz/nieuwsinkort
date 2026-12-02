@@ -1,3 +1,4 @@
+import { instagramToegestaan, rechtVoorHost } from "../../src/bronrechten";
 import { linkId } from "../../src/artikelid";
 import { relevantePunten, verzamelUrl, invoerBijKop } from "../../src/puntenrelevantie";
 import { videomoment, videoToegestaan, zonderGisteren } from "./videomoment";
@@ -35,6 +36,7 @@ import { isBuitenland } from "../../src/regio";
 import { cluster, eenPerUitgever, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { Budget, utcDag, neuronFactor, aiFout, nieuwsNeuronen, zetDagTeller, quotaSleutel } from "./budget";
 import { clusterHash, vindClusterSum } from "./clusterhash";
+import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
 import { zuiverSom } from "./somcheck";
 import { bruikbareInvoer, isWeigering } from "./weigering";
 import { BATCH, bijwerkGezien, bundelBeslis, kortToegestaan } from "./bundel";
@@ -261,10 +263,10 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
         return { url: j.url, ok: false, status: 0, ms: Date.now() - t0, json: { redirectHost, reden: e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "fout" } };
       }
     }
-    if (j.kind === "insta") return await runInsta(j, since, t0, ig);
+    if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
     if (j.kind === "art") return await runArt(j, t0);
-    if (j.kind === "artj") return await runArtJ(j, t0);
+    if (j.kind === "artj") return rechtVoorHost(j.url, "jina") ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;
@@ -523,7 +525,7 @@ export class Runner extends DurableObject<Env> {
     const add = (j: Job) => { if (!jobs.has(j.url)) jobs.set(j.url, j); };
     const srcFeeds: { key: string; g: string; s: any; urls: string[] }[] = [];
     for (const g of bronnen.groepen || []) for (const s of g.bronnen || []) {
-      const urls: string[] = (s.feeds || []).map((f: any) => f.url).filter(Boolean);
+      const urls: string[] = (s.feeds || []).map((f: any) => f.url).filter((url: string) => !!url && (!igUser(url) || instagramToegestaan(igUser(url))));
       if (!urls.length) continue;
       srcFeeds.push({ key: `${g.id}|${s.id}`, g: g.id, s, urls });
       for (const url of urls) {
@@ -737,11 +739,13 @@ export class Runner extends DurableObject<Env> {
     const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
     let vidN = await leesVid();
     const used = () => st.neurons + vidN + usage.neurons;
-    const tier = () => (used() < 0.7 * BUDGET ? 1 : used() < 0.9 * BUDGET ? 2 : used() < BUDGET ? 3 : 4);
+    const tier = () => budgetTier(used(), BUDGET);
     // aandeel van deze run uit de tijd (interval tussen runs en minuten tot 24:00), niet uit een uuraanname
     const runsLeft = runsOver(now, interval);
     const runBudget = runPlafonds(BUDGET - st.neurons - vidN, runsLeft, interval).runBudget;
     const tier0 = tier();
+    usage.kleinModel = SMALL;
+    usage.magKlein = () => tier() < 4 && usage.neurons < runBudget && usage.llm?.cloudflare !== false;
     usage.magRetry = () => tier() === 1 && usage.neurons < runBudget; // retry na timeout alleen in de ruimste tier en binnen het runplafond (#873)
     let runCapped = false;
     const modelsUsed = new Set<string>();
@@ -750,6 +754,8 @@ export class Runner extends DurableObject<Env> {
     for (const k of todo.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
     const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
     const pick = kiesVoorAI(byCat, tier0, capN);
+    // budget op (>=100%): geen AI-aanroep, wel één eenduidige logregel per run (alleen als er werk lag)
+    if (tier0 === 4 && todo.length) logLlmFout("LLM_BUDGET", "budget", "-", 0);
     // quotaOut = alleen echt op: eigen budget bereikt of een echte dagquota-fout (KV-vlag ai-quota:<UTC-dag>). Een tijdelijke fout (429/rate-limit) stopt alleen de rest van deze run.
     const quotaBekend = !!(await env.NIEUWS.get(quotaSleutel(U)).catch(() => null));
     let quotaOut = quotaBekend || st.neurons + vidN >= BUDGET, quotaReden = quotaBekend ? "dagquota" : quotaOut ? "budget" : "", tijdelijk = 0, quotaKvWrites = 0;
@@ -763,7 +769,7 @@ export class Runner extends DurableObject<Env> {
     // Echte Cloudflare-dagquota die Groq opving: toch quotaOut + KV-vlag, en Cloudflare wordt overgeslagen.
     const cfStand = async () => { if (usage.llm!.cloudflareFout) await aiFoutAf(usage.llm!.cloudflareFout); };
     if (quotaOut) usage.llm!.cloudflare = false;
-    const modelNu = () => { const m = tier() === 1 ? model : SMALL; modelsUsed.add(m); return m; };
+    const modelNu = () => { const m = kiesModel(tier(), model, SMALL); modelsUsed.add(m); return m; };
     const toIn = (k: Cluster, id: number): In => {
       const cs = k.c.slice(0, 4);
       return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst: cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ").slice(0, 900) };
@@ -945,7 +951,7 @@ export class Runner extends DurableObject<Env> {
     // tweede poging via r.jina.ai voor links zonder tekst (geweigerd/betaalmuur), elk maar één keer;
     // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
-    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
+    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return rechtVoorHost(h, "jina") && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
     if (jLinks.length) {
       try {
         const rj = (await (await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }) })).json()) as Res[];
