@@ -1,3 +1,4 @@
+import { rechtVoorHost } from "../../../src/bronrechten";
 // Cloudflare Pages Function: doorgeefluik voor artikelbeelden van uitgevers (/media/beeld/<host>/<pad>?<query>).
 // Rechtstreeks laden zet cookies van derden (bijv. __cf_bm van prod-img.telegraaf.nl) en kost Lighthouse-punten.
 // Dit is een SSRF-grens: alleen GET/HEAD, alleen https en hosts uit src/beeldhost.ts, alleen afbeeldingstypes
@@ -83,6 +84,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   try { const u = new URL(request.url); search = u.search; p = u.pathname.startsWith(PREFIX) ? u.pathname.slice(PREFIX.length) : ""; } catch { /* onbruikbaar */ }
   let doel = upstreamUrl(p, search);
   if (!doel) return fout(404, "public, max-age=60");
+  if (!rechtVoorHost(doel.toString(), "beeld")) return fout(404);
 
   const accept = request.headers.get("accept");
   const emmer = acceptEmmer(accept);
@@ -130,7 +132,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
     weg(r);
     let volgende: URL | null = null;
     try { if (loc) volgende = new URL(loc, doel); } catch { /* ongeldig */ }
-    if (!volgende || volgende.protocol !== "https:" || volgende.port || volgende.username || volgende.password || !beeldHostToegestaan(volgende.hostname) || !beeldPrefixToegestaan(volgende.hostname, volgende.pathname, volgende.search) || n === MAX_REDIRECTS) { klaar(); return fout(502); }
+    if (!volgende || volgende.protocol !== "https:" || volgende.port || volgende.username || volgende.password || !beeldHostToegestaan(volgende.hostname) || !rechtVoorHost(volgende.toString(), "beeld") || !beeldPrefixToegestaan(volgende.hostname, volgende.pathname, volgende.search) || n === MAX_REDIRECTS) { klaar(); return fout(502); }
     doel = volgende;
     r = null;
   }
