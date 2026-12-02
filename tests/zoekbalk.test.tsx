@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import React, { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
 import { scopeTekst, verborgenTekst } from "../src/zoek";
-import { Zoekbalk, ZoekFormulier, ZoekLeeg } from "../src/zoekbalk";
+import { readFileSync } from "node:fs";
+import { Zoekbalk, ZoekActief, ZoekFormulier, ZoekLeeg, focusResultaten } from "../src/zoekbalk";
 
 const leeg = renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWis: () => {} }));
 assert.match(leeg, /Niets gevonden voor “niets”/);
@@ -20,6 +21,9 @@ for (const aantal of [0, 1, 2]) {
   const balk = renderToStaticMarkup(createElement(Zoekbalk, { query: "tekst", onChange: () => {}, aantal, invoer: createRef<HTMLInputElement>() }));
   assert.match(balk, /aria-expanded="true"/);
   assert.match(balk, /value="tekst"/);
+  const verwijzing = /aria-controls="([^"]+)"/.exec(balk)?.[1];
+  assert.ok(verwijzing);
+  assert.ok(balk.includes(`<form id="${verwijzing}"`));
   assert.ok(balk.includes(`aria-live="polite"></span>`));
 }
 // Zoekscope (#613): zichtbaar, gekoppeld aan het veld, en filters wissen vanuit de zoekinterface.
@@ -29,6 +33,7 @@ for (const aantal of [0, 1, 2]) {
   assert.equal(scope.tekst, "Zoekt in Home (zonder Politiek) · Vandaag · 3 bronnen uit");
   const balk = renderToStaticMarkup(createElement(Zoekbalk, { query: "tekst", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope }));
   assert.match(balk, /aria-describedby="zoek-scope"/);
+  assert.match(balk, /id="zoek-scope"[\s\S]*Tip: zet een minteken voor een woord om het uit te sluiten/);
   assert.match(balk, /id="zoek-scope"[^>]*><span>Zoekt in Home \(zonder Politiek\) · Vandaag · 3 bronnen uit · 2 treffers verborgen door filters<\/span><button[^>]*>Wis filters<\/button>/);
   const zonder = renderToStaticMarkup(createElement(Zoekbalk, { query: "", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope: { tekst: scope.tekst, verborgen: 0 } }));
   assert.doesNotMatch(zonder, /Wis filters|verborgen/);
@@ -43,12 +48,14 @@ for (const aantal of [0, 1, 2]) {
 const geslotenBalk = renderToStaticMarkup(createElement(Zoekbalk, { query: "", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>() }));
 assert.match(geslotenBalk, /aria-expanded="false"/);
 assert.match(geslotenBalk, /aria-label="Zoeken"/);
+assert.doesNotMatch(geslotenBalk, /aria-controls/);
 assert.match(geslotenBalk, /<button type="button" class="zoek-knop"[^>]*><svg[^>]*><use href="#i-search"><\/use><\/svg><\/button>/);
 assert.ok(!/>Zoek</.test(geslotenBalk));
 // De dispatcher maakt de compositieref beschikbaar zonder browser-DOM.
 const dispatcher = (React as any).__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentDispatcher;
 const vorige = dispatcher.current;
-dispatcher.current = { useRef: (waarde: boolean) => ({ current: waarde }) };
+let ingekortWaarde: unknown = false;
+dispatcher.current = { useRef: (waarde: boolean) => ({ current: waarde }), useState: () => [ingekortWaarde, (w: unknown) => { ingekortWaarde = w; }] };
 try {
   let gesloten = 0;
   let geblurd = 0;
@@ -92,7 +99,93 @@ try {
   assert.equal(toets("Escape"), true);
   knop.props.onClick();
   assert.equal(gesloten, 2);
+  // Melding alleen bij echt afkappen (#1051): 199 tekens + emoji wordt ingekort, exact 200 niet.
+  const meldingBij = (invoerTekst: string) => {
+    ingekortWaarde = false;
+    let doorgegeven = "";
+    const f = ZoekFormulier({ query: "", onChange: (q) => { doorgegeven = q; }, sluit: () => {}, invoer: ref });
+    f.props.children[0].props.onChange({ target: { value: invoerTekst } });
+    const na = ZoekFormulier({ query: doorgegeven, onChange: () => {}, sluit: () => {}, invoer: ref });
+    return na.props.children[2].props.children;
+  };
+  assert.match(meldingBij("a".repeat(199) + "😀" + "bc"), /ingekort tot 200/);
+  assert.equal(meldingBij("a".repeat(200)), "");
+  assert.match(meldingBij("a".repeat(250)), /ingekort tot 200/);
 } finally {
   dispatcher.current = vorige;
 }
+// Link naar resultaten (#1014): alleen bij een zoekbare term en minstens één resultaat.
+{
+  const html = (query: string, aantal: number) => renderToStaticMarkup(createElement(ZoekFormulier, { query, onChange: () => {}, sluit: () => {}, invoer: createRef<HTMLInputElement>(), aantal }));
+  assert.match(html("fiets", 3), /<a href="#zoek-resultaten"[^>]*>Ga naar resultaten \(3\)<\/a>/);
+  assert.ok(!html("fiets", 0).includes("Ga naar resultaten"));
+  assert.ok(!html("", 3).includes("Ga naar resultaten"));
+}
+// Echte focusbestemming (#1014): eerste kaartlink, nooit .nc-head; zonder kaart het gebied zelf.
+{
+  const gefocust: string[] = [];
+  const el = (naam: string, kinderen: Record<string, unknown> = {}) => ({ focus: () => { gefocust.push(naam); }, querySelector: (s: string) => (kinderen[s] ?? null) as never });
+  const link = el("link");
+  const kaart = el("kaart", { "a[href]": link });
+  focusResultaten({ getElementById: (id) => id === "zoek-resultaten" ? el("gebied", { ".nc": kaart, ".nc-head a[href]": el("weer") }) : null });
+  assert.deepEqual(gefocust, ["link"]);
+  gefocust.length = 0;
+  focusResultaten({ getElementById: () => el("gebied") });
+  assert.deepEqual(gefocust, ["gebied"]);
+  focusResultaten({ getElementById: () => null });
+}
+// De veldkeuze heeft een toegankelijk label en toont de geselecteerde modus.
+{
+  const html = (alleenKoppen: boolean) => renderToStaticMarkup(createElement(ZoekFormulier, { query: "cafe", onChange: () => {}, sluit: () => {}, invoer: createRef<HTMLInputElement>(), alleenKoppen, onAlleenKoppen: () => {} }));
+  assert.match(html(false), /Zoeken in <select[^>]*><option value="alles" selected="">Alle velden<\/option>/);
+  assert.match(html(true), /<option value="koppen" selected="">Alleen koppen<\/option>/);
+}
 console.log("zoekbalk: tests geslaagd");
+// Actieve zoekopdracht in de filmpjesweergave (#1317).
+{
+  const { ZoekActief } = await import("../src/zoekbalk");
+  const actief = renderToStaticMarkup(createElement(ZoekActief, { query: "wolf", onWis: () => {} }));
+  assert.match(actief, /Zoekopdracht “wolf” staat nog aan voor het nieuws; filmpjes worden niet gefilterd/);
+  assert.match(actief, /<button type="button" class="textbtn">Wis zoekopdracht<\/button>/);
+  for (const q of ["", "  ", "!!!"]) assert.equal(renderToStaticMarkup(createElement(ZoekActief, { query: q, onWis: () => {} })), "");
+  let gewist = 0;
+  const el = ZoekActief({ query: "wolf", onWis: () => { gewist++; } }) as any;
+  el.props.children[1].props.onClick();
+  assert.equal(gewist, 1);
+}
+// #1317: op touch bedekt de feed het overzicht; de melding staat dan in de feed zelf (Filmpjes én Dumpert).
+{
+  const feed = readFileSync("src/feed.tsx", "utf8");
+  const video = readFileSync("src/video.tsx", "utf8");
+  const app = readFileSync("src/App.tsx", "utf8");
+  assert.match(feed, /\{zoek\}\s*<\/div>\s*<\/div>\s*<div className="feed-nav"/);
+  assert.match(video, /<Feed[^>]*\n(?:[^\n]*\n)*?\s*zoek=\{zoek\}/);
+  assert.match(app, /zoek=\{<ZoekActief query=\{zoekterm\} onWis=\{\(\) => wijzigZoekterm\(""\)\} klasse="feed-zoek" \/>\}/);
+  const html = renderToStaticMarkup(createElement(ZoekActief, { query: "tekst", onWis: () => {}, klasse: "feed-zoek" }));
+  assert.match(html, /class="feed-zoek"[^>]*role="status"[\s\S]*Wis zoekopdracht/);
+  assert.equal(renderToStaticMarkup(createElement(ZoekActief, { query: " ", onWis: () => {}, klasse: "feed-zoek" })), "");
+}
+
+// Bronkeuze (#1364): lijst, wisknop, melding bij uitgezette bron en lege uitkomst.
+{
+  const bron = { opties: [{ sleutel: "nl|nos", label: "NOS", aantal: 3 }], gekozen: "nl|nos", label: "NOS", onKies: () => {} };
+  const balk = renderToStaticMarkup(createElement(Zoekbalk, { query: "x", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope: { tekst: "Zoekt in Home", verborgen: 0, bron } }));
+  assert.match(balk, /<option value="">Alle bronnen<\/option><option value="nl\|nos" selected="">NOS \(3\)<\/option>/);
+  assert.match(balk, /Wis bronkeuze/);
+  const uit = renderToStaticMarkup(createElement(Zoekbalk, { query: "x", onChange: () => {}, aantal: 2, invoer: createRef<HTMLInputElement>(), scope: { tekst: "Zoekt in Home", verborgen: 0, bron: { ...bron, gekozen: "", label: undefined, gewist: "NOS" } } }));
+  assert.match(uit, /Bron NOS is uitgezet; er wordt nu in alle bronnen gezocht/);
+  assert.doesNotMatch(uit, /Wis bronkeuze/);
+  const leegBron = renderToStaticMarkup(createElement(ZoekLeeg, { query: "x", bron: "NOS", onWisBron: () => {}, onWis: () => {} }));
+  assert.match(leegBron, /Niets gevonden voor “x” in bron NOS/);
+  assert.match(leegBron, /Wis bronkeuze en zoek opnieuw/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ZoekLeeg, { query: "x", onWis: () => {} })), /in bron/);
+}
+
+// Hele woorden (#1362): toegankelijke checkbox, standaard uit, zichtbaar in de melding zolang aan.
+{
+  const balk = (heleWoorden: boolean) => renderToStaticMarkup(createElement(Zoekbalk, { query: "kat", onChange: () => {}, aantal: 2, invoer: createRef<HTMLInputElement>(), heleWoorden, onHeleWoorden: () => {} }));
+  assert.match(balk(false), /<label[^>]*><input type="checkbox"\/> Alleen hele woorden<\/label>/);
+  assert.match(balk(true), /<input type="checkbox" checked=""\/> Alleen hele woorden/);
+  assert.doesNotMatch(balk(false), /hele woorden<\/span>|· hele woorden/);
+  assert.match(balk(true), /2 resultaten · alle zoektermen · hele woorden/);
+}

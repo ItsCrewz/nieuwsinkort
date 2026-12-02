@@ -127,7 +127,7 @@ export function splitState(st: Record<string, any>): Record<string, string> {
 }
 
 /** Staat in DO-opslag? `json` zijn de gelezen strings, om bij het schrijven alleen gewijzigde delen te vervangen. Geen state = null (migratie: dan KV). */
-export async function leesState(opslag: Opslag): Promise<{ st: any; json: Record<string, string>; at: number | null } | null> {
+export async function leesState(opslag: Opslag): Promise<{ st: any; json: Record<string, string>; at: number | null; onvolledig?: boolean } | null> {
   const rest = await opslag.get("st:rest");
   if (typeof rest !== "string") return null;
   const json: Record<string, string> = { "st:rest": rest };
@@ -137,7 +137,9 @@ export async function leesState(opslag: Opslag): Promise<{ st: any; json: Record
   // st:at = commit-markering: alleen als allerlaatste geschreven, nadat alle delen gelukt zijn (ontbreekt = halve of oude DO-state)
   const at = Number(await opslag.get("st:at"));
   if (at > 0) json["st:at"] = String(at);
-  return { st, json, at: at > 0 ? at : null };
+  // st:bezig = een schrijfronde is begonnen en niet afgerond: de delen kunnen een mengsel zijn, ook als st:at nog klopt. at: null laat de KV-kopie winnen (kvStateWint).
+  const bezig = (await opslag.get("st:bezig")) != null;
+  return { st, json, at: at > 0 && !bezig ? at : null, ...(bezig ? { onvolledig: true } : {}) };
 }
 
 /** Een DO-waarde mag 2 MB zijn; daaronder blijven we ruim (bytes van de JSON-tekst). */
@@ -153,6 +155,21 @@ function krimp(naam: string, tekst: string): string {
   return tekst;
 }
 
+/** Tellers en markeringen die `st:rest` nooit mag verliezen (budget, verbruik, commit-markering). */
+const REST_ESSENTIEEL = ["datum", "neuronDag", "neurons", "calls", "runs", "stAt", "inTok", "outTok", "geschat", "foutN", "okAt"];
+
+/** Te grote `st:rest`: laat de grootste niet-essentiële velden vallen tot het past; null = ook met alleen de essentiële velden te groot. */
+function krimpRest(tekst: string): string | null {
+  const o = JSON.parse(tekst) as Record<string, unknown>;
+  const rest = Object.entries(o).filter(([k]) => !REST_ESSENTIEEL.includes(k)).map(([k, v]) => [k, bytes(JSON.stringify(v) ?? "")] as const).sort((a, b) => b[1] - a[1]);
+  for (const [k] of rest) {
+    delete o[k];
+    const t = JSON.stringify(o);
+    if (bytes(t) <= DEEL_MAX) return t;
+  }
+  return null;
+}
+
 /** Alleen de gewijzigde delen schrijven. `st:rest` (neuronenteller, llm-stand) eerst en apart, zodat die nooit mee faalt met een groot deel; `st:llm` als laatste, zodat een mislukking halverwege het llm-verbruik niet half bijschrijft (bewaarLlmDo telt het dan één keer bij).
  *  Een te groot deel wordt (bij art/artJ/diep: na inkorten) niet of verkleind geschreven en gelogd; de vorige DO-versie blijft dan staan. Geeft het aantal writes.
  *  Daarna volgt `st:at` (= st.stAt) als commit-markering, alleen als geen deel is overgeslagen; `status.volledig` meldt dat (false = de KV-kopie moet de stand dragen). */
@@ -160,7 +177,15 @@ export async function schrijfState(opslag: Opslag, st: Record<string, any>, vori
   const nieuw = splitState(st), w: [string, string][] = [];
   for (const [k, v] of Object.entries(nieuw)) {
     if (vorige[k] === v) continue;
-    const s = k === "st:rest" || bytes(v) <= DEEL_MAX ? v : krimp(k, v);
+    let s = bytes(v) <= DEEL_MAX ? v : k === "st:rest" ? "" : krimp(k, v);
+    if (k === "st:rest" && !s) {
+      // vóór de eerste write beslissen: niets half schrijven, de vorige DO-versie blijft staan
+      const k2 = krimpRest(v);
+      if (k2 === null) throw new Error(`state-deel st:rest te groot (${bytes(v)} bytes) door essentiële velden, niet geschreven`);
+      console.error(`state-deel st:rest te groot (${bytes(v)} bytes), niet-essentiële velden weggelaten`);
+      status.volledig = false;
+      s = k2;
+    }
     if (k !== "st:rest" && bytes(s) > DEEL_MAX) { console.error(`state-deel ${k} te groot (${bytes(s)} bytes), niet geschreven`); status.volledig = false; continue; }
     if (s !== v) console.error(`state-deel ${k} te groot (${bytes(v)} bytes), ingekort`);
     w.push([k, s]);
@@ -168,11 +193,15 @@ export async function schrijfState(opslag: Opslag, st: Record<string, any>, vori
   const volg = (k: string) => (k === "st:rest" ? 0 : k === "st:llm" ? 2 : 1);
   w.sort((a, b) => volg(a[0]) - volg(b[0]));
   let n = 0;
-  const weg = Object.keys(vorige).filter((k) => !(k in nieuw) && k !== "st:at");
+  const weg = Object.keys(vorige).filter((k) => !(k in nieuw) && k !== "st:at" && k !== "st:bezig");
+  // markering vóór de eerste deelwrite; alleen na een complete ronde gewist, dus een onderbreking of overgeslagen deel is bij de volgende lezing te herkennen
+  const markeer = w.length > 0 || weg.length > 0;
+  if (markeer) { await opslag.put("st:bezig", "1"); n++; }
   for (const [k, s] of w) { if (k === "st:llm") { for (const d of weg) { await opslag.delete(d); n++; } weg.length = 0; } await opslag.put(k, s); n++; }
   for (const d of weg) { await opslag.delete(d); n++; }
   const at = st.stAt === undefined ? undefined : String(st.stAt);
   if (status.volledig && at !== undefined && vorige["st:at"] !== at) { await opslag.put("st:at", at); n++; }
+  if (markeer && status.volledig) { await opslag.delete("st:bezig"); n++; }
   return n;
 }
 
@@ -191,6 +220,37 @@ export function kvStateWint(doSt: any, kvSt: any, doAt?: number | null): boolean
   if (kvSt.datum === doSt.datum && (kvSt.runs || 0) > (doSt.runs || 0)) return true;
   return llmSom(kvSt, kd) > llmSom(doSt, kd);
 }
+
+/** Basis na een onderbroken schrijfronde (`st:bezig`) als de KV-kopie wint: de KV-kopie, maar de tellers van dezelfde neuronendag nooit lager dan in de DO-stand (de KV-kopie kan tot 50 minuten ouder zijn). Per llm-sleutel op dezelfde dag krijgen calls en tokens elk het maximum van beide versies (venster van de versie met de grootste som). Andere dag: KV ongewijzigd (kvStateWint laat dan al de nieuwste dag winnen). */
+export function herstelBasis(doSt: any, kvSt: any): any {
+  if (!doSt || !kvSt) return kvSt ?? doSt;
+  const dd = doSt.neuronDag ?? doSt.datum, kd = kvSt.neuronDag ?? kvSt.datum;
+  if (typeof dd !== "string" || dd !== kd) return kvSt;
+  const uit = { ...kvSt };
+  for (const k of ["neurons", "calls", "inTok", "outTok", "geschat", "foutN"]) {
+    const m = Math.max(Number(kvSt[k]) || 0, Number(doSt[k]) || 0);
+    if (m > 0 || kvSt[k] !== undefined || doSt[k] !== undefined) uit[k] = m;
+  }
+  const som = (x: any) => (x?.dag === kd ? (x.calls || 0) + (x.tokens || 0) : 0);
+  const llm = { ...(kvSt.llm || {}) };
+  for (const [k, v] of Object.entries<any>(doSt.llm || {})) {
+    const a = llm[k];
+    if (!a) { llm[k] = v; continue; }
+    if (v?.dag !== kd || a.dag !== kd) { if (v?.dag === kd) llm[k] = v; continue; }
+    // calls en tokens afzonderlijk het maximum; venster van de versie met de grootste som (niet samenvoegen: reserveringen zouden dubbel tellen)
+    const n: any = { ...(som(v) > som(a) ? v : a), calls: Math.max(a.calls || 0, v.calls || 0), tokens: Math.max(a.tokens || 0, v.tokens || 0) };
+    if (a.maand !== undefined || v.maand !== undefined) {
+      const mt = a.maand === v.maand ? Math.max(a.maandTokens || 0, v.maandTokens || 0) : undefined;
+      if (mt !== undefined) n.maandTokens = mt;
+    }
+    llm[k] = n;
+  }
+  if (Object.keys(llm).length) uit.llm = llm;
+  return uit;
+}
+
+/** Logregel bij een onvolledige DO-state waar de KV-kopie niet wint: geen KV-kopie, of een kopie van een eerdere dag. */
+export const onvolledigMelding = (kvSt: any) => `state in DO-opslag onvolledig (schrijfronde onderbroken); ${kvSt && typeof kvSt === "object" ? "KV-kopie van een eerdere dag" : "geen KV-kopie"}: ga door met de DO-stand`;
 
 /** Wat de alarm nodig heeft (neuronenteller) zonder de grote delen te lezen; null = geen DO-state. */
 export async function leesStateRest(opslag: Opslag): Promise<any | null> {

@@ -2,9 +2,9 @@
 // Tijd staat standaard op "Automatisch": "Sinds je laatste bezoek" als er sindsdien genoeg nieuw is, anders "Vandaag".
 import { useCallback, useEffect, useState } from "react";
 import type { Cat, Item, Video } from "./types";
-import { midnight } from "./tijd";
+import { ams, amsTijdstip, midnight } from "./tijd";
 import { publicatieTijd } from "./vandaag";
-import { BUITEN_WOORD } from "./regio";
+import { BUITEN_WOORD, heeftNlAnker } from "./regio";
 import { Icon } from "./icons";
 import { bronSleutel } from "./uitgever";
 
@@ -60,6 +60,23 @@ function lees(): Filters {
   }
 }
 
+/** Neem filterwijzigingen uit andere tabbladen over (storage-event; `key === null` = opslag leeggemaakt). Schrijft nooit terug. */
+export function volgOpslag(zet: (f: Filters) => void): () => void {
+  const onStorage = (e: Event) => {
+    const key = (e as StorageEvent).key;
+    if (key !== null && key !== KEY) return;
+    zet(lees());
+  };
+  try {
+    window.addEventListener("storage", onStorage);
+  } catch {
+    return () => {};
+  }
+  return () => {
+    try { window.removeEventListener("storage", onStorage); } catch { /* negeer */ }
+  };
+}
+
 /** Houd de referentie ook zonder sessieopslag vast zolang het document open is. */
 export function maakVorigBezoek() {
   let vast: number | undefined;
@@ -67,12 +84,12 @@ export function maakVorigBezoek() {
     if (vast !== undefined) return vast;
     try {
       const ref = sessionStorage.getItem(BEZOEK_SESSIE);
-      if (ref !== null && Number.isFinite(Number(ref)) && Number(ref) >= 0 && ref.trim() !== "") return vast = Number(ref);
+      if (ref !== null && Number.isFinite(Number(ref)) && Number(ref) >= 0 && ref.trim() !== "") return vast = Number(ref) <= Date.now() ? Number(ref) : 0;
     } catch { /* sessieopslag niet beschikbaar */ }
     let prev = 0;
     try {
       const waarde = Number(localStorage.getItem(BEZOEK));
-      if (Number.isFinite(waarde) && waarde > 0) prev = waarde;
+      if (Number.isFinite(waarde) && waarde > 0 && waarde <= Date.now()) prev = waarde;
     } catch { /* lokale opslag niet beschikbaar */ }
     vast = prev;
     try { sessionStorage.setItem(BEZOEK_SESSIE, String(prev)); } catch { /* geheugenfallback */ }
@@ -93,12 +110,20 @@ export function useFilters() {
   const [vorig] = useState(vorigBezoek);
   useEffect(() => {
     bewaarBezoek();
-    const onHide = () => document.visibilityState === "hidden" && bewaarBezoek();
-    document.addEventListener("visibilitychange", onHide);
+    // Alleen echt weggaan telt als afgerond bezoek; even naar een ander tabblad (visibilitychange) mag de referentie van een gelijktijdige tab niet verschuiven (#1246). Sluit je een tab die verborgen stond, dan is het sluitmoment geen moment waarop nieuws bekeken werd: dan niets schrijven.
+    const onWeg = () => document.visibilityState === "visible" && bewaarBezoek();
+    try { window.addEventListener("pagehide", onWeg); } catch { /* geen window */ }
     // Lang open tabblad: houd de bezoektijd vers (alleen opslag; `vorig` is een vaste sessiereferentie en verschuift niet).
     const timer = setInterval(() => document.visibilityState === "visible" && bewaarBezoek(), BEZOEK_INTERVAL);
+    const stopOpslag = volgOpslag(setF);
+    // Een wijziging tussen de eerste render en deze registratie levert geen event op: lees opnieuw (zelfde referentie bij gelijke inhoud, nooit terugschrijven).
+    setF((o) => {
+      const n = lees();
+      return JSON.stringify(o) === JSON.stringify(n) ? o : n;
+    });
     return () => {
-      document.removeEventListener("visibilitychange", onHide);
+      stopOpslag();
+      try { window.removeEventListener("pagehide", onWeg); } catch { /* geen window */ }
       clearInterval(timer);
     };
   }, []);
@@ -120,20 +145,17 @@ export function useFilters() {
 // ------------------------------------------------------------- tijd
 // Terugval voor data met alleen "HH:MM" (Amsterdam); gegenereerd bepaalt de referentiedag.
 // Tot 20 minuten vooruit blijft op die dag, zodat de toekomstmarge van de Worker past.
-const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const minVan = (d: Date) => {
-  const [h, m] = fmt.format(d).split(":").map(Number);
-  return h * 60 + m;
-};
 export function tijdstip(hhmm: string | undefined, gen: number): number | null {
   const m = /^(\d{1,2})[:.](\d{2})$/.exec(hhmm || "");
   if (!m || +m[1] > 23 || +m[2] > 59) return null; // onmogelijke kloktijd = onbekend
   const t = +m[1] * 60 + +m[2];
-  const g = new Date(gen);
-  const gm = minVan(g);
-  let ts = gen - g.getSeconds() * 1000 - g.getMilliseconds() - (gm - t) * 60e3;
-  if (t > gm + 20) ts -= 86400e3;
-  return ts;
+  const g = ams(gen);
+  // Kies bij een dubbele kloktijd de dichtstbijzijnde binnen de toekomstmarge.
+  const vandaag = amsTijdstip(gen, +m[1], +m[2], gen);
+  if (t > g.h * 60 + g.min + 20 && vandaag === null) {
+    return amsTijdstip(midnight(gen) - 1, +m[1], +m[2], gen);
+  }
+  return vandaag;
 }
 function vanafVoor(t: Exclude<Tijd, "auto">, vorig: number): number {
   const now = Date.now();
@@ -148,18 +170,30 @@ const genVan = (gen?: string) => Date.parse(gen || "") || Date.now();
 // ------------------------------------------------------------- regio / video / samengevoegd
 const BUITEN_SITE = /techcrunch|the verge|ars technica|wired|mit technology|hacker news|engadget|bleeping|reuters|bbc|guardian/i;
 const BUITEN_URL = /\/(buitenland|world|wereld|internationaal|international)\//i;
-const HAARLEM = /haarlem|bloemendaal|heemstede|zandvoort|velsen|ijmuiden|kennemerland|spaarndam|schalkwijk/i;
+// Plaatsnaam moet aan het begin van een woord staan; "Haarlemmerolie" is geen Haarlem (Haarlemmermeer wel, zoals eerder).
+const HAARLEM = /(?<!\p{L})(?:haarlem(?!mer(?!meer|s?(?!\p{L})))|bloemendaal|heemstede|zandvoort|velsen|ijmuiden|kennemerland|spaarndam|schalkwijk)/iu;
 export function regioVan(it: Item): Regio {
   const tekst = `${it.kop} ${it.ai || ""} ${it.samenvatting || ""}`;
   if (it.cat === "haarlem" || HAARLEM.test(tekst)) return "haarlem";
   if (it.cat === "buitenland") return "wereld";
   const b = it.bronnen || [];
-  if (b.some((x) => BUITEN_SITE.test(x.site) || BUITEN_URL.test(x.href)) || BUITEN_WOORD.test(`${it.kop} ${it.ai || ""}`)) return "wereld";
+  if (b.some((x) => BUITEN_SITE.test(x.site) || BUITEN_URL.test(x.href))) return "wereld";
+  // Een landnaam alleen telt niet als kop of ai een Nederlands anker heeft (zelfde afweging als isBuitenland).
+  const kopAi = `${it.kop} ${it.ai || ""}`;
+  if (!heeftNlAnker(kopAi) && BUITEN_WOORD.test(kopAi)) return "wereld";
   return "nl";
 }
-const VIDEO_URL = /\/video\/|\/video-|\/videos?\/|youtube\.com|youtu\.be|\.mp4\b|\/kijk\/|\/tv\//i;
-export const heeftVideo = (it: Item) => (it.bronnen || []).some((b) => VIDEO_URL.test(b.href));
-export const sites = (it: Item) => new Set((it.bronnen || []).map((b) => bronSleutel(b.site))).size;
+const VIDEO_PAD = /\/videos?\/|\/video-|\.mp4\b|\/kijk\/|\/tv\//i;
+export const heeftVideo = (it: Item) => (it.bronnen || []).some((b) => {
+  try {
+    const url = new URL(b.href);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    return /(^|\.)(youtube\.com|youtu\.be)$/i.test(url.hostname) || VIDEO_PAD.test(url.pathname);
+  } catch {
+    return false;
+  }
+});
+export const sites = (it: Item) => new Set((it.bronnen || []).map((b) => bronSleutel(b.site || "")).filter(Boolean)).size;
 export const samengevoegd = (it: Item) => sites(it) > 1;
 
 /** Alles behalve tijd (tijd wordt apart bepaald, want "Automatisch" hangt af van wat er overblijft). */
@@ -175,9 +209,12 @@ function zonderTijd(items: Item[], f: Filters, alles: boolean) {
 export type Uitkomst = { items: Item[]; tijd: Exclude<Tijd, "auto">; auto: boolean; per: Record<Exclude<Tijd, "auto">, number>; nieuwSinds: number };
 export const TIJDEN: Exclude<Tijd, "auto">[] = ["sinds", "vandaag", "3u", "1u", "alles"];
 export function filterNieuws(items: Item[], f: Filters, vorig: number, gen: string | undefined, alles: boolean): Uitkomst {
+  if (!Number.isFinite(vorig) || vorig < 0 || vorig > Date.now()) vorig = 0;
   const g = genVan(gen);
   const basis = zonderTijd(items, f, alles);
-  const ts = basis.map((it) => typeof it.t === "number" && it.t > 0 && Number.isFinite(new Date(it.t).getTime()) ? it.t : tijdstip(it.tijd, g));
+  const nu = Date.now();
+  // Onwaarschijnlijk toekomstige publicatietijden (buiten de marge) vallen terug op de HH:MM-tijd, zoals bij video's.
+  const ts = basis.map((it) => (typeof it.t === "number" && it.t > 0 ? publicatieTijd(it.t, nu) : null) ?? tijdstip(it.tijd, g));
   const tel = (t: Exclude<Tijd, "auto">) => {
     if (t === "alles") return basis.length;
     if (t === "sinds" && !vorig) return basis.length;

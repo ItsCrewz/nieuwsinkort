@@ -25,6 +25,7 @@ export function animeer(el: Element, frames: Keyframe[] | PropertyIndexedKeyfram
 import type { Route } from "./route";
 
 type VT = { startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<unknown> } };
+const overgangen = new WeakMap<Element, object>();
 
 export function kanOvergang(van?: Route | null, naar?: Route, veeg = false): boolean {
   if (arguments.length && (!van || !naar || veeg || [van.view, naar.view].some((v) => v === "filmpjes" || v === "dumpert") || !!van.selected === !!naar.selected)) return false;
@@ -35,10 +36,34 @@ export function kanOvergang(van?: Route | null, naar?: Route, veeg = false): boo
 /** Voert update uit, met een View Transition als de browser die kent en reduced motion uit staat (anders direct). `soort` komt als data-overgang op <html> voor de ::view-transition-regels. */
 export async function metOvergang(update: () => void | Promise<void>, soort: Overgang = "wissel"): Promise<void> {
   const d = typeof document !== "undefined" ? (document as unknown as VT & Document) : null;
-  if (!d || !kanOvergang() || !d.startViewTransition) { await update(); return; }
+  if (!d) { await update(); return; }
   const root = d.documentElement;
+  if (!kanOvergang() || !d.startViewTransition) {
+    overgangen.delete(root);
+    delete root.dataset.overgang;
+    await update();
+    return;
+  }
+  const eigenaar = {};
+  overgangen.set(root, eigenaar);
   root.dataset.overgang = soort;
-  try { await d.startViewTransition(update).finished; }
-  catch { /* overgang afgebroken: de update is dan al gedaan of gaat door */ }
-  finally { delete root.dataset.overgang; }
+  let uitgevoerd = false;
+  const voerUit = () => {
+    if (uitgevoerd) return;
+    uitgevoerd = true;
+    return update();
+  };
+  try {
+    let overgang: ReturnType<NonNullable<VT["startViewTransition"]>>;
+    try { overgang = d.startViewTransition(voerUit); }
+    catch { await voerUit(); return; }
+    await overgang.finished;
+  }
+  catch { /* Een afgebroken overgang kan de update nog uitvoeren. */ }
+  finally {
+    if (overgangen.get(root) === eigenaar) {
+      overgangen.delete(root);
+      delete root.dataset.overgang;
+    }
+  }
 }

@@ -5,6 +5,7 @@ import { telOp, type LlmState } from "../worker/src/llm";
 
 export const MAX_WHISPER_UUR = 30; // globale rem: hooguit zoveel Whisper-aanroepen per uur
 export const SLOT_TTL = 90e3; // ms; verloopt vanzelf als de Function wegvalt
+const SLOT_OPRUIM = 20; // max. sloten die één claim bekijkt om verlopen records op te ruimen
 
 // ---- meting van Workers AI-verbruik (gedeeld door Worker en Pages Function; zie docs/ai-budget.md)
 // Cloudflare telt de gratis 10.000 neuronen per UTC-dag (reset 00:00 UTC), niet per Amsterdamse dag.
@@ -29,13 +30,22 @@ export const isDagQuota = (e: any) => /\b4006\b|daily free allocation|free alloc
 export const isTijdelijk = (e: any) => !isDagQuota(e) && /\b429\b|rate.?limit|too many requests|capacity|overloaded|temporar|\b3040\b|time.?out|timed out/i.test(tekst(e));
 export const aiFout = (e: any): "dagquota" | "tijdelijk" | "overig" => (isDagQuota(e) ? "dagquota" : isTijdelijk(e) ? "tijdelijk" : "overig");
 
-/** Aanroep geslaagd: echte `usage` gebruiken, anders schatten uit tekens en `geschat` ophogen. */
+/** Alleen eindige, niet-negatieve getallen (0 mag) tellen als geldig verbruik; negatief, NaN, Infinity en strings niet. */
+const geldig = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+
+// bovengrenzen tegen overflow: tellers blijven eindig en niet-dalend, ook bij extreme (maar eindige) invoer
+const MAX_TELLER = 1e15, MAX_TOKENS = 1e9;
+const klem = (x: number, max: number) => Math.min(x, max);
+
+/** Aanroep geslaagd: echte `usage` gebruiken, anders (of bij ongeldige waarden) schatten uit tekens en `geschat` ophogen. */
 export function meetChat(u: Meting, tarief: [number, number], prompt: string, uit: string, usage?: any) {
-  const pt = usage?.prompt_tokens ?? schatTokens(prompt);
-  const ct = usage?.completion_tokens ?? schatTokens(uit);
-  u.inTok += pt; u.outTok += ct;
-  if (typeof usage?.neurons === "number") u.neurons += usage.neurons;
-  else { u.neurons += (pt * tarief[0] + ct * tarief[1]) / 1e6; u.geschat = (u.geschat || 0) + 1; }
+  const p = usage?.prompt_tokens, c = usage?.completion_tokens;
+  // een ontbrekend, null of ongeldig tokenveld telt als geschat, ook als `neurons` geldig is
+  const slecht = !geldig(p) || !geldig(c);
+  const pt = klem(geldig(p) ? p : schatTokens(prompt), MAX_TOKENS), ct = klem(geldig(c) ? c : schatTokens(uit), MAX_TOKENS);
+  u.inTok = klem(u.inTok + pt, MAX_TELLER); u.outTok = klem(u.outTok + ct, MAX_TELLER);
+  if (geldig(usage?.neurons)) { u.neurons = klem(u.neurons + usage.neurons, MAX_TELLER); if (slecht) u.geschat = (u.geschat || 0) + 1; }
+  else { u.neurons = klem(u.neurons + klem((pt * tarief[0] + ct * tarief[1]) / 1e6, MAX_TELLER), MAX_TELLER); u.geschat = (u.geschat || 0) + 1; }
 }
 /** Mislukte aanroep telt toch mee: invoer volledig, uitvoer half max_tokens; een afgewezen aanroep (dagquota/tijdelijk) kost geen uitvoer. */
 export function meetFout(u: Meting, tarief: [number, number], prompt: string, maxTokens: number, e: any) {
@@ -60,13 +70,13 @@ export interface Opslag {
   put(k: string, v: unknown): Promise<void>;
   putMany?(o: Record<string, unknown>): Promise<void>; // atomair (DO-opslag: storage.put({...})); zonder valt reserveer() terug op herstelbaar schrijven
   delete(k: string | string[]): Promise<unknown>;
-  list<T = unknown>(o: { prefix: string }): Promise<Map<string, T>>;
+  list<T = unknown>(o: { prefix: string; limit?: number }): Promise<Map<string, T>>;
 }
 // spiegel: schrijft het dagtotaal naar KV `vid-neurons:<datum>` (de uur-Worker leest dat); zaad: leest die spiegel bij de eerste keer van de dag
 // spiegel geeft `false` als het schrijven mislukte: de logica probeert het bij de volgende aanroep (ook een lezing) opnieuw, zodat de Worker geen verouderde stand blijft lezen
 export interface Buiten { spiegel(datum: string, n: number): Promise<void | boolean>; zaad(datum: string): Promise<number | null> }
 export type Reservering = { datum: string; uur: string; nieuws: number; budget: number; reserve: number; marge: number; schatting: number };
-export interface GroqBuiten { zaad(datum: string): Promise<LlmState>; spiegel(datum: string, stand: LlmState): Promise<boolean> }
+export interface GroqBuiten { zaad(datum: string): Promise<LlmState | null>; spiegel(datum: string, stand: LlmState): Promise<boolean> }
 
 const rond = (n: number) => Math.round(n * 10) / 10;
 
@@ -105,10 +115,16 @@ export class BudgetLogica {
   async groqBij(datum: string, verschil: LlmState): Promise<void> {
     if (!this.groq) throw new Error("Groq-spiegel ontbreekt");
     const sleutel = `groq:${datum}`;
-    const opgeslagen = await this.s.get<{ stand: LlmState; vuil: boolean }>(sleutel);
+    const opgeslagen = await this.s.get<{ stand?: LlmState; vuil: boolean; wacht?: LlmState }>(sleutel);
     const stand = opgeslagen?.stand ?? await this.groq.zaad(datum);
     const gewijzigd = Object.values(verschil).some((v) => v.calls || v.tokens || v.maandTokens);
-    if (gewijzigd) {
+    if (stand === null) {
+      const wacht: LlmState = structuredClone(opgeslagen?.wacht ?? {});
+      if (gewijzigd) { telOp(wacht, verschil); await this.s.put(sleutel, { vuil: true, wacht }); }
+      return;
+    }
+    if (opgeslagen?.wacht) telOp(stand, opgeslagen.wacht);
+    if (gewijzigd || opgeslagen?.wacht) {
       telOp(stand, verschil);
       await this.s.put(sleutel, { stand, vuil: true });
     }
@@ -118,16 +134,24 @@ export class BudgetLogica {
   }
 
   // Slot per video: bezig => null. Het token voorkomt dat een verlopen eigenaar het slot van een ander vrijgeeft.
+  // Alleen het gevraagde slot wordt gelezen (geen inventarisatie op het kritieke pad); verlopen sloten ruimt `ruimOp` begrensd op.
   async claim(id: string, ttl = SLOT_TTL): Promise<string | null> {
     const nu = this.nu();
-    const sloten = await this.s.list<{ tot: number; tok: string }>({ prefix: "slot:" });
-    const oud = [...sloten].filter(([, v]) => v.tot <= nu).map(([k]) => k);
-    if (oud.length) await this.s.delete(oud);
-    const huidig = sloten.get(`slot:${id}`);
+    const sleutel = `slot:${id}`;
+    const huidig = await this.s.get<{ tot: number; tok: string }>(sleutel);
     if (huidig && huidig.tot > nu) return null;
     const tok = crypto.randomUUID();
-    await this.s.put(`slot:${id}`, { tot: nu + ttl, tok });
+    await this.s.put(sleutel, { tot: nu + ttl, tok });
+    await this.ruimOp(sleutel, nu);
     return tok;
+  }
+  // Hooguit SLOT_OPRUIM sloten per claim bekijken; een fout hier mag de claim niet laten mislukken.
+  private async ruimOp(behoud: string, nu: number) {
+    try {
+      const sloten = await this.s.list<{ tot: number }>({ prefix: "slot:", limit: SLOT_OPRUIM });
+      const oud = [...sloten].filter(([k, v]) => k !== behoud && v.tot <= nu).map(([k]) => k);
+      if (oud.length) await this.s.delete(oud);
+    } catch { console.error("budget: sloten opruimen mislukt"); }
   }
   async geefVrij(id: string, tok: string) {
     const huidig = await this.s.get<{ tok: string }>(`slot:${id}`);
@@ -139,7 +163,7 @@ export class BudgetLogica {
     const v = await this.s.get<number>(`video:${datum}`);
     if (typeof v === "number") { if (await this.s.get<boolean>(`videovuil:${datum}`)) await this.spiegel(datum, v); return v; }
     const z = await this.buiten.zaad(datum);
-    if (z == null) return 0; // KV onleesbaar: niet bewaren, volgende keer opnieuw proberen
+    if (z == null) throw new Error("budget: dagstand onleesbaar"); // volgende keer opnieuw lezen
     await this.s.put(`video:${datum}`, z);
     return z;
   }

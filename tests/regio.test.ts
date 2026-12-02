@@ -1,6 +1,6 @@
 // Draai: npm run test  (rubriekindeling Nederland / Buitenland, src/regio.ts)
 import assert from "node:assert/strict";
-import { bronSignaal, herindeel, isBuitenland } from "../src/regio";
+import { bronSignaal, heeftNlAnker, herindeel, isBuitenland } from "../src/regio";
 import { detailInhoud, heeftLeesVerder } from "../src/leesverder";
 import type { Item } from "../src/types";
 
@@ -34,6 +34,28 @@ t("NL-anker wint van buitenlandse bronnen", () => {
   const it = { kop: "Zelensky op bezoek in Nederland", ai: "", bronnen: [b("https://a.nl/buitenland/1"), b("https://b.nl/buitenland/2")] };
   assert.equal(isBuitenland(it), false);
   assert.equal(herindeel({ cat: "nl", ...it }).cat, "nl");
+});
+t("NL-anker herkend bij kleine letters, hoofdletters en gemengde schrijfwijze (#1330)", () => {
+  const buiten = [b("https://a.nl/buitenland/1")];
+  for (const nl of ["Nederland", "nederland", "NEDERLAND", "nEdErLaNd", "amsterdamse", "KABINET", "den haag", "Knmi", "NS", "ns", "Ns"]) {
+    assert.equal(isBuitenland({ kop: `Duitsland en ${nl} sluiten akkoord`, ai: "" }), false, nl);
+    assert.equal(isBuitenland({ kop: `Duitsland en ${nl} sluiten akkoord`, ai: "", bronnen: buiten }), false, nl);
+  }
+  assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "" }), true);
+  assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "", bronnen: buiten }), true);
+  assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "", bronnen: [b("https://a.nl/binnenland/1")] }), false);
+  assert.equal(isBuitenland({ kop: "Akkoord", ai: "het kabinet en duitsland praten" }), false);
+});
+t("NL-anker: eigen woordgrenzen en NS ongeacht hoofdletters (#1330)", () => {
+  // Een deel van een langer woord is geen anker.
+  assert.equal(isBuitenland({ kop: "Duitsland: transnederlandse route", ai: "" }), true);
+  assert.equal(isBuitenland({ kop: "Duitsland en de Nederlandën", ai: "" }), false);
+  assert.equal(isBuitenland({ kop: "Duitsland en NS bouwen samen een trein", ai: "" }), false);
+  assert.equal(heeftNlAnker("de NS rijdt"), true);
+  assert.equal(heeftNlAnker("de ns rijdt"), true);
+  assert.equal(heeftNlAnker("de Ns rijdt"), true);
+  assert.equal(heeftNlAnker("transns"), false);
+  assert.equal(heeftNlAnker("amsterdam"), true);
 });
 t("sport (neutraal) beslist niet op landnaam", () => {
   assert.equal(isBuitenland({ kop: "Verstappen wint GP van Mexico", ai: "", bronnen: [b("https://www.nu.nl/sport/123/verstappen")] }), false);
@@ -79,6 +101,20 @@ t("BUITEN_WOORD: nieuwe eigennamen, hoofdlettergevoelig, ë-eindes", () => {
   for (const kop of ["Service van NS verbetert", "Azijn terug in de schappen", "De democraten in de raad", "NAVO-top in Den Haag", "Zonder landnaam"]) {
     assert.equal(isBuitenland({ kop, bronnen: [b("https://x.nl/nieuws/1")] }), false, kop);
   }
+});
+t("hoofdletters maken niet uit voor plaatsnamen (#1156)", () => {
+  const neutraal = [b("https://x.nl/nieuws/1")];
+  for (const kop of ["Beschietingen in israël gaan door", "Beschietingen in Israël gaan door", "duitsland sluit grens", "Duitsland sluit grens", "polen sluit grens", "Reis naar polen", "brand in los angeles", "Rellen in KYIV", "Het kabinet stuurt hulp naar israël"]) {
+    const verwacht = !kop.includes("kabinet");
+    assert.equal(isBuitenland({ kop, bronnen: neutraal }), verwacht, kop);
+  }
+  // Neutrale bron (sport) beslist niet op landnaam, ook niet in kleine letters
+  assert.equal(isBuitenland({ kop: "wedstrijd in duitsland", bronnen: [b("https://x.nl/sport/1")] }), false);
+  // Woorden die in kleine letters iets anders zijn, en deelwoorden, geven geen land
+  for (const kop of ["pools gebak in de winkel", "de polen van de aarde", "beide polen warmen op", "twee polen van een magneet", "turkoois sieraad gestolen", "indiaan in het museum", "wij vs. zij", "frans bakt brood", "congres van de partij"]) {
+    assert.equal(isBuitenland({ kop, bronnen: neutraal }), false, kop);
+  }
+  for (const kop of ["Polen sluit grens", "Turkije kiest", "India wint", "VS dreigt met tarieven"]) assert.equal(isBuitenland({ kop, bronnen: neutraal }), true, kop);
 });
 t("buitenlandse economie zonder landnaam en Nederlandse uitzonderingen", () => {
   for (const kop of ["Binance krijgt boete voor cryptohandel", "Wall Street sluit met winst", "Aziatische beurzen dalen"]) {

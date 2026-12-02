@@ -22,7 +22,7 @@ const maakEnv = (inhoud: Record<string, any>, opties: { assetStatus?: number } =
   const kvLeest: string[] = [];
   const assetsVragen: string[] = [];
   const env = {
-    NIEUWS: { async get(key: string, _type: "json") { kvLeest.push(key); return inhoud[key] ?? null; } },
+    NIEUWS: { async get(key: string, _opts?: unknown) { kvLeest.push(key); return inhoud[key] ?? null; } },
     ASSETS: {
       async fetch(req: Request | string) {
         assetsVragen.push(typeof req === "string" ? req : req.url);

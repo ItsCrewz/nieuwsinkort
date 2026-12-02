@@ -4,11 +4,12 @@
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { normLink as norm } from "./linknorm";
-import { alleenVandaag, publicatieTijd } from "./vandaag";
+import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
 import { schoon } from "./schoon";
 import { youtubeId } from "./slug";
 import { ams, vorigeDag } from "./tijd";
-import { ontdubbelVerhalen } from "./verhaaldubbel";
+import { normaliseerOptioneel } from "./valideer";
+import { ontdubbelVerhalen, zelfdeVerhaal } from "./verhaaldubbel";
 interface KV { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }
 interface Env { NIEUWS?: KV; ASSETS: { fetch(req: Request | string): Promise<Response> } }
 interface Ctx { request: Request; env: Env }
@@ -20,8 +21,23 @@ const dag = (iso?: string) => {
 // KV-edgecache (60 s is het minimum van KV): de leesvertraging blijft kleiner dan het kwartier tussen twee Worker-runs.
 const kvOpt = (type: "json" | "text") => ({ type, cacheTtl: 60 });
 // Per isolate: het verwerkte vooraf-antwoord 30 s hergebruiken zolang KV dezelfde tekst geeft (scheelt parse, dagfilter, stringify en SHA-1).
-let voorafGeheugen: { vooraf: string; dag: string; tot: number; body: string; tag: string } | undefined;
+let voorafGeheugen: { vooraf: string; dag: string; tot: number; body: string; tag: string; eind: number } | undefined;
+// Wachttijden (ms): een promise die nooit afrondt mag het verzoek niet laten hangen; bij een time-out gebruikt de aanroeper zijn terugval.
+export const wacht = { kv: 2500, asset: 4000 };
+/** Wacht hooguit `ms` op `p`; daarna verwerpt het resultaat en wordt een laat antwoord genegeerd. `bijTijd` annuleert waar mogelijk. */
+export function begrens<T>(p: Promise<T>, ms: number, bijTijd?: () => void): Promise<T> {
+  return new Promise<T>((ok, fout) => {
+    const timer = setTimeout(() => { try { bijTijd?.(); } catch { /* annuleren is best effort */ } fout(new Error("time-out")); }, ms);
+    p.then((v) => { clearTimeout(timer); ok(v); }, (e) => { clearTimeout(timer); fout(e); });
+  });
+}
 const HDR = { "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=240", "Access-Control-Allow-Origin": "*" };
+// Gisteren-filmpjes verdwijnen om 10:00: s-maxage + stale-while-revalidate mogen er nooit voorbij lopen (#1047). `eind` = tijdstip van die grens (of Infinity).
+const kopMet = (eind: number) => {
+  if (!Number.isFinite(eind)) return HDR;
+  const rest = Math.max(0, Math.floor((eind - Date.now()) / 1000)), smax = Math.min(60, rest);
+  return { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${smax}, stale-while-revalidate=${Math.min(240, rest - smax)}` };
+};
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
@@ -47,8 +63,9 @@ function etagPast(kop: string | null, tag: string) {
 }
 
 export function merge(S: any, H: any) {
-  const vandaag = dag();
-  if (!H || dag(H.gegenereerd) !== vandaag) return S; // uur-data van gisteren: niet gebruiken
+  const nu = Date.now(), vandaag = ams(nu).iso;
+  const uurTijd = typeof H?.gegenereerd === "string" ? Date.parse(H.gegenereerd) : NaN;
+  if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dag(H.gegenereerd) !== vandaag) return S;
   const sOk = S && dag(S.gegenereerd) === vandaag;
   const base = sOk ? { ...S } : { items: [], filmpjes: [], dumpert: [] };
   const geblokkeerd = new Set<string>(Array.isArray(H.ytGeblokkeerd) ? H.ytGeblokkeerd : []);
@@ -56,21 +73,49 @@ export function merge(S: any, H: any) {
     const id = youtubeId(v.embed || "") || youtubeId(v.href || "");
     return !id || !geblokkeerd.has(id);
   };
-  const sLinks = new Set<string>((base.items || []).flatMap((i: any) => (i.bronnen || []).map((b: any) => norm(b.href))));
+  const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
+  const routine = [...(base.items || [])];
+  const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
+  const sLinks = routine.map((i: any) => new Set<string>(links(i)));
   // Eerst dagfilteren en op tijd ordenen, zodat oude berichten geen plek innemen.
   const uurItems = (H.items || []).length > 150 ? alleenVandaag(H, Date.now()).items : (H.items || []);
-  const nieuw = uurItems.filter((i: any) => !(i.bronnen || []).some((b: any) => sLinks.has(norm(b.href))));
+  const nieuw = uurItems.filter((i: any) => {
+    const uurLinks = links(i);
+    const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
+    if (!matches.length) return true;
+    for (const n of matches) {
+      const bestaand = routine[n];
+      const bronnen = [...(bestaand.bronnen || [])];
+      const gezien = new Set<string>(links(bestaand));
+      for (const bron of i.bronnen || []) {
+        const link = typeof bron?.href === "string" ? norm(bron.href) : "";
+        if (link && !gezien.has(link)) { bronnen.push(bron); gezien.add(link); }
+      }
+      const samen = { ...bestaand, bronnen };
+      const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
+      const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
+      if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer", "beeld", "beelden"]) {
+        const waarde = i[veld];
+        const bruikbaar = Array.isArray(waarde) ? waarde.length > 0 : typeof waarde === "string" && !!waarde.trim();
+        const oud = bestaand[veld];
+        const heeftOud = Array.isArray(oud) ? oud.length > 0 : typeof oud === "string" && !!oud.trim();
+        if (bruikbaar && (!heeftOud || (hNieuwer && (!i.ruw || bestaand.ruw)))) samen[veld] = waarde;
+      }
+      if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
+      routine[n] = samen;
+      sLinks[n] = gezien;
+    }
+    return false;
+  });
   if (nieuw.length > 150) {
     nieuw.sort((a: any, b: any) => (b.t ?? 0) - (a.t ?? 0) || (b.tijd || "").localeCompare(a.tijd || ""));
     nieuw.length = 150;
   }
-  const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
   const geldigDumpert = (v: any) => {
     if (typeof v?.href !== "string") return false;
     try { return ["http:", "https:"].includes(new URL(v.href).protocol); } catch { return false; }
   };
   // Selecteer de dag vóór de keuze tussen routine en uurdata.
-  const nu = Date.now();
   for (const key of ["filmpjes", "dumpert"] as const) {
     const selectie = (lijst: any[]) => {
       const bekend = lijst.filter((v: any) => typeof v?.t === "number" || v?.gisteren);
@@ -108,14 +153,17 @@ export function merge(S: any, H: any) {
   };
   // Rubriektekst per rubriek van de recentste bron; ontbrekende rubrieken vallen terug op de andere.
   const [tabNieuw, tabOud] = hNieuwer ? [H.tab_samenvatting, base.tab_samenvatting] : [base.tab_samenvatting, H.tab_samenvatting];
-  const tabSam = tabNieuw || tabOud ? { ...tabOud } : undefined;
-  if (tabSam && tabNieuw) for (const [rubriek, samenvatting] of Object.entries(tabNieuw)) {
+  const isObj = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
+  const tabSam = isObj(tabNieuw) || isObj(tabOud) ? { ...(isObj(tabOud) ? tabOud : {}) } : undefined;
+  if (tabSam && isObj(tabNieuw)) for (const [rubriek, samenvatting] of Object.entries(tabNieuw)) {
     if (samenvatting != null) tabSam[rubriek] = samenvatting;
   }
-  const routineItems = (base.items || []).map(metMeer);
+  const routineItems = routine.map(metMeer);
   const [weerNieuw, weerOud] = hNieuwer ? [H.weer, base.weer] : [base.weer, H.weer];
-  const bruikbaarWeer = (weer: any) => weer && typeof weer === "object" && !Array.isArray(weer) && (weer.nu || (Array.isArray(weer.dagen) && weer.dagen.length > 0));
-  const weer = bruikbaarWeer(weerNieuw) ? weerNieuw : bruikbaarWeer(weerOud) ? weerOud : undefined;
+  // Per veld: de oudere dataset is de basis, de nieuwere overschrijft met geldige velden (ongeldige overschrijven niets).
+  const weerVelden = (w: any): [string, any][] => !isObj(w) ? [] : Object.entries(w).filter(([k, v]) => k === "nu" ? isObj(v) : k === "dagen" ? Array.isArray(v) && v.length > 0 : k === "verwachting" ? typeof v === "string" : v != null);
+  const weerSamen: any = Object.fromEntries([...weerVelden(weerOud), ...weerVelden(weerNieuw)]);
+  const weer = weerSamen.nu || weerSamen.dagen ? weerSamen : undefined;
   const dumpertGezien = new Set<string>();
   const dumpert = (hNieuwer ? [...H.dumpert, ...base.dumpert] : [...base.dumpert, ...H.dumpert]).filter((v: any) => {
     const id = norm(v.href);
@@ -151,46 +199,58 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   const u = new URL(request.url);
   if (!u.searchParams.has("statisch") && env.NIEUWS) {
     try {
-      const vooraf = await env.NIEUWS.get("data-vooraf", kvOpt("text"));
+      const vooraf = await begrens(env.NIEUWS.get("data-vooraf", kvOpt("text")), wacht.kv);
       if (vooraf && (vooraf.slice(0, 10) === dag() || (ams().h < 6 && vooraf.slice(0, 10) === vorigeDag())) && vooraf[10] === "\n") {
         const einde = vooraf.indexOf("\n", 11);
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           let g = voorafGeheugen;
-          if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot < nu) {
-            const data = JSON.parse(vooraf.slice(einde + 1));
+          if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
+            const data = normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)));
             const gefilterd = alleenVandaag(data, nu);
             const body = JSON.stringify({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}), ...(Array.isArray(data.dumpert) ? { dumpert: gefilterd.dumpert } : {}) });
-            g = voorafGeheugen = { vooraf, dag: vandaag, tot: nu + 30e3, body, tag: await etag(body) };
+            g = voorafGeheugen = { vooraf, dag: vandaag, tot: nu + Math.min(30e3, videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: nu + videoCacheMs(gefilterd, nu) };
           }
-          const { body, tag } = g;
-          if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...HDR, ETag: tag } });
-          return new Response(body, { headers: { ...HDR, ETag: tag } });
+          const { body, tag } = g, kop = kopMet(g.eind);
+          if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
+          return new Response(body, { headers: { ...kop, ETag: tag } });
         }
       }
     } catch { console.error("data.json: KV vooraf lezen mislukt"); }
   }
   const assetUrl = new URL("/data.json", u.origin).toString();
-  let stat: Response | undefined;
+  let stat: Response | undefined, ctl: AbortController | undefined;
   for (let poging = 0; poging < 2; poging++) {
-    try { stat = await env.ASSETS.fetch(new Request(assetUrl)); } catch { stat = undefined; }
+    const c = ctl = new AbortController();
+    try { stat = await begrens(env.ASSETS.fetch(new Request(assetUrl, { signal: c.signal })), wacht.asset, () => c.abort()); } catch { stat = undefined; }
     if (stat?.ok) break;
   }
+  // Ook het lezen van de body is begrensd; bij een time-out wordt de aanvraag geannuleerd.
+  const leesAsset = <T,>(r: Promise<T>) => begrens(r, wacht.asset, () => ctl?.abort());
   const onbeschikbaar = () => new Response(JSON.stringify({ fout: "Data tijdelijk niet beschikbaar" }), { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
   const kv = env.NIEUWS;
   if (u.searchParams.has("statisch") || !kv) {
     if (!stat?.ok) return onbeschikbaar();
-    return new Response(stat.body, { status: stat.status, headers: { ...HDR, "Cache-Control": "no-cache" } });
+    try {
+      let body = await leesAsset(stat.text());
+      const j = JSON.parse(body), n = normaliseerOptioneel(j);
+      if (n !== j) body = JSON.stringify(n);
+      return new Response(body, { status: stat.status, headers: { ...HDR, "Cache-Control": "no-cache" } });
+    } catch {
+      console.error("data.json: statische data onleesbaar");
+      return onbeschikbaar();
+    }
   }
   // Bruikbaar = object met een items-lijst; uurdata moet ook een geldig tijdstip hebben, anders telt de bron niet mee.
   const bruikbaar = (d: any) => !!d && typeof d === "object" && !Array.isArray(d) && Array.isArray(d.items);
   const bruikbaarUur = (d: any) => bruikbaar(d) && typeof d.gegenereerd === "string" && !isNaN(Date.parse(d.gegenereerd));
   // Ontbrekende, onleesbare of defecte statische data is geen reden om te falen: dan telt alleen de uurdata.
   let S: any = null;
-  if (stat?.ok) { try { const j = await stat.json(); if (bruikbaar(j)) S = j; } catch { console.error("data.json: statische data onleesbaar"); } }
+  if (stat?.ok) { try { const j = await leesAsset(stat.json()); if (bruikbaar(j)) S = j; } catch { console.error("data.json: statische data onleesbaar"); } }
   else console.error("data.json: statische data niet op te halen");
   let H: any = null;
-  try { const j = await kv.get("uur", kvOpt("json")); if (bruikbaarUur(j)) H = j; } catch { console.error("data.json: KV uur lezen mislukt"); /* KV even niet bereikbaar: statisch */ }
+  try { const j = await begrens(kv.get("uur", kvOpt("json")), wacht.kv); if (bruikbaarUur(j)) H = j; } catch { console.error("data.json: KV uur lezen mislukt"); /* KV even niet bereikbaar: statisch */ }
+  S = normaliseerOptioneel(S); H = normaliseerOptioneel(H);
   let out: any = S;
   try { out = merge(S, H); } catch {
     console.error("data.json: merge mislukt");
@@ -198,15 +258,24 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   }
   // Zonder bruikbare statische data moet de uurdata van vandaag het dragen; anders een gecontroleerde 503.
   if (!out || !Array.isArray(out.items)) return onbeschikbaar();
-  try { out = alleenVandaag(out, Date.now()); } catch { console.error("data.json: dagfilter mislukt"); }
+  // De cachegrens hoort bij het filtermoment (niet bij het eind van de async stappen); wordt 10:00 tijdens het verwerken bereikt, dan opnieuw filteren.
+  let nuFilter = Date.now();
+  try { out = alleenVandaag(out, nuFilter); } catch { console.error("data.json: dagfilter mislukt"); }
+  let eind = nuFilter + videoCacheMs(out, nuFilter);
   try { out = schoon(out); } catch { console.error("data.json: opschonen mislukt"); /* ongeschoond is beter dan niets */ }
   // vooraf gemaakte video-samenvattingen (uur-Worker): meteen meesturen, dan opent het onderblad direct
   try {
-    const sv: any = video ? await kv.get("sv-klaar", kvOpt("json")) : null;
+    const sv: any = video ? await begrens(kv.get("sv-klaar", kvOpt("json")), wacht.kv) : null;
     if (sv?.klaar) out = { ...out, samenvattingen: sv.klaar };
   } catch { console.error("data.json: KV samenvattingen lezen mislukt"); /* zonder: de knop haalt hem op verzoek op */ }
+  const nu2 = Date.now();
+  if (nu2 >= eind) {
+    nuFilter = nu2;
+    try { out = alleenVandaag(out, nuFilter); } catch { console.error("data.json: dagfilter mislukt"); }
+    eind = nuFilter + videoCacheMs(out, nuFilter);
+  }
   const body = JSON.stringify(slim(out));
-  const tag = await etag(body);
-  if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...HDR, ETag: tag } });
-  return new Response(body, { headers: { ...HDR, ETag: tag } });
+  const tag = await etag(body), kop = kopMet(eind);
+  if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
+  return new Response(body, { headers: { ...kop, ETag: tag } });
 };

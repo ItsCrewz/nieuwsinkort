@@ -1,4 +1,6 @@
-import { Foutgrens } from "./foutgrens";
+import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
+import { useTrekverversen } from "./trekverversen";
+import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { bewaarNieuwspositie, herstelNieuwspositie, leesNieuwspositie, type Nieuwspositie } from "./nieuwspositie";
 import { flushSync } from "react-dom";
 import { DUUR, animeer, kanOvergang, metOvergang, rustig, scrollGedrag } from "./beweging";
@@ -6,11 +8,11 @@ import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
 import { toonBekendmaking } from "./bekendmaking";
 import { relevantePunten, verzamelUrl } from "./puntenrelevantie";
-import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Data, Item, View } from "./types";
+import { Suspense, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Bron, Data, Item, View } from "./types";
 import { BionicText, FocusSwitch } from "./ui";
-import { bewaarFocusKeuze, browserStorage, leesFocusKeuze, ruimOudeFocusKeuzeOp } from "./focuslezen";
-import { actieveBronnen, buildSources, useCatalog, useFiltered, useSourceFilter } from "./sources";
+import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, ruimOudeFocusKeuzeOp, volgFocusKeuze } from "./focuslezen";
+import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
 import { Icon, IconSprite } from "./icons";
 import { playerFor, soortVan, startSoort } from "./videosoort";
 import { sorteerOpGroep } from "./filmgroep";
@@ -24,18 +26,19 @@ import { Beelden, Thumb } from "./beelden";
 import { FilterBalk, TIJD_LABEL, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { veiligeUrl } from "./url";
 import { herindeel } from "./regio";
-import { bronnenTekst, fotos, heeftLeesVerder } from "./leesverder";
+import { bronnenTekst, fotos, heeftLeesVerder, leesVerderNaam } from "./leesverder";
 import { touchNu } from "./invoer";
+import { volgGeluid } from "./geluid";
 import { laadData, neemVroegeData } from "./vroeg";
-import { CAT_LABEL, wisselRichting } from "./tabs";
+import { CAT_LABEL, rubriekTabId, wisselRichting } from "./tabs";
 import { TabBriefing, kopKompact } from "./tabbriefing";
 import { parseHash, viewHash, viewTitel, type Route } from "./route";
 import { FeedNavigatie } from "./feednavigatie";
 import { LeegMelding } from "./leegmelding";
-import { prefetchMeer } from "./meer";
-import { kiesNieuweData, verwijderGisteren } from "./vandaag";
-import { zoekItems, markeerDelen, normaliseer, scopeTekst, leesZoekterm, schrijfZoekterm } from "./zoek";
-import { Zoekbalk, ZoekLeeg, type ZoekScope } from "./zoekbalk";
+import { prefetchMeer, voorlaadMeer } from "./meer";
+import { bewaakGrens, heeftGisteren, kiesNieuweData, verwijderGisteren } from "./vandaag";
+import { bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, markeerDelen, zoekFragment, normaliseer, scopeTekst, leesZoekterm, schrijfZoekterm, zelfdeZoekselectie, type Zoekselectie, type Zoekmodus } from "./zoek";
+import { Zoekbalk, ZoekActief, ZoekLeeg, resultatenId, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { maakFeedNavigatie } from "./feedsluiten";
 import { amsterdamTime, bronLabel, cap, itemKey, pickLead, sortItems } from "./nieuws-hulp";
@@ -44,18 +47,18 @@ import { Briefing, Tabs } from "./app-tabs";
 import { feedToetsDoel } from "./toetsdoel";
 
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
-const SourcesSheet = lazy(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
-const VideoGrid = lazy(() => import("./video").then((m) => ({ default: m.VideoGrid })));
+const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
+const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.VideoGrid })));
 let detailModule: typeof import("./detail") | undefined;
 let detailBelofte: Promise<typeof import("./detail")> | undefined;
 const laadDetail = () => detailBelofte ??= import("./detail").then((m) => (detailModule = m), (e) => { detailBelofte = undefined; throw e; });
-const DetailView = lazy(() => laadDetail().then((m) => ({ default: m.DetailView })));
+const DetailView = lazyHerstel(() => laadDetail().then((m) => ({ default: m.DetailView })));
 // Houd het componenttype gelijk zolang een artikel openstaat, ook als de module intussen laadt.
 function ArtikelDetail(props: React.ComponentProps<typeof DetailView>) {
   const [Component] = useState(() => detailModule?.DetailView ?? DetailView);
   return <Component {...props} />;
 }
-const FilterBlad = lazy(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
+const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 
 
 const ALLES_FIRST = 24; // op "Home" eerst zoveel kaarten, daarna "Toon alle"
@@ -67,11 +70,14 @@ const feedNav = maakFeedNavigatie({ get location() { return window.location; }, 
 let introDone = false;
 
 // De oude Alles-route vervangen zonder een extra geschiedenisitem.
-function huidigeRoute(): Route {
+type AppRoute = Route & { gedeeldeDag?: string };
+function huidigeRoute(): AppRoute {
   if (window.location.hash === "#/alles") {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
   }
-  return parseHash(window.location.hash);
+  const route = parseHash(window.location.hash);
+  const gedeeld = window.history.state?.gedeeld;
+  return gedeeld?.id === route.selected && typeof gedeeld.dag === "string" ? { ...route, gedeeldeDag: gedeeld.dag } : route;
 }
 
 // ---------------------------------------------------------------- nieuws
@@ -231,16 +237,16 @@ function fitCard(el: HTMLElement) {
 const KAARTEN_VOORAF = 6, KAARTEN_VOORUIT = 6; // kaarten met inhoud bij de start / vooruit vanaf de huidige kaart
 
 // De kaart blijft altijd staan (zelfde hoogte, scroll-snap, data-id, aria-label); de inhoud wordt pas gemount als de kaart bijna aan de beurt is (zie NewsFeed: `mount`).
-const NewsCard = memo(function NewsCard({ item, i, total, bionic, onOpen, leeg, zoekterm }: { item: Item; i: number; total: number; bionic: boolean; onOpen: OpenFn; leeg?: boolean; zoekterm: string }) {
-  const key = itemKey(item);
+export const NewsCard = memo(function NewsCard({ item, i, total, bionic, onOpen, leeg, zoekterm, heleWoorden = false }: { item: Item; i: number; total: number; bionic: boolean; onOpen: OpenFn; leeg?: boolean; zoekterm: string; heleWoorden?: boolean }) {
+  const pad = artikelId(item) || itemKey(item);
   return (
-    <div className={`nc cat-${item.cat}`} data-id={key} data-i={i} role="group" aria-label={`${i + 1} van ${total}: ${item.kop}`}>
-      {leeg ? null : <KaartInhoud item={item} i={i} bionic={bionic} onOpen={onOpen} zoekterm={zoekterm} />}
+    <div className={`nc cat-${item.cat}`} data-id={pad} data-i={i} role="group" aria-label={`${i + 1} van ${total}: ${item.kop}`}>
+      {leeg ? null : <KaartInhoud item={item} i={i} bionic={bionic} onOpen={onOpen} zoekterm={zoekterm} heleWoorden={heleWoorden} />}
     </div>
   );
 });
 
-function KaartInhoud({ item, i, bionic, onOpen, zoekterm }: { item: Item; i: number; bionic: boolean; onOpen: OpenFn; zoekterm: string }) {
+export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = false }: { item: Item; i: number; bionic: boolean; onOpen: OpenFn; zoekterm: string; heleWoorden?: boolean }) {
   const key = itemKey(item);
   const cardRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -248,28 +254,43 @@ function KaartInhoud({ item, i, bionic, onOpen, zoekterm }: { item: Item; i: num
     if (!el) return;
     // Alleen kaarten in/naast beeld passend maken: 150+ kaarten tegelijk meten blokkeert een iPhone seconden lang.
     let raf = 0, near = false, dirty = true;
+    const meetNabij = () => { const r = el.getBoundingClientRect(); return r.top < innerHeight * 3 && r.bottom > -innerHeight * 2; };
+    let io: IntersectionObserver | null = null;
     const run = () => {
       dirty = true;
+      if (!io) near = meetNabij(); // zonder IO is near anders mogelijk verouderd
       if (!near) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => { dirty = false; fitCard(el); });
     };
-    const r = el.getBoundingClientRect();
-    if (r.top < innerHeight * 3 && r.bottom > -innerHeight * 2) { near = true; dirty = false; fitCard(el); }
-    const io = new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near && dirty) run(); }, { rootMargin: "200% 0px" });
-    io.observe(el);
-    const ro = new ResizeObserver(run);
-    ro.observe(el);
+    if (meetNabij()) { near = true; dirty = false; fitCard(el); }
+    io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near && dirty) run(); }, { rootMargin: "200% 0px" });
+    io?.observe(el);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(run);
+    ro?.observe(el);
+    // Zonder IO: alleen meten als de kaart nog gepast moet worden, hooguit één keer per frame.
+    let scrollRaf = 0;
+    const controleerNabij = () => {
+      if (!dirty || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (dirty) run(); });
+    };
+    const bijResize = run;
+    if (!io) window.addEventListener("scroll", controleerNabij, { capture: true, passive: true });
+    if (!ro || !io) window.addEventListener("resize", bijResize);
     el.addEventListener("nc-dirty", run);
     document.fonts?.ready.then(run).catch(() => {});
     return () => {
-      ro.disconnect();
-      io.disconnect();
+      ro?.disconnect();
+      io?.disconnect();
+      if (!io) window.removeEventListener("scroll", controleerNabij, true);
+      cancelAnimationFrame(scrollRaf);
+      if (!ro || !io) window.removeEventListener("resize", bijResize);
       el.removeEventListener("nc-dirty", run);
       cancelAnimationFrame(raf);
     };
-  }, [bionic, item, zoekterm]);
-  const click = useOpen(key, onOpen);
+  }, [bionic, item, zoekterm, heleWoorden]);
+  const pad = artikelId(item) || key; // #1278: eigen id i.p.v. kopsleutel, zodat dubbele koppen het eigen bericht openen
+  const click = useOpen(pad, onOpen);
   const beelden = useMemo(() => fotos(item), [item]);
   const refit = useCallback(() => {
     const el = cardRef.current;
@@ -284,6 +305,9 @@ function KaartInhoud({ item, i, bionic, onOpen, zoekterm }: { item: Item; i: num
   const sum = tekst.ai || tekst.samenvatting;
   const punten = (item.bronnen?.some((b) => verzamelUrl(b.href)) ? relevantePunten(item.punten ?? [], item.kop, item.ai, item.samenvatting) : item.punten ?? []).slice(0, 3);
   const meer = heeftLeesVerder(item);
+  // Hover en toetsenbordfocus zijn dezelfde (begrensde) intentie; focus opent of verplaatst niets.
+  const intentie = () => { laadDetail().catch(() => {}); voorlaadMeer(item); };
+  const fragment = zoekterm.trim() ? zoekFragment(item, zoekterm, [item.kop, sum, ...punten], undefined, heleWoorden) : null;
   return (
     <article ref={cardRef} className={`nc-in ${beelden.length ? "has-img" : "no-img"}`}>
       <div className="nc-body">
@@ -297,20 +321,26 @@ function KaartInhoud({ item, i, bionic, onOpen, zoekterm }: { item: Item; i: num
         </span>
       </div>
       <h2 className="nc-title">
-        <a href={`#/bericht/${key}`} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail}>
-          <ZoekTekst tekst={item.kop} query={zoekterm} />
+        <a href={`#/bericht/${pad}`} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail}>
+          <ZoekTekst tekst={item.kop} query={zoekterm} heleWoorden={heleWoorden} />
         </a>
       </h2>
       {sum ? (
         <p className="nc-sum bn">
-          <ZoekTekst tekst={sum} query={zoekterm} bionic={bionic} />
+          <ZoekTekst tekst={sum} query={zoekterm} heleWoorden={heleWoorden} bionic={bionic} />
+        </p>
+      ) : null}
+      {fragment ? (
+        <p className="nc-zoek">
+          <span className="nc-zoek-l">Gevonden in {fragment.label.toLowerCase()}: </span>
+          {fragment.delen.map((d, k) => d.markeer ? <mark key={k}>{d.tekst}</mark> : d.tekst)}
         </p>
       ) : null}
       {punten.length ? (
         <ul className="nc-pts">
           {punten.map((t, k) => (
             <li key={k} className="bn">
-              <BionicText text={t} on={bionic} />
+              {zoekterm.trim() ? <ZoekTekst tekst={t} query={zoekterm} heleWoorden={heleWoorden} bionic={bionic} /> : <BionicText text={t} on={bionic} />}
             </li>
           ))}
         </ul>
@@ -318,7 +348,7 @@ function KaartInhoud({ item, i, bionic, onOpen, zoekterm }: { item: Item; i: num
       <div className="nc-act">
         <div className="nc-act-row">
         {meer ? (
-          <a className="btn" href={`#/bericht/${key}`} onClick={click} onPointerDown={() => { void laadDetail(); void prefetchMeer(item); }} onMouseEnter={() => { void laadDetail(); void prefetchMeer(item); }}>
+          <a className="btn" href={`#/bericht/${pad}`} aria-label={leesVerderNaam(item.kop)} onClick={click} onPointerDown={() => { void laadDetail(); void prefetchMeer(item); }} onMouseEnter={intentie} onFocus={intentie}>
             Lees verder
           </a>
         ) : null}
@@ -336,11 +366,11 @@ function KaartInhoud({ item, i, bionic, onOpen, zoekterm }: { item: Item; i: num
   );
 }
 
-function ZoekTekst({ tekst, query, bionic = false }: { tekst: string; query: string; bionic?: boolean }) {
-  return <>{markeerDelen(tekst, query).map((deel, i) => deel.markeer ? <mark key={i}><BionicText text={deel.tekst} on={bionic} /></mark> : <BionicText key={i} text={deel.tekst} on={bionic} />)}</>;
+function ZoekTekst({ tekst, query, bionic = false, heleWoorden = false }: { tekst: string; query: string; bionic?: boolean; heleWoorden?: boolean }) {
+  return <>{markeerDelen(tekst, query, heleWoorden).map((deel, i) => deel.markeer ? <mark key={i}><BionicText text={deel.tekst} on={bionic} /></mark> : <BionicText key={i} text={deel.tekst} on={bionic} />)}</>;
 }
 
-function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keepOrder, empty, kompakt, samenvatting, zoekterm }: { tab: string; items: Item[]; nieuwsdata: unknown; zoekterm: string; head: ReactNode; kompakt?: boolean; samenvatting?: boolean; bionic: boolean; focusKey: string | null; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode }) {
+function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keepOrder, empty, kompakt, samenvatting, zoekterm, heleWoorden = false, ververs, verversActief, laatstVerversd }: { ververs: () => Promise<boolean | undefined>; verversActief: boolean; laatstVerversd: { current: number }; tab: string; items: Item[]; nieuwsdata: unknown; zoekterm: string; heleWoorden?: boolean; head: ReactNode; kompakt?: boolean; samenvatting?: boolean; bionic: boolean; focusKey: string | null; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode }) {
   const sorted = useMemo(() => {
     if (keepOrder) return items;
     const s = sortItems(items);
@@ -348,6 +378,7 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
     return li > 0 ? [s[li], ...s.filter((_, k) => k !== li)] : s;
   }, [items, keepOrder]);
   const ref = useRef<HTMLDivElement>(null);
+  const trek = useTrekverversen(ref, verversActief, ververs, laatstVerversd);
   const railRef = useRef<HTMLSpanElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const [idx, setIdx] = useState(-1); // -1 = de "vandaag"-kaart met samenvatting en weer
@@ -359,7 +390,7 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ids = sorted.map(itemKey);
+    const ids = sorted.map((item) => artikelId(item) || itemKey(item));
     const oud = positie.current;
     if (oud) {
       const herstel = herstelNieuwspositie(oud, ids);
@@ -376,7 +407,7 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
     bewaarNieuwspositie(tab, positie.current);
   }, [nieuwsdata, tab]);
   // Alleen de eerste kaarten + een venster rond de huidige positie krijgen inhoud (DOM 7600 -> ~1500 elementen); lege kaarten houden dezelfde hoogte.
-  const focusIdx = focusKey ? sorted.findIndex((x) => itemKey(x) === focusKey) : -1;
+  const focusIdx = focusKey ? sorted.findIndex((x) => (artikelId(x) || itemKey(x)) === focusKey) : -1;
   const mountRef = useRef(0);
   mountRef.current = Math.max(mountRef.current, Math.min(total, Math.max(KAARTEN_VOORAF, idx + 1 + KAARTEN_VOORUIT, focusIdx + 1 + KAARTEN_VOORUIT)));
   const mount = mountRef.current;
@@ -417,16 +448,16 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
     read();
     // Kaart-entree (DOM-klassen, geen React-render): kaarten die bij het mounten buiten beeld liggen krijgen 'wacht' en spelen eenmalig 'in' af als ze in beeld komen.
     // Kaarten die al in beeld staan (eerste kaart, LCP) of die bij terug-uit-artikel horen, en alles bij reduced motion, krijgen niets.
-    const io = new IntersectionObserver(
+    const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(
       (es) => es.forEach((e) => {
         if (!e.isIntersecting) return;
         const c = e.target as HTMLElement;
         if (c.classList.contains("wacht")) { c.classList.remove("wacht"); c.classList.add("in"); }
-        io.unobserve(c);
+        io?.unobserve(c);
       }),
       { root: el, threshold: 0.35 }
     );
-    const cards = Array.from(el.querySelectorAll<HTMLElement>(".nc"));
+    const cards = io ? Array.from(el.querySelectorAll<HTMLElement>(".nc")) : [];
     const nieuw = cards.filter((c) => !c.dataset.b); // bij een herrun (nieuwe data) alleen nieuwe kaarten beoordelen
     const vr = el.getBoundingClientRect();
     const rects = nieuw.map((c) => c.getBoundingClientRect()); // eerst alles meten, dan schrijven
@@ -434,12 +465,12 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
       c.dataset.b = "1";
       if (!rustig() && !(rects[k].bottom > vr.top && rects[k].top < vr.bottom)) c.classList.add("wacht");
     });
-    cards.forEach((c) => c.classList.contains("wacht") && io.observe(c));
+    cards.forEach((c) => c.classList.contains("wacht") && io?.observe(c));
     return () => {
       el.removeEventListener("scroll", onScroll);
       if (raf) { cancelAnimationFrame(raf); read(); }
       if (positie.current && positie.current !== opgeslagen) bewaarNieuwspositie(tab, positie.current);
-      io.disconnect();
+      io?.disconnect();
     };
   }, [sorted, tab]);
 
@@ -494,7 +525,11 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
 
   return (
     <div className="nf-box">
-      <div className="nf" ref={ref} tabIndex={-1} role="region" aria-label="Berichten, één per scherm">
+      <div className={`ptr${trek.trekt ? " trekt" : ""}${trek.afstand >= 56 ? " klaar" : ""}`} style={{ transform: `translateY(${trek.verminderd ? (trek.afstand >= 56 ? 56 : 0) : trek.afstand}px)` }} role="status" aria-live="polite">
+        <span className="ptr-pijl" style={{ transform: `rotate(${trek.verminderd ? 0 : Math.min(trek.afstand / 56, 1) * 180}deg)` }} aria-hidden="true">↓</span>
+        {(trek.status || (trek.verminderd && trek.afstand >= 56)) && <span>{trek.status || "Loslaten om te verversen"}</span>}
+      </div>
+      <div className="nf" id={resultatenId} ref={ref} tabIndex={-1} role="region" aria-label={zoekterm.trim() && total > 0 ? `Zoekresultaten, ${total} berichten` : "Berichten, één per scherm"}>
         <div className={kompakt ? `nc-head kompakt${samenvatting ? " samenvatting" : ""}` : "nc-head"}>{head}</div>
         {total === 0 ? (
           empty ?? <div className="empty">
@@ -502,7 +537,7 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
             Nog geen berichten van vandaag in deze rubriek. Het eerste nieuws van vandaag komt rond 05:00–06:00.
           </div>
         ) : (
-          sorted.map((it, i) => <NewsCard key={itemKey(it)} item={it} i={i} total={total} bionic={bionic} onOpen={onOpen} leeg={i >= mount} zoekterm={zoekterm} />)
+          sorted.map((it, i) => <NewsCard key={itemKey(it)} item={it} i={i} total={total} bionic={bionic} onOpen={onOpen} leeg={i >= mount} zoekterm={zoekterm} heleWoorden={heleWoorden} />)
         )}
         <div className="nc-end">
           <Footer />
@@ -543,6 +578,7 @@ let afgewezenBerichten = 0;
 // ---------------------------------------------------------------- data + thema
 export function useData() {
   const volgnummer = useRef(0);
+  const generatie = useRef<string | undefined>(undefined);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
   const load = useCallback(async () => {
@@ -560,8 +596,11 @@ export function useData() {
       d.dumpert ??= [];
       d.dumpert = d.dumpert.filter((v) => !!playerFor(v)); // alleen echte, afspeelbare filmpjes
       d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken
+      const nieuw = !!generatie.current && Date.parse(d.gegenereerd || "") > Date.parse(generatie.current);
+      if (!generatie.current || nieuw) generatie.current = d.gegenereerd;
       setData((prev) => kiesNieuweData(prev, verwijderGisteren(d, Date.now())));
       setError(false);
+      return nieuw;
     } catch {
       if (aanvraag === volgnummer.current) setError(true);
     }
@@ -571,15 +610,16 @@ export function useData() {
     // ververs als je terugkomt op het tabblad, en elk kwartier
     const onVis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVis);
-    const t = window.setInterval(load, 15 * 60 * 1000);
-    const grens = window.setInterval(() => setData((d) => d && verwijderGisteren(d, Date.now())), 1000);
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 15 * 60 * 1000);
     return () => {
       volgnummer.current++;
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(t);
-      window.clearInterval(grens);
     };
   }, [load]);
+  // Gisteren-video's weg rond de eerstvolgende 10:00 (één timer, geen controle per seconde); een nieuwe `data` herplant, zonder gisteren-items stopt het (#1125)
+  const metGisteren = heeftGisteren(data);
+  useEffect(() => (metGisteren ? bewaakGrens(() => setData((d) => d && verwijderGisteren(d, Date.now()))) : undefined), [metGisteren, data]);
   return { data, error, reload: load };
 }
 
@@ -731,6 +771,7 @@ function Frame({ children, top, feed }: { children: ReactNode; top: ReactNode; f
 
 export default function App() {
   const { data: raw, error, reload } = useData();
+  const laatstVerversd = useRef(0);
   // Rustige melding i.p.v. stil falen: bijwerken mislukt, of de AI-dagruimte is (bijna) op.
   const briefNote = [
     error && raw ? "Bijwerken lukt even niet; je ziet het nieuws van de laatste keer." : "",
@@ -738,14 +779,22 @@ export default function App() {
   ].filter(Boolean).join(" ");
   UUR_ACTIEF = Date.now() - Date.parse((raw as any)?.uur?.gegenereerd || "") < 2.5 * 3600e3; // alleen als de uur-run recent draaide
   const { theme, toggle } = useTheme();
-  const catalog = useCatalog();
+  const { cat: catalog, status: catalogStatus, opnieuw: catalogOpnieuw } = useCatalog();
   const { off, setMany, reset } = useSourceFilter();
   const { groups, index } = useMemo(() => buildSources(catalog, raw), [catalog, raw]);
   const filtered = useFiltered(raw, index, off);
+  // Na herstel van de bronnenlijst: keuzes uit de storing (naamsleutels) naar de catalogussleutels vertalen, één keer per catalogus.
+  const gemigreerd = useRef<unknown>(null);
+  useEffect(() => {
+    if (catalogStatus !== "klaar" || !catalog || !raw || gemigreerd.current === catalog) return;
+    gemigreerd.current = catalog;
+    const { uit, weg } = migreerBronKeuzes(off, raw, catalog);
+    if (weg.length) { setMany(weg, true); if (uit.length) setMany(uit, false); }
+  }, [catalogStatus, catalog, raw, off, setMany]);
   const data = filtered?.data ?? null;
-  const [route, setRoute] = useState<Route>(() => huidigeRoute());
+  const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
-  const selectedItem = route.selected
+  const selectedItem = route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
   useLayoutEffect(() => { document.title = selectedItem ? `${selectedItem.kop} – Nieuws in het kort` : viewTitel(route.view); }, [route.view, selectedItem]);
@@ -758,11 +807,18 @@ export default function App() {
     const paneel = r && !route.selected ? document.getElementById("rubriek-paneel") : null;
     if (paneel) animeer(paneel, [{ opacity: 0, transform: `translateX(${r * 12}px)` }, { opacity: 1, transform: "none" }], { duration: DUUR[3], easing: "cubic-bezier(.05,.7,.1,1)" });
   }, [route.view, route.selected]);
-  const [bionic, setBionic] = useState(() => leesFocusKeuze(browserStorage())); // lazy: geen flits van aan naar uit
+  const [bionic, setBionic] = useState(() => leesFocusKeuze(browserStorage(), browserSessieStorage())); // lazy: geen flits van aan naar uit
   const [sheet, setSheet] = useState(false);
   const [fsheet, setFsheet] = useState(false);
   const sluitFilters = useCallback(() => setFsheet(false), []); // stabiel: FilterBlad herstelt anders focus bij elke filterwijziging (#623)
+  const [zoekBron, setZoekBron] = useState("");
+  const zoekBronNaam = useRef("");
+  const [zoekBronGewist, setZoekBronGewist] = useState("");
+  const [zoekmodus, setZoekmodus] = useState<Zoekmodus>("alle");
   const [zoekterm, setZoekterm] = useState(() => leesZoekterm(window.location.search));
+  const [alleenKoppen, setAlleenKoppen] = useState(false);
+  const [heleWoorden, setHeleWoorden] = useState(false);
+  const [zoekAllesSelectie, setZoekAllesSelectie] = useState<Zoekselectie | null>(null);
   const zoekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const schrijfZoekUrl = useCallback((term: string) => {
     clearTimeout(zoekTimer.current);
@@ -770,6 +826,7 @@ export default function App() {
   }, []);
   const wijzigZoekterm = useCallback((term: string) => {
     setZoekterm(term);
+    setZoekAllesSelectie(null);
     clearTimeout(zoekTimer.current);
     if (!term) schrijfZoekUrl(term);
     else zoekTimer.current = setTimeout(() => schrijfZoekUrl(term), 300);
@@ -781,16 +838,24 @@ export default function App() {
   }, []);
   const zoekInvoer = useRef<HTMLInputElement>(null);
   const flt = useFilters();
+  const zoekselectie = { term: zoekterm, rubriek: route.view, filters: flt.f, bronnen: off };
+  const zoekAlles = zelfdeZoekselectie(zoekAllesSelectie, zoekselectie);
+  useEffect(() => {
+    if (!zoekAlles) setZoekAllesSelectie(null);
+  }, [zoekAlles]);
   const klok = useKlok(data, flt.f.tijd, flt.vorig);
   const videoKlok = useVideoKlok(route.video ? flt.f.tijd : "alles");
   const vids = useMemo(
     () => (data ? { filmpjes: filterVideos(data.filmpjes, flt.f, flt.vorig, data.gegenereerd), dumpert: filterVideos(data.dumpert, flt.f, flt.vorig, data.gegenereerd) } : null),
     [data, flt.f, flt.vorig, klok, videoKlok]
   );
+  useEffect(() => volgGeluid(), []); // ook zonder open speler de voorkeur uit andere tabbladen volgen (#1039)
   useVoorladen(vids, data?.gegenereerd, !!route.video); // thumbs vooraf in idle-tijd; video pas bij intentie (tab aanraken/focus)
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const routeRef = useRef(route);
   routeRef.current = route;
+
+  useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)
 
   const geveegd = useRef(false);
   useEffect(() => {
@@ -856,7 +921,7 @@ export default function App() {
 
   const setBionicPersist = (v: boolean) => {
     setBionic(v);
-    bewaarFocusKeuze(browserStorage(), v);
+    bewaarFocusKeuze(browserStorage(), v, browserSessieStorage());
   };
   const setView = (v: View) => {
     // Touch: Filmpjes/Dumpert openen meteen de verticale feed (sluiten gaat naar het overzicht); desktop houdt het overzicht met kopjes.
@@ -911,25 +976,41 @@ export default function App() {
       </div>
   );
   const isFeedView = !!data && !route.selected && route.view !== "filmpjes" && route.view !== "dumpert";
-  const zoekBasis = isFeedView && data ? (route.view === "alles" ? (flt.f.cats.length ? data.items : data.items.filter((i) => i.cat !== "politiek")) : data.items.filter((i) => i.cat === route.view)) : [];
-  const zoekFilter = isFeedView && data && raw ? filterNieuws(zoekBasis, flt.f, flt.vorig, raw.gegenereerd, route.view === "alles") : null;
-  const zoekUitkomst = zoekFilter ? zoekItems(zoekFilter.items, zoekterm) : [];
+  const zoekBasis = useMemo(() => isFeedView && data ? (route.view === "alles" ? (flt.f.cats.length ? data.items : data.items.filter((i) => i.cat !== "politiek")) : data.items.filter((i) => i.cat === route.view)) : [], [isFeedView, data, route.view, flt.f.cats]);
+  const zoekFilter = useMemo(() => isFeedView && data && raw ? filterNieuws(zoekBasis, flt.f, flt.vorig, raw.gegenereerd, route.view === "alles") : null, [isFeedView, data, raw, zoekBasis, flt.f, flt.vorig, route.view]);
+  // Koptreffers eerst (#1010); bij sortering "nieuw" eerst op tijd, want NewsFeed sorteert dan niet meer zelf.
+  const bronSleutel = useCallback((it: Item, b: Bron) => itemBronSleutel(index, it, b), [index]);
+  const bronKeuzes = useMemo(() => data ? bronOpties(data.items, bronSleutel) : [], [data, bronSleutel]);
+  const bronLabelGekozen = bronKeuzes.find((o) => o.sleutel === zoekBron)?.label;
+  // Een bron die tijdens het zoeken wordt uitgezet verdwijnt uit de opties: keuze wissen en dat melden.
+  useEffect(() => {
+    if (!zoekBron || !data || bronLabelGekozen) return;
+    setZoekBronGewist(zoekBronNaam.current || zoekBron.split("|").slice(1).join("|"));
+    setZoekBron("");
+  }, [zoekBron, data, bronLabelGekozen]);
+  useEffect(() => { if (bronLabelGekozen) zoekBronNaam.current = bronLabelGekozen; }, [bronLabelGekozen]);
+  const kiesZoekBron = (sleutel: string) => { setZoekBronGewist(""); setZoekBron(sleutel); };
+  const zoekItemsBron = zoekFilter && data ? filterOpBron(zoekBereik(zoekAlles, data.items, zoekFilter.items), zoekBron, bronSleutel) : [];
+  const zoekUitkomst = zoekFilter && data ? rangschikKoptreffers(zoekItems(zoekItemsBron, zoekterm, zoekmodus, alleenKoppen, heleWoorden), zoekterm, zoekmodus, heleWoorden) : [];
+  const suggesties = useMemo(() => zoekFilter && data && zoekterm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekItemsBron, zoekterm, alleenKoppen, zoekmodus, heleWoorden) : [], [zoekFilter, data, zoekterm, zoekItemsBron, zoekUitkomst.length, alleenKoppen, zoekmodus, heleWoorden]);
   // Zonder tijd-, regio-, video- en samengevoegd-filter: wat de filters aan treffers verbergen (#613).
   const zoekBeperkt = !!zoekFilter && (zoekFilter.tijd !== "alles" || flt.f.video || flt.f.samen || flt.f.regio.length > 0);
   const wisZoekFilters = () => flt.set({ tijd: "alles", video: false, samen: false, regio: [] });
-  const zoekVerborgen = zoekBeperkt && raw && normaliseer(zoekterm) ? Math.max(0, zoekItems(filterNieuws(zoekBasis, { ...flt.f, tijd: "alles", video: false, samen: false, regio: [] }, flt.vorig, raw.gegenereerd, route.view === "alles").items, zoekterm).length - zoekUitkomst.length) : 0;
+  const zoekVerborgen = zoekBeperkt && raw && normaliseer(zoekterm) ? Math.max(0, zoekItems(filterOpBron(filterNieuws(zoekBasis, { ...flt.f, tijd: "alles", video: false, samen: false, regio: [] }, flt.vorig, raw.gegenereerd, route.view === "alles").items, zoekBron, bronSleutel), zoekterm, zoekmodus, alleenKoppen, heleWoorden).length - zoekUitkomst.length) : 0;
   const zoekScope: ZoekScope | undefined = zoekFilter ? {
-    tekst: scopeTekst({ rubriek: route.view === "alles" ? "Home" : CAT_LABEL[route.view as keyof typeof CAT_LABEL] ?? String(route.view), zonderPolitiek: route.view === "alles" && !flt.f.cats.length, tijd: TIJD_LABEL[zoekFilter.tijd] + (zoekFilter.auto ? " (automatisch)" : ""), bronnenUit: off.size }),
+    tekst: zoekAlles ? "Zoeken in alle rubrieken en beschikbare berichten; tijd-, rubriek-, regio-, video- en samenvoegfilters zijn verruimd. Het bronfilter blijft actief." : scopeTekst({ rubriek: route.view === "alles" ? "Home" : CAT_LABEL[route.view as keyof typeof CAT_LABEL] ?? String(route.view), zonderPolitiek: route.view === "alles" && !flt.f.cats.length, tijd: TIJD_LABEL[zoekFilter.tijd] + (zoekFilter.auto ? " (automatisch)" : ""), bronnenUit: off.size, bron: bronLabelGekozen }),
+    bron: { opties: bronKeuzes, gekozen: zoekBron, label: bronLabelGekozen, onKies: kiesZoekBron, gewist: zoekBronGewist || undefined },
     verborgen: zoekVerborgen,
-    wisFilters: zoekBeperkt ? wisZoekFilters : undefined,
+    wisFilters: !zoekAlles && zoekBeperkt ? wisZoekFilters : undefined,
+    herstel: zoekAlles ? () => { setZoekAllesSelectie(null); zoekInvoer.current?.focus(); } : undefined,
   } : undefined;
   const top = (
     <>
-      <TopBar theme={theme} onTheme={toggle} bionic={bionic} onBionic={setBionicPersist} onHome={goHome} onSources={() => setSheet(true)} filtered={off.size} zoeken={isFeedView ? <Zoekbalk query={zoekterm} onChange={wijzigZoekterm} aantal={zoekUitkomst.length} invoer={zoekInvoer} scope={zoekScope} /> : undefined} />
+      <TopBar theme={theme} onTheme={toggle} bionic={bionic} onBionic={setBionicPersist} onHome={goHome} onSources={() => setSheet(true)} filtered={off.size} zoeken={isFeedView ? <Zoekbalk alleenKoppen={alleenKoppen} onAlleenKoppen={setAlleenKoppen} heleWoorden={heleWoorden} onHeleWoorden={setHeleWoorden} modus={zoekmodus} onModus={setZoekmodus} query={zoekterm} onChange={wijzigZoekterm} aantal={zoekUitkomst.length} invoer={zoekInvoer} scope={zoekScope} /> : undefined} />
       {isFeedView ? null : dateline}
       {sheet ? (
-        <Foutgrens code="CLIENT_SHEET"><Suspense fallback={null}>
-          <SourcesSheet groups={groups} weer={raw?.weer?.bronnen ?? []} off={off} setMany={setMany} reset={reset} onClose={() => setSheet(false)} />
+        <Foutgrens code="CLIENT_SHEET" herstel={SourcesSheet.herstel}><Suspense fallback={null}>
+          <SourcesSheet catalogStatus={catalogStatus} onOpnieuw={catalogOpnieuw} groups={groups} weer={raw?.weer?.bronnen ?? []} off={off} setMany={setMany} reset={reset} onClose={() => setSheet(false)} />
         </Suspense></Foutgrens>
       ) : null}
     </>
@@ -975,6 +1056,7 @@ export default function App() {
     return (
       <Frame top={top}>
         <main className="wrap page-in" id="top" tabIndex={-1} key={`d-${route.selected}`}>
+          <Foutgrens key={route.selected} code="CLIENT_DETAIL" herstel={DetailView.herstel}>
           <Suspense fallback={null}>
             <ArtikelDetail
               item={selectedItem}
@@ -989,6 +1071,21 @@ export default function App() {
               }}
             />
           </Suspense>
+          </Foutgrens>
+          <Footer />
+        </main>
+      </Frame>
+    );
+  }
+
+  if (route.gedeeldeDag && !selectedItem) {
+    return (
+      <Frame top={top}>
+        <main className="wrap" id="top" tabIndex={-1}>
+          <div className="empty" role="status">
+            Dit bericht van {route.gedeeldeDag} is niet meer beschikbaar.
+            <a className="linkbtn" href="#/">Bekijk het actuele overzicht</a>
+          </div>
           <Footer />
         </main>
       </Frame>
@@ -1013,12 +1110,13 @@ export default function App() {
     </div>
   ) : null;
   const alles = view === "alles";
-  const basisItems = alles ? (flt.f.cats.length ? data.items : data.items.filter((i) => i.cat !== "politiek")) : data.items.filter((i) => i.cat === view);
+  const rubriekItems = (items: typeof data.items) => alles ? (flt.f.cats.length ? items : items.filter((i) => i.cat !== "politiek")) : items.filter((i) => i.cat === view);
+  const basisItems = rubriekItems(data.items);
   const uitkomst = isVideo ? null : filterNieuws(basisItems, flt.f, flt.vorig, raw.gegenereerd, alles);
-  const filterLeeg = <LeegMelding aantal={basisItems.length} onAanpassen={() => setFsheet(true)} onReset={flt.reset} />;
+  const filterLeeg = <LeegMelding aantal={basisItems.length} ruwAantal={rubriekItems(raw.items).length} onAanpassen={() => setFsheet(true)} onReset={flt.reset} onBronnen={() => setSheet(true)} onBronnenReset={reset} />;
   const filterBalk = <FilterBalk u={uitkomst} f={flt.f} alles={alles} video={isVideo} onOpen={() => setFsheet(true)} />;
   const filterBlad = fsheet ? (
-    <Foutgrens code="CLIENT_FILTER_SHEET"><Suspense fallback={null}>
+    <Foutgrens code="CLIENT_FILTER_SHEET" herstel={FilterBlad.herstel}><Suspense fallback={null}>
       <FilterBlad f={flt.f} set={flt.set} reset={flt.reset} u={uitkomst} bron={basisItems} catBron={data.items} vorig={flt.vorig} alles={alles} video={isVideo} onClose={sluitFilters} />
     </Suspense></Foutgrens>
   ) : null;
@@ -1035,15 +1133,19 @@ export default function App() {
             </div>
           </div>
           {filterBlad}
-          <div id="rubriek-paneel" className="nf-panel" role="tabpanel">
+          <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
           <Foutgrens key={view} code="CLIENT_FEED"><NewsFeed
             key={view}
             tab={view}
+            ververs={reload}
+            verversActief={!error}
+            laatstVerversd={laatstVerversd}
             items={zoekUitkomst}
             zoekterm={zoekterm}
+            heleWoorden={heleWoorden}
             nieuwsdata={raw}
-            keepOrder={flt.f.sort !== "nieuw"}
-            empty={zoekterm.trim() ? <ZoekLeeg query={zoekterm} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} verborgen={zoekVerborgen} onWisFilters={wisZoekFilters} /> : filterLeeg}
+            keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()}
+            empty={zoekterm.trim() ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} onWisBron={() => kiesZoekBron("")} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); if (zoekAlles) setZoekAllesSelectie({ ...zoekselectie, term }); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} verborgen={zoekVerborgen} onWisFilters={zoekAlles ? undefined : wisZoekFilters} onZoekAlles={!zoekAlles ? () => { setZoekAllesSelectie(zoekselectie); zoekInvoer.current?.focus(); } : undefined} /> : filterLeeg}
             bionic={bionic}
             focusKey={focusKey}
             onOpen={open}
@@ -1087,9 +1189,10 @@ export default function App() {
             </button>
           </div>
         ) : null}
-        <div id="rubriek-paneel" role="tabpanel">
+        <ZoekActief query={zoekterm} onWis={() => wijzigZoekterm("")} />
+        <div id="rubriek-paneel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
         {isVideo ? (
-          <Foutgrens key={view} code="CLIENT_VIDEO"><Suspense fallback={null}>
+          <Foutgrens key={view} code="CLIENT_VIDEO" herstel={VideoGrid.herstel}><Suspense fallback={null}>
             <VideoGrid
               key={view}
               cat={view}
@@ -1100,6 +1203,7 @@ export default function App() {
               video={route.video}
               onOpen={(slug) => openFeed(view, slug)}
               onCloseFeed={() => closeFeed(view)}
+              zoek={<ZoekActief query={zoekterm} onWis={() => wijzigZoekterm("")} klasse="feed-zoek" />}
             />
           </Suspense></Foutgrens>
         ) : (

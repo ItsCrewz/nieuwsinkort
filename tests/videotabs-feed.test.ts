@@ -21,11 +21,11 @@ const groups = [
   { id: "journaal", label: "Journaal", list: [3, 4].map((n) => video(n, "journaal")) },
 ];
 await act(async () => root.render(createElement(Feed, { list: groups[0].list, cat: "filmpjes", start: null, onClose: () => {}, groups })));
-const tabs = dom.doc.body.vind((n) => n.nodeType === 1 && n.attrs.get("role") === "tab");
+const tabs = dom.doc.body.vind((n: any) => n.nodeType === 1 && n.attrs.get("role") === "tab");
 assert.equal(tabs.length, 2, "twee tabs");
-const stops = tabs.filter((n) => n.attrs.get("tabindex") === "0");
+const stops = tabs.filter((n: any) => n.attrs.get("tabindex") === "0");
 assert.equal(stops.length, 1, "één tabstop");
 assert.equal(stops[0].attrs.get("aria-selected"), "true", "de tabstop is de geselecteerde tab");
-assert.equal(tabs.filter((n) => n.attrs.get("aria-selected") === "true").length, 1);
+assert.equal(tabs.filter((n: any) => n.attrs.get("aria-selected") === "true").length, 1);
 await act(async () => root.unmount());
 console.log("videotabs in Feed geslaagd");

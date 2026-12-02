@@ -1,19 +1,20 @@
-import { Foutgrens } from "./foutgrens";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Foutgrens, lazyHerstel } from "./foutgrens";
+import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import type { Soort, Video } from "./types";
 import { BionicText } from "./ui";
 import { Icon } from "./icons";
 import { videoSlug } from "./slug";
 import { groepeer, heeftGroepen } from "./filmgroep";
-import { SOORTEN, playerFor, soortVan, startSoort, viaProxy } from "./videosoort";
+import { SOORTEN, playerFor, soortVan, startSoortRoute, viaProxy } from "./videosoort";
 import { veiligeUrl } from "./url";
 import { tabToets } from "./tabs";
 import { bewaarFeed, herstelFeed, leesFeed, wisFeed } from "./feedstatus";
 import { touchNu, volgTouch } from "./invoer";
 import { ytGereedLijst, ytOndertitelsBijBericht } from "./ytstart";
+import { parseHash } from "./route";
 
 // De volledige videofeed (spelers, hls.js-glue, debug-overlay) is een eigen chunk: pas laden op touch + videoroute.
-const Feed = lazy(() => import("./feed").then((m) => ({ default: m.Feed })));
+const Feed = lazyHerstel(() => import("./feed").then((m) => ({ default: m.Feed })));
 
 /** Touch (swipe-feed) of muis/trackpad (kopjes en kaarten); volgt wijzigingen van de mediaquery. */
 function useTouch(): boolean {
@@ -47,6 +48,7 @@ function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; 
     >
       <button type="button" className="vcard-open" aria-label={playable ? `Speel af: ${v.titel}` : `${v.titel} (speelt alleen bij ${v.bron})`} onClick={activate} />
       <div className={`vthumb ${cat === "filmpjes" && soortVan(v) === "short" ? "tall" : ""}`}>
+        {/* Een gewijzigde URL krijgt een nieuwe poging; dezelfde fout blijft staan. */}
         <VideoThumb key={v.thumb} thumb={v.thumb} bron={v.bron} i={i} />
         <span className="playbtn">
           <Icon name={playable ? "play" : "ext"} className={playable ? "fill" : ""} />
@@ -68,7 +70,7 @@ function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; 
             <span className="v-pop tnum"><Icon name={popIcon(v.populariteit)} className="sm" />{v.populariteit}</span>
           ) : <span />}
           <a href={veiligeUrl(v.href)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="v-ext">
-            Open bij bron <Icon name="ext" className="sm" />
+            Open bij bron (nieuw tabblad) <Icon name="ext" className="sm" />
           </a>
         </div>
       </div>
@@ -82,19 +84,28 @@ export function volgFeedHerstel(video: string, cat: "filmpjes" | "dumpert", feed
   let speelt = true;
   let hervat = false;
   let hersteld = false;
+  // Alleen het herstelde filmpje erft de opgeslagen pauzestand (#1419); een herstelde "speelt" wordt pas overschreven
+  // nadat de speler echt speelt, anders bewaart de eerste update vóór autoplay een foutieve pauze.
+  let erft = !!saved && saved.cat === cat && saved.slug === start;
+  let wacht = false;
   const gereed = ytGereedLijst(); // onReady per frame, ook van vooraf geladen buren
   const actief = () => document.querySelector<HTMLElement>('.feed .fslide[aria-current="true"]');
   const frame = () => actief()?.querySelector<HTMLIFrameElement>('iframe.f-yt');
   const stuur = (func: string, args: unknown[] = []) => frame()?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube-nocookie.com");
   const update = () => {
-    const slug = decodeURIComponent(location.hash.split("/").slice(2).join("/")) || start || video;
-    if (slug !== vorigeSlug) { vorigeSlug = slug; positie = 0; hersteld = false; }
+    const route = parseHash(location.hash);
+    const slug = (route.view === cat && route.video) || vorigeSlug || start || video;
+    if (slug !== vorigeSlug) {
+      vorigeSlug = slug; positie = 0; hersteld = false;
+      const erfde = erft && slug === saved?.slug;
+      speelt = erfde ? saved!.speelt !== false : true; wacht = erfde && speelt; erft = false;
+    }
     const el = actief()?.querySelector<HTMLVideoElement>("video");
     if (!hersteld && slug === saved?.slug && saved.cat === cat) {
       if (el && el.readyState > 0) { try { el.currentTime = saved.positie || 0; } catch { /* nog niet zoekbaar */ } hersteld = true; }
       else if (gereed.is(frame()?.contentWindow)) { stuur("seekTo", [saved.positie || 0, true]); hersteld = true; }
     }
-    if (el) { positie = el.currentTime || 0; if (document.visibilityState === "visible") speelt = !el.paused; }
+    if (el) { positie = el.currentTime || 0; if (!el.paused) wacht = false; if (document.visibilityState === "visible" && !wacht) speelt = !el.paused; }
     const item = feedVideos.find((v) => videoSlug(v) === slug);
     bewaarFeed({ cat, slug, soort: item ? soortVan(item) : "short", positie, speelt, lijst: feedVideos });
   };
@@ -102,7 +113,7 @@ export function volgFeedHerstel(video: string, cat: "filmpjes" | "dumpert", feed
     if (e.origin !== "https://www.youtube-nocookie.com") return;
     if (gereed.meld(e, document.querySelectorAll<HTMLIFrameElement>(".feed iframe.f-yt"))) { update(); return; }
     if (e.source !== frame()?.contentWindow) return;
-    try { const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; if (typeof d?.info?.currentTime === "number") positie = d.info.currentTime; if (document.visibilityState === "visible" && typeof d?.info?.playerState === "number") speelt = d.info.playerState === 1; } catch { /* onbekend bericht */ }
+    try { const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; if (typeof d?.info?.currentTime === "number") positie = d.info.currentTime; if (document.visibilityState === "visible" && typeof d?.info?.playerState === "number") { if (d.info.playerState === 1) wacht = false; if (!wacht) speelt = d.info.playerState === 1; } } catch { /* onbekend bericht */ }
   };
   let verborgen = false;
   const verberg = () => { if (verborgen) return; verborgen = true; update(); hervat = speelt; actief()?.querySelector<HTMLVideoElement>("video")?.pause(); stuur("pauseVideo"); };
@@ -123,6 +134,7 @@ export function VideoGrid({
   video,
   onOpen,
   onCloseFeed,
+  zoek,
 }: {
   list: Video[];
   cat: "filmpjes" | "dumpert";
@@ -132,6 +144,7 @@ export function VideoGrid({
   video: string | null;
   onOpen: (slug: string) => void;
   onCloseFeed: () => void;
+  zoek?: ReactNode;
 }) {
   const touch = useTouch();
   useEffect(() => {
@@ -146,6 +159,8 @@ export function VideoGrid({
   if (!video) opgeslagen.current = null;
   const feedVideos = list;
   const start = video ? herstelFeed(opgeslagen.current, cat, video, feedVideos).slug : null;
+  // Bewust gepauzeerd filmpje: alleen hetzelfde filmpje start gepauzeerd (#1419).
+  const startGepauzeerd = !!start && opgeslagen.current?.cat === cat && opgeslagen.current.slug === start && opgeslagen.current.speelt === false;
   // Dubbelzinnige oude titelroute: geen video openen, terug naar het overzicht.
   const dubbelzinnig = !!video && start === null;
   useEffect(() => { if (dubbelzinnig) onCloseFeed(); }, [dubbelzinnig, onCloseFeed]);
@@ -160,10 +175,7 @@ export function VideoGrid({
   const enter = first && !touched;
   const split = cat === "filmpjes";
   // Filmpjes: Shorts en Journaals apart. Een deep link naar een journaal opent meteen het tabje Journaals.
-  const [soort, setSoort] = useState<Soort>(() => {
-    const hit = video ? list.find((v) => videoSlug(v) === video) : null;
-    return hit ? soortVan(hit) : startSoort(list);
-  });
+  const [soort, setSoort] = useState<Soort>(() => startSoortRoute(list, start));
   const [bron, setBron] = useState("alle");
   const perSoort = (s: Soort) => (split ? list.filter((v) => soortVan(v) === s) : list);
   const sub = perSoort(soort);
@@ -262,13 +274,15 @@ export function VideoGrid({
       )}
       </div>
       {video && touch && !dubbelzinnig ? (
-        <Foutgrens code="CLIENT_FILMPJES"><Suspense fallback={null}>
+        <Foutgrens code="CLIENT_FILMPJES" herstel={Feed.herstel}><Suspense fallback={null}>
           <Feed
             key={cat}
             list={feedList}
             cat={cat}
             start={start}
+            startGepauzeerd={startGepauzeerd}
             onClose={onCloseFeed}
+            zoek={zoek}
             groups={groups}
             onGroup={(g) => {
               setBron("alle");
