@@ -7,7 +7,7 @@ for (const teken of ["😀", "𐐷"]) {
     const tekst = "a".repeat(lengte) + teken + "b".repeat(10);
     const resultaat = beschrijving(tekst);
     assert.equal(resultaat, "a".repeat(lengte <= 152 ? lengte : 153) + (lengte === 152 ? teken : lengte === 154 ? "a" : "") + "…");
-    assert.ok(resultaat.isWellFormed());
+    assert.ok((resultaat as string & { isWellFormed(): boolean }).isWellFormed());
     assert.ok(resultaat.length <= 155);
   }
   for (const lengte of [108, 109, 110]) {

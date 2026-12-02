@@ -1,6 +1,7 @@
+import { bronOpties, filterOpBron, scopeTekst } from "../src/zoek";
 import { resultaatTekst } from "../src/zoek";
 import assert from "node:assert/strict";
-import { normaliseer, zoekItems, rangschikKoptreffers, markeerDelen, begrensZoekterm, leesZoekterm, MAX_ZOEKTEKENS } from "../src/zoek";
+import { normaliseer, zoekItems, rangschikKoptreffers, markeerDelen, zoekFragment, begrensZoekterm, leesZoekterm, MAX_ZOEKTEKENS } from "../src/zoek";
 import type { Item } from "../src/types";
 import { filterNieuws, STANDAARD } from "../src/filters";
 
@@ -207,4 +208,126 @@ for (const [aantal, tekst] of [[0, "0 resultaten"], [1, "1 resultaat"], [2, "2 r
   assert.ok(Date.now() - start < 2000);
   assert.deepEqual(zoekItems([item], "café ajax"), [item]);
   assert.deepEqual(zoekItems([item], '"ajax" nos'), [item]);
+}
+
+// Uitsluitterm (#1166)
+{
+  const a = { cat: "nl", kop: "Verkiezing in Nederland" } as Item;
+  const b = { cat: "nl", kop: "Verkiezing in Amerika" } as Item;
+  const c = { cat: "nl", kop: "Verkiezingen in Ámerikaanse staat" } as Item;
+  const d = { cat: "nl", kop: "Zomer in Amerika" } as Item;
+  const e = { cat: "nl", kop: "Verkiezing Noord-Amerika" } as Item;
+  assert.deepEqual(zoekItems([a, b, c, d, e], "verkiezing -amerika"), [a]);
+  assert.deepEqual(zoekItems([a, b, c, d], "VERKIEZING -ÁMERIKA"), [a]);
+  assert.deepEqual(zoekItems([a, b], "verkiezing -merika"), [a, b]);
+  assert.deepEqual(zoekItems([a, b], "verkiezing -"), [a, b]);
+  assert.deepEqual(zoekItems([a, b], "- verkiezing"), [a, b]);
+  assert.deepEqual(zoekItems([a, b, d], "-amerika"), [a]);
+  assert.deepEqual(zoekItems([a, b], "-"), []);
+  assert.deepEqual(zoekItems([a, b], "-!!!"), []);
+  const vs = { cat: "nl", kop: "Reis naar de V-S" } as Item;
+  assert.deepEqual(zoekItems([vs, a], "v-s"), [vs]);
+  assert.deepEqual(zoekItems([{ cat: "nl", kop: "Corona-maatregelen" } as Item], "corona-maatregelen").length, 1);
+  assert.equal(markeerDelen("Verkiezing in Amerika", "verkiezing -amerika").filter((x) => x.markeer).map((x) => x.tekst).join(), "Verkiezing");
+}
+
+// Duizendtallen (#1215)
+{
+  const k = (kop: string) => ({ cat: "nl", kop }) as Item;
+  const vindt = (kop: string, q: string) => zoekItems([k(kop)], q).length === 1;
+  for (const v of ["1.000", "1 000", "1 000", "1 000", "1000"]) for (const q of ["1000", "1.000", "1 000", "1 000"]) assert.ok(vindt(`Prijs ${v} euro`, q), `${v} ~ ${q}`);
+  assert.equal(normaliseer("1.000.000"), "1000000");
+  assert.ok(vindt("Bedrag 1.000,50", "1000,50") && vindt("Bedrag 1000,50", "1.000,50"));
+  assert.ok(vindt("Aantal 1.000.000", "1000000"));
+  for (const q of ["1000", "1.000"]) for (const kop of ["10000", "1.0000", "1.5", "1.500", "1 000 000"]) assert.ok(!vindt(`Aantal ${kop}`, q), `${q} !~ ${kop}`);
+  assert.ok(!vindt("Aantal 1.500", "1.5") && !vindt("Aantal 1.5", "1.500") && vindt("Aantal 1.500", "1500"));
+  assert.ok(vindt("Router 192.168.1.1", "192.168.1.1") && vindt("Versie 1.2.3", "1.2.3") && vindt("iOS 17.2", "ios 17.2"));
+  assert.ok(vindt("Maar 3,5 procent", "3,5") && vindt("Er waren 1.000.", "1000"));
+  assert.ok(!vindt("Aantal 1.000 doden", "-doden") && vindt("Aantal 1.000 en meer", "-doden") && vindt("Er waren 1.000 doden", '"1000 doden"'));
+  assert.equal(markeerDelen("Prijs 1.000 euro", "1000").filter((x) => x.markeer).map((x) => x.tekst).join(), "1.000");
+  assert.equal(markeerDelen("Prijs 1 000 euro", "1.000").filter((x) => x.markeer).map((x) => x.tekst).join(), "1 000");
+  assert.equal(markeerDelen("Prijs 10000 euro", "1000").filter((x) => x.markeer).length, 0);
+}
+
+// Zoekfragment (#1313)
+{
+  const it = { cat: "nl", kop: "Kabinet valt", ai: "Korte kern", samenvatting: "Lange uitleg over de formatie en het kabinet", punten: ["Eerste punt", "De begroting <b>wijzigt</b> sterk"], bronnen: [{ site: "NOS", href: "https://nos.nl/x" }] } as unknown as Item;
+  const tekst = (f: ReturnType<typeof zoekFragment>) => f!.delen.map((d) => d.tekst).join("");
+  const f = zoekFragment(it, "begroting")!;
+  assert.equal(f.label, "Punt");
+  assert.deepEqual(f.delen.filter((d) => d.markeer).map((d) => d.tekst), ["begroting"]);
+  assert.equal(zoekFragment(it, "formatie")!.label, "Samenvatting");
+  assert.equal(zoekFragment(it, "kabinet"), null); // koptreffer: geen dubbel fragment
+  assert.equal(zoekFragment(it, "  "), null);
+  assert.equal(zoekFragment(it, "bestaatniet"), null);
+  assert.equal(zoekFragment(it, "nos")!.label, "Bron");
+  assert.ok(tekst(zoekFragment(it, "wijzigt")!).includes("<b>wijzigt</b>")); // letterlijke tekst
+  assert.equal(zoekFragment(it, "begroting sterk")!.delen.filter((d) => d.markeer).length, 2);
+  assert.equal(zoekFragment({ cat: "nl", kop: "Kop" } as Item, "iets"), null); // ontbrekende velden
+  const lang = { cat: "nl", kop: "Kop", samenvatting: "woord ".repeat(300) + "zeldzaam " + "woord ".repeat(300) } as Item;
+  const l = zoekFragment(lang, "zeldzaam", [lang.kop])!;
+  assert.ok(tekst(l).length <= 130 && tekst(l).startsWith("…") && tekst(l).endsWith("…") && l.delen.some((d) => d.markeer));
+}
+
+// Rubriek Formule 1 is ook op de afkorting F1 vindbaar (#1304).
+{
+  const f1 = { cat: "f1", kop: "Verstappen wint in Monza" } as Item;
+  const sport = { cat: "sport", kop: "Ajax wint thuis" } as Item;
+  const nl = { cat: "nl", kop: "Kabinet overlegt" } as Item;
+  const alle = [f1, sport, nl];
+  assert.deepEqual(zoekItems(alle, "F1"), [f1]);
+  assert.deepEqual(zoekItems(alle, "f1"), [f1]);
+  assert.deepEqual(zoekItems(alle, "Formule 1"), [f1]);
+  assert.deepEqual(zoekItems(alle, "F1 verstappen"), [f1]);
+  assert.deepEqual(zoekItems(alle, "F1 onbekend"), []);
+  assert.deepEqual(zoekItems(alle, "formule"), [f1]);
+  assert.deepEqual(zoekItems(alle, "form"), [f1]);
+}
+
+// Bronkeuze (#1364): alleen bronvelden tellen; samengevoegde berichten blijven vindbaar.
+{
+  const sl = (_: Item, b: { site: string }) => "nl|" + b.site.toLowerCase().replace(/\s+/g, "");
+  const a = { cat: "nl", kop: "Nieuws van NU.nl", bronnen: [{ site: "NOS", href: "" }], tijd: "" } as Item;
+  const b = { cat: "nl", kop: "Storm", bronnen: [{ site: "NU.nl", href: "" }, { site: "NOS", href: "" }], tijd: "" } as Item;
+  const c = { cat: "nl", kop: "Anders", bronnen: [{ site: "nos", href: "" }], tijd: "" } as Item;
+  const opties = bronOpties([a, b, c], sl);
+  assert.deepEqual(opties.map((o) => [o.sleutel, o.aantal]), [["nl|nos", 3], ["nl|nu.nl", 1]]);
+  assert.deepEqual(filterOpBron([a, b, c], "nl|nu.nl", sl), [b]);
+  assert.deepEqual(zoekItems(filterOpBron([a, b, c], "nl|nu.nl", sl), "nu.nl"), [b]);
+  assert.deepEqual(zoekItems(filterOpBron([a, b, c], "nl|nos", sl), "nu.nl"), [a, b]);
+  assert.deepEqual(filterOpBron([a, b], "", sl), [a, b]);
+  assert.deepEqual(zoekItems(filterOpBron([a, b, c], "nl|weg", sl), "storm"), []);
+  assert.match(scopeTekst({ rubriek: "Home", zonderPolitiek: false, tijd: "Vandaag", bronnenUit: 0, bron: "NOS" }), /alleen bron NOS$/);
+}
+
+// Hele woorden (#1362): standaard woordbegin, aan = exact woord.
+{
+  const kop = (k: string) => ({ cat: "nl", kop: k } as Item);
+  const kat = kop("De kat slaapt"), katten = kop("Katten in Amsterdam"), leesteken = kop("Kat, hond en muis"), accent = kop("Kát op dak"), samen = kop("Kat-en-muisspel");
+  const alle = [kat, katten, leesteken, accent];
+  assert.deepEqual(zoekItems(alle, "kat"), alle);
+  assert.deepEqual(zoekItems(alle, "kat", "alle", false, false), alle);
+  assert.deepEqual(zoekItems(alle, "kat", "alle", false, true), [kat, leesteken, accent]);
+  assert.deepEqual(zoekItems(alle, "KAT slaapt", "alle", false, true), [kat]);
+  assert.deepEqual(zoekItems(alle, "kat muis", "of", false, true), [kat, leesteken, accent]);
+  assert.deepEqual(zoekItems(alle, "kat -hond", "alle", false, true), [kat, accent]);
+  assert.deepEqual(zoekItems(alle, "kat -hond"), [kat, katten, accent]);
+  assert.deepEqual(zoekItems([kop("Katten")], "kat", "alle", true, true), []);
+  assert.deepEqual(zoekItems([kop("De kat")], "kat", "alle", true, true).length, 1);
+  assert.deepEqual(zoekItems([samen], "kat", "alle", false, true).length, 1);
+  assert.deepEqual(zoekItems([kop("Corona-maatregelen"), kop("Coronamaatregelen versoepeld")], "coronamaatregelen", "alle", false, true).length, 2);
+  assert.deepEqual(zoekItems([kop("Coronamaatregelen")], "corona", "alle", false, true), []);
+  assert.deepEqual(zoekItems([kop("Katten"), kop("De kat")], "kat", "alle", false, true).length, 1);
+  assert.deepEqual(rangschikKoptreffers([{ ...katten, kop: "Iets", samenvatting: "kat" } as Item, kat], "kat", "alle", true), [kat, { ...katten, kop: "Iets", samenvatting: "kat" }]);
+  assert.deepEqual(zoekItems([kop("Rust 2024"), kop("Rust 20240")], "2024", "alle", false, true).length, 1);
+  // Markering en fragment volgen de keuze ook (#1362).
+  const gem = (d: { tekst: string; markeer: boolean }[]) => d.filter((x) => x.markeer).map((x) => x.tekst);
+  assert.deepEqual(gem(markeerDelen("Katten en kat", "kat", true)), ["kat"]);
+  assert.deepEqual(gem(markeerDelen("Katten en kat", "kat")), ["Kat", "kat"]);
+  assert.deepEqual(gem(markeerDelen("東京都", "東京", true)), ["東京"]);
+  const kfr = { cat: "nl", kop: "Katten in Amsterdam", samenvatting: "Rustig", punten: ["de kat slaapt"] } as unknown as Item;
+  const fr = zoekFragment(kfr, "kat", [kfr.kop], 120, true)!;
+  assert.equal(fr.label, "Punt");
+  assert.deepEqual(gem(fr.delen), ["kat"]);
+  assert.equal(zoekFragment(kfr, "kat", [kfr.kop], 120), null);
 }

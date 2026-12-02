@@ -1,6 +1,6 @@
 // Bronnenfilter: welke bronnen je wilt zien. Opgeslagen in localStorage, puur client-side.
 // Een bericht verdwijnt pas als AL zijn bronnen uit staan; anders tonen we alleen de bronnen die aan staan.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { artikelId } from "./artikelid";
 import type { Bron, Data, Item, Video } from "./types";
 
@@ -15,6 +15,11 @@ export type SourceRow = CatSource & {
   /** door de pipeline geteld uit de feed zelf; undefined = geen bronstats in data.json */
   stat?: import("./types").BronStat;
 };
+/** Alleen een eindig getal ≥ 0 is een echte telling (0 blijft 0); NaN, tekst of negatief is onbekend. */
+export function telling(n: unknown): number | null {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export type SourceGroup = { id: GroupId; label: string; sources: SourceRow[]; total: number; published: number | null; /** minstens één bron zonder bekende telling of deels mislukt: published is een ondergrens */ onvolledig: boolean };
 
 export const GROUP_ORDER: { id: GroupId; label: string }[] = [
@@ -55,10 +60,15 @@ function hostOf(href: string) {
 // Na een fout hooguit drie nieuwe pogingen (met uitstel), of eerder zodra de verbinding terug is; daarna niet meer.
 export const CATALOG_RETRY_MS = [3000, 10000, 30000];
 
+export type CatalogStatus = "laden" | "fout" | "klaar";
+
+/** `status` scheidt laden en fout van een echt lege lijst; `opnieuw` start (op klik) een nieuwe begrensde reeks pogingen. */
 export function useCatalog() {
-  const [cat, setCat] = useState<Catalog | null>(null);
+  const [staat, setStaat] = useState<{ cat: Catalog | null; status: CatalogStatus }>({ cat: null, status: "laden" });
+  const opnieuwRef = useRef<() => void>(() => {});
   useEffect(() => {
     let weg = false;
+    let klaar = false;
     let poging = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let bezig = false;
@@ -66,7 +76,7 @@ export function useCatalog() {
     const ctrl = new AbortController();
     const leeg: Catalog = { groepen: [] };
     const laad = () => {
-      if (weg || bezig) return;
+      if (weg || klaar || bezig) return;
       // eerste poging + de retries; ook online-events tellen mee
       if (gestart > CATALOG_RETRY_MS.length) return void window.removeEventListener("online", laad);
       gestart++;
@@ -76,20 +86,30 @@ export function useCatalog() {
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("http"))))
         .then((c: Catalog) => {
           if (!(c && Array.isArray(c.groepen))) throw new Error("vorm");
-          if (!weg) setCat(c);
           bezig = false;
           // geladen: niet opnieuw proberen
-          weg = true;
+          klaar = true;
           window.removeEventListener("online", laad);
+          if (!weg) setStaat({ cat: c, status: "klaar" });
         })
         .catch(() => {
           bezig = false;
-          if (weg) return;
+          if (weg || klaar) return;
           // eerder geladen gegevens blijven staan; anders leeg tot het lukt
-          setCat((vorig) => vorig ?? leeg);
+          setStaat((v) => ({ cat: v.cat ?? leeg, status: "fout" }));
           if (poging < CATALOG_RETRY_MS.length) timer = setTimeout(laad, CATALOG_RETRY_MS[poging++]);
           else window.removeEventListener("online", laad);
         });
+    };
+    opnieuwRef.current = () => {
+      // alleen na een fout en niet tijdens een lopend verzoek; elke extra reeks vraagt een klik
+      if (weg || klaar || bezig) return;
+      clearTimeout(timer);
+      poging = 0;
+      gestart = 0;
+      setStaat((v) => ({ ...v, status: "laden" }));
+      window.addEventListener("online", laad);
+      laad();
     };
     window.addEventListener("online", laad);
     laad();
@@ -100,7 +120,8 @@ export function useCatalog() {
       window.removeEventListener("online", laad);
     };
   }, []);
-  return cat;
+  const opnieuw = useCallback(() => opnieuwRef.current(), []);
+  return { cat: staat.cat, status: staat.status, opnieuw };
 }
 
 type Index = Map<GroupId, { byName: Map<string, string>; byHost: Map<string, string>; rows: Map<string, SourceRow> }>;
@@ -147,7 +168,7 @@ export function buildSources(catalog: Catalog | null, data: Data | null): { grou
   for (const v of data?.dumpert ?? []) add("dumpert", v.bron || "Dumpert", v.href);
   const stats = data?.bronstats;
   if (stats) for (const ix of index.values()) for (const row of ix.rows.values()) if (stats[row.key]) row.stat = stats[row.key];
-  const pub = (s: SourceRow) => s.stat?.vandaag ?? -1;
+  const pub = (s: SourceRow) => telling(s.stat?.vandaag) ?? -1;
   const groups: SourceGroup[] = GROUP_ORDER.map((g) => {
     const sources = [...index.get(g.id)!.rows.values()].sort(
       (a, b) => b.count - a.count || pub(b) - pub(a) || a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" })
@@ -157,8 +178,8 @@ export function buildSources(catalog: Catalog | null, data: Data | null): { grou
       sources,
       total: sources.reduce((n, s) => n + s.count, 0),
       // Ontbrekende of mislukte tellingen zijn onbekend, geen nul: dan is het totaal een ondergrens.
-      published: stats && sources.some((s) => s.stat?.vandaag != null) ? sources.reduce((n, s) => n + (s.stat?.vandaag ?? 0), 0) : null,
-      onvolledig: !!stats && sources.some((s) => s.stat?.vandaag == null || s.stat.fout || s.stat.storing),
+      published: stats && sources.some((s) => telling(s.stat?.vandaag) != null) ? sources.reduce((n, s) => n + (telling(s.stat?.vandaag) ?? 0), 0) : null,
+      onvolledig: !!stats && sources.some((s) => telling(s.stat?.vandaag) == null || s.stat?.fout || s.stat?.storing),
     };
   }).filter((g) => g.sources.length > 0);
   return { groups, index };
@@ -189,6 +210,9 @@ export function sourceKey(index: Index, gid: GroupId, site: string, href: string
   const ix = index.get(gid);
   return `${gid}|${ix ? resolveIn(ix, site, href) : norm(site)}`;
 }
+
+// Sleutel van één bronvermelding van een bericht, voor de bronkeuze in het zoeken (#1364).
+export const itemBronSleutel = (index: Index, it: Item, b: Bron) => sourceKey(index, groepVan(it), b.site, b.href);
 
 export function filterArtikelBronnen(it: Item, index: Index, off: Set<string>): Item | null {
   const bronnen = it.bronnen ?? [];
@@ -266,4 +290,30 @@ export function useFiltered(data: Data | null, index: Index, off: Set<string>) {
       });
     return { data: { ...data, items, filmpjes: vid(data.filmpjes, "filmpjes"), dumpert: vid(data.dumpert, "dumpert") }, hidden };
   }, [data, index, off]);
+}
+
+/** Keuzes die tijdens een catalogusstoring onder een naamsleutel zijn opgeslagen, na herstel naar de catalogussleutel vertalen. */
+export function migreerBronKeuzes(off: Set<string>, data: Data | null, catalog: Catalog | null): { uit: string[]; weg: string[] } {
+  const uit: string[] = [];
+  const weg: string[] = [];
+  if (!data || !catalog || off.size === 0) return { uit, weg };
+  const oud = buildSources(null, data).index;
+  const nieuw = buildSources(catalog, data).index;
+  const paren = new Map<string, string>();
+  const noteer = (gid: GroupId, site: string, href: string) => {
+    const o = sourceKey(oud, gid, site, href);
+    const n = sourceKey(nieuw, gid, site, href);
+    if (o !== n) paren.set(o, n);
+  };
+  for (const it of data.items ?? []) for (const b of it.bronnen ?? []) noteer(groepVan(it), b.site, b.href);
+  for (const v of data.filmpjes ?? []) noteer("filmpjes", v.bron, v.href);
+  for (const v of data.dumpert ?? []) noteer("dumpert", v.bron || "Dumpert", v.href);
+  const nieuweSleutels = new Set(paren.values());
+  for (const [o, n] of paren) {
+    if (!off.has(o)) continue;
+    if (!off.has(n)) uit.push(n);
+    // blijft staan als de oude sleutel zelf de catalogussleutel van een andere bron is
+    if (!nieuweSleutels.has(o)) weg.push(o);
+  }
+  return { uit, weg };
 }

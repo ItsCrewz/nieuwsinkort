@@ -18,7 +18,7 @@ async function scenario(lengte: string | null, grootte: number, fout = false) {
     segmenten++;
     if (fout) return new Response("", { status: 500 });
     const headers = lengte === null ? {} : { "Content-Length": lengte };
-    return new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(grootte)); }, cancel() { geannuleerd = true; } }), { headers });
+    return new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(grootte)); }, cancel() { geannuleerd = true; } }), { headers: headers as HeadersInit });
   }) as typeof fetch;
   // Een afgesloten stream is nodig voor de normale playlist.
   if (grootte < 1000) globalThis.fetch = (async (url: any) => String(url).endsWith(".m3u8") ? new Response("#EXTM3U\n#EXTINF:10,\n1.ts\n#EXTINF:10,\n2.ts") : (segmenten++, new Response(new Uint8Array(grootte)))) as typeof fetch;

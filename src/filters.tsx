@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Cat, Item, Video } from "./types";
 import { ams, amsTijdstip, midnight } from "./tijd";
 import { publicatieTijd } from "./vandaag";
-import { BUITEN_WOORD } from "./regio";
+import { BUITEN_WOORD, heeftNlAnker } from "./regio";
 import { Icon } from "./icons";
 import { bronSleutel } from "./uitgever";
 
@@ -110,8 +110,9 @@ export function useFilters() {
   const [vorig] = useState(vorigBezoek);
   useEffect(() => {
     bewaarBezoek();
-    const onHide = () => document.visibilityState === "hidden" && bewaarBezoek();
-    document.addEventListener("visibilitychange", onHide);
+    // Alleen echt weggaan telt als afgerond bezoek; even naar een ander tabblad (visibilitychange) mag de referentie van een gelijktijdige tab niet verschuiven (#1246). Sluit je een tab die verborgen stond, dan is het sluitmoment geen moment waarop nieuws bekeken werd: dan niets schrijven.
+    const onWeg = () => document.visibilityState === "visible" && bewaarBezoek();
+    try { window.addEventListener("pagehide", onWeg); } catch { /* geen window */ }
     // Lang open tabblad: houd de bezoektijd vers (alleen opslag; `vorig` is een vaste sessiereferentie en verschuift niet).
     const timer = setInterval(() => document.visibilityState === "visible" && bewaarBezoek(), BEZOEK_INTERVAL);
     const stopOpslag = volgOpslag(setF);
@@ -122,7 +123,7 @@ export function useFilters() {
     });
     return () => {
       stopOpslag();
-      document.removeEventListener("visibilitychange", onHide);
+      try { window.removeEventListener("pagehide", onWeg); } catch { /* geen window */ }
       clearInterval(timer);
     };
   }, []);
@@ -176,7 +177,10 @@ export function regioVan(it: Item): Regio {
   if (it.cat === "haarlem" || HAARLEM.test(tekst)) return "haarlem";
   if (it.cat === "buitenland") return "wereld";
   const b = it.bronnen || [];
-  if (b.some((x) => BUITEN_SITE.test(x.site) || BUITEN_URL.test(x.href)) || BUITEN_WOORD.test(`${it.kop} ${it.ai || ""}`)) return "wereld";
+  if (b.some((x) => BUITEN_SITE.test(x.site) || BUITEN_URL.test(x.href))) return "wereld";
+  // Een landnaam alleen telt niet als kop of ai een Nederlands anker heeft (zelfde afweging als isBuitenland).
+  const kopAi = `${it.kop} ${it.ai || ""}`;
+  if (!heeftNlAnker(kopAi) && BUITEN_WOORD.test(kopAi)) return "wereld";
   return "nl";
 }
 const VIDEO_PAD = /\/videos?\/|\/video-|\.mp4\b|\/kijk\/|\/tv\//i;
@@ -208,7 +212,9 @@ export function filterNieuws(items: Item[], f: Filters, vorig: number, gen: stri
   if (!Number.isFinite(vorig) || vorig < 0 || vorig > Date.now()) vorig = 0;
   const g = genVan(gen);
   const basis = zonderTijd(items, f, alles);
-  const ts = basis.map((it) => typeof it.t === "number" && it.t > 0 && Number.isFinite(new Date(it.t).getTime()) ? it.t : tijdstip(it.tijd, g));
+  const nu = Date.now();
+  // Onwaarschijnlijk toekomstige publicatietijden (buiten de marge) vallen terug op de HH:MM-tijd, zoals bij video's.
+  const ts = basis.map((it) => (typeof it.t === "number" && it.t > 0 ? publicatieTijd(it.t, nu) : null) ?? tijdstip(it.tijd, g));
   const tel = (t: Exclude<Tijd, "auto">) => {
     if (t === "alles") return basis.length;
     if (t === "sinds" && !vorig) return basis.length;

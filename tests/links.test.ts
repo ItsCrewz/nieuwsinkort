@@ -39,7 +39,10 @@ t("parseFeed: javascript:-link (ook als entity) wordt leeg, relatieve link absol
   assert.equal(parseFeed(rss("javascript:alert(1)"), "https://x.nl/rss")[0].l, "");
   assert.equal(parseFeed(rss("&#106;avascript:alert(1)"), "https://x.nl/rss")[0].l, "");
   assert.equal(parseFeed(rss("/nieuws/1"), "https://x.nl/rss")[0].l, "https://x.nl/nieuws/1");
-  assert.equal(parseFeed(JSON.stringify([{ title: "a", url: "javascript:alert(1)" }]), "https://x.nl/api")[0].l, "https://x.nl/api");
+  assert.equal(parseFeed(JSON.stringify([{ title: "a", url: "javascript:alert(1)" }]), "https://x.nl/api")[0].l, "");
+  for (const body of [rss(""), '<feed><entry><title>x</title></entry></feed>', JSON.stringify([{ title: "x" }])]) {
+    assert.equal(parseFeed(body, "https://x.nl/feed")[0].l, "");
+  }
 });
 
 t("schoon: bronnen met niet-http(s) href vallen weg", () => {
@@ -54,15 +57,15 @@ import { nieuwsSitemap } from "../functions/sitemap-nieuws.xml";
 import { sitemap } from "../functions/sitemap.xml";
 import { vandaagHtml } from "../functions/vandaag";
 t("bronloze berichten zonder id: geen artikellink, delen en indexen slaan ze over", () => {
-  const a = { kop: "Bericht A", cat: "nl", t: "2026-01-01T10:00:00Z" }, b = { kop: "Bericht B", cat: "nl", t: "2026-01-01T11:00:00Z", bronnen: [] as { href: string }[] };
-  const metId = { id: "abcd1234", kop: "Met id", cat: "nl", t: "2026-01-01T12:00:00Z" }, metBron = { kop: "Met bron", cat: "nl", t: "2026-01-01T13:00:00Z", bronnen: [{ href: "https://x.nl/a" }] };
+  const a: any = { kop: "Bericht A", cat: "nl", t: "2026-01-01T10:00:00Z" }, b: any = { kop: "Bericht B", cat: "nl", t: "2026-01-01T11:00:00Z", bronnen: [] as { href: string }[] };
+  const metId: any = { id: "abcd1234", kop: "Met id", cat: "nl", t: "2026-01-01T12:00:00Z" }, metBron = { kop: "Met bron", cat: "nl", t: "2026-01-01T13:00:00Z", bronnen: [{ href: "https://x.nl/a" }] };
   assert.equal(artikelId(a), ""); assert.equal(artikelPad(a, "2026-01-01"), ""); assert.equal(artikelUrl(b, "2026-01-01"), "");
   assert.equal(heeftArtikelId(a), false);
   assert.equal(artikelPad(metId, "2026-01-01"), "/bericht/2026-01-01/abcd1234-met-id");
   assert.match(artikelPad(metBron, "2026-01-01"), /^\/bericht\/2026-01-01\/[a-z0-9]{8}-met-bron$/);
   assert.match(artikelUrl(metBron, "2026-01-01"), /^https:\/\/nieuwsinkort\.nl\/bericht\//);
   const items = [a, b, metId, metBron];
-  for (const x of [nieuwsSitemap(items, "2026-01-01"), sitemap(items, "2026-01-01", "2026-01-01T14:00:00Z"), vandaagHtml(items, "2026-01-01")]) {
+  for (const x of [nieuwsSitemap(items, "2026-01-01", Date.parse("2026-01-01T14:00:00Z")), sitemap(items, "2026-01-01", "2026-01-01T14:00:00Z"), vandaagHtml(items, "2026-01-01")]) {
     assert.ok(!x.includes("Bericht A") && !x.includes("Bericht B") && !x.includes("/bericht/2026-01-01/-"));
     assert.ok(x.includes("abcd1234-met-id"));
   }
