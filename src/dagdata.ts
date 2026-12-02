@@ -77,8 +77,7 @@ export function merge(S: any, H: any) {
   const routine = [...(base.items || [])];
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  // Eerst dagfilteren en op tijd ordenen, zodat oude berichten geen plek innemen.
-  const uurItems = (H.items || []).length > 150 ? alleenVandaag(H, Date.now()).items : (H.items || []);
+  const uurItems = H.items || [];
   const nieuw = uurItems.filter((i: any) => {
     const uurLinks = links(i);
     const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
@@ -107,10 +106,6 @@ export function merge(S: any, H: any) {
     }
     return false;
   });
-  if (nieuw.length > 150) {
-    nieuw.sort((a: any, b: any) => (b.t ?? 0) - (a.t ?? 0) || (b.tijd || "").localeCompare(a.tijd || ""));
-    nieuw.length = 150;
-  }
   const geldigDumpert = (v: any) => {
     if (typeof v?.href !== "string") return false;
     try { return ["http:", "https:"].includes(new URL(v.href).protocol); } catch { return false; }
