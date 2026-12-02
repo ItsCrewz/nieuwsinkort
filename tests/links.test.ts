@@ -57,8 +57,8 @@ import { nieuwsSitemap } from "../functions/sitemap-nieuws.xml";
 import { sitemap } from "../functions/sitemap.xml";
 import { vandaagHtml } from "../functions/vandaag";
 t("bronloze berichten zonder id: geen artikellink, delen en indexen slaan ze over", () => {
-  const a = { kop: "Bericht A", cat: "nl", t: "2026-01-01T10:00:00Z" }, b = { kop: "Bericht B", cat: "nl", t: "2026-01-01T11:00:00Z", bronnen: [] as { href: string }[] };
-  const metId = { id: "abcd1234", kop: "Met id", cat: "nl", t: "2026-01-01T12:00:00Z" }, metBron = { kop: "Met bron", cat: "nl", t: "2026-01-01T13:00:00Z", bronnen: [{ href: "https://x.nl/a" }] };
+  const a: any = { kop: "Bericht A", cat: "nl", t: "2026-01-01T10:00:00Z" }, b: any = { kop: "Bericht B", cat: "nl", t: "2026-01-01T11:00:00Z", bronnen: [] as { href: string }[] };
+  const metId: any = { id: "abcd1234", kop: "Met id", cat: "nl", t: "2026-01-01T12:00:00Z" }, metBron = { kop: "Met bron", cat: "nl", t: "2026-01-01T13:00:00Z", bronnen: [{ href: "https://x.nl/a" }] };
   assert.equal(artikelId(a), ""); assert.equal(artikelPad(a, "2026-01-01"), ""); assert.equal(artikelUrl(b, "2026-01-01"), "");
   assert.equal(heeftArtikelId(a), false);
   assert.equal(artikelPad(metId, "2026-01-01"), "/bericht/2026-01-01/abcd1234-met-id");

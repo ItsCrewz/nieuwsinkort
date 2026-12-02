@@ -22,7 +22,7 @@ await act(async () => root.render(createElement(Feed, { list: lijst, cat: "filmp
 
 const props = (n: Knoop) => (n as any)[Object.keys(n).find((k) => k.startsWith("__reactProps$"))!];
 const knoppen = () => dom.doc.body.vind((n: Knoop) => n.nodeName === "button" && (n.getAttribute("class") ?? "") === "ftap");
-const toestand = () => knoppen().map((k) => ({ tab: k.getAttribute("tabindex"), naam: k.getAttribute("aria-label"), play: k.vind((n: Knoop) => (n.getAttribute("class") ?? "").includes("fstate")).length }));
+const toestand = () => knoppen().map((k: Knoop) => ({ tab: k.getAttribute("tabindex"), naam: k.getAttribute("aria-label"), play: k.vind((n: Knoop) => (n.getAttribute("class") ?? "").includes("fstate")).length }));
 const klik = (k: Knoop) => act(async () => { props(k).onClick({ detail: 0, clientX: 0, currentTarget: k }); });
 // Toets op de knop: de window-handler moet spatie op een knop negeren (de native klik doet het werk).
 const toets = (key: string, doel: Knoop) => {
