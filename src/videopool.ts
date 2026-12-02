@@ -16,8 +16,8 @@ export const POOL_GROOTTE = 3;
 export const slotVan = (index: number) => ((index % POOL_GROOTTE) + POOL_GROOTTE) % POOL_GROOTTE;
 
 /** Slide-indexen die nu een bron (en dus een speler) mogen hebben. */
-export function bronIndexen(active: number, lengte: number): Set<number> {
-  return new Set(videopool(active, lengte).filter((s) => s.bron && s.index !== null).map((s) => s.index as number));
+export function bronIndexen(active: number, lengte: number, bespaarData = false): Set<number> {
+  return new Set(videopool(active, lengte).filter((s) => s.bron && s.index !== null && (!bespaarData || s.index === active)).map((s) => s.index as number));
 }
 
 /** Minimale <video>-interface voor bronwissels, testbaar zonder DOM. */

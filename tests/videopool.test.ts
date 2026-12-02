@@ -1,3 +1,4 @@
+import { niveauVan } from "../src/buffer";
 import { strict as assert } from "node:assert";
 import { bronIndexen, gebruiktNativeHls, heeftSpeelbareBron, slotVan, videopool } from "../src/videopool";
 
@@ -25,3 +26,8 @@ console.log("videopool: tests geslaagd");
 assert.equal(heeftSpeelbareBron({ getAttribute: () => null, dataset: { mse: "1" } }), true);
 assert.equal(heeftSpeelbareBron({ getAttribute: () => "film.mp4", dataset: {} }), true);
 assert.equal(heeftSpeelbareBron({ getAttribute: () => null, dataset: {} }), false);
+
+// Op Save-Data en (slow-)2G krijgt alleen de actieve slide een bron.
+for (const verbinding of [{ saveData: true }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }]) {
+  assert.deepEqual([...bronIndexen(2, 5, niveauVan(verbinding) === "minimaal")], [2]);
+}
