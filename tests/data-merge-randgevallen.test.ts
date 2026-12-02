@@ -14,7 +14,7 @@ const t = (name: string, fn: () => void) => {
 const GISTEREN = "2026-10-28T20:00:00+01:00";
 const ROUTINE = "2026-10-29T08:00:00+01:00";
 const UUR = "2026-10-29T11:00:00+01:00";
-const item = (kop: string, href: string, extra: any = {}) => ({ cat: "nl", kop, bronnen: [{ site: "X", href }], ...extra });
+const item = (kop: string, href: string, extra: any = {}) => ({ cat: "nl", kop, tijd: "10:00", bronnen: [{ site: "X", href }], ...extra });
 const clip = (i: number, extra: any = {}) => ({ titel: `Clip ${i}`, href: `https://v.nl/${i}`, bron: "YouTube", tijd: "10:00", ...extra });
 
 t("uur-data van gisteren wordt genegeerd: statische data blijft ongewijzigd", () => {
@@ -40,7 +40,7 @@ t("dubbele berichten via genormaliseerde bronlinks (www, https, query, slash, ho
   const S = { gegenereerd: ROUTINE, items: [item("A", "https://www.nos.nl/artikel/1/"), item("B", "http://Krant.nl/b?utm_source=1#x")], filmpjes: [], dumpert: [] };
   const H = { gegenereerd: UUR, dumpert: [], filmpjes: [], items: [
     item("A2", "http://nos.nl/artikel/1"), item("B2", "https://www.krant.nl/b/"), item("C", "https://nos.nl/artikel/3"),
-    { cat: "nl", kop: "Zonder bronnen" },
+    { cat: "nl", kop: "Zonder bronnen", tijd: "10:00" },
     { cat: "nl", kop: "Tweede bron dubbel", bronnen: [{ href: "https://x.nl/uniek" }, { href: "https://nos.nl/artikel/1?utm_source=2" }] }] };
   const out = merge(S, H);
   assert.deepEqual(out.items.map((i: any) => i.kop), ["C", "Zonder bronnen", "A", "B"]);
@@ -99,4 +99,23 @@ t("grote uurupdate bewaart alle berichten van vandaag", () => {
   const out = merge({ gegenereerd: GISTEREN }, { gegenereerd: UUR, items });
   assert.equal(out.items.length, 200);
   assert.ok(out.items.some((i: any) => i.kop === "199"));
+});
+
+t("oude uurinhoud besmet routine niet, ook op DST-wisseldagen", () => {
+  for (const [nu, middernacht] of [["2026-03-29T12:00:00Z", "2026-03-28T23:00:00Z"], ["2026-10-25T12:00:00Z", "2026-10-24T22:00:00Z"]]) {
+    const origineel = Date.now;
+    Date.now = () => Date.parse(nu);
+    try {
+      const grens = Date.parse(middernacht);
+      const routine = item("Routine", "https://nos.nl/routine", { t: grens, ai: "actuele tekst", samenvatting: "actueel" });
+      const oud = item("Routine", "https://nos.nl/routine", { t: grens - 1, ai: "oude tekst", samenvatting: "oud", bronnen: [...routine.bronnen, { site: "Oud", href: "https://oud.nl/bron" }] });
+      const geldig = Array.from({ length: 160 }, (_, i) => item(`Uniek ${i}`, `https://nieuw.nl/${i}`, { t: grens + i * 1000 }));
+      const uit = merge({ gegenereerd: new Date(grens + 3600000).toISOString(), items: [routine] }, { gegenereerd: nu, items: [oud, ...geldig] });
+      assert.equal(uit.items.length, 161);
+      const bewaard = uit.items.find((i: any) => i.kop === "Routine");
+      assert.equal(bewaard.ai, "actuele tekst");
+      assert.equal(bewaard.samenvatting, "actueel");
+      assert.deepEqual(bewaard.bronnen, routine.bronnen);
+    } finally { Date.now = origineel; }
+  }
 });

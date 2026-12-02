@@ -77,7 +77,7 @@ export function merge(S: any, H: any) {
   const routine = [...(base.items || [])];
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = H.items || [];
+  const uurItems = alleenVandaag(H, nu).items;
   const nieuw = uurItems.filter((i: any) => {
     const uurLinks = links(i);
     const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
