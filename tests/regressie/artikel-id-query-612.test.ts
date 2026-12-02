@@ -49,7 +49,7 @@ try {
   assert.equal(r.status, 301);
   assert.equal(r.headers.get("location"), artikelPad(items[0], dag));
   const routine = { kop: "Eerste onderwerp", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=1" }] };
-  const uur = { kop: "Volledig ander nieuws", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=2" }] };
+  const uur = { kop: "Volledig ander nieuws", tijd: "10:00", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=2" }] };
   const tijd = `${dag}T09:00:00Z`;
   assert.equal(merge({ gegenereerd: tijd, items: [routine] }, { gegenereerd: tijd, items: [uur] }).items.length, 2);
 } finally { Date.now = nu; }

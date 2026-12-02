@@ -4,6 +4,7 @@ import { merge } from "../../functions/data.json";
 import { cluster } from "../../worker/src/cluster";
 
 const fx = JSON.parse(readFileSync("tests/fixtures/joey/dubbel-509.json", "utf8"));
+for (const items of Object.values(fx) as any[][]) for (const item of items) item.t = Date.now();
 const samen = (items: any[]) => merge(null, { gegenereerd: new Date().toISOString(), items }).items;
 const feeds = (items: any[]) => items.map((i) => ({ cat: i.cat, site: i.bronnen[0].site, href: i.bronnen[0].href, t: i.kop, s: `${i.ai} ${i.samenvatting}`, d: i.t }));
 assert.equal(samen(fx.feyenoord).length, 1, "Feyenoord: gepubliceerde kaarten");

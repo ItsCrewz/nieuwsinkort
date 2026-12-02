@@ -78,7 +78,7 @@ t("merge weert F1-Shorts via de kanaalblokkade van de Worker", () => {
 // Daggrens (#397, #400): vlak voor en na middernacht Amsterdam (wintertijd, UTC+1).
 const grensTest = (gen: string, verwacht: "uur" | "statisch", statischBlijft = true) => () => {
   const S = { gegenereerd: "2026-10-29T10:00:00+01:00", items: [{ cat: "nl", kop: "Statisch", bronnen: [{ site: "NOS", href: "https://nos.nl/s" }] }], filmpjes: [], dumpert: [] };
-  const H = { gegenereerd: gen, items: [{ cat: "nl", kop: "Uur", bronnen: [{ site: "NOS", href: "https://nos.nl/u" }] }], filmpjes: [], dumpert: [] };
+  const H = { gegenereerd: gen, items: [{ cat: "nl", kop: "Uur", t: Date.parse(gen), bronnen: [{ site: "NOS", href: "https://nos.nl/u" }] }], filmpjes: [], dumpert: [] };
   const uit = merge(S, H);
   assert.equal(uit.items.some((i: any) => i.kop === "Uur"), verwacht === "uur");
   assert.equal(uit.items.some((i: any) => i.kop === "Statisch"), statischBlijft);
@@ -90,7 +90,7 @@ t("merge 00:30 Amsterdam: uur-data van de nieuwe dag wordt wel gebruikt, statisc
 t("merge: rubrieksamenvatting van de recentste bron, per rubriek met terugval", () => {
   const tab = (tekst: string, g: string) => ({ tekst, ai: true, bron: "x", gegenereerd: g });
   const S = { gegenereerd: "2026-11-04T09:00:00Z", dag_samenvatting: "routine dag", items: [{ kop: "Routinebericht", bronnen: [{ href: "https://nos.nl/routine" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("routine nl", "r"), tech: tab("routine tech", "r") } };
-  const Houd = { gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "uur dag", items: [{ kop: "Uurbericht", bronnen: [{ href: "https://nos.nl/uur" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("uur nl", "u"), sport: tab("uur sport", "u") } };
+  const Houd = { gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "uur dag", items: [{ kop: "Uurbericht", tijd: "08:00", bronnen: [{ href: "https://nos.nl/uur" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("uur nl", "u"), sport: tab("uur sport", "u") } };
   const oud: any = merge(S, Houd).tab_samenvatting;
   assert.equal(oud.nl.tekst, "routine nl");
   assert.equal(oud.tech.tekst, "routine tech");
