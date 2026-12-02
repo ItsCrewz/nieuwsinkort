@@ -1,3 +1,4 @@
+import { rechtVoorHost } from "./bronrechten";
 // Serverpagina /bericht/…: de echte app-HTML (index.html) met per bericht eigen title/description/OG/JSON-LD in de head,
 // zodat de gedeelde link exact dezelfde weergave opent als in de app. Binnen #root staat tekst voor crawlers; React vervangt die bij het starten.
 import { artikelPad } from "./artikelid";
@@ -29,7 +30,7 @@ function zetMeta(html: string, attr: "name" | "property", sleutel: string, waard
 // Alleen formaten waarvan de breedte uit de URL volgt; de proxy schaalt zelf niet.
 function deelbeeld(item: Bericht): string {
   for (const bron of [...(item.beelden || []), item.beeld]) {
-    if (!bron || !beeldProxyPad(bron)) continue;
+    if (!bron || !rechtVoorHost(bron, "beeld") || !beeldProxyPad(bron)) continue;
     const u = new URL(bron);
     if (u.hostname === "images.pubble.cloud") u.pathname = u.pathname.replace(/^(\/worker\/\w+\/\w+\/)\d+\//, "$11200/");
     else if (u.hostname === "images.nu.nl" && /_wd1280\.jpg$/i.test(u.pathname)) { /* 1280 is ongeveer 1200 pixels */ }

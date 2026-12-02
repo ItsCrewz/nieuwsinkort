@@ -1,3 +1,4 @@
+import { instagramToegestaan, rechtVoorHost } from "../../src/bronrechten";
 import { linkId } from "../../src/artikelid";
 import { relevantePunten, verzamelUrl, invoerBijKop } from "../../src/puntenrelevantie";
 import { videomoment, videoToegestaan, zonderGisteren } from "./videomoment";
@@ -261,10 +262,10 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
         return { url: j.url, ok: false, status: 0, ms: Date.now() - t0, json: { redirectHost, reden: e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "fout" } };
       }
     }
-    if (j.kind === "insta") return await runInsta(j, since, t0, ig);
+    if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
     if (j.kind === "art") return await runArt(j, t0);
-    if (j.kind === "artj") return await runArtJ(j, t0);
+    if (j.kind === "artj") return rechtVoorHost(j.url, "jina") ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;
@@ -523,7 +524,7 @@ export class Runner extends DurableObject<Env> {
     const add = (j: Job) => { if (!jobs.has(j.url)) jobs.set(j.url, j); };
     const srcFeeds: { key: string; g: string; s: any; urls: string[] }[] = [];
     for (const g of bronnen.groepen || []) for (const s of g.bronnen || []) {
-      const urls: string[] = (s.feeds || []).map((f: any) => f.url).filter(Boolean);
+      const urls: string[] = (s.feeds || []).map((f: any) => f.url).filter((url: string) => !!url && (!igUser(url) || instagramToegestaan(igUser(url))));
       if (!urls.length) continue;
       srcFeeds.push({ key: `${g.id}|${s.id}`, g: g.id, s, urls });
       for (const url of urls) {
@@ -945,7 +946,7 @@ export class Runner extends DurableObject<Env> {
     // tweede poging via r.jina.ai voor links zonder tekst (geweigerd/betaalmuur), elk maar één keer;
     // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
-    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
+    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return rechtVoorHost(h, "jina") && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
     if (jLinks.length) {
       try {
         const rj = (await (await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }) })).json()) as Res[];

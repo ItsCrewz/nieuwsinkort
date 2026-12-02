@@ -1,3 +1,5 @@
+import { bronrechten } from "../src/bronrechten";
+bronrechten.beeld.push("127.0.0.1", "EVIL.example", "IMAGES.CDN.NOS.NL", "cdn-7.motorsport.com", "evil.com", "evil.example", "i.ytimg.com", "image.trouw.nl", "image.volkskrant.nl", "images.ad.nl", "images.cdn.nos.nl", "images.nrc.nl", "images.nu.nl", "images.pubble.cloud", "media.dumpert.nl", "nieuwsinkort.nl", "prod-img.dvhn.nl", "prod-img.noordhollandsdagblad.nl", "prod-img.telegraaf.nl", "prod-img.telegraaf.nl.evil.com", "redactie.rtl.nl", "u", "webp.br.cdn.pxr.nl", "webp.vi.cdn.pxr.nl", "www.linda.nl");
 // Draai: npm test  (artikelbeeldproxy functions/media/beeld/[[path]].ts en src/beeldhost.ts, zonder netwerk)
 import assert from "node:assert/strict";
 import { onRequest, acceptEmmer, uitgesloten, cacheSleutel, upstreamAccept } from "../functions/media/beeld/[[path]]";
