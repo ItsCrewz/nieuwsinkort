@@ -75,3 +75,8 @@ export function gebruiktNativeHls(canPlayHls: boolean, vendor: string, ua: strin
   const apple = /Apple/.test(vendor) || /iP(hone|ad|od)/.test(ua);
   return canPlayHls && (apple || !mse);
 }
+
+/** MSE kan zijn bron koppelen zonder een src-attribuut op het video-element. */
+export function heeftSpeelbareBron(video: { getAttribute(naam: string): string | null; dataset: { mse?: string } }): boolean {
+  return !!video.getAttribute("src") || video.dataset.mse === "1";
+}

@@ -1,0 +1,1 @@
+- Herken ook MSE-videobronnen zonder src bij direct starten na een swipe.

@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { bronIndexen, gebruiktNativeHls, slotVan, videopool } from "../src/videopool";
+import { bronIndexen, gebruiktNativeHls, heeftSpeelbareBron, slotVan, videopool } from "../src/videopool";
 
 assert.deepEqual(videopool(2, 5), [
   { slot: 0, index: 3, bron: true }, { slot: 1, index: 1, bron: false }, { slot: 2, index: 2, bron: true },
@@ -21,3 +21,7 @@ assert.equal(gebruiktNativeHls(true, "Google Inc.", "Mozilla/5.0 (Linux)", true)
 assert.equal(gebruiktNativeHls(true, "", "", false), true);
 assert.equal(gebruiktNativeHls(false, "Apple", "iPhone", true), false);
 console.log("videopool: tests geslaagd");
+
+assert.equal(heeftSpeelbareBron({ getAttribute: () => null, dataset: { mse: "1" } }), true);
+assert.equal(heeftSpeelbareBron({ getAttribute: () => "film.mp4", dataset: {} }), true);
+assert.equal(heeftSpeelbareBron({ getAttribute: () => null, dataset: {} }), false);

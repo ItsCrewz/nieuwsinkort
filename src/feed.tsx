@@ -22,7 +22,7 @@ import { videoSlug } from "./slug";
 import { startIndex } from "./feedstatus";
 import { veiligeUrl } from "./url";
 import { Stall } from "./stall";
-import { bronIndexen, gebruiktNativeHls, maakBronvrij, PoolEigenaars, POOL_GROOTTE, slotVan } from "./videopool";
+import { bronIndexen, gebruiktNativeHls, heeftSpeelbareBron, maakBronvrij, PoolEigenaars, POOL_GROOTTE, slotVan } from "./videopool";
 import { decodeTeller, FrameGezondheid, frameTeller, frameTellerBron, HerstelBudget } from "./framegezondheid";
 import { maxBufferSeconden, niveauVan, planVoor } from "./buffer";
 import { debug as DEBUG, debugEvent, videoEvents } from "./debug";
@@ -1363,7 +1363,7 @@ export function Feed({
     const generatie = zichtGeneratie.current;
     const video = pool.els[slotVan(i)];
     const slide = video.closest<HTMLElement>(".fslide");
-    if (!slide || Number(slide.dataset.i) !== i || !video.getAttribute("src")) return;
+    if (!slide || Number(slide.dataset.i) !== i || !heeftSpeelbareBron(video)) return;
     // Eerst de uitgaande speler stil, dan pas de inkomende starten: nooit twee decoders tegelijk aan het spelen.
     const vorige = activeRef.current;
     const uitIframe = i !== vorige ? root.current?.querySelector<HTMLIFrameElement>(`.fslide[data-i="${vorige}"] iframe.f-yt`) : null;
@@ -1592,7 +1592,7 @@ export function Feed({
       richting.current = i < activeRef.current ? -1 : 1;
       if (root.current?.querySelector(`.fslide[data-i="${activeRef.current}"] iframe.f-yt`)) return;
       const video = pool.els[slotVan(i)];
-      if (Number(video.closest<HTMLElement>(".fslide")?.dataset.i) !== i || !video.getAttribute("src")) return;
+      if (Number(video.closest<HTMLElement>(".fslide")?.dataset.i) !== i || !heeftSpeelbareBron(video)) return;
       gestart = true;
       const huidig = pool.els[slotVan(activeRef.current)];
       swipeStart.current = { van: activeRef.current, naar: i, speelde: !huidig.paused && Number(huidig.closest<HTMLElement>(".fslide")?.dataset.i) === activeRef.current };
