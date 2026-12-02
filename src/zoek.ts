@@ -35,8 +35,16 @@ const zonderOnzichtbaar = (tekst: string) => tekst.replace(ONZICHTBAAR, "").repl
 const DUIZENDTAL = /(?<!\p{N}|\p{N}[.,])\p{N}{1,3}(?:[.\u00a0\u202f\u2009]\p{N}{3})+(?:,\p{N}+)?(?!\p{N}|[.,]\p{N})/gu;
 const duizendtallen = (tekst: string) => tekst.replace(DUIZENDTAL, (getal) => getal.replace(/[^\p{N},]/gu, "").replace(",", "."));
 
+const ELISIE = /^(?:zo['’]n|z['’]n|d['’]r|m['’]n)$/iu;
+function apostrofWeg(tekst: string, index: number): boolean {
+  const links = tekst.slice(0, index).normalize("NFC").match(/\p{L}+$/u)?.[0] ?? "";
+  const rechts = tekst.slice(index + 1).normalize("NFC").match(/^\p{L}+/u)?.[0] ?? "";
+  return !!links && !!rechts && !ELISIE.test(links + tekst[index] + rechts);
+}
+const zonderApostrof = (tekst: string) => tekst.replace(/['’]/gu, (teken, index: number) => apostrofWeg(tekst, index) ? "" : teken);
+
 export function normaliseer(tekst: string): string {
-  return duizendtallen(gewoneBreedte(zonderOnzichtbaar(tekst))).normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").toLowerCase().replace(/ς/g, "σ").replace(/[ﬀ-ﬆ]/g, (c) => LIGATUUR[c]).replace(/[øłæœđß]/g, (c) => LETTERVARIANT[c])
+  return zonderApostrof(duizendtallen(gewoneBreedte(zonderOnzichtbaar(tekst))).normalize("NFC")).normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").toLowerCase().replace(/ς/g, "σ").replace(/[ﬀ-ﬆ]/g, (c) => LIGATUUR[c]).replace(/[øłæœđß]/g, (c) => LETTERVARIANT[c])
     .replace(/(?<![\p{L}\p{N}.,])-\p{N}+(?:[.,]\p{N}+)?|\p{N}+(?:\.\p{N}+){2,}|\p{N}+\.\p{N}{3}(?!\p{N})|\p{N}+[.,]\p{N}+|(?<![\p{L}\p{N}])c(?:\+\+|#)(?![\p{L}\p{N}+#])|(?:(?!(?<![\p{L}\p{N}.,])-\p{N})[^\p{L}\p{M}\p{N}])+/gu, (deel) => /^-\p{N}/u.test(deel) ? deel.replace(",", ".") : /^\p{N}/u.test(deel) ? /^(?:\p{N}+\.){2}|^\p{N}+\.\p{N}{3}$/u.test(deel) ? deel.replace(/\./g, " ") : deel.replace(",", ".") : deel === "c++" || deel === "c#" ? deel : " ").trim();
 }
 
@@ -185,7 +193,7 @@ function termenVan(query: string): string[][] {
   });
   // Het stuurteken \u0001 is bewust de markering voor termkoppeltekens (#811).
   // eslint-disable-next-line no-control-regex
-  for (const token of afkortingen(duizendtallen(rest.replace(AMPERSAND, "$1$2"))).normalize("NFC").replace(/(?<![\p{L}\p{N}.,])-(?=\p{N})/gu, "\u0002").replace(TERMKOPPEL, MARKER).split(/[^\p{L}\p{M}\p{N}+#\u0001\u0002.,]+|(?<!\p{N})[.,]|[.,](?!\p{N})/u)) {
+  for (const token of zonderApostrof(afkortingen(duizendtallen(rest.replace(AMPERSAND, "$1$2"))).normalize("NFC")).replace(/(?<![\p{L}\p{N}.,])-(?=\p{N})/gu, "\u0002").replace(TERMKOPPEL, MARKER).split(/[^\p{L}\p{M}\p{N}+#\u0001\u0002.,]+|(?<!\p{N})[.,]|[.,](?!\p{N})/u)) {
     const delen = token.split(MARKER).flatMap((stuk) => normaliseer(stuk.split(MIN).join("-")).split(" ").filter(Boolean));
     if (token.includes(MARKER) && delen.length > 1) termen.push(delen); else for (const d of delen) termen.push([d]);
   }
@@ -311,6 +319,7 @@ export function markeerDelen(tekst: string, query: string, heleWoorden = false):
   for (const teken of tekst) {
     const begin = offset;
     offset += teken.length;
+    if (/[’']/u.test(teken) && apostrofWeg(tekst, begin)) continue;
     if (scheiding.has(begin)) { posities[posities.length - 1].eind = offset; continue; }
     const genormaliseerd = gewoneBreedte(zonderOnzichtbaar(teken)).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ς/g, "σ").replace(",", ".").replace("\u2212", "-").replace(/[ﬀ-ﬆ]/g, (c) => LIGATUUR[c]).replace(/[øłæœđß]/g, (c) => LETTERVARIANT[c]);
     if (!genormaliseerd && posities.length) posities[posities.length - 1].eind = offset;
