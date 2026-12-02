@@ -48,6 +48,12 @@ export const kostenBotst = (a: Verhaal, b: Verhaal) => kostenclaim(a) && kostenc
 const kostenKop = (v: Verhaal) => bedrag(v.kop) !== undefined && /\bkosten\b|advocaatkosten|advocatenkosten|verdedigingskosten/i.test(v.kop) && /advocat|verdediging/i.test(`${v.kop} ${v.tekst || ""}`);
 export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
   if (!a.tijd || !b.tijd || Math.abs(a.tijd - b.tijd) > 12 * 3600e3) return false;
+  // Een specifiek genoemd bouwwerk en dezelfde instorting zijn samen sterker dan
+  // één gedeelde naam; andere gebeurtenissen rond dat bouwwerk blijven apart.
+  const bouwwerk = (kop: string) => new Set((kop.match(/\b[A-Z][a-z]+(?:toren|brug|gebouw)\b/g) || []).map((x) => x.toLowerCase()));
+  const instorting = (kop: string) => /\b(?:instorting|instorten|ingestort|stortte(?:n)? in|stort(?:en)? in)\b/i.test(kop);
+  const ba = bouwwerk(a.kop), bb = bouwwerk(b.kop);
+  if (instorting(a.kop) && instorting(b.kop) && [...ba].some((x) => bb.has(x))) return true;
   const na = namen(a.kop), nb = namen(b.kop);
   const gedeeld = [...na].filter((n) => nb.has(n)).length;
   // zelfde persoon, zelfde bedrag aan kosten, in beide koppen: één naam is genoeg (de ene kop noemt vaak alleen de achternaam)
