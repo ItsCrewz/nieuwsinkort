@@ -48,8 +48,8 @@ const kaartRect = (n: NodeMock) => {
 };
 const doc: any = { activeElement: null, addEventListener() {}, removeEventListener() {}, createElement: (naam: string) => new NodeMock(naam, doc), createTextNode: (tekst: string) => { const n = new NodeMock("#text", doc, 3); n.textContent = tekst; return n; } };
 const actief = new Set<string>();
-const ids = new WeakMap<object, number>();
-const sleutel = (t: string, f: any) => `${t}:${ids.get(f) ?? (ids.set(f, ids.size + 1), ids.get(f))}`;
+const ids = new WeakMap<object, number>(); let idTeller = 0;
+const sleutel = (t: string, f: any) => `${t}:${ids.get(f) ?? (ids.set(f, ++idTeller), ids.get(f))}`;
 const luisteraars = () => [...actief].filter((k) => k.startsWith("scroll:") || k.startsWith("resize:")).length;
 const win: any = new EventTarget();
 const voeg = win.addEventListener.bind(win), haal = win.removeEventListener.bind(win);

@@ -21,7 +21,7 @@ const basis = bron.items[0], vid = bron.filmpjes[0];
 const zonder = (o: any) => { const { id, t, gisteren, ...rest } = o; return rest; };
 const goed = valideer({ ...bron, items: [{ ...zonder(basis), id: "abcd1234", t: 5, gisteren: true }], filmpjes: [{ ...zonder(vid), t: 7 }], dumpert: [] });
 assert.equal(goed.afgewezen, 0);
-assert.deepEqual([goed.data.items[0].id, goed.data.items[0].t, goed.data.items[0].gisteren, goed.data.filmpjes[0].t], ["abcd1234", 5, true, 7]);
+assert.deepEqual([goed.data.items[0].id, goed.data.items[0].t, (goed.data.items[0] as any).gisteren, goed.data.filmpjes[0].t], ["abcd1234", 5, true, 7]);
 const oud = valideer({ ...bron, items: [zonder(basis)], filmpjes: [zonder(vid)], dumpert: [] });
 assert.equal(oud.afgewezen, 0);
 for (const k of ["id", "t", "gisteren"]) assert.ok(!(k in oud.data.items[0]));

@@ -19,7 +19,7 @@ export class Knoop {
   }
   get firstChild() { return this.childNodes[0] ?? null; }
   get lastChild() { return this.childNodes[this.childNodes.length - 1] ?? null; }
-  get nextSibling() { const i = this.parentNode?.childNodes.indexOf(this) ?? -1; return i < 0 ? null : this.parentNode!.childNodes[i + 1] ?? null; }
+  get nextSibling(): Knoop | null { const i = this.parentNode?.childNodes.indexOf(this) ?? -1; return i < 0 ? null : this.parentNode!.childNodes[i + 1] ?? null; }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   get textContent(): string { return this.nodeType === 3 ? this.tekst : this.childNodes.map((n) => n.textContent).join(""); }
   set textContent(v: string) { this.childNodes.forEach((n) => (n.parentNode = null)); this.childNodes = []; if (v) this.appendChild(g.document.createTextNode(v)); }

@@ -16,7 +16,7 @@ t("391.000 euro, 390.000 en vier ton zijn één verhaal", () => {
   const uit = ontdubbelVerhalen(fx.items);
   const kostenKaart = uit.filter((i: any) => /advocaatkosten|391\.000|vier ton/.test(i.kop));
   assert.equal(kostenKaart.length, 1);
-  assert.deepEqual(kostenKaart[0].bronnen.map((b: any) => b.site).sort(), ["NU.nl", "RTL Nieuws", "Telegraaf"]);
+  assert.deepEqual((kostenKaart[0]?.bronnen ?? []).map((b: any) => b.site).sort(), ["NU.nl", "RTL Nieuws", "Telegraaf"]);
 });
 t("clusteren in elke volgorde geeft één kostencluster", () => {
   for (const volgorde of [[0, 1, 4], [4, 1, 0], [1, 4, 0], [4, 0, 1]]) {
