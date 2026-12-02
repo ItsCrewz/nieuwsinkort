@@ -23,12 +23,13 @@ export function bronIndexen(active: number, lengte: number): Set<number> {
 /** Minimale <video>-interface voor bronwissels, testbaar zonder DOM. */
 export type PoolVideo = { pause(): void; load(): void; removeAttribute(naam: string): void };
 
-/** Synchroon bronvrij maken in vaste volgorde: pauzeren, hls.js weg, src weg, load(). Pas daarna verplaatsen. */
+/** Synchroon bronvrij maken in vaste volgorde: pauzeren, hls.js weg, src weg, load(). Pas daarna verplaatsen.
+ *  Elke stap staat apart in try/catch: een gooiende destroy mag src weghalen en load() niet overslaan. */
 export function maakBronvrij(el: PoolVideo, hls?: { destroy(): void } | null) {
   try { el.pause(); } catch { /* negeer */ }
-  hls?.destroy();
-  el.removeAttribute("src");
-  el.load();
+  try { hls?.destroy(); } catch { /* negeer */ }
+  try { el.removeAttribute("src"); } catch { /* negeer */ }
+  try { el.load(); } catch { /* negeer */ }
 }
 
 // Per slot een bron-generatie en één opruimfunctie: een oude eigenaar (late cleanup, async import, timer)
@@ -58,9 +59,12 @@ export class PoolEigenaars {
     fn?.();
     return true;
   }
-  /** Eigenaar weg: eerst bron opruimen, dan pas parkeren. Een oude eigenaar doet niets. */
+  /** Eigenaar weg: generatie direct ongeldig (late taken vallen af, ook vóór de volgende claim), dan bron
+   *  opruimen en pas parkeren. Een oude eigenaar doet niets. */
   geefVrij(slot: number, gen: number, parkeer: () => void): boolean {
-    if (!this.ruimOp(slot, gen)) return false;
+    if (!this.actueel(slot, gen)) return false;
+    this.gen[slot]++;
+    this.ruimOp(slot);
     parkeer();
     return true;
   }

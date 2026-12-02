@@ -52,7 +52,7 @@ try {
   // 503: KV-fout, andere dag, ongeldige data
   for (const [naam, o] of [
     ["kv-fout", { kvFout: true }], ["andere dag", { gegenereerd: "2026-11-03T09:00:00Z" }], ["geen datum", { ruwData: { items: [item] } }],
-    ["ongeldige datum", { ruwData: { gegenereerd: "nooit", items: [item] } }], ["items geen lijst", { ruwData: { gegenereerd: `${dag}T09:00:00Z`, items: "x" } }], ["data null", { ruwData: null }],
+    ["ongeldige datum", { ruwData: { gegenereerd: "nooit", items: [item] } }], ["datum geen tekst", { ruwData: { gegenereerd: 123, items: [item] } }], ["lege datum", { ruwData: { gegenereerd: "", items: [item] } }], ["items geen lijst", { ruwData: { gegenereerd: `${dag}T09:00:00Z`, items: "x" } }], ["data null", { ruwData: null }],
   ] as [string, Opties][]) {
     opslag.clear(); r = await bezoek(maakEnv(o), pad); assert.equal(r.status, 503, naam); assert.equal(r.headers.get("cache-control"), "no-store", naam);
   }
@@ -67,6 +67,8 @@ try {
 
   // linkId en oudeLinkId op een bron: 301 naar het canonieke pad, query blijft behouden
   const metId = { ...item, id: linkId("https://ander.nl/anker") }, canoniek = artikelPad(metId, dag), href = item.bronnen[0].href;
+  r = await bezoek(maakEnv({ items: [{ ...item, id: "ONGELDIG" }] }), pad);
+  assert.equal(r.status, 200, "ongeldig opgeslagen id gebruikt dezelfde bronidentiteit als de client");
   for (const id of [linkId(href), oudeLinkId(href)]) {
     r = await bezoek(maakEnv({ items: [metId] }), `/bericht/${dag}/${id}-oud?utm=1`);
     assert.equal(r.status, 301, id); assert.equal(r.headers.get("location"), `${canoniek}?utm=1`); assert.equal(r.headers.get("cache-control"), "no-store"); assert.equal(r.headers.get("x-robots-tag"), null); basis(r, "301");

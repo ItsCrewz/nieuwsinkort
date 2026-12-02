@@ -10,10 +10,10 @@ import { llmTimeoutMs } from "../../src/llm-aanroep";
 // en het ophalen wordt verdeeld over meerdere Fetcher-DO's (elk max 50 externe verzoeken).
 import { publicatieTijd, vanVandaag, nieuwsteTijd } from "../../src/vandaag";
 import { ams, midnight } from "../../src/tijd";
-import { begrensOg, schrijfRun } from "../../src/kv";
+import { begrensOg, schrijfRun, uurFout } from "../../src/kv";
 import { bewaakteRun } from "./run-status";
 import { batchesOphalen, foutcode, type Broncode, type Bronfout } from "./bronfouten";
-import { maakTel, voegTellerToe, legeRun, moetSchrijven, moetPubliceren, publiceerInterval, leesKvDag, telKvDag, MEER_MIN_MS, bewaarKvStand, uurInhoudVandaag, leesState, schrijfState, kvStateWint, leesStateRest, ruimOg, ogVers, ruimIg, DAG_MS, IG_TTL_MS, type Tel, type KvStand, type OgCache, type IgCache } from "./opslag";
+import { maakTel, voegTellerToe, legeRun, moetSchrijven, moetPubliceren, publiceerInterval, leesKvDag, telKvDag, MEER_MIN_MS, bewaarKvStand, uurInhoudVandaag, leesState, schrijfState, kvStateWint, herstelBasis, onvolledigMelding, leesStateRest, ruimOg, ogVers, ruimIg, DAG_MS, IG_TTL_MS, type Tel, type KvStand, type OgCache, type IgCache } from "./opslag";
 import { DurableObject } from "cloudflare:workers";
 import { parseFeed, type Entry } from "./parse";
 import { buildWeer, BR_URL, OM_URL, KNMI_VERW } from "./weer";
@@ -25,7 +25,7 @@ import { externeUrl, externeFetch } from "./url";
 import { REDLIB, redlibPath, redlibToAtom } from "./redlib";
 import { vooraf, MAX_ALARMS_PER_UUR } from "./vooraf";
 import { tierVan, jobGroep, verdeelJobs, ytControleMag, type TierCache } from "./tier";
-import { neemSlot, geefSlot, meetInterval, runsOver, runPlafonds, voorafTeller } from "./runslot";
+import { neemSlot, geefSlot, meetInterval, runsOver, runPlafonds, voorafTeller, uurSleutel } from "./runslot";
 import { xUser, xPosts, xEntry, xVideo, xFouten, XFout, X_VIDEO } from "./x";
 import { dedupVideos } from "../../src/dedup";
 import { uniekeBeelden, ogImage } from "../../src/beeld";
@@ -404,8 +404,9 @@ export class Runner extends DurableObject<Env> {
   async alarm() {
     const tel = maakTel(this.env.NIEUWS, this.ctx.storage), env = { ...this.env, NIEUWS: tel.kv } as Env, opslag = tel.opslag as DurableObjectStorage;
     const A = ams(), U = utcDag(), BUDGET = +(env.BUDGET || 9000) / neuronFactor(env.NEURON_FACTOR);
-    const k: any = (await opslag.get("vooraf")) || { uur: A.h, n: 0 };
-    if (k.uur !== A.h || k.n >= MAX_ALARMS_PER_UUR) return;
+    const uurNu = uurSleutel(Date.now());
+    const k: any = (await opslag.get("vooraf")) || { uur: uurNu, n: 0 };
+    if (k.uur !== uurNu || k.n >= MAX_ALARMS_PER_UUR) return;
     // eerlijk deel per run van wat er tot 85% nog over is na de nieuwsreserve, x1.5 (begin van de dag inhalen)
     const st: any = (await leesStateRest(opslag).catch(() => null)) ?? await env.NIEUWS.get("state", "json").catch(() => null); // DO-state; KV alleen vóór de eerste run na de overstap
     const vidN = +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
@@ -461,22 +462,31 @@ export class Runner extends DurableObject<Env> {
   private async bewaarLlm() { await this.llmBewaar?.(); }
   /** Schrijft het verbruik van een mislukte run bij in de state in DO-opslag; de KV-kopie volgt de 50-minutenregel. */
   private async bewaarLlmDo(tel: Tel, voor: LlmState, na: LlmState, klaar: { stAt: number; llm: string } | null = null): Promise<boolean> {
+    const status = { volledig: true };
     try {
       const g = await leesState(tel.opslag);
       // basis als in runBinnen: wint de KV-kopie (halve DO-write), dan die als basis en alle DO-delen opnieuw schrijven
       const kv = g ? await tel.kv.get("state", "json").catch(() => null) : null;
       const kvWint = !!g && kvStateWint(g.st, kv, g.at);
-      const st = !g || kvWint ? (kv ?? (g ? g.st : await tel.kv.get("state", "json"))) : g.st;
+      if (g?.onvolledig && !kvWint) console.error(onvolledigMelding(kv));
+      const st = !g ? await tel.kv.get("state", "json") : kvWint ? (g.onvolledig ? herstelBasis(g.st, kv) : kv) : g.st;
       if (!st) return false;
       const vorige = kvWint ? Object.fromEntries(Object.keys(g!.json).map((k) => [k, ""])) : g?.json || {};
       // het verschil van deze run staat er al in (st:llm lukte, daarna faalde st:at/KV): niet nog een keer bijtellen
       if (klaar && st.stAt === klaar.stAt && JSON.stringify(st.llm || {}) === klaar.llm) return true;
       telOp(st.llm ||= {}, verschilStand(voor, na));
-      await schrijfState(tel.opslag, st, vorige);
+      await schrijfState(tel.opslag, st, vorige, status);
+      // ingekorte DO-state: de commit-markering meteen wissen, vóór de KV-put; faalt die, dan blijft de oude KV-kopie winnen
+      if (!status.volledig) await tel.opslag.delete("st:at");
       const ks: KvStand = (await tel.opslag.get("kvstand")) || {}, nu = Date.now();
-      if (moetSchrijven(ks.state, undefined, nu)) { await tel.kv.put("state", JSON.stringify(st)); await bewaarKvStand(tel.opslag, { state: { at: nu } }); }
+      // ingekorte DO-state (te groot deel): KV direct volledig bijschrijven en de commit-markering wissen, zodat de volgende run de KV-kopie kiest
+      if (!status.volledig || moetSchrijven(ks.state, undefined, nu)) { await tel.kv.put("state", JSON.stringify(st)); await bewaarKvStand(tel.opslag, { state: { at: nu } }); }
       return true;
-    } catch (x) { console.error("opslagfout state (llm)", x); return false; }
+    } catch (x) {
+      console.error("opslagfout state (llm)", x);
+      if (!status.volledig) await tel.opslag.delete("st:at").catch(() => {}); // best-effort: een onvolledige state houdt geen geldige markering
+      return false;
+    }
   }
   private async runBinnen(force: boolean, interval: number, tel: Tel, geplandTijd: number | undefined, meldBronfouten: (fouten: Bronfout[]) => void) {
     // KV en DO-opslag lopen via de tellende proxy's van deze run (meta.kvWritesRun, tellerregel)
@@ -492,7 +502,8 @@ export class Runner extends DurableObject<Env> {
     // state staat primair in DO-opslag; de KV-kopie wordt alleen gelezen en wint bij nieuwere inhoud (terugrollen naar de vorige Worker, of een mislukte DO-write), zie kvStateWint
     const kvState = (await env.NIEUWS.get("state", "json").catch(() => null)) as State | null;
     const kvWint = !geladen || kvStateWint(geladen.st, kvState, geladen.at);
-    const stateRaw: State | null = kvWint ? kvState ?? geladen?.st ?? null : geladen!.st;
+    if (geladen?.onvolledig && !kvWint) console.error(onvolledigMelding(kvState));
+    const stateRaw: State | null = kvWint ? (geladen?.onvolledig ? herstelBasis(geladen.st, kvState) : kvState) ?? geladen?.st ?? null : geladen!.st;
     // KV-state gebruikt: alle delen opnieuw schrijven (lege vorige tekst = verschilt altijd) en DO-delen die KV niet kent wissen
     const vorigeDelen = kvWint ? Object.fromEntries(Object.keys(geladen?.json || {}).map((k) => [k, ""])) : geladen!.json;
     const bronnen: any = await bronnenR.json();
@@ -1142,7 +1153,7 @@ export class Runner extends DurableObject<Env> {
     } }, out, st, { datum: A.iso, gegenereerd: out.gegenereerd, items: meer }, async () => {
       // Eigen CPU/subrequest-budget voor video-samenvattingen na het nieuws.
       // teller per Amsterdams uur: bij runs elke 5 minuten niet bij elke run resetten
-      await opslag.put("vooraf", voorafTeller(await opslag.get<{ uur: number; n: number }>("vooraf"), A.h));
+      await opslag.put("vooraf", voorafTeller(await opslag.get<{ uur: number; n: number }>("vooraf"), uurSleutel(Date.now()), Date.now()));
       const gepland = await opslag.getAlarm(), over = Date.now() + 60e3;
       if (gepland === null || gepland > over) await opslag.setAlarm(over);
     });
@@ -1154,6 +1165,9 @@ export class Runner extends DurableObject<Env> {
       try { await kvPut("data-vooraf", voorafNieuw.waarde, voorafNieuw.h); } catch { console.error("KV-schrijffout data-vooraf"); }
     }
     await bewaarKvStand(opslag, wijz).catch(() => console.error("kvstand opslaan mislukt"));
+    // de afronding hierboven is gedaan; een mislukte nieuwswrite telt voor bewaakteRun toch als mislukte run (500, faalReeks)
+    const fout = uurFout(schrijfUur, uurGelukt);
+    if (fout) throw fout;
     return { ok: true, ...out.meta, gegenereerd: out.gegenereerd, kvWritesRun: tel.kvN(), kvWritesDag: out.meta.kvWritesDag, publiceerInterval: out.meta.publiceerInterval, kvSleutels: tel.kvSleutels(), doWritesRun: tel.doN() };
   }
 }

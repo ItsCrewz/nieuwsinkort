@@ -60,6 +60,13 @@ await t("stripBronvermelding: eindvermelding en 'via' eruit; toeschrijving aan h
   assert.ok(heeftBronvermelding(fx.item.ai, sites));
 });
 
+await t("een inhoudelijke prijsclaim behoudt de bronvermelding (#1244); verkoop, ontkenning en kijkverwijzing als voorheen", () => {
+  assert.equal(stripBronvermelding("De prijs stijgt via NOS.", ["NOS"]), "De prijs stijgt via NOS.");
+  assert.equal(stripBronvermelding("Het product is te koop via NOS.", ["NOS"]), "Het product is te koop.");
+  assert.equal(stripBronvermelding("Het product is niet te koop via NOS.", ["NOS"]), "Het product is niet te koop via NOS.");
+  assert.equal(stripBronvermelding("De wedstrijd is te zien via NOS.", ["NOS"]), "De wedstrijd is te zien via NOS.");
+});
+
 await t("AI-uitleg onder Uitgebreid: 'Je kunt deze kopen via iCulture' blijft in de data, maar de client toont het niet (zie detail.tsx)", () => {
   assert.ok(fx.meer.uitleg!.join(" ").includes("via iCulture"));
   const uit = uitgebreidOntdubbeld(fx.item, { uitleg: fx.meer.uitleg!.map((p) => stripBronvermelding(p, ["iCulture"])) }).uitgebreid.join(" ");
@@ -73,6 +80,19 @@ await t("alleen een volledig gematchte bron in verkoopcontext", () => {
   assert.equal(stripBronvermelding("Het is te koop via NU.nl.", ["NU", "NU.nl"]), "Het is te koop.");
   assert.equal(stripBronvermelding("Het is te koop via NU.nlshop.", ["NU", "NU.nl"]), "Het is te koop via NU.nlshop.");
   assert.equal(stripBronvermelding("Het is te koop via NOS.", ["iCulture"]), "Het is te koop via NOS.");
+});
+
+await t("ontkende of onzekere beschikbaarheid behoudt de bron (#1154)", () => {
+  for (const zin of ["Het product is niet te koop via NOS.", "De set is mogelijk verkrijgbaar via NOS.", "De set is niet verkrijgbaar via iCulture.", "Er is geen set te koop via iCulture."]) {
+    assert.equal(stripBronvermelding(zin, ["NOS", "iCulture"]), zin);
+  }
+  assert.equal(stripBronvermelding("Het is te koop via NU.nl.", ["NU.nl"]), "Het is te koop.");
+});
+
+await t("ontkenning na de bron en beperkende woorden behouden de bron (#1154)", () => {
+  for (const zin of ["Het product is te koop via NOS, maar niet elders.", "Het product is alleen verkrijgbaar via NOS.", "Het product is uitsluitend te koop via NOS.", "Het product is slechts te bestellen via NOS."]) {
+    assert.equal(stripBronvermelding(zin, ["NOS"]), zin);
+  }
 });
 
 await t("uitzendingen en samengestelde bronnamen blijven intact", () => {

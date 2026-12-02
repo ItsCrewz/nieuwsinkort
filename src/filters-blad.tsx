@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { Item } from "./types";
 import { Icon } from "./icons";
 import { rustig } from "./beweging";
+import { vergrendelScroll } from "./scrollslot";
 import { CAT_OPT, REGIO_LABEL, STANDAARD, TIJD_LABEL, heeftVideo, regioVan, samengevoegd, type Filters, type Uitkomst } from "./filters";
 
 export function Chip({ on, onClick, children, n }: { on: boolean; onClick: () => void; children: React.ReactNode; n?: number }) {
@@ -55,6 +56,7 @@ export function FilterBlad({
     if (afgehandeld.current) return;
     afgehandeld.current = true;
     if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
     onCloseRef.current();
   }, []);
   const close = useCallback(() => {
@@ -65,7 +67,10 @@ export function FilterBlad({
     timer.current = window.setTimeout(rondAf, 360);
   }, [rondAf]);
   useEffect(() => {
+    // Opnieuw opgezet effect (bijv. StrictMode) midden in een sluitanimatie: begin schoon, anders blijft het blad half gesloten staan.
     afgehandeld.current = false;
+    sluitGestart.current = false;
+    setClosing(false);
     const prev = document.activeElement as HTMLElement | null;
     // Tab blijft in het blad; uitgeschakelde knoppen (bijv. Standaard) tellen niet mee.
     const bedien = () => Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), [tabindex]:not([tabindex='-1'])") ?? []);
@@ -92,11 +97,14 @@ export function FilterBlad({
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener?.("focusin", onIn);
+    const ontgrendel = vergrendelScroll();
     closeBtn.current?.focus({ preventScroll: true });
     return () => {
+      ontgrendel();
       window.removeEventListener("keydown", onKey);
       document.removeEventListener?.("focusin", onIn);
       if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = null;
       afgehandeld.current = true;
       prev?.focus?.({ preventScroll: true });
     };
