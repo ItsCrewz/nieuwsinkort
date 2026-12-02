@@ -278,6 +278,7 @@ for (const thema of ["light", "dark"]) {
     await blokkeer(page);
     await page.goto("#/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+    await expect(page.getByRole("switch", { name: "Focus-lezen" })).toHaveAttribute("aria-checked", "true");
     await expect(page.locator(".nc-title a").first()).toBeVisible();
     const volgende = thema === "light" ? ["Schakel naar donkere modus", ".tm-maan"] : ["Schakel naar lichte modus", ".tm-zon"];
     await expect.poll(() => page.getByRole("button", { name: volgende[0] }).locator(volgende[1]).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");

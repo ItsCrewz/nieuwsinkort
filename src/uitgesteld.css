@@ -42,16 +42,16 @@
 .f-tab[aria-selected="true"]::after{animation:tbl var(--dur-2) var(--ease-standaard) both}
 .feed-scroll.g0,.feed-scroll.g1{animation:fadein 180ms var(--e) backwards}
 .bl-slide img{transition:opacity 260ms var(--e)}
-.bl-dots span{transition:transform var(--dur-3) var(--ease-standaard),background-color var(--dur-3) var(--ease-standaard)}
+.bl-dots span{transition:transform var(--dur-3) var(--ease-standaard)}
 .row-img img{transition:opacity 260ms var(--e)}
 .sv-wrap{animation:fadein 180ms var(--e) both}
 .sv-sheet{animation:svup 220ms var(--e) both}
 .sv-dot{animation:svs .8s linear infinite}
 .lead:active,.row:active{transform:scale(.995)}
-.vcard:hover .vthumb img{transform:scale(1.025)}
-.vcard:hover .playbtn{transform:scale(1.08)}
+@media (hover:hover){.vcard:hover .vthumb img{transform:scale(1.025)}}
+@media (hover:hover){.vcard:hover .playbtn{transform:scale(1.08)}}
 .vcard:active .vthumb{transform:scale(.985)}
-.back:hover .ic{transform:translateX(-3px)}
+@media (hover:hover){.back:hover .ic{transform:translateX(-3px)}}
 .btn:active,.iconbtn:active,.srcbtn:active,.chip:active,.fpill:active,.fchip:active,.textbtn:active,.f-btn:active,.nf-btn:active,.f-icon:active,.tab:active,.back:active,.zoek-knop:active,.vseg button:active{transform:scale(.97);transition-duration:var(--dur-1)}
 .fpill,.fchip,.zoek-knop,.deel-knop{transition:transform var(--dur-2) var(--ease-standaard)}
 .deel-knop:active{transform:scale(.9);transition-duration:var(--dur-1)}
