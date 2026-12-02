@@ -4,7 +4,7 @@ import { normLink } from "../../worker/src/cluster";
 import { linkId } from "../../src/artikelid";
 
 const nu = new Date().toISOString();
-const item = (kop: string, href: string) => ({ kop, cat: "nl", bronnen: [{ href }] });
+const item = (kop: string, href: string) => ({ kop, cat: "nl", t: Date.now(), bronnen: [{ href }] });
 const een = "https://voorbeeld.nl/artikel?id=1&utm_source=rss";
 const twee = "https://voorbeeld.nl/artikel?id=2&fbclid=abc";
 const sleutel = normLink(een);

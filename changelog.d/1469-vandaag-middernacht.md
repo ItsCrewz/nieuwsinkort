@@ -1,0 +1,1 @@
+- Vandaag toont ook bij meer dan 150 berichten de beschikbare berichten vanaf Amsterdamse middernacht (#1469).

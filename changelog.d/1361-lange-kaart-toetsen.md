@@ -1,0 +1,1 @@
+- Lange nieuwskaarten zijn met navigatietoetsen volledig te lezen voordat de volgende kaart verschijnt (#1361).

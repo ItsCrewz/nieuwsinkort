@@ -515,6 +515,16 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
       else if (k === "End") to = 1e6;
       if (to === null) return;
       if (t && t.closest(".tabs") && (k === "ArrowUp" || k === "ArrowDown")) return;
+      // Lees eerst de rest van de actieve lange kaart, ook als de focus buiten de kaart staat.
+      const richting = k === "ArrowDown" || k === "PageDown" || (k === " " && !e.shiftKey) ? 1
+        : k === "ArrowUp" || k === "PageUp" || (k === " " && e.shiftKey) ? -1 : 0;
+      const kaart = ref.current?.querySelectorAll<HTMLElement>(".nc")[idxRef.current]?.querySelector<HTMLElement>(".nc-in.fit-scroll");
+      if (richting && kaart && (richting > 0 ? kaart.scrollTop + kaart.clientHeight < kaart.scrollHeight - 1 : kaart.scrollTop > 1)) {
+        e.preventDefault();
+        const stap = k.startsWith("Arrow") ? 40 : Math.max(40, kaart.clientHeight * 0.8);
+        kaart.scrollTop += richting * stap;
+        return;
+      }
       e.preventDefault();
       go(to);
     };
