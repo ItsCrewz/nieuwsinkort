@@ -1467,7 +1467,7 @@ export function Feed({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       // Op een slider (ook een niet-beschikbare) wisselen deze toetsen nooit van video
-      if (negeerFeedToets(k, e.target as HTMLElement | null)) return;
+      if (negeerFeedToets(k, e.target as HTMLElement | null)) { e.preventDefault(); return; }
       if (k === "Escape") close();
       else if (k === "ArrowDown" || k === "j" || k === "J" || k === "PageDown") go(activeRef.current + 1);
       else if (k === "ArrowUp" || k === "k" || k === "K" || k === "PageUp") go(activeRef.current - 1);

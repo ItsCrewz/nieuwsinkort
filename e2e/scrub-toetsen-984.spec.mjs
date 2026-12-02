@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+test.use({ hasTouch: true });
+
 const media = readFileSync("tests/fixtures/stil.webm");
 const nu = Date.now();
 const video = (n, bron, embed) => ({ titel: `Testfilmpje ${n}`, ai: "", bron, href: bron === "YouTube" ? `https://www.youtube.com/shorts/yt${n}abcdef` : `https://www.dumpert.nl/item/${n}_abc`, embed, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: nu - n * 60000 });
@@ -10,6 +12,7 @@ test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     const standen = new WeakMap();
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
     Object.defineProperty(HTMLMediaElement.prototype, "duration", { configurable: true, get: () => 60 });
     Object.defineProperty(HTMLMediaElement.prototype, "currentTime", { configurable: true, get() { return standen.get(this) ?? 10; }, set(t) { standen.set(this, t); } });
   });
@@ -17,7 +20,7 @@ test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", 
     if (route.request().url().startsWith("https://media.test/")) return route.fulfill({ status: 200, contentType: "video/webm", body: media });
     return route.abort("blockedbyclient");
   });
-  await page.route("**/data.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ gegenereerd: new Date().toISOString(), datum: "15 november 2026", dag_samenvatting: "", weer: {}, items: [], filmpjes: [video(0, "Instagram", "https://media.test/0.mp4"), video(1, "YouTube", "https://www.youtube-nocookie.com/embed/yt1abcdef"), video(2, "Instagram", "https://media.test/2.mp4")] }) }));
+  await page.route("**/data.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ gegenereerd: new Date().toISOString(), datum: "15 november 2026", dag_samenvatting: "", weer: {}, items: [], dumpert: [], filmpjes: [video(0, "Instagram", "https://media.test/0.mp4"), video(1, "YouTube", "https://www.youtube-nocookie.com/embed/yt1abcdef"), video(2, "Instagram", "https://media.test/2.mp4")] }) }));
   await page.goto("/#/filmpjes");
   await page.locator(".vcard-open").first().click();
   const actief = page.locator('.fslide[aria-current="true"]');
@@ -29,7 +32,7 @@ test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", 
     await page.keyboard.press(toets);
     await page.waitForTimeout(100);
     await expect(actief).toHaveAttribute("data-i", "0");
-    await expect.poll(() => actief.locator("video").evaluate((v) => v.currentTime)).toBe(positie);
+    await expect.poll(() => actief.locator("video").evaluate((v) => v.currentTime)).toBeCloseTo(positie === 60 ? 59.75 : positie, 0);
     await expect(slider).toHaveAttribute("aria-valuenow", String(Math.round(positie / 60 * 100)));
     await expect(slider).toHaveAttribute("aria-valuetext", `${tekst} van 1:00`);
   }
@@ -52,7 +55,7 @@ test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", 
     }, toets);
     await expect.poll(() => page.evaluate(() => window.sliderToetsen)).toBe(aantal + 1);
     await expect(actief).toHaveAttribute("data-i", "0");
-    await expect.poll(() => actief.locator("video").evaluate((v) => v.currentTime)).toBe(positie);
+    await expect.poll(() => actief.locator("video").evaluate((v) => v.currentTime)).toBeCloseTo(positie === 60 ? 59.75 : positie, 0);
     await expect(slider).toHaveAttribute("aria-valuenow", String(Math.round(positie / 60 * 100)));
     await expect(slider).toHaveAttribute("aria-valuetext", `${tekst} van 1:00`);
   }

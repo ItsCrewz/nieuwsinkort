@@ -11,11 +11,11 @@ g.MessageChannel = class {
   port2 = { postMessage: (data: unknown) => setImmediate(() => this.port1.onmessage?.({ data })) };
 };
 g.IS_REACT_ACT_ENVIRONMENT = true;
+const noop = () => {};
 // feed.tsx leest bij import window; een kale stub volstaat
 g.window ??= Object.assign(new EventTarget(), { HTMLIFrameElement: class {}, location: { href: "http://localhost/", hash: "" }, localStorage: { getItem: () => null, setItem: noop, removeItem: noop } });
 const { Scrub } = await import("../src/feed");
 const { createRoot } = await import("react-dom/client");
-const noop = () => {};
 const container = () =>
   ({ nodeType: 1, nodeName: "DIV", tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", addEventListener: noop, removeEventListener: noop, ownerDocument: { addEventListener: noop, removeEventListener: noop } }) as unknown as Element;
 
@@ -54,6 +54,7 @@ t("doel binnen de slider: globale handler slaat over", () => {
 t("doel buiten de slider of leeg: feed blijft werken", () => {
   assert.equal(isSliderDoel(knop), false);
   assert.equal(isSliderDoel(null), false);
+  assert.equal(isSliderDoel(new EventTarget()), false);
 });
 
 const TOETSEN = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
