@@ -14,7 +14,7 @@ const timers = new Map<number, { fn: () => void; ms: number }>();
 Date.now = () => nu;
 globalThis.setTimeout = ((fn: () => void, ms: number) => { const id = ++teller; timers.set(id, { fn, ms }); return id; }) as typeof setTimeout;
 globalThis.clearTimeout = ((id: number) => { timers.delete(id); }) as typeof clearTimeout;
-window.setInterval = (() => 42) as typeof window.setInterval;
+window.setInterval = (() => 42) as unknown as typeof window.setInterval;
 window.clearInterval = (() => {}) as typeof window.clearInterval;
 let inhoud = { ...fixture, filmpjes: [], dumpert: [] };
 globalThis.fetch = (async () => Response.json(inhoud)) as typeof fetch;

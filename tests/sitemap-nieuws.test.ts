@@ -8,7 +8,7 @@ const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
   const dag = "2026-11-04", t = Date.parse("2026-11-04T09:30:00Z");
-  const a = { kop: "Rook & vuur <b>", ai: "x", t, cat: "nl", bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
+  const a: any = { kop: "Rook & vuur <b>", ai: "x", t, cat: "nl", bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
   const ruw = { kop: "Ruw bericht", ruw: true, t, bronnen: [{ site: "NOS", href: "https://nos.nl/r" }] };
   const pol = { kop: "Partijtekst", cat: "politiek", t, bronnen: [{ site: "NOS", href: "https://nos.nl/p" }] };
   const zonderT = { kop: "Zonder tijd", bronnen: [{ site: "NOS", href: "https://nos.nl/z" }] };

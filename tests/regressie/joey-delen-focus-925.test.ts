@@ -21,7 +21,7 @@ class Knoop {
   get namespaceURI() { return "http://www.w3.org/1999/xhtml"; }
   get firstChild() { return this.kinderen[0] ?? null; }
   get lastChild() { return this.kinderen[this.kinderen.length - 1] ?? null; }
-  get nextSibling() { return this.ouder?.kinderen[this.ouder.kinderen.indexOf(this) + 1] ?? null; }
+  get nextSibling(): Knoop | null { return this.ouder?.kinderen[this.ouder.kinderen.indexOf(this) + 1] ?? null; }
   set textContent(w: string) { this.kinderen = []; if (w) this.appendChild(new Knoop("#text", 3)).tekst = w; }
   get nodeValue() { return this.tekst; } set nodeValue(w: string) { this.tekst = w; }
   get data() { return this.tekst; } set data(w: string) { this.tekst = w; }

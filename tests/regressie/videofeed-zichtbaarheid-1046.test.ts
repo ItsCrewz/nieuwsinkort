@@ -13,8 +13,8 @@ const pauzes = new Map<Knoop, number>();
 const maakElement = dom.doc.createElement;
 dom.doc.createElement = (tag: string) => {
   const element: Knoop = maakElement(tag);
-  element.querySelectorAll = (selector: string) => selector === "iframe.f-yt"
-    ? element.vind((n) => n.nodeName === "iframe" && (n.getAttribute("class") ?? "").split(" ").includes("f-yt")) : [];
+  element.querySelectorAll = ((selector: string) => selector === "iframe.f-yt"
+    ? element.vind((n: Knoop) => n.nodeName === "iframe" && (n.getAttribute("class") ?? "").split(" ").includes("f-yt")) : []) as unknown as () => Knoop[];
   if (tag === "iframe") element.contentWindow = { postMessage: (bericht: string) => berichten.push(JSON.parse(bericht).func) };
   if (tag === "video") {
     videos.push(element);
