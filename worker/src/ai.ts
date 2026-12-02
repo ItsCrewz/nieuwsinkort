@@ -1,7 +1,10 @@
 import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
 import { controleerSom, vageKop } from "./somcheck";
 import { stripBronvermelding } from "../../src/bronvermelding";
+
 import { llmTimeoutMs, metRetry } from "../../src/llm-aanroep";
+
+import { llmCode, logLlmFout } from "./llmfout";
 import { groq, mistral, keten, ruimteVoor, type LlmState, type Verzoek, type Wacht } from "./llm";
 // Workers AI: samenvattingen in eenvoudig Nederlands. Houdt neuronen bij (echte usage, anders geschat uit tokens); de Groq- en Mistral-terugval tellen tokens, geen neuronen.
 export const RATES: Record<string, [number, number]> = { // neuronen per 1M tokens [in, uit]
@@ -17,7 +20,7 @@ export const RATES: Record<string, [number, number]> = { // neuronen per 1M toke
 export type AiBron = "cloudflare" | "groq" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -51,35 +54,36 @@ const STIJL =
 const externe = (u: Usage) => [groq(u.llm?.sleutel), mistral(u.llm?.mistralSleutel, u.llm?.mistralMaandTokens, u.llm?.mistralTussenpoos)].filter((a): a is NonNullable<typeof a> => !!a);
 
 export async function chat(ai: Ai, model: string, sys: string, user: string, maxTokens: number, u: Usage, json = false, alleenExtern = false): Promise<string> {
-  const tarief = RATES[model] || [10000, 30000];
   const v = { sys, user, maxTokens, json };
   let laatsteExtern: { bron?: AiBron; bericht: string } | undefined;
-  u.laatsteBron = undefined;
+  u.laatsteBron = undefined; u.laatsteModel = undefined;
   const extern = async () => keten(externe(u), u.llm?.state || {}, v, (naam, _model, antwoord) => {
     u.laatsteBron = naam;
     u.calls++; u.inTok += antwoord.inTok; u.outTok += antwoord.outTok;
     const t = (u.aanbieders ||= {})[naam] ||= { inTok: 0, outTok: 0 }; t.inTok += antwoord.inTok; t.outTok += antwoord.outTok;
   }, u.llm ? (u.llm.wacht ||= { totaal: 0 }) : undefined, (naam, e) => { laatsteExtern = { bron: naam as AiBron, bericht: schoonBericht(e) }; });
-  const cf = async () => {
+  const cf = async (gekozenModel: string) => {
+    const tarief = RATES[gekozenModel] || [10000, 30000];
     if (!ai || u.llm?.cloudflare === false) throw new Error("Cloudflare niet beschikbaar");
     let r: any;
-    const i0 = u.inTok, o0 = u.outTok;
+    const i0 = u.inTok, o0 = u.outTok, start = Date.now();
     const tokensCf = (i: number, o: number) => { const t = (u.aanbieders ||= {}).cloudflare ||= { inTok: 0, outTok: 0 }; t.inTok += u.inTok - i; t.outTok += u.outTok - o; };
     try {
+
       // timeout + hooguit één retry (#873); elke mislukte poging wordt apart gemeten, want een niet-afgebroken call kan toch neuronen kosten
-      r = await metRetry(() => ai.run(model as any, {
+      r = await metRetry(() => ai.run(gekozenModel as any, {
         messages: [{ role: "system", content: sys }, { role: "user", content: user }],
         max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
         chat_template_kwargs: { enable_thinking: false, thinking: false },
         ...(json ? { response_format: { type: "json_object" } } : {}),
-      } as any), { model, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry });
-    } catch (e) { tokensCf(i0, o0); throw e; }
+      } as any), { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry });
+    } catch (e) { tokensCf(i0, o0); logLlmFout(llmCode(e), "cloudflare", gekozenModel, Date.now() - start); throw e; }
     u.calls++;
     meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);
     tokensCf(i0, o0);
     const txt = typeof r?.response === "string" ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || "";
-    if (!txt) throw new Error(LEEG);
-    u.laatsteBron = "cloudflare";
+    if (!txt) { logLlmFout("LLM_PARSE", "cloudflare", gekozenModel, Date.now() - start); throw new Error(LEEG); }
+    u.laatsteBron = "cloudflare"; u.laatsteModel = gekozenModel;
     return String(txt);
   };
   let txt: string;
@@ -87,9 +91,15 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
   try {
     if (alleenExtern || u.llm?.groqEerst && u.llm.sleutel || u.llm?.cloudflare === false) txt = await extern();
     else {
-      try { txt = await cf(); } catch (e) {
+      try { txt = await cf(model); } catch (e) {
         cloudflareFout = e instanceof Error ? e.message : String(e);
         if (u.llm && isDagQuota(cloudflareFout)) { u.llm.cloudflare = false; u.llm.cloudflareFout = cloudflareFout; }
+        if (!isDagQuota(cloudflareFout) && u.kleinModel && u.kleinModel !== model && u.magKlein?.()) {
+          try { return await cf(u.kleinModel); } catch (kleinFout) {
+            cloudflareFout = kleinFout instanceof Error ? kleinFout.message : String(kleinFout);
+            if (u.llm && isDagQuota(cloudflareFout)) { u.llm.cloudflare = false; u.llm.cloudflareFout = cloudflareFout; }
+          }
+        }
         const leeg = cloudflareFout === LEEG;
         if (leeg) u.terugval = (u.terugval || 0) + 1; // leeg Cloudflare-antwoord: de externe keten is de terugval
         txt = await extern();
@@ -109,12 +119,25 @@ function jsonFrom(s: string): any {
 // JSON-stap met één terugval (#431): geeft Cloudflare een leeg of onbruikbaar antwoord, dan precies één keer opnieuw via de externe keten
 // (Groq eerst, binnen de bestaande limieten). Geen extra Cloudflare-aanroep en geen lus; blijft het leeg, dan telt dat als fout en gaat de run door.
 async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, maxTokens: number, u: Usage, json: boolean, lees: (txt: string) => Map<number, T>): Promise<Map<number, T>> {
+  const start = Date.now();
   const txt = await chat(ai, model, sys, user, maxTokens, u, json);
   const out = lees(txt);
   if (out.size) return out;
   const bron = u.laatsteBron;
+  // Een leeg antwoord is al door chat()/cf() gelogd; hier alleen een niet-leeg antwoord met kapotte JSON of zonder items (geen dubbele regel).
+  if (txt) logLlmFout("LLM_PARSE", bron || "onbekend", u.laatsteModel || model, Date.now() - start);
   const reden = !txt ? LEEG : !jsonFrom(txt) ? "Geen geldige JSON" : "Geen bruikbare items";
   const v: Verzoek = { sys, user, maxTokens, json };
+  if (bron === "cloudflare" && u.kleinModel && u.kleinModel !== u.laatsteModel && u.magKlein?.()) {
+    u.terugval = (u.terugval || 0) + 1;
+    try {
+      const kleinTxt = await chat(ai, u.kleinModel, sys, user, maxTokens, u, false);
+      const kleinOut = lees(kleinTxt);
+      if (kleinOut.size) return kleinOut;
+      if (kleinTxt) logLlmFout("LLM_PARSE", u.laatsteBron || "onbekend", u.kleinModel, Date.now() - start);
+      if (u.laatsteBron !== "cloudflare") { telOutputFout(u, reden, u.laatsteBron); return out; }
+    } catch (e) { telAanroepFout(u, e); return out; }
+  }
   if (bron !== "cloudflare" || !u.llm || !ruimteVoor(externe(u), u.llm.state, v)) { telOutputFout(u, reden, bron); return out; }
   u.terugval = (u.terugval || 0) + 1;
   try {
