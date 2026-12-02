@@ -10,7 +10,7 @@ zetNepDom({});
 const { KaartInhoud, NewsCard } = await import("../src/App");
 const { itemKey } = await import("../src/nieuws-hulp");
 const { artikelId } = await import("../src/artikelid");
-const item = (kop: string, n: number): Item => ({
+const item = (kop: string, n: number): Item => ({ punten: [], tijd: "",
   cat: "nl", kop, ai: `Kern ${n} van het bericht`, samenvatting: `Samenvatting ${n} met genoeg woorden erin.`,
   bronnen: [{ site: "NOS", href: `https://nos.nl/artikel/${n}` }],
 });

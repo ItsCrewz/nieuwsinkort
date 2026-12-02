@@ -73,7 +73,7 @@ assert.equal(gewist, 42);
   const stuur = (key: string | null) => venster.dispatchEvent(Object.assign(new Event("storage"), { key }));
   const schrijfsels: string[] = [];
   const echteSet = store.setItem;
-  store.setItem = (k: string, v: string) => { schrijfsels.push(k); echteSet(k, v); };
+  store.setItem = (k: string, v: string) => { schrijfsels.push(k); return echteSet(k, v); };
   opslag.set("nieuwsinkort-filters", JSON.stringify({ tijd: "1u", cats: ["sport"], video: true }));
   stuur("nieuwsinkort-filters");
   assert.equal(ontvangen.length, 1);
@@ -111,7 +111,7 @@ assert.equal(gewist, 42);
   opslag.set("nieuwsinkort-filters", JSON.stringify({ tijd: "3u", cats: ["sport"], video: true })); // ander tabblad, vóór de effect
   const schrijfsels: string[] = [];
   const echteSet = store.setItem;
-  store.setItem = (k: string, v: string) => { schrijfsels.push(k); echteSet(k, v); };
+  store.setItem = (k: string, v: string) => { schrijfsels.push(k); return echteSet(k, v); };
   updaters.length = 0;
   const echteInt = g.setInterval, echteCl = g.clearInterval;
   g.setInterval = () => 1;
