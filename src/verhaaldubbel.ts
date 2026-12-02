@@ -48,12 +48,18 @@ export const kostenBotst = (a: Verhaal, b: Verhaal) => kostenclaim(a) && kostenc
 const kostenKop = (v: Verhaal) => bedrag(v.kop) !== undefined && /\bkosten\b|advocaatkosten|advocatenkosten|verdedigingskosten/i.test(v.kop) && /advocat|verdediging/i.test(`${v.kop} ${v.tekst || ""}`);
 export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
   if (!a.tijd || !b.tijd || Math.abs(a.tijd - b.tijd) > 12 * 3600e3) return false;
-  // Een specifiek genoemd bouwwerk en dezelfde instorting zijn samen sterker dan
-  // één gedeelde naam; andere gebeurtenissen rond dat bouwwerk blijven apart.
-  const bouwwerk = (kop: string) => new Set((kop.match(/\b[A-Z][a-z]+(?:toren|brug|gebouw)\b/g) || []).map((x) => x.toLowerCase()));
-  const instorting = (kop: string) => /\b(?:instorting|instorten|ingestort|stortte(?:n)? in|stort(?:en)? in)\b/i.test(kop);
-  const ba = bouwwerk(a.kop), bb = bouwwerk(b.kop);
-  if (instorting(a.kop) && instorting(b.kop) && [...ba].some((x) => bb.has(x))) return true;
+  // Alleen een instorting van het bouwwerk zelf, met gedeelde plaatscontext.
+  const instorting = (v: Verhaal) => {
+    const kop = v.kop;
+    if (/\b(?:niet|nooit|geen|dreigt te|voorkomt dat)\b[^.!?]{0,40}\b(?:instort|ingestort|instorting|stort)/i.test(kop)) return undefined;
+    const m = kop.match(/\b([A-Z][a-z]+(?:toren|brug|gebouw))\s+(?:stortte(?:n)? in|stort(?:en)? in|(?:is )?ingestort)\b|\b(?:instorting|instorten)\s+(?:van\s+(?:de\s+)?)?([A-Z][a-z]+(?:toren|brug|gebouw))\b/i);
+    if (!m || /\b(?:bij|naast|nabij|rond|onder)\s+(?:de\s+)?$/i.test(kop.slice(0, m.index))) return undefined;
+    const naam = (m[1] || m[2]).toLowerCase();
+    const plaatsen = new Set([...`${kop} ${v.tekst || ""}`.matchAll(/\b(?:in|te)\s+([A-Z][a-zà-ÿ]{3,})\b/g)].map((x) => x[1].toLowerCase()).filter((x) => x !== naam));
+    return { naam, plaatsen };
+  };
+  const ia = instorting(a), ib = instorting(b);
+  if (ia && ib && ia.naam === ib.naam && [...ia.plaatsen].some((x) => ib.plaatsen.has(x))) return true;
   const na = namen(a.kop), nb = namen(b.kop);
   const gedeeld = [...na].filter((n) => nb.has(n)).length;
   // zelfde persoon, zelfde bedrag aan kosten, in beide koppen: één naam is genoeg (de ene kop noemt vaak alleen de achternaam)
