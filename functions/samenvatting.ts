@@ -26,7 +26,9 @@ export async function chat(ai: any, model: string, sys: string, user: string, ma
   const start = Date.now();
 
   // timeout + hooguit één retry (#873); elke mislukte poging apart gemeten (een niet-afgebroken call kan toch neuronen kosten)
-  const r: any = await metRetry(() => ai.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3, chat_template_kwargs: { enable_thinking: false, thinking: false } }), { model, timeoutMs, onFout: (e) => { logLlmFout(llmCode(e), "cloudflare", model, Date.now() - start); meetFout(u, tarief, sys + user, maxTokens, e); }, magRetry });
+  let r: any;
+  try { r = await metRetry(() => ai.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3, chat_template_kwargs: { enable_thinking: false, thinking: false } }), { model, timeoutMs, onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry }); }
+  catch (e) { logLlmFout(llmCode(e), "cloudflare", model, Date.now() - start); throw e; }
   u.calls++;
   meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);
   const txt = typeof r?.response === "string" ? r.response : r?.choices?.[0]?.message?.content || "";

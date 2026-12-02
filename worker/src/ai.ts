@@ -76,8 +76,8 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
         max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
         chat_template_kwargs: { enable_thinking: false, thinking: false },
         ...(json ? { response_format: { type: "json_object" } } : {}),
-      } as any), { model, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => { logLlmFout(llmCode(e), "cloudflare", model, Date.now() - start); meetFout(u, tarief, sys + user, maxTokens, e); }, magRetry: u.magRetry });
-    } catch (e) { tokensCf(i0, o0); throw e; }
+      } as any), { model, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry });
+    } catch (e) { tokensCf(i0, o0); logLlmFout(llmCode(e), "cloudflare", model, Date.now() - start); throw e; }
     u.calls++;
     meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);
     tokensCf(i0, o0);
