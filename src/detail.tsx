@@ -147,7 +147,7 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
         const status = await deel(navigator, item.kop, url);
         if (actie.current !== huidig) return;
         setDeelStatus(status);
-        if (status === "gekopieerd" || status === "gedeeld") setDeelTeller((n) => n + 1); // elke geslaagde actie start de timer van 3 s opnieuw
+        if (status === "gekopieerd" || status === "gedeeld") setDeelTeller((n) => n + 1); // elke geslaagde actie start de timer opnieuw
       }}>
         <Icon name="share" className="ic-deel" />
         <Icon name="check" className="ic-ok" />
