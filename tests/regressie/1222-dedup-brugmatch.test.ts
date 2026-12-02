@@ -16,7 +16,7 @@ t("A–B en B–C tekstmatch, A en C verschillende yt-id's: beide blijven", () =
 t("kopieën met dezelfde id blijven samen en houden ook", () => {
   const r = dedupVideos([yt("aaaaaaaaaaa"), { ...yt("aaaaaaaaaaa"), href: "https://youtu.be/aaaaaaaaaaa", bron: "Kopie" }]);
   assert.equal(r.list.length, 1);
-  assert.equal(r.list[0].ook?.length, 1);
+  assert.equal((r.list[0] as { ook?: unknown[] }).ook?.length, 1);
 });
 
 t("YouTube ↔ Instagram van dezelfde uitgever blijft samen", () => {

@@ -67,7 +67,7 @@ const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const list = [1, 2, 3].map(video);
   await act(async () => root.render(createElement(Feed, { list, cat: "dumpert", start: null, onClose: () => {} })));
   await act(async () => wacht(20));
-  const slides = dom.doc.body.vind((n) => n.nodeType === 1 && (n.attrs.get("class") ?? "").split(" ").includes("fslide"));
+  const slides = dom.doc.body.vind((n: any) => n.nodeType === 1 && (n.attrs.get("class") ?? "").split(" ").includes("fslide"));
   assert.equal(slides.length, 3, "3 slides in de DOM");
   assert.equal(dom.calls.length, calls0, "Feed doet zelf geen netwerkverkeer");
   await act(async () => root.unmount());

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  controles:
+    name: Controles (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            worker/package-lock.json
+      - name: Afhankelijkheden installeren
+        run: npm ci
+      - name: Worker-afhankelijkheden installeren
+        run: npm --prefix worker ci
+      - name: Controles
+        run: npm run check
+      - name: Typecheck tests
+        run: npm run typecheck:tests

@@ -42,10 +42,24 @@ export function sluit(dx: number, breedte: number, ms: number, recent?: { dx: nu
   return recent ? recent.ms > 0 && recent.dx / recent.ms >= FLICK : ms > 0 && dx / ms >= FLICK;
 }
 
-const ROLLEN = ["button", "checkbox", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "radio", "slider", "spinbutton", "scrollbar", "combobox", "option", "treeitem"];
-export const NEGEER = ["video", "iframe", "embed", "object", "audio", "input", "textarea", "select", "button", "summary", "[contenteditable]", "[data-geen-veeg]", ...ROLLEN.map((r) => `[role="${r}"]`), '[tabindex]:not([tabindex="-1"])'].join(",");
+// Zichtbare breedte van het artikel (translateX verandert die niet); terugval op venster bij nul, NaN of ontbrekende afmetingen; nooit breder dan het venster.
+export function veegBreedte(artikel: Element | null, venster: number): number {
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+  const e = artikel as (Element & { offsetWidth?: number }) | null;
+  const b = [e?.getBoundingClientRect?.().width, e?.clientWidth, e?.offsetWidth].find(ok);
+  return b === undefined ? venster : ok(venster) ? Math.min(b, venster) : b;
+}
 
-// Video, embeds, invoer, knoppen, aangepaste bediening (ARIA-rol of focusbaar via tabindex) en horizontaal scrollbare elementen (binnen het artikel) blijven van zichzelf.
+// translateX waarmee het artikel helemaal buiten de rechterrand staat; `left` is de huidige rect.left (incl. de al toegepaste `dx`). Ongeldige invoer: alleen de eigen breedte.
+export function eindAfstand(breed: number, venster: number, left?: number, dx = 0): number {
+  if (typeof left !== "number" || !Number.isFinite(left) || !Number.isFinite(venster) || venster <= 0) return breed;
+  return Math.max(breed, venster - (left - Math.max(0, dx)));
+}
+
+const ROLLEN = ["button", "link", "checkbox", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "radio", "slider", "spinbutton", "scrollbar", "combobox", "option", "treeitem"];
+export const NEGEER = ["video", "iframe", "embed", "object", "audio", "input", "textarea", "select", "button", "a[href]", "summary", "[contenteditable]", "[data-geen-veeg]", ...ROLLEN.map((r) => `[role="${r}"]`), '[tabindex]:not([tabindex="-1"])'].join(",");
+
+// Video, embeds, invoer, knoppen, links, aangepaste bediening (ARIA-rol of focusbaar via tabindex) en horizontaal scrollbare elementen (binnen het artikel) blijven van zichzelf.
 export function negeerDoel(el: Element | null, grens: Element | null = null): boolean {
   for (let e = el; e && e !== grens; e = e.parentElement) {
     if (e.matches(NEGEER)) return true;
@@ -68,7 +82,7 @@ export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opt
 }
 
 export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }) {
-    let x0 = 0, y0 = 0, t0 = 0, dx = 0, punten: Punt[] = [], stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
+    let x0 = 0, y0 = 0, t0 = 0, dx = 0, breedte0 = 0, punten: Punt[] = [], stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
     let timer: ReturnType<typeof setTimeout> | undefined, overflowVoor: string | null = null;
     const el = () => ref.current;
     const zet = (x: number, anim: boolean, veer = false) => {
@@ -88,6 +102,13 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
     const plan = (fn: () => void, ms: number) => { wis(); timer = setTimeout(() => { timer = undefined; fn(); }, ms); };
     // Onderbroken veeg: artikel blijft open en veert terug (direct bij reduced motion).
     const veer = () => { if (rustig()) klaar(); else { zet(0, true, true); plan(klaar, 220); } };
+    // Maatwijziging (draaien, andere viewport) tijdens een gebaar: afbreken, het artikel blijft open en veert terug.
+    const maat = () => {
+      if ((stand !== "wacht" && stand !== "veeg") || window.innerWidth === breedte0) return;
+      const was = stand;
+      stand = "uit";
+      if (was === "veeg") veer();
+    };
     const start = (ev: TouchEvent) => {
       if (stand === "sluit") return; // bevestigde veeg: de sluiting loopt af, een nieuwe aanraking breekt die niet af
       if (stand === "veeg") klaar(); // tweede vinger tijdens een veeg
@@ -97,6 +118,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       if (ev.touches.length !== 1 || !t || !magStarten(t.clientX) || selectie()) return;
       const artikel = el();
       if (!magStartenOp(artikel, typeof Element !== "undefined" && ev.target instanceof Element ? ev.target : null)) return;
+      breedte0 = window.innerWidth;
       x0 = t.clientX; y0 = t.clientY; t0 = ev.timeStamp; dx = 0; punten = [{ dx: 0, t: t0 }]; stand = "wacht";
     };
     const beweeg = (ev: TouchEvent) => {
@@ -123,11 +145,12 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       if (was === "sluit") return;
       stand = "uit";
       if (was !== "veeg") return;
-      const breed = window.innerWidth;
+      if (window.innerWidth !== breedte0) { veer(); return; } // vangnet: breedte veranderd zonder resize-event
+      const breed = veegBreedte(el(), window.innerWidth);
       if (ev.type !== "touchcancel" && !selectie() && sluit(dx, breed, ev.timeStamp - t0, recenteSnelheid(punten, ev.timeStamp))) {
         if (rustig()) { klaar(); terug.current({ geveegd: true }); return; }
         stand = "sluit";
-        zet(breed, true);
+        zet(eindAfstand(breed, window.innerWidth, el()?.getBoundingClientRect?.().left, dx), true);
         plan(() => { stand = "uit"; terug.current({ geveegd: true }); klaar(); }, 200);
       } else veer();
     };
@@ -135,7 +158,11 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
     document.addEventListener("touchmove", beweeg, { passive: false });
     document.addEventListener("touchend", eind, { passive: true });
     document.addEventListener("touchcancel", eind, { passive: true });
+    window.addEventListener?.("resize", maat);
+    window.addEventListener?.("orientationchange", maat);
     return () => {
+      window.removeEventListener?.("resize", maat);
+      window.removeEventListener?.("orientationchange", maat);
       document.removeEventListener("touchstart", start);
       document.removeEventListener("touchmove", beweeg);
       document.removeEventListener("touchend", eind);

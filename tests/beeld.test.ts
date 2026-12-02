@@ -1,5 +1,6 @@
 // Draai: npm test  (beeld-URL's en og:image, src/beeld.ts)
 import assert from "node:assert/strict";
+import { schoon } from "../src/schoon";
 import { beeldKey, beterBeeld, bruikbareAfmeting, goedBeeld, ogImage, uniekeBeelden } from "../src/beeld";
 
 let n = 0;
@@ -29,6 +30,46 @@ t("small als onderwerp blijft bruikbaar, als maatsuffix niet (#1164)", () => {
   }
   assert.equal(goedBeeld("https://example.org/news/report-small.jpg"), false);
   assert.equal(goedBeeld("https://example.org/news/report-small.jpg?v=1"), false);
+});
+
+t("avatar als onderwerp blijft bruikbaar, profielavatars niet (#1280)", () => {
+  for (const url of [
+    "https://nieuws.nl/media/avatar-fire-and-ash-trailer-1200x675.jpg",
+    "https://nieuws.nl/2025/12/nieuwe-avatar-film-recensie.jpg",
+    "https://nieuws.nl/avatar-the-way-of-water.webp",
+  ]) assert.equal(goedBeeld(url), true, url);
+  for (const url of [
+    "https://avatars.githubusercontent.com/u/1234.jpg",
+    "https://nieuws.nl/avatars/42/foto.jpg",
+    "https://nieuws.nl/uploads/avatar.png",
+    "https://nieuws.nl/uploads/avatar_42.jpg",
+    "https://nieuws.nl/img/user-avatar.jpg",
+    "https://nieuws.nl/img/default-avatar.jpg",
+    "https://nieuws.nl/foto.jpg?avatar=1",
+    "https://nieuws.nl/gravatar/abc.jpg",
+  ]) assert.equal(goedBeeld(url), false, url);
+});
+
+t("gedeelde selectie: nieuwsfoto blijft, avatars vallen weg (uniekeBeelden, schoon, ogImage) (#1280)", () => {
+  const foto = "https://nieuws.nl/media/avatar-fire-and-ash-trailer-1200x675.jpg";
+  const avatars = [
+    "https://avatars.githubusercontent.com/u/1234.jpg",
+    "https://nieuws.nl/uploads/avatar_42.jpg",
+    "https://nieuws.nl/foto.jpg?avatar=1",
+  ];
+  assert.deepEqual(uniekeBeelden([foto]), [foto]);
+  assert.deepEqual(uniekeBeelden(avatars), []);
+  assert.deepEqual(uniekeBeelden([avatars[0], foto, avatars[1], avatars[2]]), [foto]);
+  const bron = [{ site: "NU.nl", href: "https://nu.nl/1" }];
+  const d: any = schoon({ gegenereerd: new Date().toISOString(), items: [
+    { cat: "nl", kop: "A", bronnen: bron, beeld: avatars[0], beelden: [foto, avatars[1]] },
+    { cat: "nl", kop: "B", bronnen: bron, beeld: avatars[0] },
+  ] } as any);
+  assert.deepEqual(d.items[0].beelden, [foto]);
+  assert.equal("beelden" in d.items[1], false);
+  const og = (u: string) => `<meta property="og:image" content="${u}">`;
+  assert.equal(ogImage(og(foto), "https://nieuws.nl/a"), foto);
+  assert.equal(ogImage(og(avatars[0]), "https://nieuws.nl/a"), "");
 });
 
 t("beeldKey herkent varianten van hetzelfde beeld", () => {
@@ -73,6 +114,18 @@ t("bruikbareAfmeting: staande foto blijft, icoon en banner niet (#996)", () => {
   assert.equal(bruikbareAfmeting(300, 119), false);
   assert.equal(bruikbareAfmeting(1200, 300), true);
   assert.equal(bruikbareAfmeting(1200, 299), false);
+});
+
+t("imgix: w × dpr telt als effectieve breedte; andere hosts en slechte dpr niet (#1224)", () => {
+  const i = "https://voorbeeld.imgix.net/foto.jpg";
+  for (const q of ["w=200&dpr=2", "w=150&dpr=2", "width=300&dpr=1", "w=100&dpr=3"]) assert.equal(goedBeeld(`${i}?${q}`), true, q);
+  for (const q of ["w=100&dpr=2", "w=200", "w=200&dpr=1", "w=200&dpr=0", "w=200&dpr=-2", "w=200&dpr=99", "w=200&dpr=abc", "w=200&dpr=", "w=200&dpr=2&dpr=3", "w=200&dpr=2&h=100", "w=50&dpr=5"]) assert.equal(goedBeeld(`${i}?${q}`), false, q);
+  assert.equal(goedBeeld(`${i}?dpr=2&w=200`), true);
+  for (const q of ["w=100&imwidth=200&dpr=2", "imwidth=200&w=100&dpr=2", "resize=200&dpr=2", "im_w=200&dpr=2", "w=200&dpr=2&fit=max", "w=200&dpr=2&fit=clip&h=400", "w=200&dpr=2&ar=1:1", "w=200&dpr=2&max-w=100", "w=200&dpr=2&w=400", "w=200&dpr=2&rect=0,0,50,50", "w=200&dpr=2&crop=faces"]) assert.equal(goedBeeld(`${i}?${q}`), false, q);
+  assert.equal(goedBeeld("https://nieuws.nl/foto.jpg?w=200&dpr=2"), false);
+  assert.equal(goedBeeld("https://imgix.net.evil.nl/foto.jpg?w=200&dpr=2"), false);
+  assert.equal(goedBeeld(`${i.replace("https", "ftp")}?w=200&dpr=2`), false);
+  assert.equal(goedBeeld("https://voorbeeld.imgix.net/logo.png?w=200&dpr=2"), false);
 });
 
 console.log(`\n${n} tests geslaagd`);

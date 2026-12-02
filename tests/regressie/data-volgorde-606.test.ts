@@ -39,7 +39,7 @@ const datums: Record<string, string> = { nieuw: "2026-11-06T12:00:00Z", oud: "20
 const antwoord = (naam: string) => Response.json({ ...fixture, gegenereerd: datums[naam] });
 {
   const h = await start();
-  let tweede!: Promise<void>;
+  let tweede!: Promise<unknown>;
   await act(async () => { tweede = h.huidig().reload(); });
   await act(async () => { h.verzoeken[1].resolve(antwoord("nieuw")); await tweede; });
   await act(async () => { h.verzoeken[0].resolve(antwoord("oud")); });
@@ -49,19 +49,19 @@ const antwoord = (naam: string) => Response.json({ ...fixture, gegenereerd: datu
 }
 {
   const h = await start();
-  let tweede!: Promise<void>;
+  let tweede!: Promise<unknown>;
   await act(async () => { tweede = h.huidig().reload(); });
   await act(async () => { h.verzoeken[1].resolve(antwoord("nieuw")); await tweede; });
   await act(async () => { h.verzoeken[0].reject(new Error("offline")); });
   await act(async () => { h.verzoeken[2].reject(new Error("offline")); });
   assert.equal(h.huidig().data?.gegenereerd, datums.nieuw);
   assert.equal(h.huidig().error, false);
-  let derde!: Promise<void>;
+  let derde!: Promise<unknown>;
   await act(async () => { derde = h.huidig().reload(); });
   await act(async () => { h.verzoeken[3].reject(new Error("offline")); });
   await act(async () => { h.verzoeken[4].reject(new Error("offline")); await derde; });
   assert.equal(h.huidig().error, true);
-  let herstel!: Promise<void>;
+  let herstel!: Promise<unknown>;
   await act(async () => { herstel = h.huidig().reload(); });
   await act(async () => { h.verzoeken[5].resolve(antwoord("hersteld")); await herstel; });
   assert.equal(h.huidig().error, false);

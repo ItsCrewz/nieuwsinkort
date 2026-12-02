@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ytStartBesluit, ytStatusNaam, ytEchteFout, geluidMag, geluidVoorSlide, autoplayGeblokkeerd, ytEmbedUrl, ytToonHint, ytIsGereed } from "../src/ytstart";
+import { ytStartBesluit, ytStatusNaam, ytEchteFout, geluidMag, geluidVoorSlide, autoplayGeblokkeerd, ytEmbedUrl, ytToonHint, ytIsGereed, ytBufferVast, YT_BUFFER_VAST_MS } from "../src/ytstart";
 
 for (const actief of [true, false]) {
   const url = new URL(ytEmbedUrl("abc123", actief, "https://voorbeeld.nl"));
@@ -35,6 +35,18 @@ for (const status of [1, 3]) assert.equal(ytStartBesluit({ ...basis, status, nu:
 assert.equal(ytStartBesluit({ ...basis, gespeeld: true, status: 2, nu: 2500 }), "wacht");
 assert.equal(ytStartBesluit({ ...basis, actief: false, nu: 2500 }), "wacht");
 assert.equal(ytStartBesluit({ ...basis, fout: true, nu: 2500 }), "wacht");
+// #1424: bewust pauzeren vóór het eerste beeld toont geen hint en doet geen startpoging; na hervatten komt de hint alsnog.
+for (const nu of [1000, 1500, 2500, 60000]) {
+  assert.equal(ytToonHint({ ...basis, gepauzeerd: true, status: -1, nu }), false);
+  assert.equal(ytStartBesluit({ ...basis, gepauzeerd: true, status: -1, nu }), "wacht");
+  assert.equal(ytStartBesluit({ ...basis, gepauzeerd: true, status: 5, pogingen: 1, nu }), "wacht");
+}
+assert.equal(ytToonHint({ ...basis, nu: 2500 }), true); // hint zichtbaar...
+assert.equal(ytToonHint({ ...basis, gepauzeerd: true, nu: 2500 }), false); // ...pauzeren haalt hem weg
+assert.equal(ytStartBesluit({ ...basis, gepauzeerd: true, nu: 2500 }), "wacht");
+assert.equal(ytStartBesluit({ ...basis, pogingen: 3, nu: 2500 }), "vangnet"); // hervat: echt uitblijvende start
+assert.equal(ytToonHint({ ...basis, fout: true, nu: 2500 }), false); // fout en actief blijven gelden na hervatten
+assert.equal(ytToonHint({ ...basis, actief: false, nu: 2500 }), false);
 for (const code of [100, 101, 150, 152]) { assert.equal(ytEchteFout(code), true); assert.equal(autoplayGeblokkeerd("onError", code), false); }
 for (const soort of ["onAutoplayBlocked", "NotAllowedError"]) assert.equal(autoplayGeblokkeerd(soort), true);
 // De 1,5 s-timeout en een niet-echte onError zijn geen geluidsweigering (#437): alleen de hint.
@@ -54,6 +66,24 @@ assert.equal(geluidMag(true, false, false), false);
 assert.equal(geluidMag(true, true, true), false);
 assert.equal(geluidMag(false, true, false), false);
 assert.equal(ytStatusNaam(-1), "unstarted");
+
+// #1243: langdurig bufferen zonder voortgang biedt herstel; kort bufferen niet.
+{
+  const b = { actief: true, gepauzeerd: false, status: 3 as number | null, bufferSinds: 1000, nu: 1000 };
+  assert.equal(YT_BUFFER_VAST_MS, 12000);
+  assert.equal(ytBufferVast({ ...b, nu: 12999 }), false);
+  assert.equal(ytBufferVast({ ...b, nu: 13000 }), true);
+  for (const status of [-1, 0, 1, 2, 5, null]) assert.equal(ytBufferVast({ ...b, status, nu: 60000 }), false);
+  assert.equal(ytBufferVast({ ...b, bufferSinds: null, nu: 60000 }), false); // bewaking gereset
+  assert.equal(ytBufferVast({ ...b, gepauzeerd: true, nu: 60000 }), false);
+  assert.equal(ytBufferVast({ ...b, actief: false, nu: 60000 }), false);
+  assert.equal(ytBufferVast({ ...b, fout: true, nu: 60000 }), false);
+  // Bufferen blijft voor hint en startbesluit "wacht": geen voortijdige fout of herstart.
+  assert.equal(ytToonHint({ ...basis, status: 3, nu: 60000 }), false);
+  assert.equal(ytStartBesluit({ ...basis, status: 3, nu: 60000 }), "wacht");
+  const herstel = css.match(/\.f-yt-herstel\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(herstel, /pointer-events\s*:\s*auto/);
+}
 
 // #661: herstel pas na onReady van het actieve frame.
 {

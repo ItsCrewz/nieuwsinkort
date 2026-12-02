@@ -15,7 +15,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
 export function vandaagHtml(items: Item[], dag: string): string {
   const lijst = items.filter((i) => i.kop && heeftArtikelId(i) && indexeerbaar(i));
   const delen = RUBRIEKEN.map(([cat, naam]) => {
-    const rij = lijst.filter((i) => i.cat === cat).slice(0, 200);
+    const rij = lijst.filter((i) => i.cat === cat);
     return rij.length ? `<h2>${naam}</h2><ul>${rij.map((i) => `<li><a href="${esc(artikelPad(i, dag))}">${esc(i.kop)}</a></li>`).join("")}</ul>` : "";
   }).join("");
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nieuws van vandaag – Nieuws in het kort</title><meta name="description" content="Alle nieuwsberichten van vandaag in het kort, per rubriek."><link rel="canonical" href="https://nieuwsinkort.nl/vandaag">${ICOON_TAGS}<style>body{font:1.1rem system-ui;max-width:45rem;margin:3rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Nieuws van vandaag</h1>${delen || "<p>Er zijn nog geen berichten voor vandaag.</p>"}<p><a href="/">Naar Nieuws in het kort</a></p></main></body></html>`;
@@ -28,16 +28,21 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const start = Date.now();
   if (bestaand && nogGeldig(bestaand, start)) return cacheHit(bestaand, start);
   const fout = () => new Response("Data tijdelijk niet beschikbaar", { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
-  let html: string, gegenereerd: string;
+  let items: Item[], gegenereerd: string;
   try {
     const data = await dagdata({ request: new Request(`${u.origin}/data.json`), env: ctx.env }, false);
     if (!data.ok) return fout();
     const dag = await data.json() as { gegenereerd?: unknown; items?: Item[] } | null;
     if (typeof dag?.gegenereerd !== "string" || !Number.isFinite(Date.parse(dag.gegenereerd)) || !Array.isArray(dag.items)) return fout();
     gegenereerd = dag.gegenereerd;
-    html = vandaagHtml(datasetVerlopen(gegenereerd, Date.now()) ? [] : dag.items, ams(Date.parse(gegenereerd)).iso);
+    items = dag.items;
   } catch { console.error("vandaag: data lezen mislukt"); return fout(); }
-  const beleid = overzichtBeleid(start, Date.now(), gegenereerd, true); // swr alleen voor zover de grens het toelaat
+  const nu = Date.now();
+  const dag = ams(Date.parse(gegenereerd)).iso;
+  let html = vandaagHtml(datasetVerlopen(gegenereerd, nu) ? [] : items, dag);
+  const klaar = Date.now();
+  if (!datasetVerlopen(gegenereerd, nu) && datasetVerlopen(gegenereerd, klaar)) html = vandaagHtml([], dag);
+  const beleid = overzichtBeleid(start, klaar, gegenereerd, true); // swr alleen voor zover de grens het toelaat
   if (!beleid) return new Response(html, { headers: { ...HDR, "Cache-Control": "no-store" } });
   const response = new Response(html, { headers: { ...HDR, "Cache-Control": beleid.cc, [GELDIG_TOT]: beleid.tot } });
   if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {}));
