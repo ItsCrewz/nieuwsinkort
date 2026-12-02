@@ -286,7 +286,7 @@ for (const thema of ["light", "dark"]) {
     await expect(page.locator(".nf-pos .nf-n")).toHaveText(/^3\//);
     await page.locator(".nc-title a").first().click();
     await page.getByRole("button", { name: "Deel dit bericht" }).click();
-    await expect(page.locator(".deel-status")).toHaveText("Link gekopieerd");
+    await expect(page.locator(".deel-status")).toHaveText(/^Link gekopieerd\./);
     await expect.poll(() => page.locator(".deel-knop .ic-ok").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     await expect(page.locator(".deel-melding.toon")).toBeVisible();
   });

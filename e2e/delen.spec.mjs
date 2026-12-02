@@ -35,7 +35,7 @@ test("gekopieerd toont vinkje en toast en ruimt na ~2 s op", async ({ page }) =>
   await page.goto("/#/");
   await page.locator(".nc-title a").first().click();
   await page.getByRole("button", { name: "Deel dit bericht" }).click();
-  await expect(page.locator(".deel-melding.toon")).toHaveText("Link gekopieerd");
+  await expect(page.locator(".deel-melding.toon")).toHaveText(/^Link gekopieerd\./);
   await expect(page.locator(".deel-knop.ok")).toHaveCount(1);
   await expect.poll(() => opacity(page, ".deel-knop .ic-ok")).toBe("1");
   await expect.poll(() => opacity(page, ".deel-knop .ic-deel")).toBe("0");
@@ -50,7 +50,7 @@ test("reduced motion: toast staat er direct zonder lopende animatie", async ({ p
   await page.goto("/#/");
   await page.locator(".nc-title a").first().click();
   await page.getByRole("button", { name: "Deel dit bericht" }).click();
-  await expect(page.locator(".deel-melding.toon")).toHaveText("Link gekopieerd");
+  await expect(page.locator(".deel-melding.toon")).toHaveText(/^Link gekopieerd\./);
   await expect.poll(() => opacity(page, ".deel-melding")).toBe("1");
   const traag = await page.evaluate(() => document.getAnimations().filter((a) => (a.effect?.getTiming().duration ?? 0) > 0.01 && a.playState === "running").length);
   expect(traag).toBe(0);
@@ -63,8 +63,8 @@ test("tweede kopie meldt opnieuw: aria-live-regio gaat tussendoor leeg", async (
   const knop = page.getByRole("button", { name: "Deel dit bericht" });
   const status = page.locator(".deel-status");
   await knop.click();
-  await expect(status).toHaveText("Link gekopieerd");
+  await expect(status).toHaveText(/^Link gekopieerd\./);
   await expect(status).toHaveText("", { timeout: 3500 });
   await knop.click();
-  await expect(status).toHaveText("Link gekopieerd");
+  await expect(status).toHaveText(/^Link gekopieerd\./);
 });
