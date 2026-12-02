@@ -268,7 +268,7 @@ li:last-child > .srcrow,.srcrow:last-child{border-bottom:0}
 /* ---------- Verticale video-feed ---------- */
 .feed{position:fixed;inset:0;z-index:60;height:100vh;height:100dvh;background:#000;color:#fff;overscroll-behavior:contain;touch-action:pan-y}
 .feed-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:0}
-.feed-scroll::-webkit-scrollbar,.nf::-webkit-scrollbar,.nc-in.fit-scroll::-webkit-scrollbar,.bl-track::-webkit-scrollbar{display:none}
+.feed-scroll::-webkit-scrollbar,.nf::-webkit-scrollbar,.bl-track::-webkit-scrollbar{display:none}
 .fslide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;justify-content:center;contain:size layout style}
 .fcol{position:relative;aspect-ratio:9/16;height:100%;width:min(100%,calc(100dvh * 9 / 16));background:#000;overflow:hidden;container-type:size}
 .f-poster,.f-media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border:0;display:block}
@@ -477,7 +477,7 @@ a.sh-name:hover > span{text-decoration:underline;text-underline-offset:3px}
    in op hele regels (met …). Daarna wordt de foto nog kleiner en kan hij weg en de kaart zelf scrollen. De kop wordt nooit ingekort. */
 .nc-in > *, .nc-body > *{flex:none}
 .nc-in.fit-nopts .nc-pts{display:none}
-.nc-in.fit-scroll{overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;scrollbar-width:none}
+.nc-in.fit-scroll{overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;scrollbar-width:thin}
 .nc-img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--seg);flex:none;max-height:38cqh}
 .nc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:0.84375rem;line-height:1.4;color:var(--muted)}
 .nc-meta > * + *::before{content:"·";margin-right:8px;color:var(--muted)}
