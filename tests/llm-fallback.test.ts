@@ -88,8 +88,28 @@ try {
     assert.deepEqual(codes(), ["LLM_BUDGET"]);
   });
 
+  await t("chat: hoofdmodel faalt, klein model levert binnen budget", async () => {
+    const u = usage(); u.kleinModel = "klein"; u.magKlein = () => true; u.magRetry = () => false;
+    const modellen: string[] = [];
+    const nepAi = { run: async (model: string) => { modellen.push(model); if (model === "hoofd") throw new Error("HTTP 429"); return { response: "klein antwoord" }; } } as any;
+    assert.equal(await chat(nepAi, "hoofd", "s", "u", 10, u), "klein antwoord");
+    assert.deepEqual(modellen, ["hoofd", "klein"]);
+    u.magKlein = () => false; modellen.length = 0;
+    await assert.rejects(chat(nepAi, "hoofd", "s", "u", 10, u));
+    assert.deepEqual(modellen, ["hoofd"]);
+  });
+
   const items = [{ id: 1, cat: "nl", bronnen: ["NOS"], titels: ["Zwembad dicht"], tekst: "Het zwembad in Haarlem is dicht door een lekkage in het dak." }];
   const goedJson = JSON.stringify({ items: [{ id: 1, kop: "Gemeente sluit zwembad na lekkage in Haarlem", ai: "Het zwembad blijft deze week dicht door een grote lekkage in het dak.", samenvatting: "De gemeente heeft het zwembad gesloten. Er is een lekkage in het dak ontdekt. De reparatie duurt naar verwachting twee weken.", punten: [] }] });
+
+  await t("summarize: kapotte JSON van hoofdmodel valt terug op klein model", async () => {
+    const u = usage(); u.kleinModel = "klein"; u.magKlein = () => true; u.magRetry = () => false;
+    const modellen: string[] = [];
+    const nepAi = { run: async (model: string) => { modellen.push(model); return { response: model === "hoofd" ? "kapot" : goedJson }; } } as any;
+    assert.equal((await summarize(nepAi, "hoofd", items, u)).size, 1);
+    assert.deepEqual(modellen, ["hoofd", "klein"]);
+    assert.deepEqual(codes(), ["LLM_PARSE"]);
+  });
 
   await t("summarize: kapotte JSON van Cloudflare → LLM_PARSE, één herpoging via Groq levert", async () => {
     const u = usage({ sleutel: "test-sleutel" });

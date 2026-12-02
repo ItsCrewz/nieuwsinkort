@@ -22,7 +22,7 @@ Bij HTTP 429 probeert de keten hetzelfde model eenmaal opnieuw na `Retry-After` 
 
 ## Fallbackketen en foutcodes (#874)
 
-Volgorde per tekstverzoek: hoofdmodel → klein model → externe aanbieder (Groq, dan Mistral; alleen met aanwezige sleutel) → extractief (feedtekst met `ruw: true`). De keuze tussen hoofd- en klein model hoort bij de neurontiers in `worker/src/index.ts`; `chat()` in `worker/src/ai.ts` probeert Workers AI en valt terug op de externe keten (`keten()` in `worker/src/llm.ts`). Zonder sleutel is de keten leeg en volgt direct de extractieve route. Alle LLM-paden (`tabsam.ts`, `filmgroep.ts`, de JSON-stappen in `ai.ts`) gebruiken `chat()`; `functions/samenvatting.ts` heeft een eigen Cloudflare-aanroep en gebruikt voor Groq `keten()`. Whisper (audio) valt buiten de keten. `tests/llm-fallback.test.ts` bewaakt met een zoekopdracht dat er geen directe aanroepen bijkomen.
+Volgorde per tekstverzoek: hoofdmodel → klein model → externe aanbieder (Groq, dan Mistral; alleen met aanwezige sleutel) → extractief (feedtekst met `ruw: true`). De neurontiers in `worker/src/index.ts` bepalen het eerste model; `chat()` in `worker/src/ai.ts` probeert bij een fout binnen het budget het kleine model en daarna de externe keten (`keten()` in `worker/src/llm.ts`). Zonder sleutel is de keten leeg en volgt direct de extractieve route. Alle LLM-paden (`tabsam.ts`, `filmgroep.ts`, de JSON-stappen in `ai.ts`) gebruiken `chat()`; `functions/samenvatting.ts` heeft een eigen Cloudflare-aanroep en gebruikt voor Groq `keten()`. Whisper (audio) valt buiten de keten. `tests/llm-fallback.test.ts` bewaakt met een zoekopdracht dat er geen directe aanroepen bijkomen.
 
 Foutcodes (`worker/src/llmfout.ts`), gelogd als `LLM-fout <code> <bron> <model> <duur>ms`; nooit prompts, antwoorden, headers of sleutels:
 
@@ -36,3 +36,5 @@ Foutcodes (`worker/src/llmfout.ts`), gelogd als `LLM-fout <code> <bron> <model> 
 | `LLM_OVERIG` | Overige 4xx en onbekende fouten, zodat geen fout zonder code blijft |
 
 De bestaande logregel `AI-aanbieder mislukt …` blijft ongewijzigd; de nieuwe regel komt ernaast. Budget, neuronen, `BUDGET` en `CAP` zijn niet aangepast.
+
+Bij een mislukte Cloudflare-aanroep of onbruikbare JSON probeert de Worker binnen het resterende dag- en runbudget eerst het kleine model, tenzij dat al is gebruikt of de dagquota op is. Daarna volgt de externe keten wanneer sleutels en limieten dat toelaten, en anders extractieve tekst.

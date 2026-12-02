@@ -219,7 +219,7 @@ try {
     }
     h.ai.antwoord = () => { throw new Error("time-out"); }; // fout telt ook
     const r15 = await h.run(15);
-    assert.equal(r15.groepCalls, 1, "AI.run is aangeroepen en gooit");
+    assert.equal(r15.groepCalls, 2, "hoofdmodel en klein model gooien");
     assert.equal(r15.body.filmGroepAi, true);
     assert.deepEqual(Object.values((h.opslag.m.get("filmgroep") as any).p).map((x: any) => x[0]), [2, 2, 2]);
     for (const min of [20, 30, 44]) {
