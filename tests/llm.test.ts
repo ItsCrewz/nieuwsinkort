@@ -89,3 +89,18 @@ const opnieuwVol: LlmState = Object.fromEntries(aanbieder.modellen.map((m) => [`
 wacht.totaal = 170000;
 await assert.rejects(keten([aanbieder], opnieuwVol, v, () => {}, wacht));
 assert.equal(geslapen, 15000);
+
+// Een aanbieder die de afbreking negeert mag de volgende aanbieder niet blokkeren.
+const zetTimer = globalThis.setTimeout, wisTimer = globalThis.clearTimeout;
+let vuurTimeout: (() => void) | undefined;
+globalThis.setTimeout = ((fn: () => void) => { vuurTimeout = fn; return 1; }) as typeof setTimeout;
+globalThis.clearTimeout = (() => {}) as typeof clearTimeout;
+try {
+  const vast = { ...aanbieder, naam: "vast", modellen: ["a"], call: () => new Promise<never>(() => {}) };
+  const terugval = { ...aanbieder, naam: "terugval", modellen: ["b"] };
+  const resultaat = keten([vast, terugval], {}, v, () => {}, { totaal: 0, nu: () => nu, slaap: async () => {} });
+  await Promise.resolve();
+  assert.ok(vuurTimeout);
+  vuurTimeout();
+  assert.equal(await resultaat, "ok");
+} finally { globalThis.setTimeout = zetTimer; globalThis.clearTimeout = wisTimer; }

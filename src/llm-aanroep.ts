@@ -42,9 +42,11 @@ const echteTimer: Timer = { zet: (f, ms) => setTimeout(f, ms), wis: (h) => clear
 export async function metTimeout<T>(run: () => Promise<T>, ms: number, timer: Timer = echteTimer): Promise<T> {
   let h: unknown;
   const wacht = new Promise<never>((_, nee) => { h = timer.zet(() => nee(new LlmTimeout(ms)), ms); });
-  const p = run();
-  p.catch(() => {}); // een laat mislukkende call na de timeout mag geen onverwerkte rejection geven
-  try { return await Promise.race([p, wacht]); } finally { timer.wis(h); }
+  try {
+    const p = run();
+    p.catch(() => {}); // een laat mislukkende call na de timeout mag geen onverwerkte rejection geven
+    return await Promise.race([p, wacht]);
+  } finally { timer.wis(h); }
 }
 
 export type RetryOpties = {

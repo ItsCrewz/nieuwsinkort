@@ -1,6 +1,7 @@
 // Generieke, opeenvolgende keten met conservatieve reserveringen per model.
 // Volgorde (#874): hoofdmodel → klein model (kiest index.ts per tier) → externe aanbieder (alleen met sleutel; `externe()` in ai.ts) → extractief (feedtekst, `ruw: true`).
 import { llmCode, logLlmFout, LLM_TIMEOUT_MS } from "./llmfout";
+import { metTimeout } from "../../src/llm-aanroep";
 export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number };
 export type LlmState = Record<string, Teller>;
 export type Verzoek = { sys: string; user: string; maxTokens: number; json: boolean; timeoutMs?: number };
@@ -165,7 +166,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
       t.calls++; t.tokens += schatting; if (a.limieten.maandTokens !== undefined) t.maandTokens = (t.maandTokens || 0) + schatting; t.venster.push({ tijd, tokens: schatting });
       await slaap(tijd - klok());
       const start = klok(); aangeroepen = true;
-      try { const antwoord = await a.call(model, v); gebruik(a.naam, model, antwoord); return antwoord.tekst; } catch (e) {
+      try { const antwoord = await metTimeout(() => a.call(model, v), v.timeoutMs ?? LLM_TIMEOUT_MS); gebruik(a.naam, model, antwoord); return antwoord.tekst; } catch (e) {
         const melding = e instanceof Error ? e.message : "";
         bijFout?.(a.naam, e);
         const http = /^AI-aanbieder HTTP (\d{3})$/.exec(melding);

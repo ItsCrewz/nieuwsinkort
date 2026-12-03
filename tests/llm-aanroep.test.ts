@@ -49,6 +49,12 @@ await t("metTimeout: geeft het resultaat, of LlmTimeout als de timer eerst afgaa
   b.vuur();
   await assert.rejects(p, (e) => e instanceof LlmTimeout);
 });
+await t("metTimeout: synchrone fout ruimt de timer op", async () => {
+  let gewist = false;
+  const timer: Timer = { zet: () => 1, wis: () => { gewist = true; } };
+  await assert.rejects(metTimeout(() => { throw new Error("fout"); }, 10, timer));
+  assert.equal(gewist, true);
+});
 await t("metRetry: 5xx daarna succes = één retry met backoff", async () => {
   const { o, log, slaap } = optie({ backoffMs: 123 });
   let k = 0;
