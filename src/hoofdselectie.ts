@@ -1,0 +1,28 @@
+import { veiligeUrl } from "./url";
+import { vanVandaag } from "./vandaag";
+import { ontdubbelVerhalen } from "./verhaaldubbel";
+
+type Kandidaat = {
+  id?: string; kop: string; ai?: string; samenvatting?: string; cat?: string;
+  t?: number; ruw?: boolean; bronnen?: { site: string; href: string }[];
+};
+
+/** Selectie uit de beschikbare dagberichten; bronbereikbaarheid en inhoud vergen aparte controle. */
+export function hoofdselectie<T extends Kandidaat>(items: T[], nu: number) {
+  const geschikt = items.filter((i) => {
+    if (!i || i.ruw || i.cat === "politiek" || !vanVandaag(i.t, nu)) return false;
+    if (typeof i.kop !== "string" || !i.kop.trim() || typeof i.ai !== "string" || typeof i.samenvatting !== "string") return false;
+    const norm = (s: string) => s.trim().toLocaleLowerCase("nl");
+    if (!i.ai.trim() || !i.samenvatting.trim() || (norm(i.kop) === norm(i.ai) && norm(i.ai) === norm(i.samenvatting))) return false;
+    return Array.isArray(i.bronnen) && i.bronnen.some((b) => typeof b?.href === "string" && !!veiligeUrl(b.href));
+  });
+  const gekozen: T[] = [];
+  let woorden = 0;
+  for (const item of ontdubbelVerhalen(geschikt).sort((a, b) => (b.t || 0) - (a.t || 0))) {
+    const aantal = `${item.kop} ${item.ai} ${item.samenvatting}`.trim().split(/\s+/u).length;
+    if (gekozen.length === 15) break;
+    if (woorden + aantal > 1150) continue;
+    gekozen.push(item); woorden += aantal;
+  }
+  return { items: gekozen, tekort: Math.max(0, 10 - gekozen.length), woorden, leestijd: woorden / 230 };
+}
