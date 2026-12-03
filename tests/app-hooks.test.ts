@@ -57,7 +57,7 @@ test("zoeken debounced URL en wist direct; thema bewaart keuze", async () => {
 });
 
 test("data en bronnen laden via lokale doubles en geven gefilterde data door", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(new Date("2026-11-05T12:00:00Z"));
   let geladen!: ReturnType<typeof useData>;
   let bronnen!: ReturnType<typeof useAppBronnen>;
