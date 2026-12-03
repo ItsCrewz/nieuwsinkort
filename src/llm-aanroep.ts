@@ -73,3 +73,8 @@ export async function metRetry<T>(run: () => Promise<T>, o: RetryOpties): Promis
     }
   }
 }
+
+/** HTTP-verzoek en response-uitlezen vallen samen onder de timeout van metRetry. */
+export async function llmFetch(url: string, init: RequestInit): Promise<Response> {
+  return fetch(url, init);
+}
