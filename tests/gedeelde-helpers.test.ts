@@ -34,3 +34,16 @@ assert.ok(IG_UA.includes("iPhone"));
 assert.ok(BR_UA.includes("Chrome/130.0"));
 assert.ok(X_BR_UA.includes("Chrome/130 Safari"));
 assert.notEqual(BR_UA, X_BR_UA);
+
+// De Function kende minder modellen dan de Worker: ook een bekend Worker-model
+// buiten die lijst behoudt het oude standaardtarief.
+const { chat } = await import("../functions/samenvatting");
+const echteNu = Date.now;
+Date.now = () => 0;
+try {
+  for (const [model, tarief] of [[MAIN, [9091, 27273]], ["@cf/qwen/qwen3-30b-a3b-fp8", [10000, 30000]], ["onbekend", [10000, 30000]]] as const) {
+    const u = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0 };
+    await chat({ run: async () => ({ response: "ok", usage: { prompt_tokens: 1000, completion_tokens: 100 } }) }, model, "s", "u", 50, u);
+    assert.ok(Math.abs(u.neurons - (1000 * tarief[0] + 100 * tarief[1]) / 1e6) < 1e-9);
+  }
+} finally { Date.now = echteNu; }

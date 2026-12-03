@@ -466,3 +466,11 @@ Verzamelpagina's (#1351): `verzamelUrl` in `src/puntenrelevantie.ts` herkent all
 De zichtbare publicatietijd in het artikeldetail krijgt bij een geldige absolute publicatietijd (`t`, milliseconden sinds de Unix-epoch) een ISO-waarde in `datetime`. Zonder geldige absolute tijd blijft de zichtbare tijd staan zonder `datetime`.
 
 Browsertest #1464: `e2e/bronnamen-1464.spec.mjs` controleert met vaste tijd en afgevangen netwerk de toegankelijke namen, bestemmingen en Tab/Shift+Tab van bronlinks en links naar het hele artikel, bij één en meerdere verwijzingen (ook unieke en lege bronnamen).
+
+Gedeelde helpers: `src/soort.ts` bepaalt de videosoort voor frontend en Worker;
+`scripts/pipeline/filmpjes.py` houdt dezelfde regels aan. Artikelslugs staan in
+`src/slug.ts`, Amsterdamse tijd in `src/tijd.ts` en Workers AI-tarieven en
+modelnamen in `src/ai-modellen.ts`. De samenvattingsfunctie gebruikt voor
+modellen buiten haar oorspronkelijke lijst het bestaande standaardtarief.
+Worker-user-agents staan in `worker/src/ua.ts`; de browservarianten blijven
+verschillend voor de artikelophaler en X.

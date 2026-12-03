@@ -81,3 +81,5 @@ export function vindSlug(lijst: Video[], slug: string): Video | null {
 export function svSleutel(id: string): string {
   return /^v-/.test(id) ? `vs2:${id}` : `vs:${id}`;
 }
+
+export function artikelSlug(s: string): string { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80); }
