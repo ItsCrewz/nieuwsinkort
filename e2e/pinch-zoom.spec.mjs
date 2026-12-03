@@ -22,10 +22,13 @@ test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ p
     const punten = (d) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(10) });
     for (let d = 15; d <= 100; d += 5) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(d) });
+    const tijdens = await page.evaluate(() => visualViewport.scale);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    return page.evaluate(() => visualViewport.scale);
+    return { tijdens, na: await page.evaluate(() => visualViewport.scale) };
   }
-  expect(await pinch()).toBeGreaterThan(1);
+  const zoom = await pinch();
+  expect(zoom.tijdens).toBeGreaterThan(1);
+  expect(zoom.na).toBeGreaterThan(1);
   expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   const scroller = page.locator(".feed-scroll");
   const viewport = await page.evaluate(() => ({ width: visualViewport.width, height: visualViewport.height }));
@@ -37,5 +40,5 @@ test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ p
   expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await feed.evaluate((el) => { el.style.touchAction = "pan-y"; });
-  expect(await pinch()).toBe(1);
+  expect(await pinch()).toEqual({ tijdens: 1, na: 1 });
 });
