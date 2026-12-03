@@ -459,3 +459,5 @@ weerstand, drempel, verversrem en touchhook. Die gebruikt de bestaande
 `load()` voor `/data.json`; er komt geen aparte opslag- of AI-aanroep bij.
 
 Verzamelpagina's (#1351): `verzamelUrl` in `src/puntenrelevantie.ts` herkent alleen `/kort-…-en-meer`-paden op `computable.nl` (en subdomeinen) als verzamelpagina met meerdere zelfstandige berichten. Hetzelfde padpatroon op een andere host, of een gewoon pad op Computable, is een gewone artikelpagina en houdt dus zijn verdieping (`prefetchMeer` in `src/meer.ts`) en de volledige invoer in de Worker. Er zijn geen bronnen toegevoegd of verwijderd. Test: `tests/regressie/1351-verzamelpagina-uitgever.test.ts`.
+
+De zichtbare publicatietijd in het artikeldetail krijgt bij een geldige absolute publicatietijd (`t`, milliseconden sinds de Unix-epoch) een ISO-waarde in `datetime`. Zonder geldige absolute tijd blijft de zichtbare tijd staan zonder `datetime`.
