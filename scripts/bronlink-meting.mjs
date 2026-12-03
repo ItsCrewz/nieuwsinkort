@@ -19,5 +19,5 @@ export function meetBronlinks(items, resultaten) {
     else nietWerkend++;
   }
   if (index !== resultaten.length) throw new Error("Te veel uitslagen");
-  return { totaal: items.length, werkend, nietWerkend, onbekend, percentageWerkend: items.length ? werkend / items.length * 100 : null };
+  return { totaal: items.length, werkend, nietWerkend, onbekend, percentageWerkend: items.length ? werkend / items.length * 100 : null, grenzen: items.length ? { onder: werkend / items.length * 100, boven: (werkend + onbekend) / items.length * 100 } : null };
 }
