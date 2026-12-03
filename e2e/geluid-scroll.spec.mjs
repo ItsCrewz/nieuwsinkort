@@ -184,3 +184,32 @@ test("pool blijft 3 video's en alleen actief + volgende hebben een bron", async 
     expect(t.metBron).toBeLessThanOrEqual(2);
   }
 });
+
+test("de volgende video speelt vanzelf na een swipe (#51)", async ({ page }) => {
+  await start(page, "dumpert");
+  await swipe(page);
+  await expect.poll(async () => (await actief(page)).i).toBe(1);
+  const volgende = page.locator('.fslide[aria-current="true"] video');
+  await expect.poll(() => volgende.evaluate((v) => !v.paused && v.currentTime > 0), { timeout: 8000 }).toBe(true);
+  const tijd = await volgende.evaluate((v) => v.currentTime);
+  await expect.poll(() => volgende.evaluate((v) => v.currentTime), { timeout: 8000 }).toBeGreaterThan(tijd);
+});
+
+test("swipe start ook een vooraf gekoppelde MSE-bron zonder src (#51)", async ({ page }) => {
+  await start(page, "dumpert");
+  const volgende = page.locator('.fslide[data-i="1"] video');
+  await expect(volgende).toHaveCount(1);
+  await expect.poll(() => volgende.evaluate((v) => !!v.getAttribute("src"))).toBe(true);
+  await volgende.evaluate((v) => {
+    v.pause();
+    v.removeAttribute("src");
+    v.dataset.mse = "1";
+    v.dataset.testPlay = "0";
+    const play = v.play.bind(v);
+    v.play = () => { v.dataset.testPlay = String(Number(v.dataset.testPlay) + 1); return play(); };
+  });
+  await swipe(page);
+  await expect.poll(async () => (await actief(page)).i).toBe(1);
+  await expect(volgende).not.toHaveAttribute("src");
+  await expect.poll(() => volgende.evaluate((v) => Number(v.dataset.testPlay))).toBeGreaterThan(0);
+});
