@@ -15,7 +15,7 @@ function ZoekTijdVeld({ begin = "", einde = "", wijzig }: { begin?: string; eind
     <label>Tot en met <input type="datetime-local" value={einde} onChange={(e) => zet(begin, e.target.value)} aria-describedby="zoek-tijd-hulp" aria-invalid={!!fout || undefined} /></label>{" "}
     <button type="button" className="zoek-wis-filters" onClick={() => wijzig({})}>Wis tijdvenster</button>
     <span id="zoek-tijd-hulp"> Tijden zijn in uw lokale tijdzone. Bij een geldig tijdvenster vallen berichten zonder betrouwbare tijd weg.</span>
-    <span role="status">{fout && MELDING[fout]}</span>
+    <span role="status" aria-live="polite">{fout && MELDING[fout]}</span>
   </fieldset>;
 }
 
