@@ -61,8 +61,8 @@ assert.ok(html.indexOf("Vanaf") < html.indexOf("Tot en met") && html.indexOf("To
 assert.match(html, /<button type="button"[^>]*>Wis tijdvenster<\/button>/);
 assert.match(html, /id="zoek-tijd-hulp"/);
 assert.doesNotMatch(html, /tabindex|aria-invalid/);
-assert.match(html, /<span role="status"><\/span>/);
-assert.match(veld("2026-12-03T11:00", "2026-12-03T10:00"), /aria-invalid="true"[\s\S]*<span role="status">De begintijd moet vóór of gelijk aan de eindtijd zijn\.<\/span>/);
-assert.match(veld("ongeldig", ""), /<span role="status">Vul een geldige begin- en eindtijd in\.<\/span>/);
-assert.match(veld("2026-12-03T10:00", "2026-12-03T11:00"), /<span role="status"><\/span>/);
+assert.match(html, /<span role="status" aria-live="polite"><\/span>/);
+assert.match(veld("2026-12-03T11:00", "2026-12-03T10:00"), /aria-invalid="true"[\s\S]*<span role="status" aria-live="polite">De begintijd moet vóór of gelijk aan de eindtijd zijn\.<\/span>/);
+assert.match(veld("ongeldig", ""), /<span role="status" aria-live="polite">Vul een geldige begin- en eindtijd in\.<\/span>/);
+assert.match(veld("2026-12-03T10:00", "2026-12-03T11:00"), /<span role="status" aria-live="polite"><\/span>/);
 assert.doesNotMatch(renderToStaticMarkup(createElement(ZoekExtra, { query: "x", aantal: 0, reset: "" })), /fieldset/);
