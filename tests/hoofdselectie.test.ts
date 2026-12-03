@@ -37,3 +37,9 @@ const ongeschikt = [
 assert.equal(hoofdselectie(ongeschikt, nu).items.length, 0);
 assert.equal(hoofdselectie([], nu).tekort, 10);
 console.log("hoofdselectie: grenzen en uitsluitingen ok");
+
+const columns = ["Column: De raad moet anders", "COLUMN | Een mening over de stad", "Column - Het nieuws van vandaag"];
+for (const kop of columns) assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+for (const kop of ["Nieuwe column van schrijver wint prijs", "Columnist bespreekt verkiezingen", "Column over zorg leidt tot debat", "Nieuws: column van schrijver leidt tot debat"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}
