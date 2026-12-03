@@ -171,7 +171,14 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
         aangeroepen = true;
         return a.call(model, v);
       }, { model, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => true, slaap, nu: klok,
-        log: () => {}, onFout: (e) => { bijFout?.(a.naam, e); logLlmFout(llmCode(e), a.naam, model, 0); } });
+        log: () => {}, onFout: (e, soort, duur) => {
+          bijFout?.(a.naam, e);
+          const melding = e instanceof Error ? e.message : "";
+          const http = /^AI-aanbieder HTTP (\d{3})$/.exec(melding);
+          const details = e instanceof HttpFout && Object.keys(e.details).length ? [e.details] : [];
+          console.error("AI-aanbieder mislukt", a.naam, model, http ? `HTTP ${http[1]}` : melding === "Leeg AI-antwoord" ? melding : "overige fout", ...details);
+          logLlmFout(soort === "timeout" ? "LLM_TIMEOUT" : llmCode(e), a.naam, model, duur);
+        } });
       gebruik(a.naam, model, antwoord); return antwoord.tekst;
     } catch { /* Volgend model of volgende aanbieder. */ }
   }

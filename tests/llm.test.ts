@@ -102,5 +102,7 @@ try {
   await Promise.resolve();
   assert.ok(vuurTimeout);
   vuurTimeout();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  vuurTimeout?.();
   assert.equal(await resultaat, "ok");
 } finally { globalThis.setTimeout = zetTimer; globalThis.clearTimeout = wisTimer; }
