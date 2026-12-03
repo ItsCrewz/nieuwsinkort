@@ -1,0 +1,218 @@
+import { MODEL_KLEIN } from "../../src/modellen";
+import type { RunCtx } from "./run-ctx";
+import { isNL } from "../../src/bronlink";
+import { llmTimeoutMs } from "../../src/llm-aanroep";
+import { invoerBijKop } from "../../src/puntenrelevantie";
+import { ams } from "../../src/tijd";
+import { summarize, telAanroepFout, type In, type Sum, type Usage } from "./ai";
+import { aiFout, quotaSleutel } from "./budget";
+import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
+import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
+import { clusterHash, vindClusterSum } from "./clusterhash";
+import { extractief } from "./extractief";
+import { kiesVoorAI } from "./index";
+import { kopieStand, somStand, type LlmState } from "./llm";
+import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
+import { runPlafonds, runsOver } from "./runslot";
+import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
+import { zuiverSom } from "./somcheck";
+import { herindeelSport, sportCatItem } from "./sportcat";
+import { BEKENDMAKING_HINTS, NEWS_CATS, NIET_ALS_NIEUWS } from "./state";
+import { bruikbareInvoer, isWeigering } from "./weigering";
+
+export async function kandidaten(c: RunCtx) {
+    const { R, srcFeeds } = c;
+    // ---- nieuws-kandidaten
+    const cands: Cand[] = [];
+    c.cands = cands;
+    const seenL = new Set<string>();
+    const buitenL = new Set<string>();
+    c.buitenL = buitenL; // links uit buitenlandfeeds, ook als een algemene feed ze eerder bracht
+    for (const f of srcFeeds) {
+      // Politiek: ook Instagram/YouTube-posts van partijen zijn 'nieuws' (eigen rubriek); andere social-bronnen niet.
+      if (!NEWS_CATS.includes(f.g) || NIET_ALS_NIEUWS.has(f.s.id)) continue;
+      for (const u of f.urls) {
+        if (nietAlsNieuws(f.g, f.s.info || "", u)) continue; // per feed-URL: RTL Boulevard-site telt, de YouTube-feed niet
+        if (/known_exploited|\.json($|\?)/.test(u)) continue;
+        for (const e of [...(R.get(u)?.entries || [])].sort((a, b) => (b.d || 0) - (a.d || 0)).slice(0, f.s.feeds.find((feed: any) => feed.url === u)?.max)) {
+          if (!e.t || !e.l) continue;
+          if (f.s.id === "officielebekendmakingen" && !BEKENDMAKING_HINTS.test(e.t + " " + e.s)) continue;
+          const k = normLink(e.l);
+          if (/buitenland/i.test(u)) buitenL.add(k);
+          if (seenL.has(k)) continue;
+          seenL.add(k);
+          cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img });
+        }
+      }
+    }
+    c.clusters = cluster(cands);
+    // Een politieke post over hetzelfde verhaal hoort bij dat nieuwsbericht (rubriek van het nieuws, partij als extra bron)
+    for (const k of c.clusters) {
+      if (!k.c.some((c) => ["f1", "voetbal", "auto", "sport"].includes(c.cat))) k.cat = k.c.find((c) => c.cat !== "politiek")?.cat || "politiek";
+      herindeelSport(k);
+      herindeelShow(k);
+    }
+}
+
+export async function routine(c: RunCtx) {
+    const { A, stat } = c;
+    // ---- wat de routine (08:00) al heeft: niet opnieuw samenvatten
+    const statToday = stat && typeof stat.gegenereerd === "string" && ams(Date.parse(stat.gegenereerd)).iso === A.iso;
+    const statItems: any[] = statToday ? (stat.items || []).filter((i: any) => !(i.bronnen || []).some((b: any) => {
+      try {
+        const host = new URL(b.href).hostname.toLowerCase();
+        return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
+      } catch { return false; }
+    })) : [];
+    c.statItems = statItems;
+    for (const i of statItems) {
+      i.cat = sportCatItem(i) || i.cat;
+      i.cat = showCat({ cat: i.cat, items: (i.bronnen || []).map((b: any) => ({ href: b.href || "" })), kop: `${i.kop || ""} ${i.ai || ""}` }) || i.cat;
+    }
+    const statLinks = new Set(statItems.flatMap((i: any) => (i.bronnen || []).map((b: any) => normLink(b.href || ""))));
+    const statTok = statItems.map((i: any) => toks(`${i.kop} ${i.ai}`));
+    const covered = (k: Cluster) => k.c.some((c) => statLinks.has(normLink(c.href))) || statTok.some((t) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; });
+    const nCovered = c.clusters.filter(covered).length;
+    c.nCovered = nCovered;
+    c.clusters = c.clusters.filter((k) => !covered(k));
+}
+
+export async function samenvattingen(c: RunCtx) {
+    const { U, env, now, st, tel } = c;
+    // ---- samenvattingen: eerst per link, daarna per titel en rubriek
+    // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
+    const zuiver = (som: (Sum & { at: number }) | null | undefined) => som && !isWeigering(som) ? zuiverSom(som) : null;
+    st.somAfgekeurd ||= {};
+    const opgegeven = (k: Cluster) => !!st.somAfgekeurd![k.key];
+    c.opgegeven = opgegeven;
+    const ruweSumOf = (k: Cluster) => {
+      for (const c of k.c) { const id = st.links[normLink(c.href)]; if (id && st.sums[id]) return st.sums[id]; }
+      return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);
+    };
+    const sumOf = (k: Cluster) => zuiver(ruweSumOf(k));
+    c.sumOf = sumOf;
+    // Afgekeurde gecachete som die deze run niet opnieuw gemaakt wordt: niet verdwijnen maar extractief tonen
+    const slechtGecachet = (k: Cluster) => !sumOf(k) && !!ruweSumOf(k);
+    c.slechtGecachet = slechtGecachet;
+    // Keten-stand = Worker-stand + wat /samenvatting vandaag al via Groq gebruikte (KV groq-chat:<UTC-dag>), zodat de dagslimiet per model over beide telt.
+    const groqChatKey = `groq-chat:${U}`;
+    c.groqChatKey = groqChatKey;
+    const groqChat = ((await env.NIEUWS.get(groqChatKey, "json").catch(() => null)) as LlmState | null) || {};
+    const ketenStand = somStand(st.llm!, groqChat, U), ketenVoor = kopieStand(ketenStand);
+    c.ketenStand = ketenStand;
+    c.ketenVoor = ketenVoor;
+    const usage: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llmTimeoutMs: llmTimeoutMs(env.LLM_TIMEOUT_MS), llm: { sleutel: env.GROQ_API_KEY, mistralSleutel: env.MISTRAL_API_KEY, mistralMaandTokens: env.MISTRAL_MAAND_TOKENS, mistralTussenpoos: env.MISTRAL_TUSSENPOOS_MS, state: ketenStand } };
+    c.usage = usage;
+    c.llmKlaar = null;
+    c.runner.llmBewaar = async () => { await c.runner.bewaarLlmDo(tel, ketenVoor, ketenStand, c.llmKlaar); };
+    // Alleen-politiek (losse partijposts) nooit door de AI: die tonen we zoals de partij ze schrijft.
+    const geweigerd = new Set(c.clusters.filter((k) => { const s = ruweSumOf(k); return s && isWeigering(s); }).map((k) => k.key));
+    c.geweigerd = geweigerd;
+    const todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && !opgegeven(k) && bruikbareInvoer(k.c.slice(0, 4)));
+    c.todo = todo;
+}
+
+export async function budget(c: RunCtx) {
+    const { BUDGET, CAP, U, env, force, geweigerd, interval, model, now, st, sumOf, todo, usage } = c;
+    // ---- AI-budget in trappen (gratis = 10.000 neuronen/dag, BUDGET = eigen plafond daaronder)
+    //  <70%: hoofdmodel voor alles · 70–90%: klein model, minder berichten · 90–100%: klein model, alleen NL/Haarlem · daarna: geen AI.
+    // Per run hooguit 2x het eerlijke deel van wat er nog over is, zodat ook de late uren samenvattingen krijgen.
+    const SMALL = env.SMALL_MODEL || MODEL_KLEIN;
+    // video-samenvattingen op verzoek (functions/samenvatting.ts) tellen mee in hetzelfde dagbudget
+    const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
+    c.leesVid = leesVid;
+    c.vidN = await leesVid();
+    const used = () => st.neurons + c.vidN + usage.neurons;
+    c.used = used;
+    const tier = () => budgetTier(used(), BUDGET);
+    c.tier = tier;
+    // aandeel van deze run uit de tijd (interval tussen runs en minuten tot 24:00), niet uit een uuraanname
+    const runsLeft = runsOver(now, interval);
+    c.runsLeft = runsLeft;
+    const runBudget = runPlafonds(BUDGET - st.neurons - c.vidN, runsLeft, interval).runBudget;
+    c.runBudget = runBudget;
+    const tier0 = tier();
+    usage.kleinModel = SMALL;
+    usage.magKlein = () => tier() < 4 && usage.neurons < runBudget && usage.llm?.cloudflare !== false;
+    usage.magRetry = () => tier() === 1 && usage.neurons < runBudget; // retry na timeout alleen in de ruimste tier en binnen het runplafond (#873)
+    c.runCapped = false;
+    const modelsUsed = new Set<string>();
+    c.modelsUsed = modelsUsed;
+    // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
+    const byCat: Record<string, Cluster[]> = {};
+    for (const k of todo.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
+    const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
+    const pick = kiesVoorAI(byCat, tier0, capN);
+    // budget op (>=100%): geen AI-aanroep, wel één eenduidige logregel per run (alleen als er werk lag)
+    if (tier0 === 4 && todo.length) logLlmFout("LLM_BUDGET", "budget", "-", 0);
+    // quotaOut = alleen echt op: eigen budget bereikt of een echte dagquota-fout (KV-vlag ai-quota:<UTC-dag>). Een tijdelijke fout (429/rate-limit) stopt alleen de rest van deze run.
+    const quotaBekend = !!(await env.NIEUWS.get(quotaSleutel(U)).catch(() => null));
+    c.quotaOut = quotaBekend || st.neurons + c.vidN >= BUDGET;
+    c.quotaReden = quotaBekend ? "dagquota" : c.quotaOut ? "budget" : "";
+    c.tijdelijk = 0;
+    let quotaKvWrites = 0;
+    const aiFoutAf = async (e: any) => {
+      const soort = aiFout(e);
+      if (soort === "dagquota") {
+        c.quotaOut = true; c.quotaReden = "dagquota";
+        if (!quotaBekend && !quotaKvWrites) { quotaKvWrites++; await env.NIEUWS.put(quotaSleutel(U), "1", { expirationTtl: 2 * 86400 }).catch((x) => console.error("KV-schrijffout ai-quota", x)); }
+      } else if (soort === "tijdelijk") c.tijdelijk++;
+    };
+    c.aiFoutAf = aiFoutAf;
+    // Echte Cloudflare-dagquota die Groq opving: toch quotaOut + KV-vlag, en Cloudflare wordt overgeslagen.
+    const cfStand = async () => { if (usage.llm!.cloudflareFout) await aiFoutAf(usage.llm!.cloudflareFout); };
+    c.cfStand = cfStand;
+    if (c.quotaOut) usage.llm!.cloudflare = false;
+    const modelNu = () => { const m = kiesModel(tier(), model, SMALL); modelsUsed.add(m); return m; };
+    c.modelNu = modelNu;
+    const toIn = (k: Cluster, id: number): In => {
+      const cs = k.c.slice(0, 4);
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst: cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ").slice(0, 900) };
+    };
+    // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
+    st.aiGezien ||= {};
+    bijwerkGezien(st.aiGezien, todo.map((k) => k.key), now);
+    const bundel = bundelBeslis(st.aiGezien, pick.map((k) => k.key), now, interval, force);
+    c.bundel = bundel;
+    const groups: Cluster[][] = [];
+    if (!bundel.uitgesteld) for (let i = 0; i < pick.length; i += BATCH) groups.push(pick.slice(i, i + BATCH));
+    const doGroup = async (g: Cluster[]) => {
+      if (c.tijdelijk) return;
+      // Cloudflare op of eigen budget bereikt: met Groq-sleutel gaan de samenvattingen via Groq door (kost geen neuronen).
+      if (c.quotaOut || used() >= BUDGET) { c.quotaOut = true; c.quotaReden ||= "budget"; usage.llm!.cloudflare = false; if (!env.GROQ_API_KEY) return; }
+      if (usage.neurons >= runBudget) { c.runCapped = true; usage.llm!.cloudflare = false; if (!env.GROQ_API_KEY) return; }
+      try {
+        const afgekeurd = new Set<number>();
+        const res = await summarize(env.AI, modelNu(), g.map((k, i) => toIn(k, i + 1)), usage, afgekeurd);
+        g.forEach((k, i) => {
+          if (afgekeurd.has(i + 1)) { st.somAfgekeurd![k.key] = now; return; } // geen som bewaren; volgende runs niet opnieuw proberen
+          const s = res.get(i + 1);
+          if (!s) return;
+          if (isWeigering(s)) geweigerd.add(k.key); // bewaren als blokkade, zodat volgende runs geen nieuwe AI-aanroep doen
+          const id = k.key;
+          st.sums[id] = { ...s, at: now };
+          for (const c of k.c) st.links[normLink(c.href)] = id;
+          const hash = clusterHash(k.c[0].t, k.cat);
+          if (hash) st.hashes![hash] = id;
+        });
+      } catch (e: any) {
+        telAanroepFout(usage, e);
+        await aiFoutAf(e);
+      }
+      await cfStand();
+    };
+    for (const groep of groups) await doGroup(groep);
+    bijwerkGezien(st.aiGezien, todo.filter((k) => !sumOf(k)).map((k) => k.key), now);
+}
+
+export async function items(c: RunCtx) {
+    const { bundel, env, geweigerd, opgegeven, slechtGecachet, sumOf } = c;
+    // ---- items opbouwen
+    const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
+    c.firstSentence = firstSentence;
+    const noAI = c.quotaOut || c.runCapped || bundel.uitgesteld || c.tijdelijk > 0 || !env.AI; // uitgesteld = zelfde terugval als een volle run
+    const politiekLos = c.clusters.filter((k) => k.cat === "politiek").sort((a, b) => Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d))).slice(0, 40);
+    // afgekeurde AI-som (#476): dezelfde extractieve route (ruw: true) als zonder AI
+    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (sumOf(k) || (k.cat === "politiek" ? politiekLos.includes(k) : (noAI || opgegeven(k) || slechtGecachet(k) || !bruikbareInvoer(k.c.slice(0, 4))) && extractief(k.c[0], isNL(k)))));
+    c.shown = shown;
+}
