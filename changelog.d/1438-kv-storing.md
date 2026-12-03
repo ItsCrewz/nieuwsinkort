@@ -1,0 +1,1 @@
+- Regressiedekking verduidelijkt het onderscheid tussen een KV-storing en ontbrekende artikelverdieping, ook bij gedeelde lezingen (#1438).

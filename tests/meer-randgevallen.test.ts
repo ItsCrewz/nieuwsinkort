@@ -60,6 +60,8 @@ await t("onbekende sleutel, lege KV en zonder items geven 404 met no-store", asy
     const r = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kvMet(data) } });
     assert.equal(r.status, 404);
     check(r, "no-store");
+    assert.equal(r.headers.get("retry-after"), null);
+    assert.deepEqual(await r.json(), { fout: "niet gevonden" });
   }
 });
 
@@ -131,7 +133,12 @@ await t("mislukte gedeelde lezing geeft overal 503 en een volgende aanvraag prob
   try {
     const rs = await Promise.all(Array.from({ length: 5 }, () => meer({ request: req("/meer?k=a"), env: { NIEUWS: kv } })));
     assert.equal(teller.n, 1);
-    for (const r of rs) assert.equal(r.status, 503);
+    for (const r of rs) {
+      assert.equal(r.status, 503);
+      check(r, "no-store");
+      assert.equal(r.headers.get("retry-after"), "60");
+      assert.deepEqual(await r.json(), { fout: "tijdelijk niet beschikbaar" });
+    }
     stuk = false;
     assert.equal((await meer({ request: req("/meer?k=a"), env: { NIEUWS: kv } })).status, 200);
     assert.equal(teller.n, 2);
