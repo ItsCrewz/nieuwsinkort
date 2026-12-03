@@ -1,1 +1,1 @@
-- De nieuwssitemap vermeldt een betrouwbare wijzigingstijd als lastmod en gebruikt hiervoor nooit de publicatietijd als terugvalwaarde (#1448).
+- De nieuwssitemap vermeldt geen onbewezen wijzigingstijd als `lastmod`; de publicatiedatum blijft behouden (#1448).
