@@ -17,5 +17,6 @@ export function meetHandmatigeRuis(invoer: unknown) {
       if (!oordelen.includes(true)) zonderRuis++;
     }
   }
-  return { totaal: invoer.length, volledig, onvolledig, column, social, metRuis, zonderRuis, aandeel: invoer.length && !onvolledig ? metRuis / invoer.length : null };
+  return { totaal: invoer.length, volledig, onvolledig, column, social, metRuis, zonderRuis, aandeel: invoer.length && !onvolledig ? metRuis / invoer.length : null,
+    aandeelBereik: invoer.length ? { minimum: metRuis / invoer.length, maximum: (invoer.length - zonderRuis) / invoer.length } : null };
 }
