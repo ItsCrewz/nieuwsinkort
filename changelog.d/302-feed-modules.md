@@ -1,0 +1,1 @@
+- De samenvattingsknop en het dialoogvenster van de videofeed staan in een aparte module, zonder zichtbare wijziging.
