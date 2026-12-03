@@ -31,3 +31,5 @@ export type FrameStand = { gepresenteerd: number; gedecodeerd: number; op: numbe
 // Tellers voor diagnose van stilstaande tijd en beeld.
 export const diag = ((window as unknown as { __nikVideo?: { herladen: number; vast: number; stil: number } }).__nikVideo ??= { herladen: 0, vast: 0, stil: 0 });
 diag.stil ??= 0;
+
+export type HlsBesturing = { config: { maxBufferLength: number; maxMaxBufferLength: number; maxBufferSize: number }; startLoad: (p?: number) => void; recoverMediaError: () => void };
