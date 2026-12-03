@@ -16,6 +16,7 @@ async function bereidVoor(page) {
     const { Beelden } = await import("/src/beelden.tsx");
     const host = document.createElement("div");
     host.id = "zoom-test";
+    host.className = "nc-in";
     host.style.cssText = "position:fixed;top:200px;left:0;width:100%;height:250px;z-index:30;background:white";
     document.body.append(host);
     createRoot(host).render(React.createElement(Beelden, { urls }));
@@ -31,6 +32,7 @@ async function knijp(page, selector, factor) {
   const punten = (afstand) => [{ x: x - afstand, y, id: 1 }, { x: x + afstand, y, id: 2 }];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(start) });
   for (let i = 1; i <= 10; i++) {
+    await page.waitForTimeout(30);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(start + (einde - start) * i / 10) });
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

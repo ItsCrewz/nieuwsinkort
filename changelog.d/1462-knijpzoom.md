@@ -1,0 +1,1 @@
+- Knijpzoomen op foto’s en navigatie blijft beschikbaar, met behoud van bladeren en scrollen (#1462).
