@@ -46,6 +46,8 @@ import { ontdubbelSport } from "./sportdubbel";
 import { herindeelShow, showCat, nietAlsNieuws } from "./showcat";
 import { zonderUitleg } from "../../src/uitgebreid";
 import { deelIn, groepeerFilmpjes, groepSleutel, leesOpslag, type FilmIn } from "./filmgroep";
+import { MODEL_KLEIN } from "../../src/modellen";
+import { UA, BR_UA, IG_UA } from "./ua";
 
 export { Budget };
 
@@ -73,7 +75,6 @@ export interface Env {
   NIEUWS: KVNamespace; AI: Ai; RUNNER: DurableObjectNamespace<Runner>; FETCHER: DurableObjectNamespace<Fetcher>; BUDGET_DO: DurableObjectNamespace<Budget>;
   RUN_KEY?: string; GROQ_API_KEY?: string; MISTRAL_API_KEY?: string; MISTRAL_MAAND_TOKENS?: string; MISTRAL_TUSSENPOOS_MS?: string; SITE: string; MODEL: string; SMALL_MODEL?: string; CAP?: string; BUDGET?: string; NEURON_FACTOR?: string; LLM_TIMEOUT_MS?: string;
 }
-const UA = "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)";
 const TZ = "Europe/Amsterdam";
 
 // ---------------------------------------------------------------- tijd
@@ -108,7 +109,6 @@ export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: 
   return { uit: resultaten.flat(), mislukt: mislukt.sort((a, b) => a - b) };
 }
 
-const IG_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 const igGet = (url: string) => fetch(url, { headers: { "User-Agent": IG_UA, Accept: "text/html", "Accept-Language": "nl-NL,nl;q=0.9" }, signal: AbortSignal.timeout(15000) });
 
 // Instagram: profiel-embed -> entries (bronstats) + van vandaag de video's met hun MP4 (max 3 per account).
@@ -203,7 +203,6 @@ async function runX(j: Job, _since: number, t0: number): Promise<Res> {
 }
 
 const HN_RSS = /^https?:\/\/news\.ycombinator\.com\/rss\/?$/;
-const BR_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 // Extra headers voor de 403-retry, alleen voor uitgevers met botbescherming (#572): passende Accept per feedtype en een Referer van dezelfde uitgever
 export function hostHeaders(url: string): Record<string, string> {
   let h = ""; try { h = new URL(url).hostname; } catch { return {}; }
@@ -704,7 +703,7 @@ export class Runner extends DurableObject<Env> {
     // ---- AI-budget in trappen (gratis = 10.000 neuronen/dag, BUDGET = eigen plafond daaronder)
     //  <70%: hoofdmodel voor alles · 70–90%: klein model, minder berichten · 90–100%: klein model, alleen NL/Haarlem · daarna: geen AI.
     // Per run hooguit 2x het eerlijke deel van wat er nog over is, zodat ook de late uren samenvattingen krijgen.
-    const SMALL = env.SMALL_MODEL || "@cf/meta/llama-3.2-1b-instruct";
+    const SMALL = env.SMALL_MODEL || MODEL_KLEIN;
     // video-samenvattingen op verzoek (functions/samenvatting.ts) tellen mee in hetzelfde dagbudget
     const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
     let vidN = await leesVid();

@@ -12,6 +12,8 @@
 // @ts-ignore - node:buffer via compatibility_flags nodejs_compat (snel, native base64)
 import { Buffer } from "node:buffer";
 import { svSleutel, youtubeId } from "../src/slug";
+import { ams } from "../src/tijd";
+import { RATES_FUNCTION as RATES, MODEL_HOOFD, MODEL_KLEIN, MODEL_WHISPER } from "../src/modellen";
 import { MAX_WHISPER_UUR, utcDag, neuronFactor, nieuwsNeuronen, aiFout, meetChat, meetFout, quotaSleutel, type Meting } from "../src/budget";
 
 import { llmTimeoutMs, metRetry, metTimeout, WHISPER_TIMEOUT } from "../src/llm-aanroep";
@@ -20,7 +22,6 @@ import { llmCode, logLlmFout } from "../worker/src/llmfout";
 import { groq, keten, somStand, kopieStand, verschilStand, telOp, type LlmState } from "../worker/src/llm";
 
 type Usage = Meting;
-const RATES: Record<string, [number, number]> = { "@cf/google/gemma-4-26b-a4b-it": [9091, 27273], "@cf/meta/llama-3.2-1b-instruct": [2457, 18252], "@cf/meta/llama-3.2-3b-instruct": [4625, 30475] };
 export async function chat(ai: any, model: string, sys: string, user: string, maxTokens: number, u: Usage, timeoutMs = llmTimeoutMs(), magRetry?: () => boolean): Promise<string> {
   const tarief = RATES[model] || [10000, 30000];
   const start = Date.now();
@@ -41,8 +42,8 @@ interface Env { NIEUWS: KV; AI: any; GROQ_API_KEY?: string; BUDGET_DO?: DO; ASSE
 interface Ctx { request: Request; env: Env }
 
 const BUDGET_DEF = 9000;
-const MAIN = "@cf/google/gemma-4-26b-a4b-it", SMALL = "@cf/meta/llama-3.2-1b-instruct";
-const WHISPER = "@cf/openai/whisper-large-v3-turbo";
+const MAIN = MODEL_HOOFD, SMALL = MODEL_KLEIN;
+const WHISPER = MODEL_WHISPER;
 const WHISPER_PER_MIN = 46.64; // $0.000513 per audiominuut / $0.011 per 1000 neuronen
 const MAX_SEC = 180; // hooguit de eerste 3 minuten geluid
 const MAX_HLS = 12e6; // gezamenlijke grens voor daadwerkelijk gelezen segmentbytes
@@ -66,11 +67,6 @@ const MSG = {
   type: "Alleen JSON wordt geaccepteerd.",
   origin: "Verzoek van een andere website geweigerd.",
 };
-
-function ams(t = Date.now()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
-  return { iso: `${p.year}-${p.month}-${p.day}`, h: +p.hour };
-}
 
 // ---------------- tekst uit YouTube-ondertiteling
 function capText(j: any): string {
