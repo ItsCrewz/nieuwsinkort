@@ -510,3 +510,5 @@ Laadstatus, datumregel en filtermelding staan in `src/app-status.tsx`.
 Bronnenstatus en migratie staan in `src/app-bronnen.ts`.
 
 Ook de rubriekwisselanimatie staat in `src/app-route.ts`.
+
+De melding bij een verlopen gedeelde link staat in `src/app-status.tsx`.

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { Frame } from "./app-frame";
 import type { Data } from "./types";
 import { amsterdamTime, cap } from "./nieuws-hulp";
 import { Icon } from "./icons";
@@ -66,4 +68,18 @@ export function FilterNotitie({ aantal, hidden, onAanpassen, onReset }: { aantal
       </button>
     </div>
   ) : null;
+}
+
+export function GedeeldVerlopen({ dag, top, footer }: { dag: string; top: ReactNode; footer: ReactNode }) {
+    return (
+      <Frame top={top}>
+        <main className="wrap" id="top" tabIndex={-1}>
+          <div className="empty" role="status">
+            Dit bericht van {dag} is niet meer beschikbaar.
+            <a className="linkbtn" href="#/">Bekijk het actuele overzicht</a>
+          </div>
+          {footer}
+        </main>
+      </Frame>
+    );
 }

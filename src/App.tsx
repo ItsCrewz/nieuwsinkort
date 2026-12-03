@@ -1,5 +1,5 @@
 import { useAppBronnen } from "./app-bronnen";
-import { Dateline, FilterNotitie, LaadStatus } from "./app-status";
+import { Dateline, FilterNotitie, GedeeldVerlopen, LaadStatus } from "./app-status";
 import { huidigeRoute, useHashRoute, useRubriekAnimatie, type AppRoute } from "./app-route";
 import { useAppZoeken } from "./app-zoeken";
 import { useData } from "./app-data";
@@ -40,7 +40,6 @@ const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default:
 const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.VideoGrid })));
 import { ArtikelDetail, DetailView } from "./app-detail";
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
-
 
 let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
@@ -275,17 +274,7 @@ export default function App() {
   }
 
   if (route.gedeeldeDag && !selectedItem) {
-    return (
-      <Frame top={top}>
-        <main className="wrap" id="top" tabIndex={-1}>
-          <div className="empty" role="status">
-            Dit bericht van {route.gedeeldeDag} is niet meer beschikbaar.
-            <a className="linkbtn" href="#/">Bekijk het actuele overzicht</a>
-          </div>
-          <Footer />
-        </main>
-      </Frame>
-    );
+    return <GedeeldVerlopen dag={route.gedeeldeDag} top={top} footer={<Footer />} />;
   }
 
   const view = route.view;

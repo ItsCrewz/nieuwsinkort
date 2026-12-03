@@ -8,3 +8,4 @@
 - Laadstatus, datumregel en filtermelding uit App.tsx verplaatst.
 - Bronnenstatus naar een app-hook verplaatst.
 - Rubriekwisselanimatie naar de routehook verplaatst.
+- Melding voor verlopen gedeelde berichten uit App.tsx verplaatst.
