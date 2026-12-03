@@ -1,0 +1,7 @@
+# Terugkerende bezoekers
+
+Doel uit #1469: een meetmethode voor terugkerende bezoekers vastleggen. De site zet bewust geen cookies en bewaart geen bezoeker-id (zie [Bezoekersstatistieken](architectuur.md#bezoekersstatistieken)); Cloudflare Web Analytics levert visits en paginaweergaven, geen terugkerende bezoekers. Er is daarom geen automatische meting en er is nog geen echte meting uitgevoerd: zonder aangeleverde gegevens is het aandeel onbekend.
+
+Methode: lever een JSON-bestand met `venster` (`van` en `tot`, UTC-dagen, inclusief, maximaal 92 dagen) en `bezoeken` (lijst `{ "bezoeker": "<pseudoniem>", "dag": "JJJJ-MM-DD" }`). Voer uit: `node scripts/meet-terugkeer.mjs <bezoeken.json>`. Een bezoeker is terugkerend bij minstens twee verschillende dagen in het venster; meerdere bezoeken op één dag tellen als één. De uitkomst bevat `bezoekers`, `terugkerend` en `aandeel` (`null` zonder bezoeken). Ongeldige datums, een bezoek buiten het venster, een lege of te lange bezoeker (meer dan 128 tekens) of een te lang venster leveren geen uitkomst.
+
+Beperkingen: het aandeel geldt alleen voor de aangeleverde bezoekers. Een pseudoniem per browser telt een persoon met twee apparaten twee keer en wie opslag wist of de meting uitzet (`?nietmeten=1`) valt weg, dus het is een indicatie en geen telling van personen. Bewaar ook de herkomst van de export, de opnamemethode en het meetmoment. Dit voegt geen bezoekersopslag toe aan de site; wie een pseudoniem wil verzamelen moet dat eerst met Joey afstemmen (privacy).
