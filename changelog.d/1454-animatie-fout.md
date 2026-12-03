@@ -1,1 +1,1 @@
-Een mislukte, ontbrekende of afgebroken browseranimatie bij het wisselen van rubriek onderbreekt de bediening niet meer: de rubriek wisselt en de inhoud blijft zichtbaar. Dit is met een interactietest op de echte App bewezen.
+Een mislukte, ontbrekende of afgebroken browseranimatie bij het wisselen van rubriek onderbreekt de bediening niet meer: de rubriek wisselt en de inhoud blijft zichtbaar. Dit is met een interactietest op de echte App bewezen. De interactietest gebruikt een vaste nep-klok en nep-timers.

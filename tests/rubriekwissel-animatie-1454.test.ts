@@ -1,11 +1,13 @@
 // #1454: interactietest op de echte App (nep-DOM, geen echte klok, geen extern netwerk).
 // Er wordt echt een rubriek gekozen via de onClick van de tab; daarna moeten tab en paneel/inhoud zichtbaar blijven.
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import { act, createElement } from "react";
 import { zetNepDom } from "./hulp/nepdom";
 import type { Data, Item } from "../src/types";
 
-const iso = new Date().toISOString();
+mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.parse("2026-11-05T12:00:00Z") });
+const iso = "2026-11-05T12:00:00.000Z";
 const item = (n: number, cat: Item["cat"]): Item => ({
   cat,
   kop: `Wisseltest ${cat} kop ${n} over een gemeenteraad`,
@@ -39,16 +41,16 @@ const fouten: unknown[][] = [];
 const origError = console.error;
 console.error = (...a: unknown[]) => void fouten.push(a);
 const { createRoot } = await import("react-dom/client");
-const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const verstrijk = (ms: number) => { mock.timers.tick(ms); };
 const { default: App } = await import("../src/App");
 const root = createRoot(dom.container as unknown as Element);
 await act(async () => root.render(createElement(App)));
-await act(async () => wacht(50));
+await act(async () => { verstrijk(50); });
 
 const tabs = () => vind((n) => n.attrs.get("role") === "tab");
 const tabMet = (naam: RegExp) => tabs().find((t) => naam.test(t.textContent));
 const props = (n: any) => n[Object.keys(n).find((k) => k.startsWith("__reactProps$"))!];
-const klik = async (t: any) => act(async () => { props(t).onClick({ currentTarget: t, preventDefault() {}, stopPropagation() {} }); await wacht(20); });
+const klik = async (t: any) => act(async () => { props(t).onClick({ currentTarget: t, preventDefault() {}, stopPropagation() {} }); verstrijk(20); });
 const geselecteerd = () => tabs().filter((t) => t.attrs.get("aria-selected") === "true").map((t) => t.textContent);
 const paneel = () => doc.getElementById("rubriek-paneel");
 
@@ -103,5 +105,6 @@ for (const [naam, zet] of Object.entries(gevallen)) {
 
 console.error = origError;
 await act(async () => root.unmount());
+mock.timers.reset();
 assert.deepEqual(fouten, [], "geen console.error (ook geen onbehandelde animatiefout)");
 console.log("rubriekwissel-animatie (#1454) geslaagd");
