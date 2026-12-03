@@ -1,5 +1,5 @@
 import { act, createElement } from "react";
-import { expect, test, vi } from "vitest";
+import assert from "node:assert/strict";
 import { zetNepDom } from "./hulp/nepdom";
 import type { Data } from "../src/types";
 
@@ -13,23 +13,27 @@ const { useTheme } = await import("../src/app-thema");
 const { useData } = await import("../src/app-data");
 const { useAppBronnen } = await import("../src/app-bronnen");
 
-test("oude route wordt vervangen en gedeelde dag hoort bij geselecteerd bericht", () => {
-  const vervangen = vi.fn();
+{
+  const calls: unknown[][] = [];
+  const vervangen = (...args: unknown[]) => { calls.push(args); };
   win.history.replaceState = vervangen;
   win.location.hash = "#/alles";
   huidigeRoute();
-  expect(vervangen).toHaveBeenCalledWith(null, "", "/#/");
+  assert.deepEqual(calls[0], [null, "", "/#/"]);
   win.location.hash = "#/bericht/abc";
   win.history.state = { gedeeld: { id: "abc", dag: "2026-11-05" } };
-  expect(huidigeRoute().gedeeldeDag).toBe("2026-11-05");
+  assert.equal(huidigeRoute().gedeeldeDag, "2026-11-05");
   win.history.state.gedeeld.id = "ander";
-  expect(huidigeRoute().gedeeldeDag).toBeUndefined();
-});
+  assert.equal(huidigeRoute().gedeeldeDag, undefined);
+}
 
-test("zoeken debounced URL en wist direct; thema bewaart keuze", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  vi.setSystemTime(new Date("2026-11-05T12:00:00Z"));
-  const vervangen = vi.fn();
+{
+  const echtSet = globalThis.setTimeout, echtClear = globalThis.clearTimeout;
+  let taak: (() => void) | undefined;
+  globalThis.setTimeout = ((fn: () => void) => { taak = fn; return 1; }) as typeof setTimeout;
+  globalThis.clearTimeout = (() => { taak = undefined; }) as typeof clearTimeout;
+  const calls: unknown[][] = [];
+  const vervangen = (...args: unknown[]) => { calls.push(args); };
   win.history.replaceState = vervangen;
   (globalThis as any).history = win.history;
   win.location.search = "?q=begin";
@@ -40,35 +44,37 @@ test("zoeken debounced URL en wist direct; thema bewaart keuze", async () => {
   function C() { zoeken = useAppZoeken(); thema = useTheme(); return null; }
   const root = createRoot(dom.container as unknown as Element);
   await act(async () => root.render(createElement(C)));
-  expect(zoeken.zoekterm).toBe("begin");
+  assert.equal(zoeken.zoekterm, "begin");
   act(() => { zoeken.wijzigZoekterm("eerste"); zoeken.wijzigZoekterm("tweede"); });
-  expect(vervangen).not.toHaveBeenCalled();
-  act(() => vi.advanceTimersByTime(300));
-  expect(vervangen).toHaveBeenCalledTimes(1);
-  expect(vervangen.mock.calls[0][2]).toContain("tweede");
+  assert.equal(calls.length, 0);
+  act(() => taak?.());
+  assert.equal(calls.length, 1);
+  assert.match(String(calls[0][2]), /tweede/);
   act(() => zoeken.wijzigZoekterm(""));
-  expect(vervangen).toHaveBeenCalledTimes(2);
+  assert.equal(calls.length, 2);
   act(() => thema.toggle());
-  expect(thema.theme).toBe("dark");
-  expect(localStorage.getItem("nieuwsinkort-thema")).toBe("dark");
-  expect(dom.doc.documentElement.dataset.theme).toBe("dark");
+  assert.equal(thema.theme, "dark");
+  assert.equal(localStorage.getItem("nieuwsinkort-thema"), "dark");
+  assert.equal(dom.doc.documentElement.dataset.theme, "dark");
   await act(async () => root.unmount());
-  vi.useRealTimers();
-});
+  globalThis.setTimeout = echtSet; globalThis.clearTimeout = echtClear;
+}
 
-test("data en bronnen laden via lokale doubles en geven gefilterde data door", async () => {
-  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-  vi.setSystemTime(new Date("2026-11-05T12:00:00Z"));
+{
+  const echtNu = Date.now;
+  Date.now = () => Date.parse("2026-11-05T12:00:00Z");
+  win.setInterval = () => 1;
+  win.clearInterval = () => {};
   let geladen!: ReturnType<typeof useData>;
   let bronnen!: ReturnType<typeof useAppBronnen>;
   function C() { geladen = useData(); bronnen = useAppBronnen(geladen.data); return null; }
   const root = createRoot(dom.container as unknown as Element);
   await act(async () => { root.render(createElement(C)); });
-  expect(geladen.error).toBe(false);
-  expect(geladen.data?.dag_samenvatting).toBe("Test");
-  expect(bronnen.data?.items).toEqual([]);
-  expect(dom.calls).toContain("/data.json");
-  expect(dom.calls).toContain("/bronnen.json");
+  assert.equal(geladen.error, false);
+  assert.equal(geladen.data?.dag_samenvatting, "Test");
+  assert.deepEqual(bronnen.data?.items, []);
+  assert.ok(dom.calls.includes("/data.json"));
+  assert.ok(dom.calls.includes("/bronnen.json"));
   await act(async () => root.unmount());
-  vi.useRealTimers();
-});
+  Date.now = echtNu;
+}
