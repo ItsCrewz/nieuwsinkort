@@ -1,1 +1,1 @@
-- Zoeken kan op een begin- en eindtijd van publicatie worden begrensd.
+- Zoeken kan op een begin- en eindtijd van publicatie worden begrensd, met melding bij een ongeldig of omgekeerd bereik en een wisknop; de bijbehorende velden worden los geladen zodat de hoofdbundel niet groeit.
