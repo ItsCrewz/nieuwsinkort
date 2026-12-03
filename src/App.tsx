@@ -1,3 +1,5 @@
+import { afgewezenBerichten, useData } from "./app-data";
+export { useData } from "./app-data";
 import { fitCard } from "./kaart-passen";
 import { useTheme, type Theme } from "./app-thema";
 import { flushSync } from "react-dom";
@@ -13,34 +15,27 @@ import { ams } from "./tijd";
 import { toonBekendmaking } from "./bekendmaking";
 import { relevantePunten, verzamelUrl } from "./puntenrelevantie";
 import { Suspense, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Bron, Data, Item, View } from "./types";
+import type { Bron, Item, View } from "./types";
 import { BionicText, FocusSwitch } from "./ui";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, ruimOudeFocusKeuzeOp, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
 import { Icon, IconSprite } from "./icons";
-import { playerFor, soortVan, startSoort } from "./videosoort";
-import { sorteerOpGroep } from "./filmgroep";
+import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
-import { zaaiSamenvattingen } from "./samenvattingcache";
-import { schoon } from "./schoon";
-import { valideer } from "./valideer";
 import { debug } from "./debug";
 import { Beelden, Thumb } from "./beelden";
 import { FilterBalk, TIJD_LABEL, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { veiligeUrl } from "./url";
-import { herindeel } from "./regio";
 import { bronnenTekst, fotos, heeftLeesVerder, leesVerderNaam } from "./leesverder";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
-import { laadData, neemVroegeData } from "./vroeg";
 import { CAT_LABEL, rubriekTabId, wisselRichting } from "./tabs";
 import { TabBriefing, kopKompact } from "./tabbriefing";
 import { parseHash, viewHash, viewTitel, type Route } from "./route";
 import { FeedNavigatie } from "./feednavigatie";
 import { LeegMelding } from "./leegmelding";
 import { prefetchMeer, voorlaadMeer, zetMeerVersie } from "./meer";
-import { bewaakGrens, heeftGisteren, kiesNieuweData, verwijderGisteren } from "./vandaag";
 import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, markeerDelen, zoekFragment, normaliseer, scopeTekst, leesZoekterm, schrijfZoekterm, zelfdeZoekselectie, type Zoekselectie, type Zoekmodus } from "./zoek";
 import { Zoekbalk, ZoekActief, ZoekLeeg, resultatenId, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
@@ -552,55 +547,6 @@ function NewsFeed({ tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keep
       ) : null}
     </div>
   );
-}
-
-let afgewezenBerichten = 0;
-// ---------------------------------------------------------------- data + thema
-export function useData() {
-  const volgnummer = useRef(0);
-  const generatie = useRef<string | undefined>(undefined);
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState(false);
-  const load = useCallback(async () => {
-    const aanvraag = ++volgnummer.current;
-    try {
-      const antwoord = await laadData(neemVroegeData());
-      if (aanvraag !== volgnummer.current) return;
-      const gevalideerd = valideer(antwoord);
-      afgewezenBerichten = gevalideerd.afgewezen;
-      const d = schoon(gevalideerd.data as Data); // ook hier ontdubbelen: statische data zonder Pages Function
-      d.items ??= [];
-      d.items = d.items.map(herindeel); // ook statische/oude data: buitenland uit "nl" halen
-      d.filmpjes ??= [];
-      zaaiSamenvattingen(d.samenvattingen);
-      d.dumpert ??= [];
-      d.dumpert = d.dumpert.filter((v) => !!playerFor(v)); // alleen echte, afspeelbare filmpjes
-      d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken
-      const nieuw = !!generatie.current && Date.parse(d.gegenereerd || "") > Date.parse(generatie.current);
-      if (!generatie.current || nieuw) generatie.current = d.gegenereerd;
-      setData((prev) => kiesNieuweData(prev, verwijderGisteren(d, Date.now())));
-      setError(false);
-      return nieuw;
-    } catch {
-      if (aanvraag === volgnummer.current) setError(true);
-    }
-  }, []);
-  useEffect(() => {
-    load();
-    // ververs als je terugkomt op het tabblad, en elk kwartier
-    const onVis = () => document.visibilityState === "visible" && load();
-    document.addEventListener("visibilitychange", onVis);
-    const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 15 * 60 * 1000);
-    return () => {
-      volgnummer.current++;
-      document.removeEventListener("visibilitychange", onVis);
-      window.clearInterval(t);
-    };
-  }, [load]);
-  // Gisteren-video's weg rond de eerstvolgende 10:00 (één timer, geen controle per seconde); een nieuwe `data` herplant, zonder gisteren-items stopt het (#1125)
-  const metGisteren = heeftGisteren(data);
-  useEffect(() => (metGisteren ? bewaakGrens(() => setData((d) => d && verwijderGisteren(d, Date.now()))) : undefined), [metGisteren, data]);
-  return { data, error, reload: load };
 }
 
 // ---------------------------------------------------------------- app

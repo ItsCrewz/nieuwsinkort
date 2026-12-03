@@ -478,3 +478,5 @@ De browsertest `e2e/zoek-publicatietijd-1461.spec.mjs` controleert de App met va
 De themahook staat in `src/app-thema.ts`; `App.tsx` gebruikt dezelfde hook voor de themawissel.
 
 De paslogica voor nieuwskaarten staat in `src/kaart-passen.ts`.
+
+De datahook van de app staat in `src/app-data.ts`.
