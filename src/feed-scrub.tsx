@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { scrubDoel } from "./scrub";
-import type { Bar, SeekRef } from "./feed";
+import type { Bar, SeekRef } from "./feed-bar";
 
 // ------------------------------------------------------------- doorspoelen op de voortgangsbalk
 const fmt = (t: number) => {
