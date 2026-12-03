@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { parseDumpert, parseYouTube, soortVan, selecteerFilmpjes, ytGeblokkeerdeShorts, ytBlokkades, YT_NIEUWS } from "../worker/src/videos";
-import { videoKeys } from "../src/dedup";
 import { vanVandaag } from "../src/vandaag";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
