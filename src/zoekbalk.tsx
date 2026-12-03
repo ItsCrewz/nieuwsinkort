@@ -9,7 +9,7 @@ const zoekAanwijzing = "Voer letters of cijfers in om te zoeken.";
 
 // scope: zichtbare zoekscope; verborgen: treffers die filters wegnemen; wisFilters alleen als er beperkende filters zijn.
 export type ZoekBron = { opties: BronOptie[]; gekozen: string; label?: string; onKies: (sleutel: string) => void; gewist?: string };
-export type ZoekScope = { tekst: string; verborgen: number; wisFilters?: () => void; herstel?: () => void; bron?: ZoekBron };
+export type ZoekScope = { tekst: string; verborgen: number; wisFilters?: () => void; herstel?: () => void; bron?: ZoekBron; tijdvenster?: { begin: string; einde: string; fout: string; wijzig: (begin: string, einde: string) => void } };
 const scopeId = "zoek-scope";
 const hintId = "zoek-hint";
 const uitsluitTip = "Tip: zet een minteken voor een woord om het uit te sluiten, bijv. verkiezing -amerika.";
@@ -52,7 +52,7 @@ export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen 
   }, [open, query, aantal, scope?.tekst, verborgen, modus, alleenKoppen, heleWoorden]);
   const knop = useRef<HTMLButtonElement>(null);
   const focusBijOpenen = useRef(false);
-  const sluit = useCallback(() => { onChange(""); setOpen(false); knop.current?.focus(); }, [onChange]);
+  const sluit = useCallback(() => { onChange(""); scope?.tijdvenster?.wijzig("", ""); setOpen(false); knop.current?.focus(); }, [onChange, scope]);
   useEffect(() => { if (open && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [open]);
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
@@ -135,6 +135,14 @@ export function ZoekFormulier({ id, query, onChange, sluit, invoer, scope, aanta
         {!!normaliseer(query) && <span className="zoek-scope">{resultaatTekst(aantal)} · {modus === "of" ? "één van de zoektermen (OF)" : "alle zoektermen"}{heleWoorden ? " · hele woorden" : ""}</span>}
         {aantal > 0 && !!normaliseer(query) && <a href={`#${resultatenId}`} className="zoek-wis-filters zoek-naar-resultaten" onClick={(e) => { e.preventDefault(); focusResultaten(document); }}>Ga naar resultaten ({aantal})</a>}
         <ResultaatNav query={query} aantal={aantal} reset={`${modus}|${alleenKoppen}|${heleWoorden}`} />
+        {scope?.tijdvenster && <fieldset className="zoek-scope">
+          <legend>Publicatietijd begrenzen</legend>
+          <label>Vanaf <input type="datetime-local" value={scope.tijdvenster.begin} onChange={(e) => scope.tijdvenster!.wijzig(e.target.value, scope.tijdvenster!.einde)} aria-describedby="zoek-tijd-hulp" /></label>{" "}
+          <label>Tot en met <input type="datetime-local" value={scope.tijdvenster.einde} onChange={(e) => scope.tijdvenster!.wijzig(scope.tijdvenster!.begin, e.target.value)} aria-describedby="zoek-tijd-hulp" /></label>{" "}
+          <button type="button" className="zoek-wis-filters" onClick={() => scope.tijdvenster!.wijzig("", "")}>Wis tijdvenster</button>
+          <span id="zoek-tijd-hulp"> Tijden zijn in uw lokale tijdzone. Bij een geldig tijdvenster vallen berichten zonder betrouwbare tijd weg.</span>
+          <span role="status">{scope.tijdvenster.fout}</span>
+        </fieldset>}
         <label className="zoek-scope">Zoeken in <select value={alleenKoppen ? "koppen" : "alles"} onChange={(e) => onAlleenKoppen?.(e.target.value === "koppen")}><option value="alles">Alle velden</option><option value="koppen">Alleen koppen</option></select></label>
         {scope?.bron && (scope.bron.opties.length > 0 || scope.bron.gekozen) && <label className="zoek-scope">Bron <select value={scope.bron.gekozen} onChange={(e) => scope.bron!.onKies(e.target.value)}><option value="">Alle bronnen</option>{scope.bron.opties.map((o) => <option key={o.sleutel} value={o.sleutel}>{o.label} ({o.aantal})</option>)}</select>{scope.bron.gekozen && <button type="button" className="zoek-wis-filters" onClick={() => scope.bron!.onKies("")}>Wis bronkeuze</button>}</label>}
         {scope?.bron?.gewist && <span className="zoek-scope" role="status">Bron {scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht</span>}
