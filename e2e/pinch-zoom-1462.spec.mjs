@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 
 test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
+  await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
   await page.goto("/");
   await page.evaluate(() => {
     const host = document.createElement("div");
@@ -21,6 +23,8 @@ test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ pag
 test("toetsenbord bedient foto's bij vergrote viewport", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele emulatie vereist");
   await page.route("**/foto-*.svg", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"/>' }));
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
+  await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
   await page.goto("/");
   await page.evaluate(async () => {
     const React = await import("/node_modules/.vite/deps/react.js");
@@ -45,8 +49,9 @@ test("toetsenbord bedient foto's bij vergrote viewport", async ({ page, browserN
 });
 
 test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, isMobile }) => {
-  test.skip(process.env.PW_PINCH_EXPERIMENT !== "1", "Experimenteel: headless Chromium verandert de schaal hier niet");
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
+  await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
   await page.goto("/");
   await page.evaluate(() => {
     const host = document.createElement("div");
@@ -56,12 +61,17 @@ test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, 
     document.body.append(host);
   });
   const cdp = await page.context().newCDPSession(page);
-  for (const doel of [page.locator(".bl-track").last(), page.locator(".topbar")]) {
+  for (const doel of [page.locator(".bl-track").last(), page.locator(".topbar"), page.locator(".tabs")]) {
     await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
     const box = await doel.boundingBox();
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
-    await cdp.send("Input.synthesizePinchGesture", { x, y, scaleFactor: 2, relativeSpeed: 800, gestureSourceType: "touch" });
+    const points = (distance) => [{ x: x - distance, y, id: 1 }, { x: x + distance, y, id: 2 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(10) });
+    for (let distance = 15; distance <= 100; distance += 5) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(distance) });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   }
 });
