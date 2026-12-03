@@ -18,5 +18,5 @@ export function meetFeiten(invoer: unknown) {
       if (!oordelen.includes("fout")) zonderKritiekeFout++;
     }
   }
-  return { totaal: invoer.length, volledig, onvolledig, metKritiekeFout, zonderKritiekeFout, steekproefBeoordeeld };
+  return { totaal: invoer.length, volledig, onvolledig, metKritiekeFout, zonderKritiekeFout, steekproefBeoordeeld, steekproefOmvangGehaald: steekproefBeoordeeld >= 30 };
 }
