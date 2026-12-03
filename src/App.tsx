@@ -1,3 +1,4 @@
+import { useAppBronnen } from "./app-bronnen";
 import { Dateline, FilterNotitie, LaadStatus } from "./app-status";
 import { huidigeRoute, useHashRoute, type AppRoute } from "./app-route";
 import { useAppZoeken } from "./app-zoeken";
@@ -14,7 +15,7 @@ import { ams } from "./tijd";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Bron, Item, View } from "./types";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, volgFocusKeuze } from "./focuslezen";
-import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
+import { actieveBronnen, itemBronSleutel } from "./sources";
 import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
@@ -93,19 +94,7 @@ export default function App() {
   ].filter(Boolean).join(" ");
   appStatus.uurActief = Date.now() - Date.parse((raw as any)?.uur?.gegenereerd || "") < 2.5 * 3600e3; // alleen als de uur-run recent draaide
   const { theme, toggle } = useTheme();
-  const { cat: catalog, status: catalogStatus, opnieuw: catalogOpnieuw } = useCatalog();
-  const { off, setMany, reset } = useSourceFilter();
-  const { groups, index } = useMemo(() => buildSources(catalog, raw), [catalog, raw]);
-  const filtered = useFiltered(raw, index, off);
-  // Na herstel van de bronnenlijst: keuzes uit de storing (naamsleutels) naar de catalogussleutels vertalen, één keer per catalogus.
-  const gemigreerd = useRef<unknown>(null);
-  useEffect(() => {
-    if (catalogStatus !== "klaar" || !catalog || !raw || gemigreerd.current === catalog) return;
-    gemigreerd.current = catalog;
-    const { uit, weg } = migreerBronKeuzes(off, raw, catalog);
-    if (weg.length) { setMany(weg, true); if (uit.length) setMany(uit, false); }
-  }, [catalogStatus, catalog, raw, off, setMany]);
-  const data = filtered?.data ?? null;
+  const { catalogStatus, catalogOpnieuw, off, setMany, reset, groups, index, filtered, data } = useAppBronnen(raw);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
   const selectedItem = route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)

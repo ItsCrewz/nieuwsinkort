@@ -506,3 +506,5 @@ Het app-kader en de gedeelde introstatus staan in `src/app-frame.tsx`.
 Hashnavigatie en routeherstel staan in `src/app-route.ts`.
 
 Laadstatus, datumregel en filtermelding staan in `src/app-status.tsx`.
+
+Bronnenstatus en migratie staan in `src/app-bronnen.ts`.

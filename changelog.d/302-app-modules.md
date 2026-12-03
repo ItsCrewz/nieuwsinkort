@@ -6,3 +6,4 @@
 - App-kader naar een module verplaatst.
 - Hashnavigatie naar een app-hook verplaatst.
 - Laadstatus, datumregel en filtermelding uit App.tsx verplaatst.
+- Bronnenstatus naar een app-hook verplaatst.
