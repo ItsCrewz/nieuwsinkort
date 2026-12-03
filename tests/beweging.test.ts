@@ -63,12 +63,12 @@ await t("animeer: een geweigerde el.animate gooit niet en geeft null; een gewone
   g.document = { hidden: false };
   let pogingen = 0;
   let opt: KeyframeAnimationOptions | undefined;
-  const el = { animate: () => { pogingen++; throw new DOMException("geweigerd", "NotSupportedError"); } } as unknown as Element & { animate: unknown };
-  assert.doesNotThrow(() => assert.equal(animeer(el, [{ opacity: 0 }, { opacity: 1 }]), null));
+  const el = { animate: () => { pogingen++; throw new DOMException("geweigerd", "NotSupportedError"); } } as unknown as { animate: unknown };
+  assert.doesNotThrow(() => assert.equal(animeer(el as unknown as Element, [{ opacity: 0 }, { opacity: 1 }]), null));
   assert.equal(pogingen, 1);
   // Hetzelfde element, nu met werkende animate: er blijft geen restant van de mislukte poging hangen.
   el.animate = (_f: unknown, o: KeyframeAnimationOptions) => { opt = o; return { cancel() {}, addEventListener() {} }; };
-  const a = animeer(el, [{ opacity: 0 }, { opacity: 1 }]);
+  const a = animeer(el as unknown as Element, [{ opacity: 0 }, { opacity: 1 }]);
   assert.notEqual(a, null);
   assert.equal(opt?.duration, DUUR[3]);
 });
