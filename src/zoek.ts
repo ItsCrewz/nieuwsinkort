@@ -202,15 +202,19 @@ function termenVan(query: string): string[][] {
 
 export type Zoekmodus = "alle" | "of";
 
+// BOM is een onzichtbaar zoekteken, ook al beschouwt trim het als witruimte.
+export const heeftZoekinvoer = (query: string): boolean => /[^\s]|\ufeff/u.test(query);
+
 export function zoekItems(items: Item[], query: string, modusOfKoppen: Zoekmodus | boolean = "alle", alleenKoppen = false, heleWoorden = false): Item[] {
   const modus = typeof modusOfKoppen === "boolean" ? "alle" : modusOfKoppen;
   if (typeof modusOfKoppen === "boolean") alleenKoppen = modusOfKoppen;
-  query = zonderOnzichtbaar(begrensZoekterm(query));
+  const invoer = begrensZoekterm(query);
+  query = zonderOnzichtbaar(invoer);
   const kloktijd = query.trim();
   if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(kloktijd)) return items.filter((item) => item.tijd === kloktijd);
   const { plus, min } = splitsUitsluiting(query);
   const termen = termenVan(plus);
-  if (!termen.length && !min.length) return query.trim() ? [] : items;
+  if (!termen.length && !min.length) return heeftZoekinvoer(invoer) ? [] : items;
   return items.filter((item) => {
     const { woorden, lijm } = zoektekst(alleenKoppen ? alleenKop(item) : item);
     // Een uitsluitterm die op een woordbegin past laat het item afvallen.
