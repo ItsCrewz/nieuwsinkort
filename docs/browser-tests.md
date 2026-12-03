@@ -25,3 +25,5 @@ De CSS-regressietest controleert zoomtoestemming op de feed, fotocarrousel en na
 De feedproef `e2e/pinch-zoom.spec.mjs` meet ook een swipe en scrollpositie terwijl de vergroting behouden blijft. `PINCH_ZONDER_FIX=1` schakelt pinch-zoom op de feed uit: de schaalmeting zelf moet dan falen. De carrouseltest controleert toetsenbordbladeren bij behouden vergroting; de terugveegtest controleert reduced motion bij behouden vergroting en meet schaal tijdens multitouch. Scrollen tijdens een lopende pinch, fotobladeren met een veeg en navigatiebediening bij behouden zoom zijn nog niet bewezen. De CSS-regressietest en de feedproef bewaken de touch-actionregel.
 
 De toetsenbordproef meet de vergroting ook direct na beide pijltoetsen; dit bewijst nog geen aanraakveeg of bediening van de navigatie.
+
+`PW_CHROME` kiest optioneel een lokaal geïnstalleerde Chromium-binary voor de Chromium- en Pixel-projecten; zonder deze variabele gebruikt Playwright zijn eigen browser. Firefox en WebKit krijgen deze binary niet. De echte pinchproef meet schaal en carrouselpositie ook tijdens het gebaar en na beide pijltoetsen.
