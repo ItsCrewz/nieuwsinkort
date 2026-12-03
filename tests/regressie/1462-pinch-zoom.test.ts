@@ -6,7 +6,7 @@ const viewport = html.match(/<meta\s+name="viewport"\s+content="([^"]+)"/i)?.[1]
 assert.ok(viewport, "viewport-meta ontbreekt");
 assert.doesNotMatch(viewport, /user-scalable\s*=\s*(?:no|0)|maximum-scale\s*=\s*1(?:\.0*)?(?:\s*[,;]|\s*$)/i);
 const css = readFileSync("src/index.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-for (const selector of [".bl-track", ".topbar", ".tabs"]) {
+for (const selector of [".bl-track", ".topbar", ".tabs", ".feed"]) {
   const regels = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((regel) => regel[1].trim().split(",").map((s) => s.trim()).includes(selector));
   const waarden = regels.flatMap((regel) => [...regel[2].matchAll(/(?:^|;)\s*touch-action\s*:\s*([^;]+)/g)].map((match) => match[1]));
   assert.ok(waarden.length, `${selector} mist touch-action`);
