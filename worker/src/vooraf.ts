@@ -6,6 +6,7 @@
 // Whisper. Per alarm hooguit MAX_CALLS verzoeken (free plan: 50 subrequests) en PER_ALARM neuronen; daarna
 // eventueel een volgend alarm (max 3 per uur) zodat het werk over het uur verspreid wordt.
 import { svSleutel, videoSlug } from "../../src/slug";
+import { UA_VOORAF } from "./ua";
 import { soortVan } from "./videos";
 
 const MAX_CALLS = 30;
@@ -46,7 +47,7 @@ export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: 
     if (Date.now() - T0 > PER_ALARM_MS) { stop = "tijd"; break; }
     calls++;
     try {
-      const r = await fetch(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "nieuwsinkort-uur/vooraf" }, body: JSON.stringify({ id, pre: true }), signal: AbortSignal.timeout(90000) });
+      const r = await fetch(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA_VOORAF }, body: JSON.stringify({ id, pre: true }), signal: AbortSignal.timeout(90000) });
       const j: any = await r.json().catch(() => ({}));
       neur += +j.neuronen || 0;
       if (j.ok) { gemaakt++; cache[ids.indexOf(id)] = j; }
