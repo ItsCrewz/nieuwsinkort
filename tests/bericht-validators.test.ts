@@ -24,7 +24,7 @@ try {
   const tag = eerste.headers.get("ETag")!;
   assert.ok(tag);
   for (const cacheHit of [false, true]) {
-    for (const [validator, status] of [[`"anders", ${tag}`, 304], [`W/${tag}`, 304], ["*", 304], ['"anders"', 200], [`ongeldig${tag}`, 200], [`${tag}ongeldig`, 200]]) {
+    for (const [validator, status] of [[`"anders", ${tag}`, 304], [`W/${tag.replace(/^W\//, "")}`, 304], ["*", 304], ['"anders"', 200], [`ongeldig${tag}`, 200], [`${tag}ongeldig`, 200]]) {
       if (!cacheHit) opgeslagen = undefined;
       else if (!opgeslagen) await bezoek();
       const r = await bezoek({ "If-None-Match": validator as string, "If-Modified-Since": "Wed, 01 Jan 2099 00:00:00 GMT" });
