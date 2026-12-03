@@ -10,7 +10,7 @@ const css = postcss.parse(readFileSync("src/index.css", "utf8"));
 for (const selector of [".bl-track", ".topbar", ".tabs"]) {
   const waarden: string[] = [];
   css.walkRules((regel) => {
-    if (regel.selectors.includes(selector)) regel.walkDecls("touch-action", (decl) => waarden.push(decl.value));
+    if (regel.selectors.includes(selector)) regel.walkDecls("touch-action", (decl) => { waarden.push(decl.value); });
   });
   assert.ok(waarden.length, `${selector} mist touch-action`);
   for (const waarde of waarden) {
