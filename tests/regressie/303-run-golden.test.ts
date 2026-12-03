@@ -17,6 +17,12 @@ class VasteDate extends EchteDate {
 }
 (globalThis as any).Date = VasteDate;
 const echteFetch = globalThis.fetch, echteLog = console.log;
+const echteTimeout = AbortSignal.timeout, echteSetTimeout = globalThis.setTimeout, echteClearTimeout = globalThis.clearTimeout;
+const timers = new Set<object>();
+const timeouts: number[] = [];
+AbortSignal.timeout = (ms: number) => { timeouts.push(ms); return new AbortController().signal; };
+globalThis.setTimeout = (() => { const timer = {}; timers.add(timer); return timer; }) as typeof setTimeout;
+globalThis.clearTimeout = ((timer: object) => { timers.delete(timer); }) as typeof clearTimeout;
 console.log = () => {}; console.warn = () => {};
 
 const lang = "Dit is een uitgebreid stuk artikeltekst dat voldoende lang is om als bruikbaar te gelden voor de langere uitleg. ".repeat(4);
@@ -88,7 +94,9 @@ try {
     const res = await runner.fetch(new Request(`https://do/run${force ? "?force=1" : ""}`));
     antwoorden.push({ status: res.status, body: await res.json() });
   }
-} finally { globalThis.fetch = echteFetch; (globalThis as any).Date = EchteDate; console.log = echteLog; }
+} finally { globalThis.fetch = echteFetch; (globalThis as any).Date = EchteDate; console.log = echteLog; AbortSignal.timeout = echteTimeout; globalThis.setTimeout = echteSetTimeout; globalThis.clearTimeout = echteClearTimeout; }
+assert.deepEqual(timeouts, [15000, 15000, 15000, 15000], "alle fetch-timeouts zijn gestubd");
+assert.equal(timers.size, 0, "geen timer blijft actief na de runs; timers zijn nep");
 
 const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 const sha = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
