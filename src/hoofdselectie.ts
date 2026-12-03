@@ -7,14 +7,17 @@ type Kandidaat = {
   t?: number; ruw?: boolean; bronnen?: { site: string; href: string }[];
 };
 
+export const isColumnKop = (kop: string) => /^\s*column\s*[:|–—-]/iu.test(kop);
+const norm = (s: string) => s.trim().toLocaleLowerCase("nl");
+export const isGelijkeTekst = (i: { kop: string; ai: string; samenvatting: string }) => norm(i.kop) === norm(i.ai) && norm(i.ai) === norm(i.samenvatting);
+
 /** Selectie uit de beschikbare dagberichten; bronbereikbaarheid en inhoud vergen aparte controle. */
 export function hoofdselectie<T extends Kandidaat>(items: T[], nu: number) {
   const geschikt = items.map((i) => i && { ...i, bronnen: Array.isArray(i.bronnen) ? i.bronnen.filter((b) => typeof b?.site === "string" && typeof b.href === "string") : [] }).filter((i) => {
     if (!i || i.ruw || i.cat === "politiek" || !vanVandaag(i.t, nu)) return false;
     if (typeof i.kop !== "string" || !i.kop.trim() || typeof i.ai !== "string" || typeof i.samenvatting !== "string") return false;
-    if (/^\s*column\s*[:|–—-]/iu.test(i.kop)) return false;
-    const norm = (s: string) => s.trim().toLocaleLowerCase("nl");
-    if (!i.ai.trim() || !i.samenvatting.trim() || (norm(i.kop) === norm(i.ai) && norm(i.ai) === norm(i.samenvatting))) return false;
+    if (isColumnKop(i.kop)) return false;
+    if (!i.ai.trim() || !i.samenvatting.trim() || isGelijkeTekst(i as { kop: string; ai: string; samenvatting: string })) return false;
     return Array.isArray(i.bronnen) && i.bronnen.some((b) => typeof b?.href === "string" && !!veiligeUrl(b.href));
   });
   const gekozen: T[] = [];

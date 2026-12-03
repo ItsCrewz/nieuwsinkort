@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { meetRuis, meetRuisBestand } from "../src/ruis";
+
+const nu = Date.parse("2026-12-03T10:00:00Z");
+const ok = { kop: "Kop", ai: "Kern", samenvatting: "Uitleg", t: nu - 1000, bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
+const items = [
+  ok,
+  { ...ok, kop: "Column: Mening", t: nu - 2000 },
+  { ...ok, kop: "Gelijk", ai: " gelijk", samenvatting: "GELIJK", t: nu - 3000 },
+  { ...ok, ruw: true, t: nu - 4000 },
+  { ...ok, cat: "politiek", t: nu - 5000 },
+  { ...ok, kop: "Column: Gisteren", t: nu - 30 * 3600e3 },
+];
+assert.deepEqual(meetRuis(items, nu), { totaal: 5, ruw: 1, politiek: 1, column: 1, gelijkeTekst: 1, ruis: 4, aandeel: 0.8 });
+// Een bericht met meerdere kenmerken telt één keer in 'ruis'.
+assert.equal(meetRuis([{ ...ok, ruw: true, cat: "politiek", kop: "Column: x" }], nu).ruis, 1);
+// Negatieve gevallen: leeg, geen geldige items, onbekende aandeel.
+assert.equal(meetRuis([], nu).aandeel, null);
+assert.equal(meetRuis([null, 5, { kop: 1 }] as any, nu).totaal, 0);
+assert.equal(meetRuis([{ ...ok, t: nu + 5 * 3600e3 }], nu).totaal, 0);
+assert.throws(() => meetRuis(items, NaN));
+// Bestand: items-lijst is verplicht.
+assert.equal(meetRuisBestand({ items }, nu).ruis, 4);
+assert.throws(() => meetRuisBestand({}, nu));
+assert.throws(() => meetRuisBestand({ items: "fout" }, nu));
+// Hoofdselectie bevat geen ruis, ook niet wanneer de feed die wel bevat.
+assert.equal(meetRuisBestand({ items }, nu).selectie.ruis, 0);
+assert.equal(meetRuisBestand({ items }, nu).selectie.totaal, 1);
+assert.equal(meetRuisBestand({ items: [] }, nu).selectie.aandeel, null);
