@@ -1,0 +1,1 @@
+- Zoeken kan op een begin- en eindtijd van publicatie worden begrensd.

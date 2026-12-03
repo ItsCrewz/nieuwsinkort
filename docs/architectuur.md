@@ -466,3 +466,5 @@ Verzamelpagina's (#1351): `verzamelUrl` in `src/puntenrelevantie.ts` herkent all
 De zichtbare publicatietijd in het artikeldetail krijgt bij een geldige absolute publicatietijd (`t`, milliseconden sinds de Unix-epoch) een ISO-waarde in `datetime`. Zonder geldige absolute tijd blijft de zichtbare tijd staan zonder `datetime`.
 
 Browsertest #1464: `e2e/bronnamen-1464.spec.mjs` controleert met vaste tijd en afgevangen netwerk de toegankelijke namen, bestemmingen en Tab/Shift+Tab van bronlinks en links naar het hele artikel, bij één en meerdere verwijzingen (ook unieke en lege bronnamen).
+
+Zoeken kan met een optioneel publicatietijdvenster worden begrensd; grenzen zijn inclusief en gebruiken de lokale tijdzone. Bij ongeldige invoer blijft de eerdere ongefilterde zoekuitkomst zichtbaar. Berichten zonder betrouwbare tijd vallen bij een geldig venster weg; tijdstempels en HH:MM-terugval volgen de bestaande tijdfilters.
