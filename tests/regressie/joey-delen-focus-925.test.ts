@@ -64,7 +64,7 @@ const zoek = (f: (k: Knoop) => boolean) => doc.body.vind(f) ?? wortel.vind(f);
 const wortel = new Knoop("DIV");
 const root = createRoot(wortel as unknown as Element);
 const toon = (item: Item) => act(async () => root.render(createElement(DetailView, { item, onBack: () => {}, bionic: false, dag })));
-const knop = () => zoek((k) => k.attrs.class === "deel-knop");
+const knop = () => zoek((k) => (k.attrs.class ?? "").split(/\s+/).includes("deel-knop"));
 const invoer = () => zoek((k) => k.attrs.class === "deel-invoer");
 const klik = async () => {
   const sleutel = Object.keys(knop()!).find((s) => s.startsWith("__reactProps$"))!;
