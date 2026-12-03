@@ -12,6 +12,7 @@
 // @ts-ignore - node:buffer via compatibility_flags nodejs_compat (snel, native base64)
 import { Buffer } from "node:buffer";
 import { svSleutel, youtubeId } from "../src/slug";
+import { ams } from "../src/tijd";
 import { MAX_WHISPER_UUR, utcDag, neuronFactor, nieuwsNeuronen, aiFout, meetChat, meetFout, quotaSleutel, type Meting } from "../src/budget";
 
 import { llmTimeoutMs, metRetry, metTimeout, WHISPER_TIMEOUT } from "../src/llm-aanroep";
@@ -66,11 +67,6 @@ const MSG = {
   type: "Alleen JSON wordt geaccepteerd.",
   origin: "Verzoek van een andere website geweigerd.",
 };
-
-function ams(t = Date.now()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
-  return { iso: `${p.year}-${p.month}-${p.day}`, h: +p.hour };
-}
 
 // ---------------- tekst uit YouTube-ondertiteling
 function capText(j: any): string {
