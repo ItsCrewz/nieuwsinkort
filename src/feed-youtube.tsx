@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PlayerProps, SeekApi } from "./feed";
+import type { PlayerProps, SeekApi } from "./feed-bar";
 import { debugEvent } from "./debug";
 import { ytBufferVast, ytStartBesluit, ytEchteFout, autoplayGeblokkeerd, ytEmbedUrl } from "./ytstart";
 

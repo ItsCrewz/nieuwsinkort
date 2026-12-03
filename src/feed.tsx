@@ -24,7 +24,7 @@ import { videoSlug } from "./slug";
 import { startIndex } from "./feedstatus";
 import { veiligeUrl } from "./url";
 import { Stall } from "./stall";
-import { bronIndexen, gebruiktNativeHls, heeftSpeelbareBron, maakBronvrij, PoolEigenaars, POOL_GROOTTE, slotVan } from "./videopool";
+import { bronIndexen, gebruiktNativeHls, heeftSpeelbareBron, maakBronvrij, slotVan } from "./videopool";
 import { decodeTeller, FrameGezondheid, frameTeller, frameTellerBron, HerstelBudget } from "./framegezondheid";
 import { maxBufferSeconden, niveauVan, planVoor } from "./buffer";
 import { debug as DEBUG, debugEvent, videoEvents } from "./debug";
@@ -35,118 +35,15 @@ import { posterVerborgen } from "./poster";
 import { SamenvattingKnop } from "./feed-samenvatting";
 import { ytVerwijderBesluit, geluidMag, geluidVoorSlide } from "./ytstart";
 import { YouTubePlayer, YT_ORIGIN } from "./feed-youtube";
+import { useBar, type PlayerProps, type SeekApi } from "./feed-bar";
+import { resetReady, signalReady, whenReady } from "./feed-gereed";
+import { maakPool, type FrameStand, type Pool, type VideoMetFrames } from "./feed-pool";
+export type { Bar, PlayerProps, SeekApi, SeekRef } from "./feed-bar";
 
 // Tellers voor diagnose van stilstaande tijd en beeld.
 const diag = ((window as unknown as { __nikVideo?: { herladen: number; vast: number; stil: number } }).__nikVideo ??= { herladen: 0, vast: 0, stil: 0 });
 diag.stil ??= 0;
 
-// ------------------------------------------------------------- voortgangsbalk
-export type Bar = { set: (cur: number, dur: number, playing: boolean) => void; stop: () => void };
-function useBar(ref: React.RefObject<HTMLElement>): Bar {
-  const anim = useRef<Animation | null>(null);
-  const set = useCallback(
-    (cur: number, dur: number, playing: boolean) => {
-      const el = ref.current;
-      if (!el || !(dur > 0) || !isFinite(dur)) return;
-      const p = Math.min(1, Math.max(0, cur / dur));
-      anim.current?.cancel();
-      if (!playing || !el.animate) {
-        el.style.transform = `scaleX(${p})`;
-        anim.current = null;
-        return;
-      }
-      el.style.transform = "";
-      anim.current = el.animate([{ transform: `scaleX(${p})` }, { transform: "scaleX(1)" }], {
-        duration: Math.max(0, (dur - cur) * 1000),
-        easing: "linear",
-        fill: "forwards",
-      });
-    },
-    [ref]
-  );
-  const stop = useCallback(() => {
-    anim.current?.pause();
-  }, []);
-  return { set, stop };
-}
-
-// Doorspoelen: de speler meldt zich hier aan, de balk onderaan stuurt hem aan.
-export type SeekApi = { dur: () => number; cur: () => number; seek: (t: number) => void };
-export type SeekRef = React.MutableRefObject<SeekApi | null>;
-
-export type PlayerProps = {
-  v: Video;
-  seek: SeekRef;
-  active: boolean;
-  preload: number; // 0 = niet, 1 = de volgende, 2 = +2 / -1
-  paused: boolean;
-  muted: boolean;
-  bar: Bar;
-  onFail: () => void;
-  onAutoplayBlocked: () => void;
-  /** Er is echt beeld (poster mag weg) of niet meer (poster terug). */
-  onBeeld: (beeld: boolean) => void;
-};
-
-// ------------------------------------------------------------- voorrang voor het actieve filmpje
-// Voorladen begint pas als het filmpje dat je nu kijkt genoeg buffer heeft (of na 1,5 s), zodat de buren
-// de bandbreedte niet afsnoepen bij een koude start. Daarna: eerst +1, even later +2 en -1.
-let activeReady = false;
-let readyTimer = 0;
-const waiters = new Set<() => void>();
-function signalReady() {
-  if (activeReady) return;
-  activeReady = true;
-  window.clearTimeout(readyTimer);
-  const ws = [...waiters];
-  waiters.clear();
-  ws.forEach((f) => f());
-}
-function resetReady() {
-  activeReady = false;
-  window.clearTimeout(readyTimer);
-  readyTimer = window.setTimeout(signalReady, 1500);
-}
-function whenReady(fn: () => void, delay = 0) {
-  let t = 0;
-  const run = () => {
-    t = window.setTimeout(fn, delay);
-  };
-  if (activeReady) run();
-  else waiters.add(run);
-  return () => {
-    waiters.delete(run);
-    window.clearTimeout(t);
-  };
-}
-
-// ------------------------------------------------------------- vaste videopool (#50)
-// iOS laat maar een paar decoders tegelijk toe en onthoudt per element of het mag spelen. Daarom precies
-// POOL_GROOTTE <video>-elementen, één keer gemaakt en geparkeerd in .f-park als ze niet in een slide staan.
-type Pool = { els: HTMLVideoElement[]; park: HTMLDivElement; eigenaars: PoolEigenaars };
-function maakPool(): Pool {
-  const park = document.createElement("div");
-  park.className = "f-park";
-  park.hidden = true;
-  const els = Array.from({ length: POOL_GROOTTE }, (_, slot) => {
-    const el = document.createElement("video");
-    el.muted = true;
-    el.playsInline = true;
-    el.setAttribute("webkit-playsinline", "");
-    el.loop = true;
-    el.dataset.slot = String(slot);
-    park.appendChild(el);
-    return el;
-  });
-  return { els, park, eigenaars: new PoolEigenaars() };
-}
-
-type VideoMetFrames = HTMLVideoElement & {
-  requestVideoFrameCallback?: (cb: (now: number, meta?: { mediaTime?: number; presentedFrames?: number }) => void) => number;
-  cancelVideoFrameCallback?: (h: number) => void;
-  webkitDecodedFrameCount?: number;
-};
-type FrameStand = { gepresenteerd: number; gedecodeerd: number; op: number; mediaTijd: number; rvfc: boolean; decode: boolean };
 
 // ------------------------------------------------------------- MP4 / HLS
 // De <video> komt uit de vaste pool (3 elementen, slot = index % 3) en wordt hier alleen van bron gewisseld;
