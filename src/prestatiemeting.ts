@@ -16,3 +16,18 @@ export function beoordeelMobielePrestaties(invoer: unknown) {
   const totaal: Oordeel = oordelen.includes("niet gehaald") ? "niet gehaald" : oordelen.includes("onbekend") ? "onbekend" : "gehaald";
   return { lcp, inp, cls, totaal };
 }
+
+/** Berekent per metriek de nearest-rank p75 van afzonderlijke waarnemingen. */
+export function berekenMobieleP75(invoer: unknown) {
+  if (!invoer || typeof invoer !== "object" || Array.isArray(invoer)) throw new Error("Ongeldige waarnemingen");
+  const waarden = invoer as Record<string, unknown>;
+  function p75(reeks: unknown): number | null {
+    if (!Array.isArray(reeks) || reeks.some((waarde) => typeof waarde !== "number" || !Number.isFinite(waarde) || waarde < 0)) {
+      throw new Error("Ongeldige waarnemingen");
+    }
+    if (!reeks.length) return null;
+    const gesorteerd = [...reeks].sort((a, b) => a - b);
+    return gesorteerd[Math.ceil(0.75 * gesorteerd.length) - 1];
+  }
+  return { lcpMs: p75(waarden.lcpMs), inpMs: p75(waarden.inpMs), cls: p75(waarden.cls) };
+}
