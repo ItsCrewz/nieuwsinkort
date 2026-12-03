@@ -1,0 +1,1 @@
+Interne opschoning, geen gedragswijziging: `soortVan`/`JOURNAAL_RE` staan nu in `src/soort.ts` (gedeeld door frontend en Worker), de samenvatting-Function gebruikt `ams()` uit `src/tijd.ts`, `RATES` en de AI-modelnamen staan in `src/modellen.ts`, en de UA-constanten van de Worker in `worker/src/ua.ts`. Met karakteriseringstests (#564).
