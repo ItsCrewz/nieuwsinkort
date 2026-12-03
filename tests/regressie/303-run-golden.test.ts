@@ -21,7 +21,7 @@ const echteTimeout = AbortSignal.timeout, echteSetTimeout = globalThis.setTimeou
 const timers = new Set<object>();
 const timeouts: number[] = [];
 AbortSignal.timeout = (ms: number) => { timeouts.push(ms); return new AbortController().signal; };
-globalThis.setTimeout = (() => { const timer = {}; timers.add(timer); return timer; }) as typeof setTimeout;
+globalThis.setTimeout = (() => { const timer = {}; timers.add(timer); return timer; }) as unknown as typeof setTimeout;
 globalThis.clearTimeout = ((timer: object) => { timers.delete(timer); }) as typeof clearTimeout;
 console.log = () => {}; console.warn = () => {};
 
