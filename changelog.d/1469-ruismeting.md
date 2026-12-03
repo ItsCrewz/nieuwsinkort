@@ -1,0 +1,1 @@
+- Ruismeting voor de hoofdfeed: `scripts/meet-ruis.mjs` telt op een opgeslagen respons feedtekst, partijposts, gemarkeerde columns en gelijke teksten, ook voor de hoofdselectie. Geen netwerk, geen systeemklok.
