@@ -18,5 +18,5 @@ export function meetFeiten(invoer: unknown) {
       if (!oordelen.includes("fout")) zonderKritiekeFout++;
     }
   }
-  return { totaal: invoer.length, volledig, onvolledig, metKritiekeFout, zonderKritiekeFout, steekproefBeoordeeld, steekproefOmvangGehaald: steekproefBeoordeeld >= 30 };
+  return { totaal: invoer.length, volledig, onvolledig, metKritiekeFout, zonderKritiekeFout, steekproefBeoordeeld, steekproefOmvangGehaald: steekproefBeoordeeld >= 30, doel: metKritiekeFout > 0 ? "niet gehaald" : steekproefBeoordeeld >= 30 && onvolledig === 0 ? "gehaald" : "onbekend" };
 }
