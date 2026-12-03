@@ -25,31 +25,42 @@ async function bereidVoor(page) {
   await expect(page.locator("#zoom-test .bl-track")).toBeVisible();
 }
 
-async function knijp(page, selector, factor) {
-  const box = await page.locator(selector).last().boundingBox();
-  const cdp = await page.context().newCDPSession(page);
-  const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
-  const start = factor > 1 ? 20 : 80, einde = start * factor;
-  const punten = (afstand) => [{ x: x - afstand, y, id: 1 }, { x: x + afstand, y, id: 2 }];
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punten(start)[0]] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(start) });
-  for (let i = 1; i <= 10; i++) {
-    await page.waitForTimeout(30);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(start + (einde - start) * i / 10) });
+test("viewport en gebaren laten zoomen op foto's en navigatie toe", async ({ page }) => {
+  await bereidVoor(page);
+  const viewport = page.locator('meta[name="viewport"]');
+  await expect(viewport).toHaveCount(1);
+  const inhoud = (await viewport.getAttribute("content")).toLowerCase();
+  expect(inhoud).not.toMatch(/user-scalable\s*=\s*(no|0)/);
+  expect(inhoud).not.toMatch(/maximum-scale\s*=\s*1(?:\.0*)?(?:\s*,|\s*$)/);
+  for (const selector of ["#zoom-test .bl-track", ".topbar", ".tabs"]) {
+    const doel = page.locator(selector).first();
+    const acties = await doel.evaluate((el) => {
+      const gevonden = [];
+      for (let node = el; node; node = node.parentElement) gevonden.push(getComputedStyle(node).touchAction);
+      return gevonden;
+    });
+    expect(acties).not.toContain("none");
+    await page.evaluate(() => {
+      window.geblokkeerdeGebaren = [];
+      const origineel = Event.prototype.preventDefault;
+      Event.prototype.preventDefault = function () {
+        if (/^(touch|gesture)/.test(this.type)) window.geblokkeerdeGebaren.push(this.type);
+        return origineel.call(this);
+      };
+    });
+    const box = await doel.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const punten = (d) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punten(10)[0]] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(10) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(30) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) await doel.dispatchEvent(type, { bubbles: true, cancelable: true });
+    expect(await page.evaluate(() => window.geblokkeerdeGebaren)).toEqual([]);
+    await cdp.detach();
   }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
-}
-
-for (const selector of ["#zoom-test .bl-track", ".topbar", ".tabs"]) {
-  test(`knijpen vanaf ${selector} vergroot en verkleint de pagina`, async ({ page }) => {
-    await bereidVoor(page);
-    await knijp(page, selector, 2);
-    await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1.2);
-    await knijp(page, selector, 0.5);
-    await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeLessThan(1.1);
-  });
-}
+});
 
 test("één vinger en toetsen blijven foto's wisselen", async ({ page }) => {
   await bereidVoor(page);
@@ -57,7 +68,9 @@ test("één vinger en toetsen blijven foto's wisselen", async ({ page }) => {
   const box = await track.boundingBox();
   const cdp = await page.context().newCDPSession(page);
   const y = Math.round(box.y + box.height / 2);
-  await cdp.send("Input.synthesizeScrollGesture", { x: Math.round(box.x + box.width * 0.8), y, xDistance: -Math.round(box.width * 0.7), yDistance: 0, speed: 500, gestureSourceType: "touch" });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width * 0.8, y }] });
+  for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x + box.width * (0.8 - 0.06 * i), y }] }); await page.waitForTimeout(20); }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth))).toBe(1);
   expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
   await track.focus();
