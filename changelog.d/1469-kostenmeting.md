@@ -1,0 +1,1 @@
+- Voeg een offline verbruiksmeting per 1.000 berichten toe voor een vastgelegde dagteller en een afzonderlijke telling.
