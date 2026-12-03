@@ -1,3 +1,4 @@
+import { fitCard } from "./kaart-passen";
 import { useTheme, type Theme } from "./app-thema";
 import { flushSync } from "react-dom";
 export { useTheme } from "./app-thema";
@@ -198,43 +199,6 @@ function NewsList({ items, view, bionic, focusKey, onOpen, keepOrder, empty }: {
 // Laat een kaart altijd passen zonder tekst half af te snijden: eerst het grote nummer weg, dan de
 // punten, dan de samenvatting inkorten op HELE regels (met …; volledige tekst via "Lees verder"),
 // en pas als het dan nog niet past mag de kaart zelf scrollen. De kop wordt nooit ingekort.
-function fitCard(el: HTMLElement) {
-  const sum = el.querySelector<HTMLElement>(".nc-sum");
-  el.classList.remove("fit-imgsm", "fit-imgxs", "fit-noimg", "fit-nopts", "fit-scroll");
-  el.querySelectorAll<HTMLElement>(".nc-pts li").forEach((li) => (li.hidden = false));
-  if (sum) {
-    sum.classList.remove("clamp");
-    sum.style.removeProperty("--sum-lines");
-  }
-  const over = () => el.scrollHeight - el.clientHeight > 1;
-  if (!el.clientHeight || !over()) return;
-  // eerst de foto kleiner, dan de punten en samenvatting, als laatste de foto weg
-  el.classList.add("fit-imgsm");
-  if (!over()) return;
-  // punten één voor één van achteren weghalen; pas als er geen meer past, de hele lijst weg
-  const pts = [...el.querySelectorAll<HTMLElement>(".nc-pts li")];
-  for (let k = pts.length - 1; k >= 0 && over(); k--) pts[k].hidden = true;
-  if (pts.length && !over()) return;
-  if (pts.length) el.classList.add("fit-nopts");
-  if (sum) {
-    const lh = parseFloat(getComputedStyle(sum).lineHeight) || 26;
-    const lines = Math.round(sum.getBoundingClientRect().height / lh);
-    let keep = lines - Math.ceil((el.scrollHeight - el.clientHeight) / lh);
-    sum.classList.add("clamp");
-    for (keep = Math.max(2, Math.min(keep, lines)); ; keep--) {
-      sum.style.setProperty("--sum-lines", String(keep));
-      if (!over() || keep <= 2) break;
-    }
-    if (!over()) return;
-  }
-  if (el.querySelector(".nc-img")) {
-    el.classList.add("fit-imgxs");
-    if (!over()) return;
-    el.classList.add("fit-noimg");
-    if (!over()) return;
-  }
-  el.classList.add("fit-scroll");
-}
 
 const KAARTEN_VOORAF = 6, KAARTEN_VOORUIT = 6; // kaarten met inhoud bij de start / vooruit vanaf de huidige kaart
 
