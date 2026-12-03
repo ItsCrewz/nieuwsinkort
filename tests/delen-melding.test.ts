@@ -68,7 +68,7 @@ const mount = async () => {
   const root = createRoot(wortel as unknown as Element);
   await act(async () => root.render(createElement(DeelBlok, { item, url })));
   const live = () => doc.body.vind((k: Knoop) => k.attrs.role === "status") ?? wortel.vind((k) => k.attrs.role === "status")!;
-  const knop = () => (doc.body.vind((k: Knoop) => k.attrs.class === "deel-knop") ?? wortel.vind((k) => k.attrs.class === "deel-knop"))!;
+  const knop = () => (doc.body.vind((k: Knoop) => k.attrs.class?.split(" ").includes("deel-knop")) ?? wortel.vind((k) => k.attrs.class?.split(" ").includes("deel-knop")))!;
   const klik = async () => {
     const propsSleutel = Object.keys(knop()).find((s) => s.startsWith("__reactProps$"))!;
     await act(async () => { await (knop() as any)[propsSleutel].onClick(); });
@@ -101,15 +101,15 @@ try {
   assert.equal(b.knop().attrs["aria-describedby"], "deel-instructie");
   assert.equal(b.live(), el, "live region blijft hetzelfde element");
   assert.equal(el.inhoud(), melding);
-  await gaVerder(2000);
+  await gaVerder(1000);
   await b.klik();
   assert.equal(b.live(), el, "live region blijft ook na de tweede actie hetzelfde element");
   assert.equal(el.inhoud(), melding);
   assert.deepEqual(h, ["", melding, "", melding], "tweede actie maakt de melding eerst leeg en daarna opnieuw zichtbaar");
-  await gaVerder(2000); // 4 s na de eerste klik, 2 s na de laatste
+  await gaVerder(1000); // 2 s na de eerste klik, 1 s na de laatste
   assert.equal(el.inhoud(), melding, "tweede actie krijgt eigen bevestigingsperiode");
   await gaVerder(1100);
-  assert.equal(el.inhoud(), "", "melding verdwijnt 3 s na de laatste actie");
+  assert.equal(el.inhoud(), "", "melding verdwijnt 2 s na de laatste actie");
   assert.equal(b.knop().attrs["aria-describedby"], undefined);
 
   const c = await mount();
