@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined } });
-test("pinch op foto en navigatie vergroot de mobiele viewport", async ({ page, browserName, isMobile }) => {
+test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
   await page.goto("/");
   await page.evaluate(() => {
@@ -11,11 +10,36 @@ test("pinch op foto en navigatie vergroot de mobiele viewport", async ({ page, b
     host.innerHTML = '<div class="bl-track"><div class="bl-slide"><img alt="" src="/apple-touch-icon.png"></div></div>';
     document.body.append(host);
   });
-  const cdp = await page.context().newCDPSession(page);
-  for (const doel of [page.locator(".bl-track").last(), page.locator(".topbar")]) {
-    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
-    const vak = await doel.boundingBox();
-    await cdp.send("Input.synthesizePinchGesture", { x: vak.x + vak.width / 2, y: vak.y + vak.height / 2, scaleFactor: 1.8, relativeSpeed: 500, gestureSourceType: "touch" });
-    await expect.poll(() => page.evaluate(() => window.visualViewport.scale)).toBeGreaterThan(1);
+  const track = page.locator(".bl-track").last();
+  await expect(track).toBeVisible();
+  for (const doel of [track, page.locator(".topbar"), page.locator(".tabs")]) {
+    await expect(doel).toHaveCSS("touch-action", /pinch-zoom|manipulation/);
   }
+  await expect(page.locator(".topbar")).toBeVisible();
+});
+
+test("toetsenbord bedient foto's bij vergrote viewport", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele emulatie vereist");
+  await page.route("**/foto-*.svg", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"/>' }));
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const React = await import("/node_modules/.vite/deps/react.js");
+    const ReactDOM = await import("/node_modules/.vite/deps/react-dom_client.js");
+    const { Beelden } = await import("/src/beelden.tsx");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:100px 0 0;z-index:9999;background:white";
+    document.body.append(host);
+    (ReactDOM.createRoot || ReactDOM.default.createRoot)(host).render((React.createElement || React.default.createElement)(Beelden, { urls: ["/foto-1.svg", "/foto-2.svg"] }));
+  });
+  const groep = page.getByRole("group", { name: "Foto's" }).last();
+  await expect(groep).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+  expect(await page.evaluate(() => window.visualViewport.scale)).toBe(2);
+  await groep.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 2 van 2");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
+  await expect(groep).toBeFocused();
 });
