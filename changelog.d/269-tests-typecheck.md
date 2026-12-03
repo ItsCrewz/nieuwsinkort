@@ -1,0 +1,1 @@
+- Controleer testtypes ook bij npm run check (#269).
