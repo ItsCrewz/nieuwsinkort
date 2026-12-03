@@ -1,0 +1,1 @@
+- De nieuwssitemap vermeldt geen onbewezen wijzigingstijd als `lastmod`; de publicatiedatum blijft behouden (#1448).

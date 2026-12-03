@@ -23,7 +23,7 @@ function nieuwsRegels(items: Item[], dag: string, nu: number): string[] {
     if (!heeftArtikelId(i) || !indexeerbaar(i) || !i.kop || !Number.isFinite(ms)) continue; // news:publication_date is verplicht; zonder geldige tijd overslaan
     if (ms > nu) continue; // foutieve brontijd: nog niet gepubliceerd, geen toekomstige publication_date aanbieden (#1175)
     if (ms < nu - MAX_LEEFTIJD) continue; // te oud: geen oude publicatie als actueel nieuws aanbieden (#1301)
-    // Geen <lastmod>: de dagdata kent per bericht alleen de publicatietijd `t`, geen werkelijke wijzigingstijd; die als lastmod opgeven is misleidend (#712).
+    // Zonder bewezen herkomst is geen wijzigingstijd beschikbaar (#1448).
     const datum = new Date(ms).toISOString();
     const url = artikelPad(i, dag);
     if (urls.has(url)) continue;
