@@ -66,7 +66,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 
 /* ---------- Header ---------- */
 /* Massieve achtergrond: geen backdrop-filter (die her-rendert elk scrollframe) */
-.topbar{position:sticky;top:0;z-index:20;background:var(--p);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-y;overscroll-behavior:none}
+.topbar{position:sticky;top:0;z-index:20;background:var(--p);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-y pinch-zoom;overscroll-behavior:none}
 .bar{max-width:1120px;margin:0 auto;padding:0 max(32px,env(safe-area-inset-left)) 0 max(32px,env(safe-area-inset-right));height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden}
 .brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:0.96875rem;font-weight:600;letter-spacing:-.015em;line-height:1;white-space:nowrap}
 .mark{display:inline-flex;flex-direction:column;justify-content:center;gap:2.5px;width:24px;height:24px;padding:0 5px;border-radius:7px;background:var(--a);flex:none}
@@ -152,7 +152,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .alert.lvl-rood .ic{color:var(--rd)}
 
 /* ---------- Rubrieken ---------- */
-.tabs{margin:44px -32px 0;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:10;background:var(--p);padding:10px 32px;border-bottom:1px solid var(--rl);touch-action:pan-y}
+.tabs{margin:44px -32px 0;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:10;background:var(--p);padding:10px 32px;border-bottom:1px solid var(--rl);touch-action:pan-y pinch-zoom}
 .tabs-in{position:relative;min-width:0}
 .seg{position:relative;display:inline-flex;align-items:center;gap:0;padding:3px;border-radius:12px;background:var(--seg);max-width:100%}
 .tab,.tab-m{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 13px;border-radius:9px;font-size:0.875rem;font-weight:500;color:var(--muted);white-space:nowrap;-webkit-tap-highlight-color:transparent}
@@ -564,7 +564,7 @@ iframe.f-media{opacity:1}
 .skip:focus{top:8px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border-width:0}
 .bl{position:relative;border-radius:12px;overflow:hidden;background:var(--seg);isolation:isolate;flex:none}
-.bl-track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}
+.bl-track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
 .bl-slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;overflow:hidden}
 .bl-slide img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;-webkit-user-drag:none;user-select:none}
 .bl-slide img.in{opacity:1}
