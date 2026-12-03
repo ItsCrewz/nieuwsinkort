@@ -496,3 +496,5 @@ Opgesplitst zodat elk bestand onder de 400 regels blijft; de karakterisering ver
 De nieuwskaart en detail-lader staan in `src/app-kaart.tsx` en `src/app-detail.tsx`; de publieke kaartexports blijven beschikbaar via `App.tsx`.
 
 De nieuwsfeedcomponent staat in `src/app-nieuwsfeed.tsx`.
+
+De nieuwsrijen en lijst staan in `src/app-nieuwslijst.tsx`.

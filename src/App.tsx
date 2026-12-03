@@ -10,9 +10,8 @@ import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { DUUR, animeer, kanOvergang, metOvergang, rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
-import { Suspense, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Bron, Item, View } from "./types";
-import { BionicText } from "./ui";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, ruimOudeFocusKeuzeOp, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
 import { Icon, IconSprite } from "./icons";
@@ -20,9 +19,7 @@ import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
 import { debug } from "./debug";
-import { Beelden, Thumb } from "./beelden";
 import { FilterBalk, TIJD_LABEL, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
-import { bronnenTekst, fotos } from "./leesverder";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
 import { CAT_LABEL, rubriekTabId, wisselRichting } from "./tabs";
@@ -34,7 +31,7 @@ import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, z
 import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { maakFeedNavigatie } from "./feedsluiten";
-import { amsterdamTime, bronLabel, cap, itemKey, pickLead, sortItems } from "./nieuws-hulp";
+import { amsterdamTime, cap, itemKey } from "./nieuws-hulp";
 import { WeatherBox } from "./app-weer";
 import { Briefing, Tabs } from "./app-tabs";
 
@@ -45,7 +42,6 @@ import { ArtikelDetail, DetailView, laadDetail } from "./app-detail";
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 
 
-const ALLES_FIRST = 24; // op "Home" eerst zoveel kaarten, daarna "Toon alle"
 let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
@@ -64,105 +60,7 @@ function huidigeRoute(): AppRoute {
 }
 
 // ---------------------------------------------------------------- nieuws
-const LeadStory = memo(function LeadStory({ item, bionic, enter, onOpen }: { item: Item; bionic: boolean; enter: boolean; onOpen: OpenFn }) {
-  const key = itemKey(item);
-  const click = useOpen(key, onOpen);
-  const n = item.bronnen?.length ?? 0;
-  return (
-    <a onPointerDown={laadDetail} onMouseEnter={laadDetail} className={`lead cat-${item.cat} ${enter ? "enter" : ""}`} data-id={key} href={`#/bericht/${key}`} onClick={click}>
-      {fotos(item).length ? <Beelden urls={fotos(item)} eager className="lead-img" /> : null}
-      <div className="meta">
-        {CAT_LABEL[item.cat] ?? item.cat}
-        {item.tijd ? <time className="tnum">{item.tijd}</time> : null}
-        {item.ruw ? <span>nog niet samengevat</span> : null}
-      </div>
-      <h2 className="lead-title">{item.kop}</h2>
-      {item.ai ? (
-        <p className="lead-sum bn">
-          <BionicText text={item.ai} on={bionic} />
-        </p>
-      ) : null}
-      <div className="row-foot">
-        <span className="src">{n > 0 ? `${bronLabel(item.bronnen)} · ${bronnenTekst(n)}` : "Geen bron"}</span>
-      </div>
-    </a>
-  );
-});
-
-const NewsRow = memo(function NewsRow({ item, i, bionic, enter, onOpen }: { item: Item; i: number; bionic: boolean; enter: boolean; onOpen: OpenFn }) {
-  const key = itemKey(item);
-  const click = useOpen(key, onOpen);
-  const n = item.bronnen?.length ?? 0;
-  const anim = enter && i < 12;
-  return (
-    <a
-      className={`row cat-${item.cat} ${anim ? "enter" : ""} ${fotos(item).length ? "has-img" : ""}`}
-      data-id={key}
-      href={`#/bericht/${key}`}
-      style={anim ? ({ "--i": i + 1 } as React.CSSProperties) : undefined}
-      onClick={click}
-      onPointerDown={laadDetail} onMouseEnter={laadDetail}
-    >
-      {fotos(item).length ? <Thumb urls={fotos(item)} /> : null}
-      <div className="row-main">
-        <div className="meta">
-          {CAT_LABEL[item.cat] ?? item.cat}
-          {item.tijd ? <time className="tnum">{item.tijd}</time> : null}
-          {item.ruw ? <span>nog niet samengevat</span> : null}
-        </div>
-        <h2 className="row-title">{item.kop}</h2>
-        {item.ai ? (
-          <p className="row-sum bn">
-            <BionicText text={item.ai} on={bionic} />
-          </p>
-        ) : null}
-        <div className="row-foot">
-          <span className="src" title={(item.bronnen ?? []).map((b) => b.site).join(", ")}>
-            {n > 0 ? bronLabel(item.bronnen) : "Geen bron"}
-          </span>
-        </div>
-      </div>
-    </a>
-  );
-});
-
-function NewsList({ items, view, bionic, focusKey, onOpen, keepOrder, empty }: { items: Item[]; view: View; bionic: boolean; focusKey: string | null; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode }) {
-  const [enter] = useState(() => !introDone && !rustig());
-  const [showAll, setShowAll] = useState(false);
-  const sorted = useMemo(() => (keepOrder ? items : sortItems(items)), [items, keepOrder]);
-  const leadIdx = useMemo(() => (keepOrder ? 0 : pickLead(sorted)), [sorted, keepOrder]);
-  if (sorted.length === 0)
-    return (
-      empty ?? <div className="empty">
-        <Icon name="clock" />
-        Nog geen berichten van vandaag in deze rubriek. Het eerste nieuws van vandaag komt rond 05:00–06:00.
-      </div>
-    );
-  const lead = sorted[leadIdx];
-  const rest = sorted.filter((_, i) => i !== leadIdx);
-  const limit = view === "alles" && !showAll && rest.length > ALLES_FIRST + 6;
-  const focusIdx = focusKey ? rest.findIndex((x) => itemKey(x) === focusKey) : -1;
-  const shown = limit && focusIdx < ALLES_FIRST ? rest.slice(0, ALLES_FIRST) : rest;
-  return (
-    <div className={enter ? "" : "swap"}>
-      <LeadStory item={lead} bionic={bionic} enter={enter} onOpen={onOpen} />
-      {shown.length ? (
-        <div className="rows">
-          {shown.map((it, i) => (
-            <NewsRow key={itemKey(it)} item={it} i={i} bionic={bionic} enter={enter} onOpen={onOpen} />
-          ))}
-        </div>
-      ) : null}
-      {shown.length < rest.length ? (
-        <div className="morewrap">
-          <button type="button" className="btn" onClick={() => setShowAll(true)}>
-            Toon alle {sorted.length} berichten
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
+import { NewsList } from "./app-nieuwslijst";
 
 // ---------------------------------------------------------------- nieuwsfeed (TikTok-achtig)
 // Eén bericht per kaart op schermhoogte, met scroll-snap. De bovenbalk en de rubrieken staan vast
@@ -171,7 +69,6 @@ function NewsList({ items, view, bionic, focusKey, onOpen, keepOrder, empty }: {
 // punten, dan de samenvatting inkorten op HELE regels (met …; volledige tekst via "Lees verder"),
 // en pas als het dan nog niet past mag de kaart zelf scrollen. De kop wordt nooit ingekort.
 
-import { useOpen, type OpenFn } from "./app-kaart";
 export { NewsCard, KaartInhoud } from "./app-kaart";
 import { NewsFeed } from "./app-nieuwsfeed";
 
@@ -657,7 +554,7 @@ export default function App() {
             />
           </Suspense></Foutgrens>
         ) : (
-          <NewsList
+          <NewsList introDone={introDone}
             key={view}
             view={view}
             items={uitkomst?.items ?? []}
