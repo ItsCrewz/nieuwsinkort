@@ -9,7 +9,7 @@ const verboden = (adres: string) => {
   const host = new URL(adres).hostname.toLowerCase();
   return ["reddit.com", "redd.it"].some((d) => host === d || host.endsWith(`.${d}`));
 };
-async function volledigeRun(config: unknown) {
+async function volledigeRun(config: unknown, routineItems: unknown[] = []) {
   const kv = new Map<string, string>(), opslag = new Map<string, unknown>(), verzoeken: string[] = [], overtredingen: string[] = [];
   const oudeFetch = globalThis.fetch, oudeNu = Date.now;
   Date.now = () => 1764763200000;
@@ -18,6 +18,7 @@ async function volledigeRun(config: unknown) {
     verzoeken.push(adres);
     if (verboden(adres)) { overtredingen.push(adres); throw new Error("Reddit-verzoek verboden"); }
     if (new URL(adres).pathname === "/bronnen.json") return Response.json(config);
+    if (new URL(adres).pathname === "/data.json") return Response.json({ gegenereerd: new Date(Date.now()).toISOString(), items: routineItems });
     return new Response("", { status: 404 });
   }) as typeof fetch;
   const env: any = {
@@ -39,7 +40,11 @@ async function volledigeRun(config: unknown) {
     assert.deepEqual(overtredingen, [], "de worker doet geen Reddit-verzoeken");
   } finally { globalThis.fetch = oudeFetch; Date.now = oudeNu; }
 }
-await volledigeRun(bronnen);
+await volledigeRun(bronnen, [
+  { kop: "Oud Reddit bericht", ai: "Oude tekst", bronnen: [{ href: "https://www.reddit.com/r/test" }] },
+  { kop: "Oud kort bericht", ai: "Oude tekst", bronnen: [{ href: "https://redd.it/test" }] },
+  { kop: "Gewoon bericht", ai: "Gewone tekst", bronnen: [{ href: "https://voorbeeld.nl/artikel" }] },
+]);
 for (const domein of ["www.reddit.com", "redd.it"]) {
   const foutieveBronnen = structuredClone(bronnen);
   foutieveBronnen.groepen[0].bronnen.push({ id: "negatief", naam: "Negatief", feeds: [{ url: `https://${domein}/test` }] });
