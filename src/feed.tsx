@@ -3,7 +3,7 @@
 // - Alleen huidige ±1 heeft een speler; de volgende wordt vooraf geladen, de rest is alleen een poster.
 // - Actieve video via IntersectionObserver (60%); die speelt (standaard zonder geluid), de rest pauzeert.
 // - Voortgangsbalk via de Web Animations API op transform: loopt op de compositor, geen JS per frame.
-import { bewaarMeting, herstelSwipe, swipeDoel, type SwipeMeting } from "./swipemeting";
+import type { SwipeMeting } from "./swipemeting";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { Video } from "./types";
@@ -20,16 +20,19 @@ export { Scrub } from "./feed-scrub";
 export { videoSlug } from "./slug";
 import { videoSlug } from "./slug";
 import { startIndex } from "./feedstatus";
-import { bronIndexen, heeftSpeelbareBron, maakBronvrij, slotVan } from "./videopool";
+import { bronIndexen } from "./videopool";
 import { niveauVan } from "./buffer";
 import { debug as DEBUG } from "./debug";
 import { DebugOverlay } from "./debug-overlay";
 
 import { soundOn, saveSound, geluidTik, onthoudGeluidTik, volgGeluid } from "./geluid";
-import { ytVerwijderBesluit, geluidMag, geluidVoorSlide } from "./ytstart";
-import { YT_ORIGIN } from "./feed-youtube";
+import { ytVerwijderBesluit, geluidVoorSlide } from "./ytstart";
+import { useSwipeStart, type GeluidStand, type SwipePoging } from "./feed-swipe";
+import { useFeedGebaren } from "./feed-gebaren";
+import { useFeedZicht } from "./feed-zicht";
+import { useUnmuteNow } from "./feed-geluid-vrij";
 import { Slide } from "./feed-slide";
-import { maakPool, type VideoMetFrames } from "./feed-pool";
+import { maakPool } from "./feed-pool";
 export type { Bar, PlayerProps, SeekApi, SeekRef } from "./feed-bar";
 
 // ------------------------------------------------------------- de feed
@@ -112,41 +115,8 @@ export function Feed({
     for (let i = active; i <= active + (bespaar ? 0 : 1); i++) if (i >= 0 && i < items.length && playerFor(items[i])?.kind === "youtube") next.add(i);
     return next;
   }, [active, items]);
-  useEffect(() => {
-    const verberg = () => {
-      verborgenRef.current = true;
-      zichtGeneratie.current++;
-      swipeStart.current = null;
-      pool.els.forEach((el) => el.pause());
-      root.current?.querySelectorAll<HTMLIFrameElement>("iframe.f-yt").forEach((frame) =>
-        frame.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), YT_ORIGIN)
-      );
-      flushSync(() => setVerborgen(true));
-    };
-    const toon = () => {
-      if (document.hidden) return;
-      verborgenRef.current = false;
-      setVerborgen(false);
-    };
-    const zicht = () => document.hidden ? verberg() : toon();
-    document.addEventListener("visibilitychange", zicht);
-    window.addEventListener("pagehide", verberg);
-    window.addEventListener("pageshow", toon);
-    return () => {
-      document.removeEventListener("visibilitychange", zicht);
-      window.removeEventListener("pagehide", verberg);
-      window.removeEventListener("pageshow", toon);
-    };
-  }, [pool]);
-  // Geparkeerde pool-elementen blijven in het document (overlay, iOS-gebruiksstatus); weg als de feed sluit.
-  useLayoutEffect(() => {
-    const r = root.current;
-    r?.appendChild(pool.park);
-    return () => {
-      pool.park.remove();
-      pool.els.forEach((el) => maakBronvrij(el));
-    };
-  }, [pool]);
+  const swipeStart = useRef<SwipePoging | null>(null);
+  useFeedZicht({ pool, root, verborgenRef, zichtGeneratie, swipeStart, setVerborgen });
 
   // Sluiten gebeurt precies één keer (timer én animationend, dubbel tikken, herhaald Escape); timer opruimen bij verdwijnen.
   const onCloseRef = useRef(onClose);
@@ -158,50 +128,8 @@ export function Feed({
 
   const metingen = useRef<SwipeMeting[]>([]);
   const lopendeMeting = useRef<SwipeMeting | null>(null);
-  const swipeStart = useRef<{ van: number; naar: number; speelde: boolean } | null>(null);
-  const herstel = useCallback(() => {
-    const poging = swipeStart.current;
-    if (!poging) return;
-    swipeStart.current = null;
-    if (verborgenRef.current || closingRef.current || !herstelSwipe(poging.van, poging.naar, activeRef.current)) return;
-    const volgend = pool.els[slotVan(poging.naar)];
-    if (Number(volgend.closest<HTMLElement>(".fslide")?.dataset.i) === poging.naar) {
-      volgend.pause();
-      try { volgend.currentTime = 0; } catch {}
-    }
-    const huidig = pool.els[slotVan(poging.van)];
-    if (poging.speelde && !pausedRef.current && Number(huidig.closest<HTMLElement>(".fslide")?.dataset.i) === poging.van) huidig.play().catch(() => {});
-  }, [pool]);
-  const startDirect = useCallback((i: number) => {
-    if (verborgenRef.current || closingRef.current) return;
-    const generatie = zichtGeneratie.current;
-    const video = pool.els[slotVan(i)];
-    const slide = video.closest<HTMLElement>(".fslide");
-    if (!slide || Number(slide.dataset.i) !== i || !heeftSpeelbareBron(video)) return;
-    // Eerst de uitgaande speler stil, dan pas de inkomende starten: nooit twee decoders tegelijk aan het spelen.
-    const vorige = activeRef.current;
-    const uitIframe = i !== vorige ? root.current?.querySelector<HTMLIFrameElement>(`.fslide[data-i="${vorige}"] iframe.f-yt`) : null;
-    uitIframe?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), YT_ORIGIN);
-    const uit = i !== vorige ? pool.els[slotVan(vorige)] : null;
-    const uitSlide = uit?.closest<HTMLElement>(".fslide") ?? null;
-    const uitSpeelde = !!uit && !uit.paused && Number(uitSlide?.dataset.i) === vorige;
-    if (uitSpeelde) uit!.pause();
-    video.muted = !geluidMag(soundRef.current.want, geluidTik(), soundRef.current.nativeBlocked);
-    if (lopendeMeting.current?.slide === i && lopendeMeting.current.play === undefined) lopendeMeting.current.play = performance.now();
-    video.play().catch((err: DOMException) => {
-      if (err?.name === "NotAllowedError") {
-        video.dataset.autoplayBlokkade = "NotAllowedError";
-        if (!video.muted && !verborgenRef.current && !closingRef.current && generatie === zichtGeneratie.current) { setBlocked(true); video.muted = true; video.play().catch(() => {}); }
-      }
-    });
-    if (i !== vorige && swipeStart.current?.naar !== i) window.setTimeout(() => {
-      if (verborgenRef.current || closingRef.current || generatie !== zichtGeneratie.current || i === activeRef.current) return;
-      if (video.closest<HTMLElement>(".fslide") === slide) video.pause();
-      // Swipe ging niet door: de vorige speelt verder.
-      if (uitIframe && activeRef.current === vorige && !pausedRef.current) uitIframe.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), YT_ORIGIN);
-      if (uitSpeelde && activeRef.current === vorige && !pausedRef.current && uit!.closest<HTMLElement>(".fslide") === uitSlide) uit!.play().catch(() => {});
-    }, 1500);
-  }, [pool]);
+  const soundRef = useRef<GeluidStand>({ want, nativeBlocked, ytBlokAan: ytBlok.size > 0 });
+  const { herstel, startDirect } = useSwipeStart({ pool, verborgenRef, closingRef, activeRef, pausedRef, swipeStart, lopendeMeting, zichtGeneratie, soundRef, root, setBlocked });
 
   const richting = useRef<-1 | 1>(1);
   const aanraking = useRef(false);
@@ -302,39 +230,10 @@ export function Feed({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [close, go]);
 
-  // Binnen een tik/swipe (gebruikersgebaar): geluid aanzetten op de huidige video en de andere poolelementen
-  // één keer "vrijgeven" (play+pause met geluid), zodat iOS die straks ook met geluid laat starten. iOS
-  // onthoudt dat per element; niet bij elk gebaar opnieuw, dat geeft alleen play/pause-churn.
+  // Binnen een tik/swipe (gebruikersgebaar): geluid aanzetten en de poolelementen één keer vrijgeven (zie feed-geluid-vrij.ts).
   const vrijgegeven = useRef(new WeakSet<HTMLVideoElement>());
-  const unmuteNow = useCallback(() => {
-    const r = root.current;
-    if (!r || verborgenRef.current) return;
-    const cur = r.querySelector<HTMLElement>(`.fslide[data-i="${activeRef.current}"]`);
-    let huidig: HTMLVideoElement | null = null;
-    pool.els.forEach((el) => {
-      el.muted = false;
-      if (cur?.contains(el)) {
-        huidig = el;
-      } else if (el.paused && el.dataset.mse !== "1" && !vrijgegeven.current.has(el)) {
-        // (niet bij hls.js/MSE: daar is vrijgeven niet nodig en kan play+pause de MediaSource breken)
-        vrijgegeven.current.add(el);
-        const p = el.play();
-        el.pause();
-        p?.catch(() => {});
-      }
-    });
-    // De huidige pas na het (gepauzeerde) vrijgeven van de andere starten.
-    const h = huidig as HTMLVideoElement | null;
-    if (h) {
-      vrijgegeven.current.add(h);
-      if (h.paused && !pausedRef.current) h.play().catch(() => {});
-    }
-    r.querySelectorAll<HTMLIFrameElement>('.fslide[aria-current="true"] iframe.f-yt').forEach((f) =>
-      f.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "unMute", args: [] }), "https://www.youtube-nocookie.com")
-    );
-  }, [pool]);
+  const unmuteNow = useUnmuteNow({ pool, root, verborgenRef, activeRef, pausedRef, vrijgegeven });
   const knopEersteOp = useRef(0);
-  const soundRef = useRef({ want, nativeBlocked, ytBlokAan: ytBlok.size > 0 });
   soundRef.current = { want, nativeBlocked, ytBlokAan: ytBlok.size > 0 };
   // Een YouTube-blokkade hoort bij de slide waarop ze viel; op een andere slide opnieuw proberen.
   useEffect(() => { ytBlokWis(); }, [active, ytBlokWis]);
@@ -358,108 +257,7 @@ export function Feed({
     if (el && el !== document.body && !el.closest?.(".fslide[inert]")) return;
     scroller.current?.focus({ preventScroll: true });
   }, [active]);
-  useEffect(() => {
-    const r = root.current;
-    if (!r) return;
-    const onGesture = (e: Event) => {
-      if (!e.isTrusted) return;
-      if (e.type === "keydown" && (e.target as HTMLElement)?.closest?.(".sv-wrap")) return;
-      const eerste = !geluidTik();
-      onthoudGeluidTik();
-      setGetikt(true);
-      const { want: w, nativeBlocked: b } = soundRef.current;
-      if ((e.target as HTMLElement)?.closest?.(".f-sound")) { // die knop regelt het zelf
-        // touchend/pointerup zetten de tikvlag vóór de click; onthoud dat dit de eerste tik was (niet overschrijven met false).
-        if (eerste) knopEersteOp.current = Date.now();
-        return;
-      }
-      if (e.type === "keydown" && /^m$/i.test((e as KeyboardEvent).key)) return; // M = geluid aan/uit
-      if (w) {
-        if (b || eerste) {
-          // Geluid werd geweigerd of staat door deze tik pas aan: alle elementen (opnieuw) vrijgeven, tik pauzeert niet.
-          if (b) vrijgegeven.current = new WeakSet();
-          unmuteNow();
-          unmutedAt.current = Date.now();
-          setBlocked(false);
-        } else unmuteNow(); // volgende video's blijven vrijgegeven
-        ytBlokWis();
-      }
-    };
-    let startX = 0;
-    let startY = 0;
-    let gestart = false;
-    let meervoud = false; // een tweede vinger maakt er geen veeg naar de volgende slide van
-    const touchStart = (e: TouchEvent) => {
-      aanraking.current = true;
-      if (e.touches.length > 1) { meervoud = true; gestart = false; herstel(); return; }
-      meervoud = false;
-      startX = e.touches[0]?.clientX ?? 0;
-      startY = e.touches[0]?.clientY ?? 0;
-      gestart = false;
-    };
-    const touchMove = (e: TouchEvent) => {
-      if (meervoud) return;
-      const t = e.touches[0] ?? e.changedTouches[0];
-      const i = swipeDoel(startX, startY, t?.clientX ?? startX, t?.clientY ?? startY, swipeStart.current?.van ?? activeRef.current);
-      if (gestart) { if (i === null) { gestart = false; herstel(); } return; } // werd alsnog horizontaal of keerde om
-      if (i === null) return;
-      richting.current = i < activeRef.current ? -1 : 1;
-      if (root.current?.querySelector(`.fslide[data-i="${activeRef.current}"] iframe.f-yt`)) return;
-      const video = pool.els[slotVan(i)];
-      if (Number(video.closest<HTMLElement>(".fslide")?.dataset.i) !== i || !heeftSpeelbareBron(video)) return;
-      gestart = true;
-      const huidig = pool.els[slotVan(activeRef.current)];
-      swipeStart.current = { van: activeRef.current, naar: i, speelde: !huidig.paused && Number(huidig.closest<HTMLElement>(".fslide")?.dataset.i) === activeRef.current };
-      if (DEBUG) {
-        const m: SwipeMeting = { slide: i, gesture: performance.now() };
-        lopendeMeting.current = m;
-        bewaarMeting(metingen.current, m);
-        (window as unknown as { __swipeMetingen: SwipeMeting[] }).__swipeMetingen = metingen.current;
-        video.addEventListener("playing", () => { m.playing ??= performance.now(); }, { once: true });
-        (video as VideoMetFrames).requestVideoFrameCallback?.(() => { m.frame ??= performance.now(); });
-        const poster = video.closest(".fcol")?.querySelector(".f-poster");
-        if (poster?.classList.contains("weg")) m.poster = performance.now();
-        else if (poster) {
-          const observer = new MutationObserver(() => { if (poster.classList.contains("weg")) { m.poster = performance.now(); observer.disconnect(); } });
-          observer.observe(poster, { attributes: true, attributeFilter: ["class"] });
-          window.setTimeout(() => observer.disconnect(), 5000);
-        }
-      }
-      startDirect(i);
-    };
-    let herstelTimer: number | undefined;
-    const touchEnd = (e: TouchEvent) => {
-      if (e.touches.length > 0) return; // nog een vinger op het scherm
-      aanraking.current = false;
-      const t = e.changedTouches[0];
-      const doel = meervoud ? null : swipeDoel(startX, startY, t?.clientX ?? startX, t?.clientY ?? startY, swipeStart.current?.van ?? activeRef.current);
-      meervoud = false;
-      if (doel === null || (swipeStart.current && doel !== swipeStart.current.naar)) herstel();
-      if (doel !== null) startDirect(doel);
-      window.clearTimeout(herstelTimer);
-      herstelTimer = window.setTimeout(herstel, 1500);
-    };
-    const touchCancel = () => { aanraking.current = false; meervoud = false; gestart = false; herstel(); };
-    const scrollEnd = () => herstel();
-    r.addEventListener("touchstart", touchStart, { passive: true });
-    r.addEventListener("touchmove", touchMove, { passive: true });
-    r.addEventListener("touchend", touchEnd, { passive: true });
-    r.addEventListener("touchcancel", touchCancel, { passive: true });
-    scroller.current?.addEventListener("scrollend", scrollEnd);
-    const types = ["touchend", "pointerup", "click"];
-    types.forEach((t) => r.addEventListener(t, onGesture, { capture: true, passive: true }));
-    window.addEventListener("keydown", onGesture, { capture: true, passive: true });
-    return () => {
-      r.removeEventListener("touchstart", touchStart);
-      r.removeEventListener("touchmove", touchMove);
-      r.removeEventListener("touchend", touchEnd);
-      r.removeEventListener("touchcancel", touchCancel);
-      scroller.current?.removeEventListener("scrollend", scrollEnd);
-      window.clearTimeout(herstelTimer);
-      types.forEach((t) => r.removeEventListener(t, onGesture, { capture: true }));
-      window.removeEventListener("keydown", onGesture, { capture: true });
-    };
-  }, [unmuteNow, startDirect, ytBlokWis, herstel]);
+  useFeedGebaren({ root, scroller, pool, activeRef, richting, aanraking, swipeStart, lopendeMeting, metingen, soundRef, knopEersteOp, vrijgegeven, unmutedAt, setGetikt, setBlocked, unmuteNow, startDirect, ytBlokWis, herstel });
   const toggleMute = useCallback(() => {
     const eerste = !geluidTik() || Date.now() - knopEersteOp.current < 1000;
     knopEersteOp.current = 0;
