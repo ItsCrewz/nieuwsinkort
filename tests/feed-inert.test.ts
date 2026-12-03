@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs";
 
 const t = (name: string, fn: () => void) => { fn(); console.log("ok", name); };
 const bron = readFileSync("src/feed.tsx", "utf8");
+const slide = readFileSync("src/feed-slide.tsx", "utf8");
 
 t("niet-actieve slide krijgt inert, actieve niet", () => {
-  assert.match(bron, /<section className=\{`fslide[^>]*\{\.\.\.\(active \? \{\} : \{ inert: "" \}\)\}>/);
+  assert.match(slide, /<section className=\{`fslide[^>]*\{\.\.\.\(active \? \{\} : \{ inert: "" \}\)\}>/);
 });
 t("focus uit een inerte slide gaat naar de scroller", () => {
   assert.match(bron, /\.fslide\[inert\]/);
