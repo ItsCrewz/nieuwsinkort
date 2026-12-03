@@ -140,7 +140,7 @@ try {
     assert.deepEqual(assetsVragen, ["https://nieuws.example/data.json"]);
     assert.equal(r.headers.get("cache-control"), "no-cache");
     assert.equal(r.headers.get("etag"), null);
-    assert.deepEqual(await r.json(), statisch);
+    assert.deepEqual(await r.json(), { ...statisch, hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
   });
 
   await t("?statisch=1 geeft oude statische data ongefilterd terug (geen vandaag-filter, vaste klok)", async () => {
@@ -155,7 +155,7 @@ try {
     env.ASSETS.fetch = async () => Response.json(oud);
     const r = await data({ request: req("/data.json?statisch=1"), env });
     assert.equal(r.status, 200);
-    assert.deepEqual(await r.json(), oud);
+    assert.deepEqual(await r.json(), { ...oud, hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
   });
 
   await t("?statisch zonder waarde slaat de KV ook over", async () => {
