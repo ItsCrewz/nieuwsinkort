@@ -1,0 +1,1 @@
+- Voeg berichten over dezelfde instorting van een met name genoemd bouwwerk samen in het dagoverzicht.
