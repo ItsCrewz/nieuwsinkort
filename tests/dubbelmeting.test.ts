@@ -21,10 +21,25 @@ assert.equal(meetDubbels([a, it(a.kop, 30 * 60)], nu).overbodig, 0);
 assert.equal(meetDubbels([a, { ...a, t: nu + 5 * 3600e3 }], nu).totaal, 1);
 // Ongeldig meettijdstip.
 assert.throws(() => meetDubbels([a], NaN));
-// Bestand: items-lijst verplicht; selectie wordt apart geteld.
-assert.equal(meetDubbelsBestand({ items: [a, b, c] }, nu).overbodig, 1);
+// De opgeslagen respons gebruikt dezelfde dagfilter als de productiefeed.
+const gen = "2026-12-03T10:00:00Z";
+const zonderT = (kop: string, tijd: string) => ({ kop, tijd });
+const tijdItems = [zonderT(a.kop, "10:45"), zonderT(a.kop, "10:46")];
+assert.deepEqual(meetDubbelsBestand({ gegenereerd: gen, items: tijdItems }, nu), {
+  totaal: 2, groepen: 1, overbodig: 1, aandeel: 0.5,
+  selectie: { totaal: 0, groepen: 0, overbodig: 0, aandeel: null },
+});
+assert.equal(meetDubbelsBestand({ gegenereerd: "2026-12-02T10:00:00Z", items: tijdItems }, nu).totaal, 0);
+assert.equal(meetDubbelsBestand({ gegenereerd: gen, items: [zonderT(a.kop, "12:00"), zonderT(a.kop, "9:00"), { ...a, t: null }] }, nu).totaal, 0);
 assert.throws(() => meetDubbelsBestand({}, nu));
 assert.throws(() => meetDubbelsBestand({ items: "fout" }, nu));
-const sel = meetDubbelsBestand({ items: [a, b, c, d] }, nu).selectie;
-assert.ok(sel.totaal <= 4 && sel.overbodig === 0);
-assert.equal(meetDubbelsBestand({ items: [] }, nu).selectie.aandeel, null);
+assert.throws(() => meetDubbelsBestand({ gegenereerd: gen, items: [] }, NaN));
+
+// Geldige selectieberichten: meet de opgeslagen selectie, ook als die afwijkt van de feed.
+const geschikt = (item: typeof a) => ({ ...item, ai: "Een eigen samenvattende kop", samenvatting: "Een afzonderlijke toelichting op dit nieuws.", cat: "nl" });
+const opgeslagen = [geschikt(a), geschikt(b), geschikt(c)];
+const respons = { gegenereerd: gen, items: [geschikt(d)], hoofdselectie: { items: opgeslagen } };
+assert.deepEqual(meetDubbelsBestand(respons, nu).selectie, { totaal: 3, groepen: 1, overbodig: 1, aandeel: 1 / 3 });
+assert.deepEqual(meetDubbelsBestand({ ...respons, hoofdselectie: { items: [geschikt(c), geschikt(d)] } }, nu).selectie,
+  { totaal: 2, groepen: 0, overbodig: 0, aandeel: 0 });
+assert.equal(meetDubbelsBestand({ gegenereerd: gen, items: [] }, nu).selectie.aandeel, null);
