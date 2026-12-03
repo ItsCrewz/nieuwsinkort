@@ -2,6 +2,7 @@ import { test, expect, devices } from "@playwright/test";
 import fixture from "../tests/regressie/fixtures/fotocarrousel-721.json" with { type: "json" };
 
 // CDP levert echte aanraakgebaren aan de mobiele Chromium-renderer.
+// eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, info) => { test.skip(info.project.name !== "chromium", "mobiele Chromium-emulatie"); });
 const { defaultBrowserType: _browser, ...mobiel } = devices["Pixel 7"];
 test.use({ ...mobiel, launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
@@ -30,6 +31,7 @@ async function knijp(page, selector, factor) {
   const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
   const start = factor > 1 ? 20 : 80, einde = start * factor;
   const punten = (afstand) => [{ x: x - afstand, y, id: 1 }, { x: x + afstand, y, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punten(start)[0]] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(start) });
   for (let i = 1; i <= 10; i++) {
     await page.waitForTimeout(30);
