@@ -67,3 +67,11 @@ for (const kop of ["De raad moet anders - Column", "Een mening over de stad - CO
 for (const kop of ["Nieuws - Column over zorg leidt tot debat", "De column - wint een prijs", "Nieuws over column"]) {
   assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
 }
+
+// Een afsluitende dubbele punt met het label Column markeert ook een column.
+for (const kop of ["De raad moet anders: Column", "Een mening over de stad: COLUMN "]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+}
+for (const kop of ["Nieuws: Column over zorg leidt tot debat", "De column: wint een prijs", "Nieuws over column"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}
