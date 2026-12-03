@@ -18,3 +18,8 @@ assert.throws(() => meetHandmatigeRuis([{ id: "a", column: "nee", social: false 
 assert.throws(() => meetHandmatigeRuis([{ id: "a", column: false }]));
 assert.throws(() => meetHandmatigeRuis([null]));
 assert.throws(() => meetHandmatigeRuis({}));
+// Onvolledige beoordelingen geven eerlijke grenzen voor het aandeel.
+assert.deepEqual(meetHandmatigeRuis(rijen).aandeelBereik, { minimum: 0.5, maximum: 5 / 6 });
+assert.deepEqual(meetHandmatigeRuis([{ id: "x", column: true, social: null }]).aandeelBereik, { minimum: 1, maximum: 1 });
+assert.deepEqual(meetHandmatigeRuis([{ id: "x", column: false, social: false }]).aandeelBereik, { minimum: 0, maximum: 0 });
+assert.equal(meetHandmatigeRuis([]).aandeelBereik, null);
