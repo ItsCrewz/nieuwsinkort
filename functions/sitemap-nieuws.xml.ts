@@ -14,7 +14,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[^\u0009\u000A\u000D\u0020-
 const leeg = (items: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${items}</urlset>\n`;
 // Nieuws-sitemap: alleen berichten van de afgelopen 48 uur (Google News); absolute tijd, dus onafhankelijk van zomer-/wintertijd (#1301).
 const MAX_LEEFTIJD = 48 * 3600e3;
-type Item = { id?: string; kop: string; ruw?: boolean; cat?: string; t?: number | string; bronnen?: { href: string }[] };
+type Item = { id?: string; kop: string; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; bronnen?: { href: string }[] };
 function nieuwsRegels(items: Item[], dag: string, nu: number): string[] {
   const regels: string[] = [];
   const urls = new Set<string>();
@@ -23,12 +23,14 @@ function nieuwsRegels(items: Item[], dag: string, nu: number): string[] {
     if (!heeftArtikelId(i) || !indexeerbaar(i) || !i.kop || !Number.isFinite(ms)) continue; // news:publication_date is verplicht; zonder geldige tijd overslaan
     if (ms > nu) continue; // foutieve brontijd: nog niet gepubliceerd, geen toekomstige publication_date aanbieden (#1175)
     if (ms < nu - MAX_LEEFTIJD) continue; // te oud: geen oude publicatie als actueel nieuws aanbieden (#1301)
-    // Geen <lastmod>: de dagdata kent per bericht alleen de publicatietijd `t`, geen werkelijke wijzigingstijd; die als lastmod opgeven is misleidend (#712).
+    // Alleen een afzonderlijke, plausibele wijzigingstijd; nooit de publicatietijd afleiden (#712).
+    const gms = i.gewijzigd ? new Date(i.gewijzigd).getTime() : NaN;
+    const lastmod = Number.isFinite(gms) && gms >= ms && gms <= nu + 20 * 60000 ? `<lastmod>${new Date(gms).toISOString()}</lastmod>` : "";
     const datum = new Date(ms).toISOString();
     const url = artikelPad(i, dag);
     if (urls.has(url)) continue;
     urls.add(url);
-    regels.push(`<url><loc>https://nieuwsinkort.nl${esc(url)}</loc><news:news><news:publication><news:name>Nieuws in het kort</news:name><news:language>nl</news:language></news:publication><news:publication_date>${datum}</news:publication_date><news:title>${esc(i.kop)}</news:title></news:news></url>`);
+    regels.push(`<url><loc>https://nieuwsinkort.nl${esc(url)}</loc>${lastmod}<news:news><news:publication><news:name>Nieuws in het kort</news:name><news:language>nl</news:language></news:publication><news:publication_date>${datum}</news:publication_date><news:title>${esc(i.kop)}</news:title></news:news></url>`);
   }
   return regels;
 }
