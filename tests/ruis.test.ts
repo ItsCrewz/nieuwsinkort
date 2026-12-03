@@ -20,12 +20,12 @@ assert.equal(meetRuis([null, 5, { kop: 1 }] as any, nu).totaal, 0);
 assert.equal(meetRuis([{ ...ok, t: nu + 5 * 3600e3 }], nu).totaal, 0);
 assert.throws(() => meetRuis(items, NaN));
 // Bestand: items-lijst is verplicht.
-assert.equal(meetRuisBestand({ items }, nu).ruis, 4);
+assert.equal(meetRuisBestand({ gegenereerd: "2026-12-03T10:00:00Z", items }, nu).ruis, 4);
 assert.throws(() => meetRuisBestand({}, nu));
 assert.throws(() => meetRuisBestand({ items: "fout" }, nu));
 // Hoofdselectie bevat geen ruis, ook niet wanneer de feed die wel bevat.
-assert.equal(meetRuisBestand({ items }, nu).selectie.ruis, 0);
-assert.equal(meetRuisBestand({ items }, nu).selectie.totaal, 1);
+assert.equal(meetRuisBestand({ items, hoofdselectie: { items: [ok] } }, nu).selectie.ruis, 0);
+assert.equal(meetRuisBestand({ items, hoofdselectie: { items: [ok] } }, nu).selectie.totaal, 1);
 assert.equal(meetRuisBestand({ items: [] }, nu).selectie.aandeel, null);
 
 // Een opgeslagen respons volgt de productie-dagfilter en meet de opgeslagen selectie.
