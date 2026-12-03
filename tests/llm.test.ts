@@ -90,19 +90,11 @@ wacht.totaal = 170000;
 await assert.rejects(keten([aanbieder], opnieuwVol, v, () => {}, wacht));
 assert.equal(geslapen, 15000);
 
-// Een aanbieder die de afbreking negeert mag de volgende aanbieder niet blokkeren.
-const zetTimer = globalThis.setTimeout, wisTimer = globalThis.clearTimeout;
-let vuurTimeout: (() => void) | undefined;
-globalThis.setTimeout = ((fn: () => void) => { vuurTimeout = fn; return 1; }) as typeof setTimeout;
-globalThis.clearTimeout = (() => {}) as typeof clearTimeout;
-try {
+// Een vastgelopen aanbieder krijgt twee timeouts en daarna volgt de terugval.
+{
+  let timers = 0;
+  const timer = { zet: (fn: () => void) => { if (timers++ < 2) queueMicrotask(fn); return fn; }, wis: () => {} };
   const vast = { ...aanbieder, naam: "vast", modellen: ["a"], call: () => new Promise<never>(() => {}) };
   const terugval = { ...aanbieder, naam: "terugval", modellen: ["b"] };
-  const resultaat = keten([vast, terugval], {}, v, () => {}, { totaal: 0, nu: () => nu, slaap: async () => {} });
-  await Promise.resolve();
-  assert.ok(vuurTimeout);
-  vuurTimeout();
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-  vuurTimeout?.();
-  assert.equal(await resultaat, "ok");
-} finally { globalThis.setTimeout = zetTimer; globalThis.clearTimeout = wisTimer; }
+  assert.equal(await keten([vast, terugval], {}, v, () => {}, { totaal: 0, nu: () => nu, slaap: async () => {}, timer }), "ok");
+}
