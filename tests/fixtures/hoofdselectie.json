@@ -1,0 +1,4 @@
+[
+  {"id":"a","kop":"Treinverkeer hervat","ai":"Treinen rijden weer.","samenvatting":"Het verkeer is hervat na herstel.","cat":"nl","t":1762344000000,"bronnen":[{"site":"NOS","href":"https://nos.nl/a"}]},
+  {"id":"b","kop":"Nieuwe wet aangenomen","ai":"De wet is aangenomen.","samenvatting":"De Kamer stemde voor het voorstel.","cat":"nl","t":1762340400000,"bronnen":[{"site":"NOS","href":"https://nos.nl/b"}]}
+]
