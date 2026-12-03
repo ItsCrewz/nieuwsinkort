@@ -18,6 +18,7 @@ import { useMeer } from "./meer";
 import { artikelUrl, deel } from "./delen";
 import { useTerugvegen } from "./terugvegen";
 import { useKopFocus } from "./kopfocus";
+import { bronVolgnummers } from "./bronnaam";
 
 function publicatieIso(t: number | undefined): string | undefined {
   if (typeof t !== "number" || !Number.isFinite(t) || Math.abs(t) > 8.64e15) return undefined;
@@ -27,7 +28,7 @@ function publicatieIso(t: number | undefined): string | undefined {
 function monoOf(site: string) {
   return site.replace(/[^A-Za-z0-9]/g, "").slice(0, 2) || "•";
 }
-function SourceRow({ b }: { b: Bron }) {
+function SourceRow({ b, nr }: { b: Bron; nr?: string | null }) {
   const [imgOk, setImgOk] = useState(true);
   const h = host(b.href);
   return (
@@ -41,6 +42,7 @@ function SourceRow({ b }: { b: Bron }) {
         <span className="s-title">{b.site}</span>
         <span className="s-out">{h}</span>
         <Icon name="ext" className="sm" />
+        {nr ? <span className="sr-only">, verwijzing {nr}</span> : null}
         <span className="sr-only"> (opent in nieuw tabblad)</span>
       </a>
     </li>
@@ -64,6 +66,7 @@ function MeerTekst({ item, bionic, meerBronnen }: { item: Item; bionic: boolean;
   const per = (meer?.perBron ?? []).filter((b) => b.punten?.length);
   // het artikel zelf (met link naar de bron) alleen als er geen AI-uitleg getoond wordt; de alineas staan dan al onder Uitgebreid
   const uit = o.uitleg && uitleg.length ? [] : (meer?.uittreksel ?? []).filter((b) => b.alineas?.length);
+  const uitNr = bronVolgnummers(uit);
   return (
     <>
       {fout ? (
@@ -108,10 +111,11 @@ function MeerTekst({ item, bionic, meerBronnen }: { item: Item; bionic: boolean;
         </section>
       ) : null}
       {uit.map((b, n) => (
-        <div className="d-sec d-meer" key={b.href + n} role="group" aria-label={`Bron: ${b.site}`}>
+        <div className="d-sec d-meer" key={b.href + n} role="group" aria-label={uitNr[n] ? `Bron: ${b.site}, verwijzing ${uitNr[n]}` : `Bron: ${b.site}`}>
           <a className="btn ghost d-more" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">
             Lees het hele artikel bij {b.site}
             <Icon name="ext" />
+            {uitNr[n] ? <span className="sr-only">, verwijzing {uitNr[n]}</span> : null}
             <span className="sr-only"> (opent in nieuw tabblad)</span>
           </a>
         </div>
@@ -177,6 +181,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
   // punten alleen als ze iets nieuws zeggen (#488)
   const tekst = zonderBronvermelding(toonBekendmaking(item));
   const { paragraphs: alleAlineas, bronnen } = detailInhoud(tekst);
+  const bronNr = bronVolgnummers(bronnen);
   const intro = item.ruw && zelfdeRuweTekst(tekst.ai, item.kop) ? "" : tekst.ai;
   const paragraphs = item.ruw && (zelfdeRuweTekst(tekst.samenvatting, tekst.ai) || zelfdeRuweTekst(tekst.samenvatting, item.kop)) ? [] : alleAlineas;
   const punten = nieuwePunten(tekst.punten, tekst.ai, tekst.samenvatting);
@@ -238,7 +243,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
         {bronnen.length ? (
           <ul className="srclist">
             {bronnen.map((b, i) => (
-              <SourceRow key={b.href + i} b={b} />
+              <SourceRow key={b.href + i} b={b} nr={bronNr[i]} />
             ))}
           </ul>
         ) : (

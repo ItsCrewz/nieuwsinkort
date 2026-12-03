@@ -75,3 +75,33 @@ for (const t of [undefined, NaN, Infinity, 8.64e15 + 1, "ongeldig" as unknown as
 }
 assert.doesNotMatch(toon({ ...basis, tijd: "", t: Date.parse("2026-10-25T00:30:00Z") }), /<time/);
 console.log("Detail: machineleesbare publicatietijd en terugval geslaagd");
+// #1464: herhaalde bronnamen krijgen in de toegankelijke naam een volgnummer; unieke namen blijven ongewijzigd.
+{
+  const lijst = (h: string) => h.match(/<ul class="srclist">.*?<\/ul>/)?.[0] ?? "";
+  const meerdere = toon({ ...basis, punten: [], bronnen: [
+    { site: "NOS", href: "https://www.nos.nl/artikel/1" },
+    { site: "RTL", href: "https://www.rtl.nl/a" },
+    { site: "NOS", href: "https://www.nos.nl/artikel/2" },
+    { site: "nos ", href: "https://www.nos.nl/artikel/3" },
+  ] });
+  const l = lijst(meerdere);
+  // zichtbare tekst en bestemming blijven
+  assert.equal((l.match(/<span class="s-title">NOS<\/span>/g) || []).length, 2);
+  assert.match(l, /href="https:\/\/www\.nos\.nl\/artikel\/2"/);
+  // elke herhaling is uniek te onderscheiden en noemt de totaalstand
+  assert.match(l, /<span class="sr-only">, verwijzing 1 van 3<\/span>/);
+  assert.match(l, /<span class="sr-only">, verwijzing 2 van 3<\/span>/);
+  assert.match(l, /<span class="sr-only">, verwijzing 3 van 3<\/span>/);
+  // de unieke bron RTL blijft kort: geen volgnummer
+  const rtl = l.match(/<li><a [^>]*rtl\.nl.*?<\/li>/)?.[0] ?? "";
+  assert.ok(rtl.includes("RTL"));
+  assert.doesNotMatch(rtl, /verwijzing/);
+  // nieuw-tabblad-melding blijft in elke link
+  for (const a of l.match(/<a .*?<\/a>/g) || []) assert.match(a, /\(opent in nieuw tabblad\)/);
+  // alleen unieke bronnen: niets verandert
+  assert.doesNotMatch(lijst(toon(basis)), /verwijzing/);
+  assert.doesNotMatch(lijst(toon({ ...basis, bronnen: [basis.bronnen[0]] })), /verwijzing/);
+  // lege sitenamen worden niet samengenomen (geen verzonnen context)
+  assert.doesNotMatch(lijst(toon({ ...basis, bronnen: [{ site: "", href: "https://a.nl/1" }, { site: "", href: "https://a.nl/2" }] })), /verwijzing/);
+}
+console.log("Detail: herhaalde bronnamen onderscheidbaar geslaagd");
