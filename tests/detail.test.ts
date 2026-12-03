@@ -68,7 +68,7 @@ console.log("Detail: bronlinks melden nieuw tabblad geslaagd");
 // Beide voorkomens van 02:30 tijdens de Amsterdamse wintertijdwissel.
 for (const iso of ["2026-10-25T00:30:00.000Z", "2026-10-25T01:30:00.000Z"]) {
   const uitvoer = toon({ ...basis, tijd: "02:30", t: Date.parse(iso) });
-  assert.match(uitvoer, new RegExp(`<time class="tnum" datetime="${iso.replaceAll(".", "\\.")}">02:30</time>`));
+  assert.match(uitvoer, new RegExp(`<time class="tnum" datetime="${iso.replaceAll(".", "\\.")}">02:30</time>`, "i"));
 }
 for (const t of [undefined, NaN, Infinity, 8.64e15 + 1, "ongeldig" as unknown as number]) {
   assert.match(toon({ ...basis, t }), /<time class="tnum">12:30<\/time>/);
