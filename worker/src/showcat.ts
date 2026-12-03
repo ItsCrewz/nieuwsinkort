@@ -24,7 +24,8 @@ export const MISDAAD = /\b(?:politie|opsporing|om|openbaar ministerie|rechtbank|
 export function showCat({ cat, items, kop = "" }: { cat: string; items: { cat?: string; href: string }[]; kop?: string }): "showbizz" | null {
   if (cat !== "nl" && cat !== "buitenland" && cat !== "tech") return null;
   if (MISDAAD.test(kop)) return null;
-  if (/\b(?:avengers.*trailer|harry potter-serie|the masked singer|love is blind|dolly dots|total touch.*concert|top 2000|rtl boulevard|gordon.*(?:toppers|borsato)|acteu(?:r|rs|rice))\b/i.test(kop)) return "showbizz";
+  if (/\b(?:avengers.*trailer|harry potter-serie|the masked singer|love is blind|dolly dots|total touch.*concert|top 2000|rtl boulevard|gordon.*(?:toppers|borsato))\b/i.test(kop)) return "showbizz";
+  if (/\b(?:acteurs?|actrice)\b/i.test(kop) && items.some((i) => i.cat === "showbizz" || isShowLink(i.href))) return "showbizz";
   if (cat === "tech") return null;
   const n = items.filter((i) => i.cat === "showbizz" || isShowLink(i.href)).length;
   return items.length && n * 2 >= items.length ? "showbizz" : null;

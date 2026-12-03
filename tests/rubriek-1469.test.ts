@@ -8,8 +8,12 @@ for (const kop of ["Rode panda ontsnapt uit dierentuin in Ljubljana", "Estland s
 for (const kop of ["AEX houdt kleine winst vast terwijl Nasdaq fors daalt", "Dirigent Lahav Shani voert Mahler uit in Amsterdam"]) {
   assert.equal(herindeel({ cat: "buitenland", kop }).cat, "nl", kop);
 }
-for (const kop of ["Fans vermoeden Deadpool in nieuwe Avengers trailer", "Nieuwe Harry Potter-serie verschijnt op Eerste Kerstdag", "Nieuw seizoen The Masked Singer begint op 15 januari", "Total Touch geeft extra reünieconcert in Afas Live", "Gordon vindt nieuwe leden van de Toppers te jong", "Dolly Dots en Rob Trip zijn nu in hun prime", "Frida Boeke: serie Love Is Blind Habibi gebruikt clichés", "Muziekliefhebbers kunnen stemmen voor de Top 2000", "Reedijk bespreekt laatste trends bij RTL Boulevard", "Acteur Jules Croiset zette eigen ontvoering in scène"]) {
+for (const kop of ["Fans vermoeden Deadpool in nieuwe Avengers trailer", "Nieuwe Harry Potter-serie verschijnt op Eerste Kerstdag", "Nieuw seizoen The Masked Singer begint op 15 januari", "Total Touch geeft extra reünieconcert in Afas Live", "Gordon vindt nieuwe leden van de Toppers te jong", "Dolly Dots en Rob Trip zijn nu in hun prime", "Frida Boeke: serie Love Is Blind Habibi gebruikt clichés", "Muziekliefhebbers kunnen stemmen voor de Top 2000", "Reedijk bespreekt laatste trends bij RTL Boulevard"]) {
   assert.equal(showCat({ cat: "nl", items: [], kop }), "showbizz", kop);
+}
+for (const kop of ["Acteur waarschuwt voor hongersnood in Gaza", "Actrice vraagt aandacht voor vluchtelingen"]) {
+  assert.equal(showCat({ cat: "buitenland", items: [{ cat: "nl", href: "" }], kop }), null, kop);
+  assert.equal(showCat({ cat: "buitenland", items: [{ cat: "showbizz", href: "" }, { cat: "nl", href: "" }, { cat: "nl", href: "" }], kop }), "showbizz", kop);
 }
 assert.equal(showCat({ cat: "tech", items: [], kop: "Fans vermoeden Deadpool in nieuwe Avengers trailer" }), "showbizz");
 assert.equal(showCat({ cat: "tech", items: [], kop: "Nieuwe AI-chip voor filmstudio's" }), null);
