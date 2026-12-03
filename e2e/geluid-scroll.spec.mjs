@@ -184,3 +184,35 @@ test("pool blijft 3 video's en alleen actief + volgende hebben een bron", async 
     expect(t.metBron).toBeLessThanOrEqual(2);
   }
 });
+
+test("de volgende video speelt vanzelf na een swipe (#51)", async ({ page }) => {
+  await start(page, "dumpert");
+  await swipe(page);
+  await expect.poll(async () => (await actief(page)).i).toBe(1);
+  const volgende = page.locator('.fslide[aria-current="true"] video');
+  await expect.poll(() => volgende.evaluate((v) => !v.paused && v.currentTime > 0), { timeout: 8000 }).toBe(true);
+  const tijd = await volgende.evaluate((v) => v.currentTime);
+  await expect.poll(() => volgende.evaluate((v) => v.currentTime), { timeout: 8000 }).toBeGreaterThan(tijd);
+});
+
+test("de volgende MSE-video speelt binnen twee seconden na een swipe (#51)", async ({ page }) => {
+  await start(page, "dumpert");
+  const volgende = page.locator('.fslide[data-i="1"] video');
+  await expect(volgende).toHaveCount(1);
+  await volgende.evaluate(async (v, base64) => {
+    v.pause();
+    const media = new MediaSource();
+    v.src = URL.createObjectURL(media);
+    v.dataset.mse = "1";
+    await new Promise((resolve, reject) => {
+      media.addEventListener("sourceopen", () => {
+        const buffer = media.addSourceBuffer('video/webm; codecs="vp8"');
+        buffer.addEventListener("updateend", () => { media.endOfStream(); resolve(); }, { once: true });
+        buffer.addEventListener("error", reject, { once: true });
+        buffer.appendBuffer(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+      }, { once: true });
+    });
+  }, readFileSync("tests/fixtures/mse.webm").toString("base64"));
+  await swipe(page);
+  await expect.poll(async () => volgende.evaluate((v) => !v.paused && v.currentTime > 0), { timeout: 2000 }).toBe(true);
+});
