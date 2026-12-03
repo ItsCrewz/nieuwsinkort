@@ -16,9 +16,12 @@ async function veeg(page, van, naar, stappen = 8) {
 }
 
 async function openArtikel(page) {
+  await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) => route.abort("blockedbyclient"));
   await page.goto("#/");
-  const kop = page.locator(".nc-title a").first();
+  const kop = page.locator(".nc-title a").nth(2);
+  await kop.scrollIntoViewIfNeeded();
+  await page.evaluate(() => { window.positie583 = document.querySelector(".nf").scrollTop; });
   await expect(kop).toBeVisible();
   await kop.click();
   await expect(page.locator("article.detail")).toBeVisible();
@@ -43,13 +46,14 @@ test("veeg naar rechts sluit het artikel", async ({ page }) => {
   const g = await veeg(page, [60, y], [300, y + 10]);
   await g.eind();
   await expect(page.locator("article.detail")).toHaveCount(0);
-  await expect(page.locator(".nc-title a").first()).toBeVisible();
+  await expect(page.locator(".nc-title a").nth(2)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector(".nf").scrollTop - window.positie583))).toBeLessThan(3);
 });
 
 test("korte veeg veert terug en laat het artikel staan", async ({ page }) => {
   await openArtikel(page);
   const y = await startY(page);
-  const g = await veeg(page, [60, y], [110, y + 2], 4);
+  const g = await veeg(page, [60, y], [90, y + 2], 4);
   await expect.poll(() => page.locator("article.detail").evaluate((e) => e.style.transform)).toContain("translateX");
   await g.eind();
   await expect.poll(() => page.locator("article.detail").evaluate((e) => e.style.transform)).toBe("");
@@ -94,4 +98,17 @@ test("een veeg buiten het artikel, op het deelportaal of op een uitgesloten kind
     await g.eind();
     await expect(page.locator("article.detail")).toBeVisible();
   }
+});
+
+
+test("reduced motion: terugvegen sluit zonder animatie en herstelt de feed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openArtikel(page);
+  const y = await startY(page);
+  const g = await veeg(page, [60, y], [300, y + 10]);
+  expect(await page.locator("article.detail").evaluate((e) => e.style.transition)).toBe("none");
+  await g.eind();
+  await expect(page.locator("article.detail")).toHaveCount(0);
+  await expect(page.locator(".nc-title a").nth(2)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector(".nf").scrollTop - window.positie583))).toBeLessThan(3);
 });
