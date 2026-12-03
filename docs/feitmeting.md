@@ -1,0 +1,11 @@
+# Feitcontroles vastleggen
+
+Voer een getallencheck, namencheck en handmatige steekproef uit aan de hand van de bronnen. Leg per uniek bericht-ID elk oordeel vast als `goed`, `fout` (kritieke feitfout) of `null` (nog onbekend). Gebruik geen persoonsgegevens in het bestand. Voorbeeld:
+
+```json
+[{"id":"bericht-1","getallen":"goed","namen":"goed","steekproef":null}]
+```
+
+Draai `node scripts/meet-feiten.mjs beoordelingen.json`. De telling geeft het aantal volledig en onvolledig beoordeelde berichten, berichten met minstens één kritieke fout, volledig foutloos beoordeelde berichten en het aantal uitgevoerde steekproefbeoordelingen. Een fout telt ook bij een verder onvolledig bericht; die categorieën overlappen dus. De steekproeftelling bevat ook onvolledige beoordelingen.
+
+Dit hulpmiddel beoordeelt geen feiten zelf en trekt geen steekproef. Selecteer en documenteer onafhankelijk en representatief 30 berichten per dag en controleer ze handmatig. Een lege of onvolledige meting bewijst geen nul fouten; een steekproef bewijst evenmin dat alle berichten feitelijk juist zijn.
