@@ -3,10 +3,8 @@ import { Dateline, FilterNotitie, GedeeldVerlopen, LaadStatus } from "./app-stat
 import { huidigeRoute, useHashRoute, useRubriekAnimatie, type AppRoute } from "./app-route";
 import { useAppZoeken } from "./app-zoeken";
 import { useData } from "./app-data";
-export { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
-export { useTheme } from "./app-thema";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { rustig, scrollGedrag } from "./beweging";
@@ -32,38 +30,26 @@ import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { maakFeedNavigatie } from "./feedsluiten";
 import { amsterdamTime, itemKey } from "./nieuws-hulp";
-const WeatherBox = lazyHerstel(() => import("./app-weer").then((m) => ({ default: m.WeatherBox })));
 import { Briefing, Tabs } from "./app-tabs";
+import { ArtikelDetail, DetailView } from "./app-detail";
+import { NewsList } from "./app-nieuwslijst";
+import { NewsFeed } from "./app-nieuwsfeed";
+import { appStatus, Frame, Front } from "./app-frame";
+
+export { useData } from "./app-data";
+export { useTheme } from "./app-thema";
+export { NewsCard, KaartInhoud } from "./app-kaart";
+
+const WeatherBox = lazyHerstel(() => import("./app-weer").then((m) => ({ default: m.WeatherBox })));
 
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
 const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
 const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.VideoGrid })));
-import { ArtikelDetail, DetailView } from "./app-detail";
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 
 let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
-// Intro-animatie alleen bij de eerste keer laden; daarna (tabwissel, herladen) niet opnieuw.
-
-
-// De oude Alles-route vervangen zonder een extra geschiedenisitem.
-// ---------------------------------------------------------------- nieuws
-import { NewsList } from "./app-nieuwslijst";
-
-// ---------------------------------------------------------------- nieuwsfeed (TikTok-achtig)
-// Eén bericht per kaart op schermhoogte, met scroll-snap. De bovenbalk en de rubrieken staan vast
-// (de pagina zelf scrolt niet); alleen deze lijst scrolt. Beweging: alleen transform/opacity.
-// Laat een kaart altijd passen zonder tekst half af te snijden: eerst het grote nummer weg, dan de
-// punten, dan de samenvatting inkorten op HELE regels (met …; volledige tekst via "Lees verder"),
-// en pas als het dan nog niet past mag de kaart zelf scrollen. De kop wordt nooit ingekort.
-
-export { NewsCard, KaartInhoud } from "./app-kaart";
-import { NewsFeed } from "./app-nieuwsfeed";
-
-// ---------------------------------------------------------------- app
-import { appStatus, Frame, Front } from "./app-frame";
-
 function Footer() {
   return (
     <footer className="foot">
