@@ -1,6 +1,5 @@
 import { titleTokens } from "./dedup";
-import { hoofdselectie } from "./hoofdselectie";
-import { vanVandaag } from "./vandaag";
+import { alleenVandaag, vanVandaag } from "./vandaag";
 import { zelfdeVerhaal } from "./verhaaldubbel";
 
 type Item = { kop: string; t?: number; ai?: string; samenvatting?: string; cat?: string; ruw?: boolean; bronnen?: { site: string; href: string }[] };
@@ -39,6 +38,9 @@ export function meetDubbels(items: unknown[], nu: number) {
 /** Meet de feed van vandaag en de hoofdselectie uit een opgeslagen datarespons. */
 export function meetDubbelsBestand(data: unknown, nu: number) {
   if (!data || typeof data !== "object" || !Array.isArray((data as { items?: unknown }).items)) throw new TypeError("Respons bevat geen items-lijst");
-  const items = (data as { items: unknown[] }).items;
-  return { ...meetDubbels(items, nu), selectie: tel(hoofdselectie(items.filter(geldig), nu).items) };
+  if (!Number.isFinite(nu)) throw new TypeError("Ongeldig meettijdstip");
+  const respons = data as { items: unknown[]; hoofdselectie?: { items?: unknown } };
+  const items: unknown[] = alleenVandaag(respons, nu).items;
+  const selectie = respons.hoofdselectie?.items;
+  return { ...tel(items.filter(geldig)), selectie: tel(Array.isArray(selectie) ? selectie.filter(geldig) : []) };
 }
