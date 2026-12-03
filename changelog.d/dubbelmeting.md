@@ -1,0 +1,1 @@
+- Meetscript voor dubbele gebeurtenissen in de feed van vandaag en de hoofdselectie (`scripts/meet-dubbels.mjs`, #1469): telt groepen en overbodige berichten uit een opgeslagen respons, offline; parafrases worden niet herkend.
