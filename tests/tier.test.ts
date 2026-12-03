@@ -23,13 +23,13 @@ t("tierVan: minuut % 30 = 30, % 15 = 15, anders 5; zonder geplande tijd alles", 
   assert.equal(tierVan(NaN), "alles");
 });
 
-t("jobGroep: core, zwaar (Reddit, YouTube-feeds), social (X, Instagram)", () => {
+t("jobGroep: core, zwaar (YouTube-feeds), social (X, Instagram)", () => {
   assert.equal(jobGroep({ url: "https://nu.nl/rss", kind: "feed" }), "core");
   assert.equal(jobGroep({ url: "https://www.dumpert.nl/toppers", kind: "dumpert" }), "core");
   assert.equal(jobGroep({ url: "https://x/a.json", kind: "json" }), "core");
   assert.equal(jobGroep({ url: "https://x/a", kind: "text" }), "core");
   assert.equal(jobGroep({ url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC1", kind: "feed" }), "zwaar");
-  assert.equal(jobGroep({ url: "https://www.reddit.com/r/Haarlem/top/.rss", kind: "reddit" }), "zwaar");
+  assert.equal(jobGroep({ url: "https://www.youtube.com/feeds/videos.xml?channel_id=test", kind: "feed" }), "zwaar");
   assert.equal(jobGroep({ url: "https://x.com/nos", kind: "x" }), "social");
   assert.equal(jobGroep({ url: "https://www.instagram.com/nos", kind: "insta" }), "social");
 });
@@ -45,27 +45,27 @@ t("draaitMee per tier", () => {
 t("verdeelJobs: overgeslagen bronnen komen uit de cache met cachedAt; zonder verse cache draaien ze toch", () => {
   const jobs = [
     { url: "https://nu.nl/rss", kind: "feed" },
-    { url: "https://www.reddit.com/r/a/top/.rss", kind: "reddit" },
+    { url: "https://www.youtube.com/feeds/videos.xml?channel_id=test", kind: "feed" },
     { url: "https://x.com/nos", kind: "x" },
     { url: "https://www.instagram.com/nos", kind: "insta" },
   ];
   const since = 1000;
   const cache = new Map<string, { at: number; r: any }>([
-    ["https://www.reddit.com/r/a/top/.rss", { at: 5000, r: { url: "https://www.reddit.com/r/a/top/.rss", ok: true, videos: [1] } }],
+    ["https://www.youtube.com/feeds/videos.xml?channel_id=test", { at: 5000, r: { url: "https://www.youtube.com/feeds/videos.xml?channel_id=test", ok: true, videos: [1] } }],
     ["https://x.com/nos", { at: 500, r: { url: "https://x.com/nos", ok: true } }], // van vóór middernacht
   ]);
   const v = verdeelJobs(jobs, "5", cache, since);
   assert.deepEqual(v.uitvoeren.map((j) => j.url), ["https://nu.nl/rss", "https://x.com/nos", "https://www.instagram.com/nos"]);
   assert.equal(v.overgeslagen, 1);
-  assert.equal(v.uitCache[0].url, "https://www.reddit.com/r/a/top/.rss");
+  assert.equal(v.uitCache[0].url, "https://www.youtube.com/feeds/videos.xml?channel_id=test");
   assert.equal(v.uitCache[0].cachedAt, 5000);
   assert.deepEqual(v.uitCache[0].videos, [1]);
-  // 15: core + reddit draaien; x (cache van vóór middernacht) en instagram (geen cache) draaien toch
+  // 15: core + YouTube draaien; x (cache van vóór middernacht) en instagram (geen cache) draaien toch
   assert.equal(verdeelJobs(jobs, "15", cache, since).uitvoeren.length, 4);
   cache.set("https://x.com/nos", { at: 6000, r: { url: "https://x.com/nos", ok: true } });
   cache.set("https://www.instagram.com/nos", { at: 6000, r: { url: "https://www.instagram.com/nos", ok: true } });
   const v15 = verdeelJobs(jobs, "15", cache, since);
-  assert.deepEqual(v15.uitvoeren.map((j) => j.url), ["https://nu.nl/rss", "https://www.reddit.com/r/a/top/.rss"]);
+  assert.deepEqual(v15.uitvoeren.map((j) => j.url), ["https://nu.nl/rss", "https://www.youtube.com/feeds/videos.xml?channel_id=test"]);
   assert.equal(v15.overgeslagen, 2);
   const alles = verdeelJobs(jobs, "alles", cache, since);
   assert.equal(alles.uitvoeren.length, 4);

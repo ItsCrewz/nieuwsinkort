@@ -20,7 +20,7 @@ const og: Record<string, { u: string; t: number }> = load(ogFile);
 const hs: Record<string, { v: any; t: number }> = load(hFile);
 const UA = "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)";
 const now = Date.now(), TTL = 3 * 864e5;
-const SOCIAL = /instagram\.com|youtube\.com|youtu\.be|reddit\.com|x\.com|twitter\.com|tiktok\.com/;
+const SOCIAL = /instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|tiktok\.com/;
 
 async function ogOf(href: string): Promise<string> {
   const c = og[href];
@@ -53,7 +53,7 @@ const FEEDS = process.env.FEEDS_JSON || "/workspace/nieuws/feeds.json";
 let feedsOk = 0;
 const feedsFout: string[] = [];
 if (fs.existsSync(FEEDS)) {
-  const feeds = JSON.parse(fs.readFileSync(FEEDS, "utf8")).filter((f: any) => f.werkt && ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"].includes(f.cat) && !/^https?:\/\/(x|twitter)\.com|reddit\.com|kg\.meowing\.de/.test(f.url));
+  const feeds = JSON.parse(fs.readFileSync(FEEDS, "utf8")).filter((f: any) => f.werkt && ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"].includes(f.cat) && !/^https?:\/\/(x|twitter)\.com|kg\.meowing\.de/.test(f.url));
   await pool(feeds, 8, async (f: any) => {
     try {
       const r = await fetch(f.url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(12000) });

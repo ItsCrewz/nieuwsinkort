@@ -1,0 +1,1 @@
+- Reddit verwijderd als nieuws- en videobron; bestaande items faseren uit bij de normale verversing (#1502).

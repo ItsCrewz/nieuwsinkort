@@ -7,7 +7,7 @@ import { nieuwsRubriek, geselecteerd } from "./feedtitels-selectie";
 const UA = "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)";
 const B = JSON.parse(readFileSync("public/bronnen.json", "utf8"));
 const lijst: { cat: string; site: string; url: string }[] = [];
-for (const g of B.groepen) for (const s of g.bronnen) if (!/YouTube|Instagram|Reddit|Podcast/.test(s.info || "")) for (const f of s.feeds || []) lijst.push({ cat: g.id, site: s.naam, url: f.url });
+for (const g of B.groepen) for (const s of g.bronnen) if (!/YouTube|Instagram|Podcast/.test(s.info || "")) for (const f of s.feeds || []) lijst.push({ cat: g.id, site: s.naam, url: f.url });
 const uit: any[] = [];
 let ok = 0, fout = 0;
 await Promise.all(lijst.filter((x) => geselecteerd(x.cat) && /^https?:/.test(x.url)).map(async (x) => {

@@ -1,4 +1,4 @@
-// Port van /workspace/nieuws/filmpjes.py (Dumpert-toppers, YouTube-nieuwskanalen, Reddit-video's).
+// Port van /workspace/nieuws/filmpjes.py (Dumpert-toppers, YouTube-nieuwskanalen).
 import { decode, stripHtml } from "./parse";
 import { youtubeId } from "../../src/slug";
 
@@ -19,8 +19,6 @@ export const YT_NIEUWS: Record<string, string> = {
   "Autovisie": "UCAkqAwuyz_qu3vfgAMQPCBw",
 };
 export const ytUrl = (cid: string) => `https://www.youtube.com/feeds/videos.xml?channel_id=${cid}`;
-export const REDDIT_SUBS = ["thenetherlands", "Netherlands", "worldnews", "europe", "Haarlem"];
-export const redditUrl = (s: string) => `https://www.reddit.com/r/${s}/top/.rss?t=day`;
 export const DUMPERT_URL = "https://www.dumpert.nl/toppers";
 
 export type Video = { titel: string; ai: string; bron: string; href: string; embed?: string; thumb: string; populariteit: string; tijd: string; _score?: number; _pub?: number; soort?: Soort };
@@ -159,15 +157,14 @@ export function parseYouTube(xml: string, kanaal: string, since: number, hhmm: (
   return out;
 }
 
-export { parseRedditVideos } from "./reddit";
 
 // ---------------------------------------------------------------- Shorts vs. Journaals
-/** "journaal" = uitzending/reportage (liggend, langer); "short" = kort clipje (YouTube Shorts, Reels, Reddit, X). */
+/** "journaal" = uitzending/reportage (liggend, langer); "short" = kort clipje (YouTube Shorts, Reels, X). */
 export type Soort = "short" | "journaal";
 // De invoer is al ontdubbeld en op score gesorteerd.
 export function selecteerFilmpjes<T extends { bron?: string; soort?: string }>(videos: T[]): T[] {
   const gereserveerd = new Set<T>();
-  for (const bron of ["Reddit", "X", "Instagram"]) {
+  for (const bron of ["X", "Instagram"]) {
     for (const video of videos.filter((v) => v.bron === bron).slice(0, 2)) gereserveerd.add(video);
   }
   return ([["short", 18], ["journaal", 14]] as const).flatMap(([soort, max]) => {
