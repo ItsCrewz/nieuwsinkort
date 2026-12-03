@@ -1,1 +1,1 @@
-Browsertests leggen vast dat verticaal scrollen, fotoveeg en bediening van tabs en topbar werken bij behouden pinch-zoom.
+Browsertests leggen vast: tijdens een pinch verschuift de visuele viewport en scrolt de feedlijst pas na loslaten; de fotoveeg werkt op een losse, apart gemonteerde carrousel; tabs en topbar zijn bedienbaar bij behouden zoom. Niet getest: artikelbehoud en onderste navigatie.
