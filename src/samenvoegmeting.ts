@@ -17,5 +17,7 @@ export function meetSamenvoegingen(invoer: unknown) {
     else terecht++;
   }
   return { totaal: invoer.length, onterecht, terecht, onbekend,
-    aandeelOnterecht: onterecht + terecht ? onterecht / (onterecht + terecht) : null };
+    aandeelOnterecht: onterecht + terecht ? onterecht / (onterecht + terecht) : null,
+    ondergrens: invoer.length ? onterecht / invoer.length : null,
+    bovengrens: invoer.length ? (onterecht + onbekend) / invoer.length : null };
 }
