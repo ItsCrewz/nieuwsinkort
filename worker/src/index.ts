@@ -1,5 +1,5 @@
 import { UA, IG_UA, BR_UA } from "./ua";
-import { SMALL } from "../../src/ai-modellen";
+import { SMALL as DEFAULT_SMALL } from "../../src/ai-modellen";
 import { instagramToegestaan, rechtVoorHost } from "../../src/bronrechten";
 import { linkId } from "../../src/artikelid";
 import { relevantePunten, verzamelUrl, invoerBijKop } from "../../src/puntenrelevantie";
@@ -703,7 +703,7 @@ export class Runner extends DurableObject<Env> {
     // ---- AI-budget in trappen (gratis = 10.000 neuronen/dag, BUDGET = eigen plafond daaronder)
     //  <70%: hoofdmodel voor alles · 70–90%: klein model, minder berichten · 90–100%: klein model, alleen NL/Haarlem · daarna: geen AI.
     // Per run hooguit 2x het eerlijke deel van wat er nog over is, zodat ook de late uren samenvattingen krijgen.
-    const kleinModel = env.SMALL_MODEL || SMALL;
+    const SMALL = env.SMALL_MODEL || DEFAULT_SMALL;
     // video-samenvattingen op verzoek (functions/samenvatting.ts) tellen mee in hetzelfde dagbudget
     const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
     let vidN = await leesVid();
@@ -713,7 +713,7 @@ export class Runner extends DurableObject<Env> {
     const runsLeft = runsOver(now, interval);
     const runBudget = runPlafonds(BUDGET - st.neurons - vidN, runsLeft, interval).runBudget;
     const tier0 = tier();
-    usage.kleinModel = kleinModel;
+    usage.kleinModel = SMALL;
     usage.magKlein = () => tier() < 4 && usage.neurons < runBudget && usage.llm?.cloudflare !== false;
     usage.magRetry = () => tier() === 1 && usage.neurons < runBudget; // retry na timeout alleen in de ruimste tier en binnen het runplafond (#873)
     let runCapped = false;
@@ -738,7 +738,7 @@ export class Runner extends DurableObject<Env> {
     // Echte Cloudflare-dagquota die Groq opving: toch quotaOut + KV-vlag, en Cloudflare wordt overgeslagen.
     const cfStand = async () => { if (usage.llm!.cloudflareFout) await aiFoutAf(usage.llm!.cloudflareFout); };
     if (quotaOut) usage.llm!.cloudflare = false;
-    const modelNu = () => { const m = kiesModel(tier(), model, kleinModel); modelsUsed.add(m); return m; };
+    const modelNu = () => { const m = kiesModel(tier(), model, SMALL); modelsUsed.add(m); return m; };
     const toIn = (k: Cluster, id: number): In => {
       const cs = k.c.slice(0, 4);
       return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst: cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ").slice(0, 900) };
