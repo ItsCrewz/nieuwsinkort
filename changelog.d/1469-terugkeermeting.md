@@ -1,0 +1,1 @@
+- Meetmethode voor terugkerende bezoekers (`scripts/meet-terugkeer.mjs`, #1469): aandeel bezoekers met minstens twee dagen uit een aangeleverde export, offline; zonder export onbekend.
