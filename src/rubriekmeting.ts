@@ -18,5 +18,7 @@ export function meetRubrieken(invoer: unknown) {
   }
   return { totaal: invoer.length, overeenstemming, verschil, onvolledig, juist, onjuist,
     aandeelOvereenstemming: overeenstemming + verschil ? overeenstemming / (overeenstemming + verschil) : null,
-    aandeelJuist: juist + onjuist ? juist / (juist + onjuist) : null };
+    aandeelJuist: juist + onjuist ? juist / (juist + onjuist) : null,
+    ondergrensJuist: invoer.length ? juist / invoer.length : null,
+    bovengrensJuist: invoer.length ? (invoer.length - onjuist) / invoer.length : null };
 }
