@@ -1,0 +1,1 @@
+- Bronlinks in een artikel: bij meerdere verwijzingen van dezelfde bron krijgt elke link in de toegankelijke naam een volgnummer ("NOS, verwijzing 2 van 3"); zichtbare tekst en bestemming blijven gelijk en een enkele bronlink blijft ongewijzigd (#1464).
