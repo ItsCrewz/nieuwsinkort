@@ -1,0 +1,5 @@
+# Meting onterechte samenvoegingen (#1469)
+
+Selecteer en beoordeel handmatig een representatieve steekproef van clusters met minstens twee verschillende bronnen. Leg per cluster een unieke `id`, het gehele aantal verschillende `bronnen` en `onterecht` vast: `true` wanneer verschillende gebeurtenissen zijn samengevoegd, `false` wanneer de samenvoeging terecht is, of `null` wanneer het oordeel ontbreekt. Bewaar ook de steekproefmethode, periode en onderliggende beoordelingen. Voer de JSON-lijst offline uit met `node scripts/meet-samenvoegingen.mjs clusters.json`.
+
+De uitkomst telt terecht, onterecht en onbekend apart. Het aandeel onterecht gebruikt alleen beoordeelde clusters als noemer en is `null` zonder beoordeelde clusters. De tool weigert dubbele identificaties, ongeldige beoordelingen en clusters met minder dan twee bronnen. Controleer de representativiteit en het aandeel onbekend voordat de uitkomst wordt vergeleken met het auditdoel van minder dan 1%. De tool verifieert de bronidentiteit of menselijke oordelen niet. Er is nog geen echte meting uitgevoerd; deze berekening bewijst het doel niet.
