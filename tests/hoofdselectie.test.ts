@@ -43,3 +43,11 @@ for (const kop of columns) assert.equal(hoofdselectie([{ ...items[0], kop }], nu
 for (const kop of ["Nieuwe column van schrijver wint prijs", "Columnist bespreekt verkiezingen", "Column over zorg leidt tot debat", "Nieuws: column van schrijver leidt tot debat"]) {
   assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
 }
+
+// Een redactioneel label achter de kop duidt eveneens een column aan.
+for (const kop of ["De raad moet anders | Column", "Een mening over de stad — COLUMN"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+}
+for (const kop of ["Column over zorg leidt tot debat", "Nieuws | Column over zorg leidt tot debat", "De column | wint een prijs"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}
