@@ -498,3 +498,5 @@ De nieuwskaart en detail-lader staan in `src/app-kaart.tsx` en `src/app-detail.t
 De nieuwsfeedcomponent staat in `src/app-nieuwsfeed.tsx`.
 
 De nieuwsrijen en lijst staan in `src/app-nieuwslijst.tsx`.
+
+De zoekstatus van de app staat in `src/app-zoeken.ts`.

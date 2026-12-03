@@ -1,10 +1,10 @@
+import { useAppZoeken } from "./app-zoeken";
 import { afgewezenBerichten, useData } from "./app-data";
 export { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
 import { flushSync } from "react-dom";
 export { useTheme } from "./app-thema";
-import type { ZoekTijd } from "./zoek-tijdvenster";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { DUUR, animeer, kanOvergang, metOvergang, rustig, scrollGedrag } from "./beweging";
@@ -27,7 +27,7 @@ import { TabBriefing, kopKompact } from "./tabbriefing";
 import { parseHash, viewHash, viewTitel, type Route } from "./route";
 import { LeegMelding } from "./leegmelding";
 import { zetMeerVersie } from "./meer";
-import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, normaliseer, scopeTekst, leesZoekterm, schrijfZoekterm, zelfdeZoekselectie, type Zoekselectie, type Zoekmodus } from "./zoek";
+import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, normaliseer, scopeTekst, zelfdeZoekselectie } from "./zoek";
 import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { maakFeedNavigatie } from "./feedsluiten";
@@ -155,33 +155,7 @@ export default function App() {
   const [sheet, setSheet] = useState(false);
   const [fsheet, setFsheet] = useState(false);
   const sluitFilters = useCallback(() => setFsheet(false), []); // stabiel: FilterBlad herstelt anders focus bij elke filterwijziging (#623)
-  const [zoekTijd, setZoekTijd] = useState<ZoekTijd>({});
-  const [zoekBron, setZoekBron] = useState("");
-  const zoekBronNaam = useRef("");
-  const [zoekBronGewist, setZoekBronGewist] = useState("");
-  const [zoekmodus, setZoekmodus] = useState<Zoekmodus>("alle");
-  const [zoekterm, setZoekterm] = useState(() => leesZoekterm(window.location.search));
-  const [alleenKoppen, setAlleenKoppen] = useState(false);
-  const [heleWoorden, setHeleWoorden] = useState(false);
-  const [zoekAllesSelectie, setZoekAllesSelectie] = useState<Zoekselectie | null>(null);
-  const zoekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const schrijfZoekUrl = useCallback((term: string) => {
-    clearTimeout(zoekTimer.current);
-    history.replaceState(history.state, "", schrijfZoekterm(window.location.href, term));
-  }, []);
-  const wijzigZoekterm = useCallback((term: string) => {
-    setZoekterm(term);
-    setZoekAllesSelectie(null);
-    clearTimeout(zoekTimer.current);
-    if (!term) schrijfZoekUrl(term);
-    else zoekTimer.current = setTimeout(() => schrijfZoekUrl(term), 300);
-  }, [schrijfZoekUrl]);
-  useEffect(() => {
-    const herstel = () => { clearTimeout(zoekTimer.current); setZoekterm(leesZoekterm(window.location.search)); };
-    window.addEventListener("popstate", herstel);
-    return () => { clearTimeout(zoekTimer.current); window.removeEventListener("popstate", herstel); };
-  }, []);
-  const zoekInvoer = useRef<HTMLInputElement>(null);
+  const { zoekTijd, setZoekTijd, zoekBron, setZoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, setZoekmodus, zoekterm, alleenKoppen, setAlleenKoppen, heleWoorden, setHeleWoorden, zoekAllesSelectie, setZoekAllesSelectie, wijzigZoekterm, schrijfZoekUrl, zoekInvoer } = useAppZoeken();
   const flt = useFilters();
   const zoekselectie = { term: zoekterm, rubriek: route.view, filters: flt.f, bronnen: off };
   const zoekAlles = zelfdeZoekselectie(zoekAllesSelectie, zoekselectie);
