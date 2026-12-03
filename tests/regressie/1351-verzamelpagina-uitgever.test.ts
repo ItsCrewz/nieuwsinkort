@@ -21,14 +21,23 @@ const tekst = "Ahold verliest geld. Delft organiseert een festival.";
 assert.equal(invoerBijKop(tekst, verzamel), "Ahold verliest geld.");
 assert.equal(invoerBijKop(tekst, "https://voorbeeld.nl/kort-nieuws-en-meer"), tekst);
 
-// Aanroeper src/meer.ts: verzamelpagina blokkeert de verdieping, een artikel op een andere host niet.
-const item = (href: string) => ({ meer: "x/y", bronnen: [{ href }] }) as any;
-assert.equal(await prefetchMeer(item(verzamel)), null);
-let aangeroepen = 0;
+// Aanroeper src/meer.ts: verzamelpagina blokkeert de verdieping; artikel op andere host en gewoon Computable-pad niet.
+// Gemockte fetch levert per sleutel een geldig antwoord; resultaat wordt gecontroleerd, niet alleen de aanroep.
+const item = (meer: string, href: string) => ({ meer, bronnen: [{ href }] }) as any;
+const aangevraagd: string[] = [];
 const echt = globalThis.fetch;
-globalThis.fetch = (async () => { aangeroepen++; return new Response("nee", { status: 404 }); }) as any;
+globalThis.fetch = (async (u: any) => {
+  const k = decodeURIComponent(String(u).split("k=")[1]);
+  aangevraagd.push(k);
+  return Response.json({ uitleg: [`verdieping ${k}`] });
+}) as any;
 try {
-  await prefetchMeer(item("https://voorbeeld.nl/kort-nieuws-en-meer")).catch(() => null);
+  assert.equal(await prefetchMeer(item("a/verzamel", verzamel)), null);
+  assert.deepEqual(aangevraagd, [], "verzamelpagina doet geen verdiepingsaanvraag");
+  const anders = await prefetchMeer(item("b/anders", "https://voorbeeld.nl/kort-nieuws-en-meer"));
+  assert.deepEqual(anders?.uitleg, ["verdieping b/anders"]);
+  const gewoon = await prefetchMeer(item("c/gewoon", "https://www.computable.nl/2026/11/04/gewoon-artikel/"));
+  assert.deepEqual(gewoon?.uitleg, ["verdieping c/gewoon"]);
+  assert.deepEqual(aangevraagd, ["b/anders", "c/gewoon"]);
 } finally { globalThis.fetch = echt; }
-assert.ok(aangeroepen > 0, "artikel op andere host krijgt verdieping");
 console.log("ok - verzamelpagina's worden alleen op de bedoelde uitgever herkend (#1351)");
