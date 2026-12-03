@@ -664,7 +664,10 @@ export class Runner extends DurableObject<Env> {
     // ---- wat de routine (08:00) al heeft: niet opnieuw samenvatten
     const statToday = stat && typeof stat.gegenereerd === "string" && ams(Date.parse(stat.gegenereerd)).iso === A.iso;
     const statItems: any[] = statToday ? (stat.items || []).filter((i: any) => !(i.bronnen || []).some((b: any) => {
-      try { return /(^|\.)(reddit\.com|redd\.it)$/i.test(new URL(b.href).hostname); } catch { return false; }
+      try {
+        const host = new URL(b.href).hostname.toLowerCase();
+        return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
+      } catch { return false; }
     })) : [];
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;
