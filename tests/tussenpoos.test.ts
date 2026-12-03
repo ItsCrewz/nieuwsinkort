@@ -9,7 +9,6 @@ const klok = (start = Date.UTC(2026, 9, 30, 12)) => {
 const v = { sys: "s", user: "u", maxTokens: 10, json: false };
 const ruim = { rpm: 1000, rpd: 1000, tpm: 1e6, tpd: 1e7 };
 const ok = { tekst: "ok", inTok: 1, outTok: 1 };
-const fout429 = (retryAfter: string | null) => Object.assign(new Error("AI-aanbieder HTTP 429"), { retryAfter });
 const origineel = globalThis.fetch, foutlog = console.error;
 console.error = () => {};
 try {
@@ -59,54 +58,46 @@ try {
     const b: Aanbieder = { naam: "b", modellen: ["n"], limieten: ruim, call: async (m) => { log.push(`b:${m}@${k.nu}`); return ok; } };
     const t0 = k.nu;
     assert.equal(await keten([a, b], {}, v, () => {}, k.wacht), "ok");
-    assert.deepEqual(log, [`a:m1@${t0}`, `a:m2@${t0 + 1100}`, `b:n@${t0 + 1100}`]);
+    assert.deepEqual(log, [`a:m1@${t0}`, `a:m1@${t0 + 1500}`, `a:m2@${t0 + 2600}`, `a:m2@${t0 + 4100}`, `b:n@${t0 + 4100}`]);
   }
 
-  // 429 met Retry-After: eenmaal opnieuw na die tijd (minstens de tussenpoos), daarna volgende aanbieder
-  {
-    const k = klok(), starts: number[] = [];
-    let n = 0;
-    const a: Aanbieder = { naam: "p", modellen: ["m"], limieten: { ...ruim, tussenpoos: 1100 }, call: async () => { starts.push(k.nu); if (n++ === 0) throw fout429("2"); return ok; } };
+  // 429 wordt niet herhaald; 5xx wel en elke poging reserveert budget.
+  for (const [status, verwacht] of [[429, 1], [503, 2]] as const) {
+    const k = klok(); let calls = 0;
     const state: LlmState = {};
-    assert.equal(await keten([a], state, v, () => {}, k.wacht), "ok");
-    assert.deepEqual(starts.map((s) => s - starts[0]), [0, 2000]);
-    assert.equal(state["p:m"].calls, 2);
-
-    const k2 = klok(); n = 0; starts.length = 0;
-    const kort: Aanbieder = { ...a, call: async () => { starts.push(k2.nu); if (n++ === 0) throw fout429("0"); return ok; } };
-    assert.equal(await keten([kort], {}, v, () => {}, k2.wacht), "ok");
-    assert.deepEqual(starts.map((s) => s - starts[0]), [0, 1100]);
+    const a: Aanbieder = { naam: "p", modellen: ["m"], limieten: ruim, call: async () => { calls++; throw new Error(`AI-aanbieder HTTP ${status}`); } };
+    await assert.rejects(keten([a], state, v, () => {}, k.wacht));
+    assert.equal(calls, verwacht);
+    assert.equal(state["p:m"].calls, verwacht);
+    assert.equal(state["p:m"].tokens, verwacht * 11);
+    assert.deepEqual(k.slapen, status === 503 ? [1500] : []);
   }
-
-  // Slechts één retry; Retry-After boven 5 s of zonder header en zonder tussenpoos: geen retry
-  for (const [retryAfter, tussenpoos, verwacht] of [["1", 1100, 2], ["6", 1100, 1], ["5", 0, 2], [null, 1100, 2], [null, 0, 1], ["onzin", 0, 1]] as const) {
-    const k = klok();
-    let calls = 0;
-    const a: Aanbieder = { naam: "p", modellen: ["m"], limieten: { ...ruim, tussenpoos }, call: async () => { calls++; throw fout429(retryAfter); } };
-    await assert.rejects(keten([a], {}, v, () => {}, k.wacht), /uitgeput/);
-    assert.equal(calls, verwacht, `retryAfter=${retryAfter} tussenpoos=${tussenpoos}`);
-    assert.ok(k.slapen.every((ms) => ms <= 5000));
-  }
-
-  // Andere HTTP-fouten worden niet herhaald
   {
-    const k = klok();
-    let calls = 0;
-    const a: Aanbieder = { naam: "p", modellen: ["m"], limieten: { ...ruim, tussenpoos: 1100 }, call: async () => { calls++; throw new Error("AI-aanbieder HTTP 503"); } };
-    await assert.rejects(keten([a], {}, v, () => {}, k.wacht));
-    assert.equal(calls, 1);
+    const k = klok(); let calls = 0;
+    const a: Aanbieder = { naam: "p", modellen: ["m"], limieten: { ...ruim, rpd: 1 }, call: async () => { calls++; throw new Error("AI-aanbieder HTTP 503"); } };
+    const state: LlmState = {};
+    await assert.rejects(keten([a], state, v, () => {}, k.wacht));
+    assert.equal(calls, 1); assert.equal(state["p:m"].calls, 1);
   }
 
-  // Echte Mistral-aanbieder: Retry-After-header uit de response wordt gebruikt
+  // Een vastgelopen responsebody krijgt een timeout en één retry, met twee reserveringen.
   {
-    const k = klok(), starts: number[] = [];
-    globalThis.fetch = (async () => {
-      starts.push(k.nu);
-      return starts.length === 1 ? new Response("", { status: 429, headers: { "Retry-After": "3" } }) : Response.json({ choices: [{ message: { content: "antwoord" } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
-    }) as typeof fetch;
-    assert.equal(await keten([mistral("voorbeeld")!], {}, v, () => {}, k.wacht), "antwoord");
-    assert.deepEqual(starts.map((s) => s - starts[0]), [0, 3000]);
+    const k = klok(); let calls = 0;
+    const callbacks: (() => void)[] = [];
+    const timer = { zet: (f: () => void) => { callbacks.push(f); return f; }, wis: () => {} };
+    const a = mistral("voorbeeld")!;
+    globalThis.fetch = (async () => ++calls === 1
+      ? { ok: true, json: () => new Promise(() => {}) } as Response
+      : Response.json({ choices: [{ message: { content: "antwoord" } }] })) as typeof fetch;
+    const state: LlmState = {};
+    const resultaat = keten([a], state, v, () => {}, { ...k.wacht, timer });
+    for (let i = 0; i < 10 && !calls; i++) await Promise.resolve();
+    callbacks[0]();
+    assert.equal(await resultaat, "antwoord");
+    assert.equal(calls, 2);
+    assert.equal(state["mistral:mistral-small-latest"].calls, 2);
   }
+
 } finally {
   globalThis.fetch = origineel;
   console.error = foutlog;
