@@ -42,7 +42,7 @@ const kopMet = (eind: number) => {
 
 /** Voeg een afzonderlijke selectie toe zonder de volledige dagfeed te wijzigen. */
 export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
-  const items = Array.isArray(data.items) ? data.items : [];
+  const items = Array.isArray(data?.items) ? data.items : [];
   return { ...data, hoofdselectie: hoofdselectie(items, nu) };
 }
 
