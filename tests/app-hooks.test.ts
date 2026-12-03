@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { zetNepDom } from "./hulp/nepdom";
 import type { Data } from "../src/types";
 
-const data: Data = { datum: "vandaag", dag_samenvatting: "Test", items: [], filmpjes: [], dumpert: [], gegenereerd: "2026-11-05T12:00:00Z" };
+const data: Data = { datum: "vandaag", dag_samenvatting: "Test", weer: { plaats: "Nederland", bijgewerkt: "12:00", verwachting: "Droog", waarschuwing: "", dagen: [], bronnen: [] }, items: [], filmpjes: [], dumpert: [], gegenereerd: "2026-11-05T12:00:00Z" };
 const dom = zetNepDom({ "/data.json": data, "/bronnen.json": { gegenereerd: "2026-11-05", groepen: [] } });
 const win = window as any;
 const { createRoot } = await import("react-dom/client");
