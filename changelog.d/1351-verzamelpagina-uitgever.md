@@ -1,0 +1,1 @@
+- Herken verzamelpagina's (`/kort-…-en-meer`) alleen op Computable; hetzelfde padpatroon op andere uitgevers blokkeert de verdieping niet meer (#1351).

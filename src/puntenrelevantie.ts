@@ -12,8 +12,13 @@ export function relevantePunten(punten: string[], kop: string, intro = "", samen
 }
 
 // Een kort-overzicht bevat meerdere zelfstandige berichten; zonder betrouwbare grenzen geen artikeltekst gebruiken.
+// Alleen Computable publiceert deze verzamelpagina's; hetzelfde padpatroon elders is een gewoon artikel (#1351).
+const VERZAMEL_HOST = "computable.nl";
 export function verzamelUrl(url: string): boolean {
-  try { return /\/kort-[^/]*-en-meer\/?$/i.test(new URL(url).pathname); } catch { return false; }
+  try {
+    const u = new URL(url), host = u.hostname.toLowerCase();
+    return (host === VERZAMEL_HOST || host.endsWith("." + VERZAMEL_HOST)) && /\/kort-[^/]*-en-meer\/?$/i.test(u.pathname);
+  } catch { return false; }
 }
 export function invoerBijKop(tekst: string, url: string): string {
   if (!verzamelUrl(url)) return tekst;
