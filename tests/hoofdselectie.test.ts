@@ -59,3 +59,11 @@ for (const kop of ["(Column) De raad moet anders", "Een mening over de stad (COL
 for (const kop of ["Nieuws over (column) leidt tot debat", "(Column over zorg) leidt tot debat", "Nieuws (column wint prijs)"]) {
   assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
 }
+
+// Een afsluitend label met een gewoon koppelteken is ook een column.
+for (const kop of ["De raad moet anders - Column", "Een mening over de stad - COLUMN"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+}
+for (const kop of ["Nieuws - Column over zorg leidt tot debat", "De column - wint een prijs", "Nieuws over column"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}
