@@ -13,3 +13,11 @@ assert.throws(() => meetFeiten([{ ...beoordelingen[0], id: " " }]));
 assert.throws(() => meetFeiten([{ ...beoordelingen[0], namen: "misschien" }]));
 assert.throws(() => meetFeiten([null]));
 assert.throws(() => meetFeiten({}));
+
+// De dagelijkse steekproefdoelstelling telt alleen uitgevoerde beoordelingen.
+const steekproef = (aantal: number, oordeel: "goed" | "fout" | null) =>
+  Array.from({ length: aantal }, (_, i) => ({ id: `s${i}`, getallen: null, namen: null, steekproef: oordeel }));
+assert.equal(meetFeiten(steekproef(29, "goed")).steekproefOmvangGehaald, false);
+assert.equal(meetFeiten([...steekproef(29, "goed"), { id: "f", getallen: null, namen: null, steekproef: "fout" }]).steekproefOmvangGehaald, true);
+assert.equal(meetFeiten([...steekproef(29, "goed"), { id: "n", getallen: null, namen: null, steekproef: null }]).steekproefOmvangGehaald, false);
+assert.equal(meetFeiten([]).steekproefOmvangGehaald, false);
