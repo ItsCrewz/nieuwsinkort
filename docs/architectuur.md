@@ -492,3 +492,5 @@ Opgesplitst zodat elk bestand onder de 400 regels blijft; de karakterisering ver
 - `worker/src/run-ctx.ts` (gedeelde run-toestand) en de fasen `run-voorbereiden.ts`, `run-samenvatten.ts`, `run-media.ts`, `run-uitleg.ts`, `run-opslaan.ts`.
 - `functions/samenvatting.ts` (Pages Function) gebruikt `src/samenvatting-tekst.ts` (ondertiteling) en `src/samenvatting-audio.ts` (geluid/Whisper).
 - Karakteriseringstest: `tests/regressie/303-run-golden.test.ts` (volledige Runner-run, vaste klok, geen netwerk).
+
+De nieuwskaart en detail-lader staan in `src/app-kaart.tsx` en `src/app-detail.tsx`; de publieke kaartexports blijven beschikbaar via `App.tsx`.
