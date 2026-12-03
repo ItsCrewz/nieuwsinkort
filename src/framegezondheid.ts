@@ -134,6 +134,10 @@ export function decodeTeller(video: { getVideoPlaybackQuality?: () => { totalVid
   } catch {
     // Sommige browsers bieden de API aan maar kunnen de kwaliteit niet uitlezen.
   }
-  const n = video.webkitDecodedFrameCount;
-  return geldigeTeller(n) ? n : null;
+  try {
+    const n = video.webkitDecodedFrameCount;
+    return geldigeTeller(n) ? n : null;
+  } catch {
+    return null;
+  }
 }
