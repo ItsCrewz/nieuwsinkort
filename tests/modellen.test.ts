@@ -1,7 +1,7 @@
 // #564 punt 9: RATES en modelnamen staan op één plek (src/modellen.ts); de bedragen (neuronbudget) blijven identiek.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RATES, MODEL_HOOFD, MODEL_KLEIN, MODEL_WHISPER } from "../src/modellen";
+import { RATES, RATES_FUNCTION, MODEL_HOOFD, MODEL_KLEIN, MODEL_WHISPER } from "../src/modellen";
 import { RATES as WORKER_RATES } from "../worker/src/ai";
 
 // Bevroren tarieven (neuronen per 1M tokens [in, uit]) zoals ze vóór het samenvoegen in worker/src/ai.ts stonden.
@@ -20,6 +20,7 @@ console.log("✓ modellen: tarieventabel ongewijzigd en gedeeld");
 
 // De drie modellen die de Function gebruikte, houden exact hun oude tarief.
 const OUD_FUNCTION: Record<string, [number, number]> = { "@cf/google/gemma-4-26b-a4b-it": [9091, 27273], "@cf/meta/llama-3.2-1b-instruct": [2457, 18252], "@cf/meta/llama-3.2-3b-instruct": [4625, 30475] };
+assert.deepEqual(RATES_FUNCTION, OUD_FUNCTION, "de Function houdt precies haar drie modellen");
 for (const [m, tarief] of Object.entries(OUD_FUNCTION)) assert.deepEqual(RATES[m], tarief, m);
 assert.equal(RATES["@cf/onbekend/model"], undefined, "onbekend model blijft zonder eigen tarief (aanroepers vallen terug op [10000, 30000])");
 console.log("✓ modellen: tarieven van de Function gelijk");

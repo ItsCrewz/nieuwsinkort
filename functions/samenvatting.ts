@@ -13,7 +13,7 @@
 import { Buffer } from "node:buffer";
 import { svSleutel, youtubeId } from "../src/slug";
 import { ams } from "../src/tijd";
-import { RATES, MODEL_HOOFD, MODEL_KLEIN, MODEL_WHISPER } from "../src/modellen";
+import { RATES_FUNCTION as RATES, MODEL_HOOFD, MODEL_KLEIN, MODEL_WHISPER } from "../src/modellen";
 import { MAX_WHISPER_UUR, utcDag, neuronFactor, nieuwsNeuronen, aiFout, meetChat, meetFout, quotaSleutel, type Meting } from "../src/budget";
 
 import { llmTimeoutMs, metRetry, metTimeout, WHISPER_TIMEOUT } from "../src/llm-aanroep";
