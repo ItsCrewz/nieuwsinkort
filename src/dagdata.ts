@@ -3,6 +3,7 @@
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
+import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
 import { schoon } from "./schoon";
@@ -38,6 +39,12 @@ const kopMet = (eind: number) => {
   const rest = Math.max(0, Math.floor((eind - Date.now()) / 1000)), smax = Math.min(60, rest);
   return { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${smax}, stale-while-revalidate=${Math.min(240, rest - smax)}` };
 };
+
+/** Voeg een afzonderlijke selectie toe zonder de volledige dagfeed te wijzigen. */
+export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  return { ...data, hoofdselectie: hoofdselectie(items, nu) };
+}
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
@@ -187,7 +194,7 @@ export async function berekenBody(S: any, H: any, sv: any, nu = Date.now()) {
   out = alleenVandaag(out, nu);
   out = schoon(out);
   if (sv?.klaar) out = { ...out, samenvattingen: sv.klaar };
-  return JSON.stringify(slim(out));
+  return JSON.stringify(slim(metHoofdselectie(out, nu)));
 }
 
 export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Response> => {
@@ -203,7 +210,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
           if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
             const data = normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)));
             const gefilterd = alleenVandaag(data, nu);
-            const body = JSON.stringify({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}), ...(Array.isArray(data.dumpert) ? { dumpert: gefilterd.dumpert } : {}) });
+            const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}), ...(Array.isArray(data.dumpert) ? { dumpert: gefilterd.dumpert } : {}) }, nu));
             g = voorafGeheugen = { vooraf, dag: vandaag, tot: nu + Math.min(30e3, videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: nu + videoCacheMs(gefilterd, nu) };
           }
           const { body, tag } = g, kop = kopMet(g.eind);
@@ -229,7 +236,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
     try {
       let body = await leesAsset(stat.text());
       const j = JSON.parse(body), n = normaliseerOptioneel(j);
-      if (n !== j) body = JSON.stringify(n);
+      body = JSON.stringify(metHoofdselectie(n, Date.now()));
       return new Response(body, { status: stat.status, headers: { ...HDR, "Cache-Control": "no-cache" } });
     } catch {
       console.error("data.json: statische data onleesbaar");
@@ -269,7 +276,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
     try { out = alleenVandaag(out, nuFilter); } catch { console.error("data.json: dagfilter mislukt"); }
     eind = nuFilter + videoCacheMs(out, nuFilter);
   }
-  const body = JSON.stringify(slim(out));
+  const body = JSON.stringify(slim(metHoofdselectie(out, nuFilter)));
   const tag = await etag(body), kop = kopMet(eind);
   if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
   return new Response(body, { headers: { ...kop, ETag: tag } });

@@ -40,7 +40,7 @@ assert.equal(samengevoegd.dag_samenvatting, "Uurnieuws");
 assert.deepEqual(samengevoegd.samenvattingen, inhoud["sv-klaar"].klaar);
 r = await data({ request: req("/data.json?statisch=1"), env });
 headers(r, "no-cache");
-assert.deepEqual(await r.json(), statisch);
+assert.deepEqual(await r.json(), { ...statisch, hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
 
 for (const pad of ["/meer", `/meer?k=${"a".repeat(601)}`]) {
   r = await meer({ request: req(pad), env });

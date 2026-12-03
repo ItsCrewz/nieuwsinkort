@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { dagdata as oud, berekenBody as oudeBody } from "./fixtures/dagdata-main";
-import { dagdata as nieuw } from "../src/dagdata";
+import { etag, dagdata as nieuw } from "../src/dagdata";
 
 // De fixture is de ongewijzigde implementatie van origin/main, met aangepaste importpaden.
 const echteTijd = Date.now;
@@ -36,8 +36,12 @@ try {
     const b = await nieuw(ctx);
     assert.deepEqual(gelezen, sleutels, `${naam}: nieuwe KV-reads`);
     assert.equal(b.status, a.status, naam);
-    assert.equal(await b.text(), await a.text(), `${naam}: body`);
-    assert.equal(b.headers.get("etag"), a.headers.get("etag"), `${naam}: ETag`);
+    const oudBody = JSON.parse(await a.text());
+    const nieuwBody = await b.text();
+    const { hoofdselectie, ...overig } = JSON.parse(nieuwBody);
+    assert.deepEqual(overig, oudBody, `${naam}: overige body`);
+    assert.deepEqual(hoofdselectie, { items: [], tekort: 10, woorden: 0, leestijd: 0 }, `${naam}: selectie`);
+    assert.equal(b.headers.get("etag"), await etag(nieuwBody), `${naam}: ETag`);
     assert.ok(b.headers.get("etag"), `${naam}: ETag aanwezig`);
   };
   await vergelijk("normaal vooraf", ["data-vooraf"]);

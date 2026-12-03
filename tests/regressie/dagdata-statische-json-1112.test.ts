@@ -27,7 +27,7 @@ for (const asset of [() => new Response("{afgebroken"), kapotteBody]) {
 for (const statisch of [false, true]) {
   const r = await vraag(() => Response.json(geldig), statisch ? { get: async () => null } : undefined, statisch);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), geldig);
+  assert.deepEqual(await r.json(), { ...geldig, hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
 }
 const terugval = await vraag(() => Response.json(geldig), { get: async () => { throw new Error("KV onbereikbaar"); } });
 assert.equal(terugval.status, 200);
