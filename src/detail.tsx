@@ -19,6 +19,11 @@ import { artikelUrl, deel } from "./delen";
 import { useTerugvegen } from "./terugvegen";
 import { useKopFocus } from "./kopfocus";
 
+function publicatieIso(t: number | undefined): string | undefined {
+  if (typeof t !== "number" || !Number.isFinite(t) || Math.abs(t) > 8.64e15) return undefined;
+  return new Date(t).toISOString();
+}
+
 function monoOf(site: string) {
   return site.replace(/[^A-Za-z0-9]/g, "").slice(0, 2) || "•";
 }
@@ -193,7 +198,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
       <header className="d-head">
         <div className="meta">
           {CAT_LABEL[item.cat] ?? item.cat}
-          {item.tijd ? <time className="tnum">{item.tijd}</time> : null}
+          {item.tijd ? <time className="tnum" dateTime={publicatieIso(item.t)}>{item.tijd}</time> : null}
           {item.ruw ? <span>nog niet samengevat</span> : null}
           {bronnen.length ? <span>{bronnenTekst(bronnen.length)}</span> : null}
         </div>

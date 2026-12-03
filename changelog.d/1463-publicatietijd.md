@@ -1,0 +1,1 @@
+- De zichtbare publicatietijd bij artikelen is bij een geldige absolute tijd ook machineleesbaar.
