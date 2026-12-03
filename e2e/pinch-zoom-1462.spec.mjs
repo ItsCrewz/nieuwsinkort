@@ -53,13 +53,17 @@ test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, 
   await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
   await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
   await page.goto("/");
-  await page.evaluate(() => {
+  await page.route("**/foto-*.svg", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"/>' }));
+  await page.evaluate(async () => {
+    const React = await import("/node_modules/.vite/deps/react.js");
+    const ReactDOM = await import("/node_modules/.vite/deps/react-dom_client.js");
+    const { Beelden } = await import("/src/beelden.tsx");
     const host = document.createElement("div");
-    host.className = "bl multi";
     host.style.cssText = "position:fixed;top:150px;left:0;width:100%;height:220px;z-index:9999";
-    host.innerHTML = '<div class="bl-track"><div class="bl-slide"><img alt="" src="/apple-touch-icon.png"></div></div>';
     document.body.append(host);
+    (ReactDOM.createRoot || ReactDOM.default.createRoot)(host).render((React.createElement || React.default.createElement)(Beelden, { urls: ["/foto-1.svg", "/foto-2.svg"] }));
   });
+  await expect(page.getByRole("group", { name: "Foto's" }).last()).toBeVisible();
   const cdp = await page.context().newCDPSession(page);
   for (const doel of [page.locator(".bl-track").last(), page.locator(".topbar"), page.locator(".tabs")]) {
     await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
@@ -73,5 +77,6 @@ test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, 
     }
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+    await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   }
 });
