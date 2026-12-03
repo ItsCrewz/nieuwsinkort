@@ -21,3 +21,5 @@ Terugvegen in een artikel (#583) staat in `e2e/terugvegen.spec.mjs`: iPhone-emul
 ### Pinch-zoom (#1462)
 
 De CSS-regressietest controleert zoomtoestemming op de feed, fotocarrousel en navigatie. De pixeltest verstuurt twee aanraakpunten via CDP en meet een schaal groter dan 1; deze gebruikt geen ingestelde paginaschaal als bewijs. Controle op een fysiek mobiel apparaat blijft nuttig.
+
+De feedproef `e2e/pinch-zoom.spec.mjs` meet ook een swipe en scrollpositie terwijl de vergroting behouden blijft. `PINCH_ZONDER_FIX=1` schakelt pinch-zoom op de feed uit: de schaalmeting zelf moet dan falen. Scrollen tijdens een lopende pinch, fotobladeren en navigatiebediening bij behouden zoom zijn hiermee nog niet bewezen.

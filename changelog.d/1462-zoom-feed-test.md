@@ -1,0 +1,1 @@
+- Controleer in mobiele Chrome-emulatie dat de videofeed na een pinch bij behouden vergroting blijft scrollen; de negatieve controle meet dat zonder zoomtoestemming de schaal niet toeneemt (#1462).
