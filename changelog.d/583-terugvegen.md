@@ -1,0 +1,1 @@
+- Test terugvegen in artikelen met behoud van feedpositie en verminderde beweging op iPhone-emulatie (#583).

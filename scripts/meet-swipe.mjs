@@ -20,7 +20,7 @@ if (process.env.BEWAAR_DATA) writeFileSync(process.env.BEWAAR_DATA, JSON.stringi
 const native = (v) => /\.(m3u8|mp4)(\?|$)/i.test(v.embed || "") && !/youtu/.test(v.embed || "");
 ruw[CAT] = ruw[CAT].filter(native);
 const lijst = CAT === "dumpert" ? ruw.dumpert : ruw.filmpjes;
-const slug = (v) => { let m; if ((m = /dumpert\.nl\/item\/([\w-]+)/.exec(v.href))) return "d-" + m[1]; if ((m = /\/status\/(\d+)/.exec(v.href))) return "x-" + m[1]; if ((m = /instagram\.com\/(?:reel|p)\/([\w-]+)/.exec(v.href))) return "ig-" + m[1]; if ((m = /reddit\.com\/r\/[\w-]+\/comments\/(\w+)/.exec(v.href))) return "r-" + m[1]; return null; };
+const slug = (v) => { let m; if ((m = /dumpert\.nl\/item\/([\w-]+)/.exec(v.href))) return "d-" + m[1]; if ((m = /\/status\/(\d+)/.exec(v.href))) return "x-" + m[1]; if ((m = /instagram\.com\/(?:reel|p)\/([\w-]+)/.exec(v.href))) return "ig-" + m[1]; return null; };
 const eerste = lijst[0];
 if (lijst.length < 2 || !slug(eerste)) throw new Error("minstens twee native video's en een herkenbare eerste link nodig in " + CAT);
 

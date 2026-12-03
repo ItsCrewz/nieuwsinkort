@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { dumpertEmbed, parseDumpert, parseIgProfile, igVideo, igVideoUrl, kortGetal, soortVan } from "../worker/src/videos";
-import { redlibPath, redlibToAtom } from "../worker/src/redlib";
-import { parseRedditVideos } from "../worker/src/reddit";
 
 const variant = (version: string, uri: string) => ({ version, uri });
 assert.equal(kortGetal(null, "views"), "");
@@ -32,14 +30,4 @@ assert.equal(igVideoUrl("geen video"), "");
 assert.throws(() => parseIgProfile(""), /geen Instagram-embeddata/);
 assert.equal(soortVan({ titel: "NOS Journaal" }), "journaal");
 assert.equal(soortVan({ href: "https://youtube.com/shorts/abcdefghijk" }), "short");
-assert.equal(redlibPath("https://www.reddit.com/r/europe/top/.rss?t=day"), "/r/europe/top?t=day");
-assert.equal(redlibPath("https://voorbeeld.nl/"), null);
-assert.equal(redlibToAtom("botcheck", "lokaal"), null);
-const redlib = '<div class="post" id="abc123"><h2 class="post_title"><a href="/r/europe/comments/abc123/titel">Nieuws &amp; video</a></h2><span class="created" title="2026-10-29T10:00:00Z"><video src="/vid/vid123/a"><img poster="/preview/pre/foto.jpg">';
-const atom = redlibToAtom(redlib, "lokaal");
-assert.ok(atom);
-const reddit = parseRedditVideos(atom, "europe", Date.parse("2026-10-28T00:00:00Z"), () => "11:00");
-assert.equal(reddit.length, 1);
-assert.equal(reddit[0].embed, "https://v.redd.it/vid123/HLSPlaylist.m3u8");
-assert.equal(reddit[0].thumb, "https://preview.redd.it/foto.jpg");
-console.log("✓ Feedvideo's en Redlib worden lokaal opgebouwd");
+console.log("✓ Feedvideo's worden lokaal opgebouwd");

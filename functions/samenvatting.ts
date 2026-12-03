@@ -1,7 +1,7 @@
 // Cloudflare Pages Function: POST /samenvatting {id} -> samenvatting van één filmpje, op verzoek.
 // 1. KV-cache per video (vs:<id>), dus elk filmpje kost hooguit één keer AI.
 // 2. Tekst: YouTube-ondertiteling (ook automatische), anders spraak-naar-tekst met Whisper op de eerste
-//    paar minuten geluid (Dumpert/Reddit-HLS: eerste stukjes; Instagram/X-mp4: alleen korte filmpjes).
+//    paar minuten geluid (Dumpert-HLS: eerste stukjes; Instagram/X-mp4: alleen korte filmpjes).
 // 3. Samenvatten in simpele, informele punten. Zelfde dagbudget als de uur-Worker: het uurnieuws gaat voor
 //    (er blijft ruimte gereserveerd voor de rest van de dag), boven 70% het kleine model, pas bij het plafond een nette melding.
 // Alleen filmpjes die nu op de site staan (geen willekeurige URL's ophalen).
@@ -135,7 +135,7 @@ async function hlsAudio(url: string, why: string[], maxSec = MAX_SEC): Promise<{
   let list = await response.text();
   let base = response.url || url;
   if (/#EXT-X-STREAM-INF/.test(list)) {
-    // Reddit heeft een los audiospoor; anders de variant met de laagste bitrate
+    // Kies een los audiospoor of de variant met de laagste bitrate
     const audio = /#EXT-X-MEDIA:TYPE=AUDIO[^\n]*URI="([^"]+)"/.exec(list)?.[1];
     let pickU = audio;
     if (!pickU) {

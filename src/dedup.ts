@@ -1,6 +1,6 @@
-// Dubbele filmpjes eruit, over alle bronnen heen (YouTube, Instagram, X, Reddit, Dumpert, Politiek).
+// Dubbele filmpjes eruit, over alle bronnen heen (YouTube, Instagram, X, Dumpert, Politiek).
 // Gedeeld door de site (src/), de Pages Function (functions/data.json.ts) en de uur-Worker (worker/).
-// Twee filmpjes zijn hetzelfde als ze een sleutel delen: video-id (YouTube/Instagram/X/Reddit/Dumpert),
+// Twee filmpjes zijn hetzelfde als ze een sleutel delen: video-id (YouTube/Instagram/X/Dumpert),
 // hetzelfde mediabestand of dezelfde thumbnail zonder tracking, dezelfde URL zonder tracking, of (bijna) dezelfde titel.
 // Van elke groep blijft de beste kopie over (in de site afspeelbaar, beste kwaliteit, populairst);
 // de andere bronnen komen in `ook`.
@@ -48,10 +48,6 @@ export function videoKeys(v: DVideo): string[] {
       if (m) k.add(`ig:${m[1]}`);
       m = (videoHost(x.hostname, "x.com") || videoHost(x.hostname, "twitter.com")) && /^\/[^/]+\/status(?:es)?\/(\d+)/.exec(x.pathname);
       if (m) k.add(`x:${m[1]}`);
-      m = videoHost(x.hostname, "reddit.com") && /^\/r\/[\w-]+\/comments\/(\w+)/.exec(x.pathname);
-      if (m) k.add(`rd:${m[1]}`);
-      m = videoHost(x.hostname, "v.redd.it") && /^\/(\w+)/.exec(x.pathname);
-      if (m) k.add(`vr:${m[1]}`);
       m = videoHost(x.hostname, "dumpert.nl") && /^\/(?:item|mediabase)\/([\w_-]+)/.exec(x.pathname);
       if (m) k.add(`dp:${m[1].replace(/_/g, "-")}`);
       m = videoHost(x.hostname, "twimg.com") && /^\/(?:amplify_video|ext_tw_video)\/(\d+)/.exec(x.pathname);

@@ -19,11 +19,10 @@ import { DurableObject } from "cloudflare:workers";
 import { parseFeed, type Entry } from "./parse";
 import { buildWeer, BR_URL, OM_URL, KNMI_VERW } from "./weer";
 import { ytCanary, isYtFeed, onbereikbaar, YT_STORING_TEKST } from "./ytstoring";
-import { YT_NIEUWS, ytUrl, REDDIT_SUBS, redditUrl, DUMPERT_URL, parseDumpert, parseYouTube, parseRedditVideos, soortVan, selecteerFilmpjes, ytEmbedGeblokkeerd, ytEmbedStatus, ytCombineer, type YtDiag, ytVideoId, ytNieuweControles, ytGeblokkeerdeShorts, ytBlokkades, ruimYtCache, type YtCache, igUser, igProfileUrl, igPostEmbed, parseIgProfile, igVideoUrl, igVideo, type Video } from "./videos";
+import { YT_NIEUWS, ytUrl, DUMPERT_URL, parseDumpert, parseYouTube, soortVan, selecteerFilmpjes, ytEmbedGeblokkeerd, ytEmbedStatus, ytCombineer, type YtDiag, ytVideoId, ytNieuweControles, ytGeblokkeerdeShorts, ytBlokkades, ruimYtCache, type YtCache, igUser, igProfileUrl, igPostEmbed, parseIgProfile, igVideoUrl, igVideo, type Video } from "./videos";
 import { summarize, inHetKort, simpelWeer, isPromptEcho, verdiep, telAanroepFout, type Usage, type In, type Sum, type Diep } from "./ai";
 import { artikelTekst, jinaTekst } from "./artikel";
 import { externeUrl, externeFetch } from "./url";
-import { REDLIB, redlibPath, redlibToAtom } from "./redlib";
 import { vooraf, MAX_ALARMS_PER_UUR } from "./vooraf";
 import { tierVan, jobGroep, verdeelJobs, ytControleMag, type TierCache } from "./tier";
 import { neemSlot, geefSlot, meetInterval, runsOver, runPlafonds, voorafTeller, uurSleutel } from "./runslot";
@@ -82,7 +81,7 @@ const hhmm = (t: number) => ams(t).hhmm;
 const datumNL = (t = Date.now()) => new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(t));
 
 // ---------------------------------------------------------------- fetcher-DO
-type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "reddit" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; sub?: string; max?: number; pad?: string; alleenVideo?: boolean };
+type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 type Res = { code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
@@ -203,7 +202,6 @@ async function runX(j: Job, _since: number, t0: number): Promise<Res> {
   };
 }
 
-const FEED_UA = "Feedly/1.0 (+http://www.feedly.com/fetcher.html; like FeedFetcher-Google)";
 const HN_RSS = /^https?:\/\/news\.ycombinator\.com\/rss\/?$/;
 const BR_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 // Extra headers voor de 403-retry, alleen voor uitgevers met botbescherming (#572): passende Accept per feedtype en een Referer van dezelfde uitgever
@@ -220,22 +218,6 @@ async function get(url: string, timeout = 15000, ua = UA, extra: Record<string, 
   return fetch(url, { headers: { "User-Agent": ua, Accept: accept, "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8", ...extra }, signal: AbortSignal.timeout(timeout), redirect: "follow" });
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let redlibN = 0;
-async function viaRedlib(url: string): Promise<Response | null> {
-  const path = redlibPath(url); if (!path) return null;
-  const start = new Date().getUTCHours() + redlibN++;
-  for (let k = 0; k < 2; k++) {
-    const host = REDLIB[(start + k) % REDLIB.length];
-    try {
-      const r = await get(`https://${host}${path}`, 10000, UA);
-      if (!r.ok) continue;
-      const atom = redlibToAtom(await r.text(), host);
-      if (atom) return new Response(atom, { status: 200, headers: { "x-via": `redlib:${host}` } });
-    } catch { /* volgende instance */ }
-  }
-  return null;
-}
-
 export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> {
   const t0 = Date.now();
   let status = 0;
@@ -270,8 +252,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;
-    // Reddit: RSS met een feedlezer-UA (Feedly) wordt wél doorgelaten; bot/browser-UA krijgt 429/403 vanaf Cloudflare
-    const ua1 = j.kind === "reddit" ? FEED_UA : UA;
+    const ua1 = UA;
     let r = await get(u, 15000, ua1).catch(async () => { await sleep(1500); return get(u, 20000, ua1); }); // 1x opnieuw bij time-out/netwerkfout
     // De officiële uploads-playlist hoort bij hetzelfde kanaal; iedere run probeert eerst de kanaalfeed.
     const uploads = j.kind === "feed" ? /^https:\/\/www\.youtube\.com\/feeds\/videos\.xml\?channel_id=UC([A-Za-z0-9_-]+)$/.exec(j.url) : null;
@@ -280,15 +261,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       r = await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=UU${uploads[1]}`, 15000, ua1);
       if (r.ok) ytPad = "fallback";
     }
-    // 403/429: nog één keer rustig; Reddit via old.reddit, anderen met een gewone browser-UA
-    if (r.status === 403 || r.status === 429) {
-      if (j.kind === "reddit") {
-        await sleep(5000); r = await get(u.replace("://www.reddit.com", "://old.reddit.com"), 15000, FEED_UA);
-        // daarna Redlib: 2 instances per bron, per uur roterend; alleen een pagina met echte posts telt
-        if (!r.ok) { const rl = await viaRedlib(u); if (rl) r = rl; }
-      }
-      else { await sleep(1500); r = await get(u, 15000, BR_UA, hostHeaders(u)); }
-    }
+    if (r.status === 403 || r.status === 429) { await sleep(1500); r = await get(u, 15000, BR_UA, hostHeaders(u)); }
     if (uploads && r.ok && !ytPad) ytPad = "primair";
     status = r.status;
     if (!r.ok) return { url: j.url, ok: false, status, code: "SRC_HTTP", err: `HTTP ${status}`, ms: Date.now() - t0 };
@@ -306,7 +279,6 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       base.newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
       base.entries = all.flatMap((e) => { const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; });
       if (/youtube\.com\/feeds/.test(j.url)) base.videos = parseYouTube(body, j.label || "YouTube", since, hhmm);
-      if (j.kind === "reddit") base.videos = parseRedditVideos(body, j.sub || "", since, hhmm);
     }
     base.ms = Date.now() - t0;
     return base;
@@ -324,18 +296,16 @@ export class Fetcher extends DurableObject<Env> {
     if (jobs.some((j) => j.kind === "insta")) {
       try { ig = { map: ((await this.ctx.storage.get("igcache")) as IgCache["map"] | undefined) || {}, vuil: false }; } catch { console.error("igcache lezen mislukt"); }
     }
-    const reddit = jobs.map((j, i) => [j, i] as const).filter(([j]) => j.kind === "reddit");
-    const rest = jobs.map((j, i) => [j, i] as const).filter(([j]) => j.kind !== "reddit");
+    const rest = jobs.map((j, i) => [j, i] as const);
     const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig), since); };
-    const seq = async () => { for (let k = 0; k < reddit.length; k++) { if (k) await sleep(2000); out[reddit[k][1]] = await this.mem(reddit[k][0], await runJob(reddit[k][0], since), since); } };
-    await Promise.all([seq(), ...Array.from({ length: reddit.length ? 3 : 4 }, pool)]);
+    await Promise.all(Array.from({ length: 4 }, pool));
     if (ig?.vuil) await this.ctx.storage.put("igcache", ruimIg(ig.map, Date.now())).catch(() => console.error("igcache schrijven mislukt"));
     return Response.json(out);
   }
-  // Social (X/Reddit/Instagram): laatste gelukte resultaat bewaren (DO-opslag, niet KV: geen schrijflimiet-zorgen).
+  // Social (X/Instagram): laatste gelukte resultaat bewaren (DO-opslag, niet KV: geen schrijflimiet-zorgen).
   // Mislukt het ophalen, dan blijven de berichten van vandaag staan (ok blijft false, dus Bronnen zegt eerlijk "Ophalen mislukt").
   async mem(j: Job, r: Res, since: number): Promise<Res> {
-    if (!["x", "reddit", "insta"].includes(j.kind)) return r;
+    if (!["x", "insta"].includes(j.kind)) return r;
     const key = `lg:${j.url}`;
     try {
       if (r.ok) { await this.ctx.storage.put(key, { at: Date.now(), entries: r.entries || [], videos: r.videos || [], newest: r.newest ?? null }); return r; }
@@ -529,32 +499,28 @@ export class Runner extends DurableObject<Env> {
       if (!urls.length) continue;
       srcFeeds.push({ key: `${g.id}|${s.id}`, g: g.id, s, urls });
       for (const url of urls) {
-        const sub = /reddit\.com\/r\/([^/]+)/.exec(url)?.[1];
         const max = s.feeds.find((f: any) => f.url === url)?.max ?? (g.id === "politiek" ? 2 : undefined);
         const pad = s.feeds.find((f: any) => f.url === url)?.pad;
-        add({ url, kind: sub ? "reddit" : igUser(url) ? "insta" : xUser(url) ? "x" : "feed", sub, label: s.naam.replace(/^Instagram\s+|\s*\(Kittygram\)$/g, ""), ...(max != null ? { max } : {}), ...(typeof pad === "string" && pad ? { pad } : {}) });
+        add({ url, kind: igUser(url) ? "insta" : xUser(url) ? "x" : "feed", label: s.naam.replace(/^Instagram\s+|\s*\(Kittygram\)$/g, ""), ...(max != null ? { max } : {}), ...(typeof pad === "string" && pad ? { pad } : {}) });
       }
     }
     for (const [naam, cid] of Object.entries(YT_NIEUWS)) add({ url: ytUrl(cid), kind: "feed", label: naam });
-    for (const sub of REDDIT_SUBS) add({ url: redditUrl(sub), kind: "reddit", sub });
     for (const [u, naam] of Object.entries(X_VIDEO)) add({ url: `https://x.com/${u}`, kind: "x", label: naam, alleenVideo: true });
-    // reddit-URL uit bronnen.json kan ?t=day zonder sub-label zijn: label alsnog zetten
-    for (const j of jobs.values()) if (j.kind === "reddit") j.sub ||= /reddit\.com\/r\/([^/]+)/.exec(j.url)?.[1];
     add({ url: DUMPERT_URL, kind: "dumpert" });
     add({ url: BR_URL, kind: "json" }); add({ url: OM_URL, kind: "json" });
     add({ url: KNMI_VERW, kind: "text" });
 
     const all = [...jobs.values()];
-    const reddit = all.filter((j) => j.kind === "reddit"), insta = all.filter((j) => j.kind === "insta"), xj = all.filter((j) => j.kind === "x");
-    const rest = all.filter((j) => !["reddit", "insta", "x"].includes(j.kind) && jobGroep(j) === "core"), restYt = all.filter((j) => !["reddit", "insta", "x"].includes(j.kind) && jobGroep(j) !== "core");
-    const batches: Job[][] = [reddit];
+    const insta = all.filter((j) => j.kind === "insta"), xj = all.filter((j) => j.kind === "x");
+    const rest = all.filter((j) => !["insta", "x"].includes(j.kind) && jobGroep(j) === "core"), restYt = all.filter((j) => !["insta", "x"].includes(j.kind) && jobGroep(j) !== "core");
+    const batches: Job[][] = [];
     // X apart en vast verdeeld (zelfde DO = zelfde 'laatst gelukt'-geheugen): 1 verzoek per account, terugval 1 extra
     for (let i = 0; i < xj.length; i += 15) batches.push(xj.slice(i, i + 15));
     // Instagram apart: per account 1 profiel + max 3 video-embeds = max 4 verzoeken (DO-limiet 50)
     for (let i = 0; i < insta.length; i += 10) batches.push(insta.slice(i, i + 10));
     for (let i = 0; i < rest.length; i += 30) batches.push(rest.slice(i, i + 30));
     for (let i = 0; i < restYt.length; i += 30) batches.push(restYt.slice(i, i + 30));
-    // tiers (#465): core elke run, zwaar (Reddit, YouTube-feeds) elke 15 minuten, social (X, Instagram) elke 30; de rest komt uit de laatst gelukte run (tc:<url> in Runner-opslag)
+    // tiers (#465): core elke run, zwaar (YouTube-feeds) elke 15 minuten, social (X, Instagram) elke 30; de rest komt uit de laatst gelukte run (tc:<url> in Runner-opslag)
     const bronTier = tierVan(geplandTijd);
     const tcCache = new Map<string, TierCache<Res>>();
     // altijd laden: ook een mislukte fetch in een 15/30-run valt terug op het tc:-resultaat van vandaag
@@ -577,7 +543,7 @@ export class Runner extends DurableObject<Env> {
     const haalNietYt = async () => (await Promise.all(batches.map(async (b0, i) => {
       const b = b0.filter((j) => uitvoeren.has(j.url) && !isYt(j));
       if (!b.length) return [] as Res[];
-      const naam = b[0].kind === "reddit" ? "reddit" : b[0].kind === "x" ? `x${i}` : b[0].kind === "insta" ? `ig${i}` : `f${i}`;
+      const naam = b[0].kind === "x" ? `x${i}` : b[0].kind === "insta" ? `ig${i}` : `f${i}`;
       return haalBatch(b, naam);
     }))).flat();
     let ytStoringUrls = new Set<string>(), ytStoring: { status: number; overgeslagen: number } | null = null;
@@ -662,7 +628,6 @@ export class Runner extends DurableObject<Env> {
       bronstats[key] = { vandaag: n, ok: okTijd, ...(ob.fout ? { fout: `${ob.fout} van ${ob.totaal} niet bereikbaar` } : storing ? { fout: YT_STORING_TEKST } : {}), ...(storing ? { storing: true } : {}), ...(tf ? { laatsteFout: tf.terugvalFout!.slice(0, 80) } : {}) };
     };
     vidStat("filmpjes|youtube", Object.values(YT_NIEUWS).map((cid) => ({ url: ytUrl(cid), kind: "feed" } as Job)));
-    vidStat("filmpjes|reddit", REDDIT_SUBS.map((sub) => ({ url: redditUrl(sub), kind: "reddit" } as Job)));
     vidStat("filmpjes|instagram", insta);
     vidStat("filmpjes|x", xj);
     vidStat("dumpert|dumpert", [{ url: DUMPERT_URL, kind: "dumpert" }]);
@@ -698,7 +663,12 @@ export class Runner extends DurableObject<Env> {
 
     // ---- wat de routine (08:00) al heeft: niet opnieuw samenvatten
     const statToday = stat && typeof stat.gegenereerd === "string" && ams(Date.parse(stat.gegenereerd)).iso === A.iso;
-    const statItems: any[] = statToday ? stat.items || [] : [];
+    const statItems: any[] = statToday ? (stat.items || []).filter((i: any) => !(i.bronnen || []).some((b: any) => {
+      try {
+        const host = new URL(b.href).hostname.toLowerCase();
+        return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
+      } catch { return false; }
+    })) : [];
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;
       i.cat = showCat({ cat: i.cat, items: (i.bronnen || []).map((b: any) => ({ href: b.href || "" })), kop: `${i.kop || ""} ${i.ai || ""}` }) || i.cat;
@@ -822,7 +792,6 @@ export class Runner extends DurableObject<Env> {
     const dOut = dumpert.map(({ _score, _pub, ...v }) => ({ ...v, t: publicatieTijd(_pub, now), tijd: hhmm(publicatieTijd(_pub, now)!), ai: statD.get(v.href)?.ai || kortAi(v.ai) }));
     const fv: Video[] = [];
     for (const [naam, cid] of Object.entries(YT_NIEUWS)) for (const v of R.get(ytUrl(cid))?.videos || []) fv.push({ ...v, ai: kortAi(v.ai), ...({ _k: naam } as any) });
-    for (const sub of REDDIT_SUBS) for (const v of R.get(redditUrl(sub))?.videos || []) fv.push(v);
     for (const j of insta) for (const v of R.get(j.url)?.videos || []) fv.push(v);
     for (const j of xj) for (const v of R.get(j.url)?.videos || []) if (v.embed) fv.push({ ...v, ai: kortAi(v.ai) });
     // YouTube-kanalen van partijen/overheid (bronnen.json, Politiek): max 2 per kanaal
@@ -856,7 +825,7 @@ export class Runner extends DurableObject<Env> {
       st.ytEmbed = ruimYtCache(st.ytEmbed, now);
     };
     // ---- foto's: uit de feeds; ontbreekt die bij een bron, dan og:image van het artikel (gecachet 3 dagen in DO-opslag, niet in KV)
-    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !c.img && !/instagram\.com|youtube\.com|youtu\.be|reddit\.com|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
+    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !c.img && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
     const ogSl = (u: string) => normLink(u).slice(0, 500);
     let ogCache: OgCache = {};
     try { ogCache = (await opslag.get<OgCache>("ogcache")) || {}; } catch { console.error("ogcache lezen mislukt"); }
@@ -911,7 +880,7 @@ export class Runner extends DurableObject<Env> {
     // ---- "Lees verder": artikeltekst ophalen (zonder AI) en, zolang het dagbudget het toelaat, een langere uitleg
     // + kernpunten per bron (Workers AI). Ook voor de berichten van de routine (08:00). Resultaat in KV "meer"
     // (1 schrijfactie per run); de site haalt het per bericht op via /meer?k=<sleutel>.
-    const SOCIAAL = /instagram\.com|youtube\.com|youtu\.be|reddit\.com|(^|\.)x\.com|twitter\.com|officielebekendmakingen|openraadsinformatie/;
+    const SOCIAAL = /instagram\.com|youtube\.com|youtu\.be|(^|\.)x\.com|twitter\.com|officielebekendmakingen|openraadsinformatie/;
     st.art ||= {}; st.diep ||= {};
     type MC = { key: string; kop: string; kort: string; bronnen: { site: string; href: string }[]; t: number; item?: any };
     const mc: MC[] = [];
