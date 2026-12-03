@@ -91,11 +91,15 @@ test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, 
   await page.keyboard.press("ArrowLeft");
   expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
-  await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+  // Een nieuwe veeg begint terwijl de echte pinchvergroting nog actief is.
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   const box = await page.locator(".bl-track").last().boundingBox();
-  const y = box.y + box.height / 2;
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width * 0.8, y }] });
-  for (let d = 30; d <= 240; d += 30) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x + box.width * 0.8 - d, y }] });
+  const viewport = await page.evaluate(() => ({ width: visualViewport.width, height: visualViewport.height, scale: visualViewport.scale, x: visualViewport.offsetLeft, y: visualViewport.offsetTop }));
+  const x = (Math.min(box.x + box.width, viewport.x + viewport.width) - viewport.x) * viewport.scale - 20;
+  const y = (Math.max(box.y, viewport.y) + 30 - viewport.y) * viewport.scale;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let d = 10; d <= 120; d += 10) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - d, y }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 2 van 2");
 });
