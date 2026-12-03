@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { meetBronlinks } from "../src/bronlink-meting";
+import { meetBronlinks } from "../scripts/bronlink-meting.mjs";
 
 const items = [
   { bronnen: [{ href: "https://voorbeeld.nl/a" }, { href: "https://voorbeeld.nl/b" }] },
