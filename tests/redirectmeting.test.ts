@@ -11,4 +11,4 @@ assert.deepEqual(meetRedirects(basis, [
 ]), { totaal: 5, juist: 1, onjuist: 2, onbekend: 2 });
 assert.deepEqual(meetRedirects(basis, []), { totaal: 0, juist: 0, onjuist: 0, onbekend: 0 });
 assert.equal(meetRedirects(basis, [{ status: 301, locatie: "/nieuws?a=1" }]).onjuist, 1);
-for (const [url, rijen] of [["https://voorbeeld.test/", []], ["geen-url", []], [basis, null], [basis, [{}]], [basis, [{ status: 301, locatie: "geen url" }]], [basis, [{ status: 99, locatie: null }]], [basis, [{ status: null, locatie: 4 }]]]) assert.throws(() => meetRedirects(url, rijen));
+for (const [url, rijen] of [["https://voorbeeld.test/", []], ["geen-url", []], [basis, null], [basis, [{}]], [basis, [{ status: 301, locatie: "http://[" }]], [basis, [{ status: 99, locatie: null }]], [basis, [{ status: null, locatie: 4 }]]]) assert.throws(() => meetRedirects(url, rijen));

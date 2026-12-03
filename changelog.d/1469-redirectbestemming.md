@@ -1,0 +1,1 @@
+- Voeg een offline controle van vastgelegde HTTP-redirectbestemmingen toe (#1469).
