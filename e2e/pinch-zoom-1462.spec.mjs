@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ page, browserName, isMobile }) => {
+test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined } });
+test("pinch op foto en navigatie vergroot de mobiele viewport", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
   await page.goto("/");
   await page.evaluate(() => {
@@ -10,10 +11,11 @@ test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ pag
     host.innerHTML = '<div class="bl-track"><div class="bl-slide"><img alt="" src="/apple-touch-icon.png"></div></div>';
     document.body.append(host);
   });
-  const track = page.locator(".bl-track").last();
-  await expect(track).toBeVisible();
-  for (const doel of [track, page.locator(".topbar"), page.locator(".tabs")]) {
-    await expect(doel).toHaveCSS("touch-action", /pinch-zoom|manipulation/);
+  const cdp = await page.context().newCDPSession(page);
+  for (const doel of [page.locator(".bl-track").last(), page.locator(".topbar")]) {
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    const vak = await doel.boundingBox();
+    await cdp.send("Input.synthesizePinchGesture", { x: vak.x + vak.width / 2, y: vak.y + vak.height / 2, scaleFactor: 1.8, relativeSpeed: 500, gestureSourceType: "touch" });
+    await expect.poll(() => page.evaluate(() => window.visualViewport.scale)).toBeGreaterThan(1);
   }
-  await expect(page.locator(".topbar")).toBeVisible();
 });
