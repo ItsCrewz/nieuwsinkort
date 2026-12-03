@@ -28,11 +28,11 @@ test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ p
   expect(await pinch()).toBeGreaterThan(1);
   expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   const scroller = page.locator(".feed-scroll");
-  const box = await scroller.boundingBox();
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height * 0.8;
+  const viewport = await page.evaluate(() => ({ width: visualViewport.width, height: visualViewport.height }));
+  const x = viewport.width / 2;
+  const y = viewport.height * 0.8;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  for (let d = 30; d <= 300; d += 30) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - d }] });
+  for (let d = 30; d <= viewport.height * 0.65; d += 10) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - d }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
