@@ -7,7 +7,7 @@ const reeks = [
   { tijdstip: "2026-12-03T09:00:00Z", items, resultaten: ["onbekend"] },
 ];
 assert.deepEqual(meetBronlinkReeks(reeks), {
-  metingen: 2, totaalBerichten: 4, werkend: 1, nietWerkend: 2, onbekend: 1, percentageWerkend: 25,
+  metingen: 2, totaalBerichten: 4, werkend: 1, nietWerkend: 2, onbekend: 1, percentageWerkend: 25, grenzen: { onder: 25, boven: 50 },
 });
 assert.throws(() => meetBronlinkReeks([]));
 assert.throws(() => meetBronlinkReeks([reeks[0], reeks[0]]));
@@ -15,3 +15,5 @@ assert.throws(() => meetBronlinkReeks([...reeks].reverse()));
 assert.throws(() => meetBronlinkReeks([{ ...reeks[0], tijdstip: "2026-12-03" }]));
 assert.throws(() => meetBronlinkReeks([{ ...reeks[0], resultaten: [] }]));
 assert.throws(() => meetBronlinkReeks([{ ...reeks[0], items: [] , resultaten: [] }]));
+assert.deepEqual(meetBronlinkReeks([reeks[1]]).grenzen, { onder: 0, boven: 50 });
+assert.deepEqual(meetBronlinkReeks([{ ...reeks[0], resultaten: ["niet-werkend"] }]).grenzen, { onder: 0, boven: 0 });
