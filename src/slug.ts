@@ -33,8 +33,6 @@ export function videoSlug(v: Video): string {
     if (m) return `d-${m[1]}`;
     m = (videoHost(u.hostname, "x.com") || videoHost(u.hostname, "twitter.com")) && /^\/[^/]+\/status\/(\d+)/.exec(u.pathname);
     if (m) return `x-${m[1]}`;
-    m = videoHost(u.hostname, "reddit.com") && /^\/r\/[\w-]+\/comments\/(\w+)/.exec(u.pathname);
-    if (m) return `r-${m[1]}`;
     m = videoHost(u.hostname, "instagram.com") && /^\/(?:reel|p)\/([\w-]+)/.exec(u.pathname);
     if (m) return `ig-${m[1]}`;
   }

@@ -47,7 +47,7 @@ export type Video = {
   thumb: string;
   populariteit: string;
   tijd: string;
-  /** "short" = kort clipje (YouTube Shorts, Reels, Reddit, X); "journaal" = uitzending/reportage. */
+  /** "short" = kort clipje (YouTube Shorts, Reels, X); "journaal" = uitzending/reportage. */
   soort?: Soort;
   /** Onderwerpgroep (#459): Nieuws, Politiek, Showbizz, Opvallend of Sport; ontbreekt in oude data (dan Nieuws). */
   groep?: "Nieuws" | "Politiek" | "Showbizz" | "Opvallend" | "Sport";
