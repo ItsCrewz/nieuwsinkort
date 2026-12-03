@@ -1,15 +1,23 @@
 import { Icon } from "./icons";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ComponentType, useCallback, useEffect, useId, useRef, useState } from "react";
 import { staatFocusInInvoer } from "./zoekfocus";
 import { heeftZoekinvoer, begrensZoekterm, type BronOptie, MAX_ZOEKTEKENS, normaliseer, resultaatTekst, verborgenTekst, type Zoekmodus } from "./zoek";
+import type { ZoekTijd } from "./zoek-tijdvenster";
 import { touchNu } from "./invoer";
 
+// Resultaatnavigatie en tijdvenster staan in een eigen chunk (houdt de hoofdbundel klein, #1461); bij een mislukte laadpoging blijft het formulier zonder deze onderdelen werken.
+type ExtraProps = { query: string; aantal: number; reset: string; tijdvenster?: ZoekScope["tijdvenster"] };
+function ZoekExtra(props: ExtraProps) {
+  const [C, setC] = useState<ComponentType<ExtraProps> | null>(null);
+  useEffect(() => { import("./zoek-extra").then((m) => setC(() => m.default), () => {}); }, []);
+  return C && <C {...props} />;
+}
 const zoekAanwijzing = "Voer letters of cijfers in om te zoeken.";
 
 // scope: zichtbare zoekscope; verborgen: treffers die filters wegnemen; wisFilters alleen als er beperkende filters zijn.
 export type ZoekBron = { opties: BronOptie[]; gekozen: string; label?: string; onKies: (sleutel: string) => void; gewist?: string };
-export type ZoekScope = { tekst: string; verborgen: number; wisFilters?: () => void; herstel?: () => void; bron?: ZoekBron };
+export type ZoekScope = { tekst: string; verborgen: number; wisFilters?: () => void; herstel?: () => void; bron?: ZoekBron; tijdvenster?: { begin?: string; einde?: string; wijzig: (t: ZoekTijd) => void } };
 const scopeId = "zoek-scope";
 const hintId = "zoek-hint";
 const uitsluitTip = "Tip: zet een minteken voor een woord om het uit te sluiten, bijv. verkiezing -amerika.";
@@ -52,7 +60,7 @@ export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen 
   }, [open, query, aantal, scope?.tekst, verborgen, modus, alleenKoppen, heleWoorden]);
   const knop = useRef<HTMLButtonElement>(null);
   const focusBijOpenen = useRef(false);
-  const sluit = useCallback(() => { onChange(""); setOpen(false); knop.current?.focus(); }, [onChange]);
+  const sluit = useCallback(() => { onChange(""); scope?.tijdvenster?.wijzig({}); setOpen(false); knop.current?.focus(); }, [onChange, scope]);
   useEffect(() => { if (open && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [open]);
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
@@ -82,38 +90,6 @@ export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen 
   );
 }
 
-// Eigen component: de hooks staan los van het formulier. Alleen een klik/Enter op een knop verplaatst de focus, nooit tijdens typen.
-function ResultaatNav({ query, aantal, reset }: { query: string; aantal: number; reset: string }) {
-  // focusin op een kaart houdt de teller gelijk.
-  const [huidig, setHuidig] = useState<number | null>(null);
-  const [navMelding, setNavMelding] = useState("");
-  useEffect(() => { setHuidig(null); setNavMelding(""); }, [reset, aantal]);
-  useEffect(() => {
-    if (typeof document === "undefined" || typeof document.addEventListener !== "function") return;
-    const inFocus = (e: Event) => {
-      const kaart = (e.target as HTMLElement | null)?.closest?.(`#${resultatenId} .nc`) as HTMLElement | null | undefined;
-      const i = kaart ? Number(kaart.dataset.i) : NaN;
-      if (Number.isInteger(i)) { setHuidig(i); setNavMelding(""); }
-    };
-    document.addEventListener("focusin", inFocus);
-    return () => document.removeEventListener("focusin", inFocus);
-  }, []);
-  const spring = (richting: -1 | 1) => {
-    const doel = (huidig ?? -1) + richting;
-    if (doel < 0) { setNavMelding(navTekst(0, aantal, "eerste")); if (huidig === null) { setHuidig(0); naarResultaat(document, 0); } return; }
-    if (doel >= aantal) { setNavMelding(navTekst(aantal - 1, aantal, "laatste")); return; }
-    setHuidig(doel);
-    setNavMelding(navTekst(doel, aantal));
-    naarResultaat(document, doel);
-  };
-  if (aantal < 2 || !normaliseer(query)) return null;
-  return <span className="zoek-nav" role="group" aria-label="Navigeren door zoekresultaten">
-    <button type="button" className="zoek-wis-filters" aria-disabled={huidig === null || huidig <= 0} onClick={() => spring(-1)}>Vorig resultaat</button>
-    <button type="button" className="zoek-wis-filters" aria-disabled={huidig !== null && huidig >= aantal - 1} onClick={() => spring(1)}>Volgend resultaat</button>
-    <span className="zoek-scope" aria-live="polite">{navMelding}</span>
-  </span>;
-}
-
 export function ZoekFormulier({ id, query, onChange, sluit, invoer, scope, aantal = 0, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; id?: string; query: string; onChange: (query: string) => void; sluit: () => void; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope; aantal?: number }) {
   const compositie = useRef(false);
   // Geen maxLength: dat kapt plakken stil af en kan IME-invoer storen; hier melden we het wel, alleen als er echt tekst is weggegooid.
@@ -134,7 +110,7 @@ export function ZoekFormulier({ id, query, onChange, sluit, invoer, scope, aanta
         <label className="zoek-scope"><input type="checkbox" checked={heleWoorden} onChange={(e) => onHeleWoorden?.(e.target.checked)} /> Alleen hele woorden</label>
         {!!normaliseer(query) && <span className="zoek-scope">{resultaatTekst(aantal)} · {modus === "of" ? "één van de zoektermen (OF)" : "alle zoektermen"}{heleWoorden ? " · hele woorden" : ""}</span>}
         {aantal > 0 && !!normaliseer(query) && <a href={`#${resultatenId}`} className="zoek-wis-filters zoek-naar-resultaten" onClick={(e) => { e.preventDefault(); focusResultaten(document); }}>Ga naar resultaten ({aantal})</a>}
-        <ResultaatNav query={query} aantal={aantal} reset={`${modus}|${alleenKoppen}|${heleWoorden}`} />
+        <ZoekExtra query={query} aantal={aantal} reset={`${modus}|${alleenKoppen}|${heleWoorden}`} tijdvenster={scope?.tijdvenster} />
         <label className="zoek-scope">Zoeken in <select value={alleenKoppen ? "koppen" : "alles"} onChange={(e) => onAlleenKoppen?.(e.target.value === "koppen")}><option value="alles">Alle velden</option><option value="koppen">Alleen koppen</option></select></label>
         {scope?.bron && (scope.bron.opties.length > 0 || scope.bron.gekozen) && <label className="zoek-scope">Bron <select value={scope.bron.gekozen} onChange={(e) => scope.bron!.onKies(e.target.value)}><option value="">Alle bronnen</option>{scope.bron.opties.map((o) => <option key={o.sleutel} value={o.sleutel}>{o.label} ({o.aantal})</option>)}</select>{scope.bron.gekozen && <button type="button" className="zoek-wis-filters" onClick={() => scope.bron!.onKies("")}>Wis bronkeuze</button>}</label>}
         {scope?.bron?.gewist && <span className="zoek-scope" role="status">Bron {scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht</span>}
