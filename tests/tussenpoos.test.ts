@@ -80,6 +80,24 @@ try {
     assert.equal(calls, 1); assert.equal(state["p:m"].calls, 1);
   }
 
+  // Een vastgelopen responsebody krijgt een timeout en één retry, met twee reserveringen.
+  {
+    const k = klok(); let calls = 0;
+    const callbacks: (() => void)[] = [];
+    const timer = { zet: (f: () => void) => { callbacks.push(f); return f; }, wis: () => {} };
+    const a = mistral("voorbeeld")!;
+    globalThis.fetch = (async () => ++calls === 1
+      ? { ok: true, json: () => new Promise(() => {}) } as Response
+      : Response.json({ choices: [{ message: { content: "antwoord" } }] })) as typeof fetch;
+    const state: LlmState = {};
+    const resultaat = keten([a], state, v, () => {}, { ...k.wacht, timer });
+    for (let i = 0; i < 10 && !calls; i++) await Promise.resolve();
+    callbacks[0]();
+    assert.equal(await resultaat, "antwoord");
+    assert.equal(calls, 2);
+    assert.equal(state["mistral:mistral-small-latest"].calls, 2);
+  }
+
 } finally {
   globalThis.fetch = origineel;
   console.error = foutlog;

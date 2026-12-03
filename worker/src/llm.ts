@@ -1,7 +1,7 @@
 // Generieke, opeenvolgende keten met conservatieve reserveringen per model.
 // Volgorde (#874): hoofdmodel → klein model (kiest index.ts per tier) → externe aanbieder (alleen met sleutel; `externe()` in ai.ts) → extractief (feedtekst, `ruw: true`).
 import { llmCode, logLlmFout, LLM_TIMEOUT_MS } from "./llmfout";
-import { llmFetch, metRetry } from "../../src/llm-aanroep";
+import { llmFetch, metRetry, type Timer } from "../../src/llm-aanroep";
 export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number };
 export type LlmState = Record<string, Teller>;
 export type Verzoek = { sys: string; user: string; maxTokens: number; json: boolean; timeoutMs?: number };
@@ -126,7 +126,7 @@ export async function bewaarLlmVerschil(kv: { get(k: string, t: "json"): Promise
 export const groqTokens = (dag: string, ...standen: (LlmState | null | undefined)[]) =>
   standen.reduce((n, s) => n + Object.entries(s || {}).reduce((m, [k, t]) => m + (k.startsWith("groq:") && t?.dag === dag ? +t.tokens || 0 : 0), 0), 0);
 
-export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void> };
+export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void>; timer?: Timer };
 
 export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, gebruik: (naam: string, model: string, antwoord: Antwoord) => void, wacht: Wacht = { totaal: 0 }, bijFout?: (naam: string, e: unknown) => void): Promise<string> {
   const klok = wacht.nu || Date.now;
@@ -170,7 +170,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
         await slaap(tijd - klok());
         aangeroepen = true;
         return a.call(model, v);
-      }, { model, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => true, slaap, nu: klok,
+      }, { model, timer: wacht.timer, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => true, slaap, nu: klok,
         log: () => {}, onFout: (e, soort, duur) => {
           bijFout?.(a.naam, e);
           const melding = e instanceof Error ? e.message : "";
