@@ -51,3 +51,27 @@ for (const kop of ["De raad moet anders | Column", "Een mening over de stad — 
 for (const kop of ["Column over zorg leidt tot debat", "Nieuws | Column over zorg leidt tot debat", "De column | wint een prijs"]) {
   assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
 }
+
+// Een zelfstandig label tussen haakjes markeert een column, maar tekst erbinnen niet.
+for (const kop of ["(Column) De raad moet anders", "Een mening over de stad (COLUMN)"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+}
+for (const kop of ["Nieuws over (column) leidt tot debat", "(Column over zorg) leidt tot debat", "Nieuws (column wint prijs)"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}
+
+// Een afsluitend label met een gewoon koppelteken is ook een column.
+for (const kop of ["De raad moet anders - Column", "Een mening over de stad - COLUMN"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+}
+for (const kop of ["Nieuws - Column over zorg leidt tot debat", "De column - wint een prijs", "Nieuws over column"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}
+
+// Een afsluitende dubbele punt met het label Column markeert ook een column.
+for (const kop of ["De raad moet anders: Column", "Een mening over de stad: COLUMN "]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 0);
+}
+for (const kop of ["Nieuws: Column over zorg leidt tot debat", "De column: wint een prijs", "Nieuws over column"]) {
+  assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
+}

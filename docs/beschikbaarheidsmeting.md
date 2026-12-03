@@ -11,3 +11,5 @@ Draai `node scripts/meet-beschikbaarheid.mjs meetpunten.json`. HTTPS-status 200â
 Het percentage is het aandeel bereikbare HTTPS-controles onder de bekende HTTPS-statussen, niet een tijdgewogen beschikbaarheidspercentage. Onbekende uitslagen staan apart en een lege noemer geeft `null`. Bewaar ook meetperiode, interval, locatie, configuratie en ruwe controles. De telling bewijst geen 99,9% continue beschikbaarheid en onbekende meetpunten mogen niet als geslaagd worden beschouwd. Voor het auditdoel zijn een voldoende lange externe meting, een passende tijdgewogen methode en verificatie van de redirect nodig; dit hulpmiddel voert geen controles uit.
 
 De bestemming van opgeslagen 301-controles kan afzonderlijk worden beoordeeld met de offline tool in [redirectmeting](redirectmeting.md).
+
+De grenzen behandelen alle onbekende HTTPS-controles respectievelijk als mislukt en als geslaagd. Ze gelden alleen voor het aandeel controles in deze steekproef; ook de ondergrens bewijst geen tijdgewogen of continue beschikbaarheid. Bij een lege reeks zijn beide grenzen onbekend (`null`).

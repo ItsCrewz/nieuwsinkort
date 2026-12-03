@@ -1,0 +1,1 @@
+- Sluit expliciete afsluitende columnlabels met dubbele punt uit de hoofdselectie uit (#1469).
