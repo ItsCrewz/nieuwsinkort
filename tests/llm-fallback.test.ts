@@ -154,20 +154,20 @@ try {
     assert.equal(budgetTier(B, B), 4); assert.equal(budgetTier(B * 2, B), 4);
     assert.equal(kiesModel(1, "hoofd", "klein"), "hoofd");
     for (const trap of [2, 3, 4]) assert.equal(kiesModel(trap, "hoofd", "klein"), "klein");
-    const src = readFileSync("worker/src/index.ts", "utf8");
+    const src = ["index", ...readdirSync("worker/src").filter((f) => /^run-.*\.ts$/.test(f)).map((f) => f.slice(0, -3))].map((f) => readFileSync(`worker/src/${f.replace(/\.ts$/, "")}.ts`, "utf8")).join("\n"); // #303: runlogica staat in index.ts en run-*.ts
     assert.match(src, /budgetTier\(used\(\), BUDGET\)/); assert.match(src, /kiesModel\(tier\(\), model, SMALL\)/);
     assert.match(src, /tier0 === 4 && todo\.length\) logLlmFout\("LLM_BUDGET"/);
   });
 
   await t("zoekopdracht: AI-aanroepen alleen op de toegestane plekken", () => {
     const bestanden = (map: string): string[] => readdirSync(map, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? bestanden(join(map, d.name)) : d.name.endsWith(".ts") ? [join(map, d.name)] : []);
-    const alle = [...bestanden("worker/src"), ...bestanden("functions")];
+    const alle = [...bestanden("worker/src"), ...bestanden("functions"), "src/samenvatting-audio.ts", "src/samenvatting-tekst.ts"]; // #303: stap 1 verplaatste code uit functions/samenvatting.ts naar src/
     const met = (re: RegExp) => alle.filter((f) => re.test(readFileSync(f, "utf8"))).sort();
     // Workers AI-chat: alleen ai.ts (Worker) en samenvatting.ts (Pages, naast Whisper).
     assert.deepEqual(met(/\b(?:ai|AI)\.run\(/), ["functions/samenvatting.ts", "worker/src/ai.ts"]);
     // Groq/Mistral-chat: alleen in llm.ts; samenvatting.ts heeft alleen de Groq-audio-transcriptie.
     assert.deepEqual(met(/api\.(?:groq|mistral)\.(?:ai|com)\/[^"'`]*chat\/completions/), ["worker/src/llm.ts"]);
-    assert.deepEqual(met(/api\.(?:groq|mistral)\.(?:ai|com)/), ["functions/samenvatting.ts", "worker/src/llm.ts"]);
+    assert.deepEqual(met(/api\.(?:groq|mistral)\.(?:ai|com)/), ["src/samenvatting-audio.ts", "worker/src/llm.ts"]);
     // De andere LLM-gebruikers lopen via chat() uit ai.ts.
     for (const f of ["worker/src/tabsam.ts", "worker/src/filmgroep.ts"]) assert.match(readFileSync(f, "utf8"), /import \{ chat\b[^}]*\} from "\.\/ai"/);
     assert.ok(met(/\bketen\(/).every((f) => ["functions/samenvatting.ts", "worker/src/ai.ts", "worker/src/llm.ts"].includes(f)));

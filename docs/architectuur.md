@@ -474,3 +474,13 @@ Zoektijdvenster (#1461): `src/zoek-tijdvenster.ts` begrenst zoekresultaten optio
 Bundelbudget: de velden en de resultaatnavigatie staan samen in de losse chunk `src/zoek-extra.tsx`, die `ZoekFormulier` bij openen laadt; de filterfunctie komt via die chunk in de App-staat (`ZoekTijd.pas`), zodat de hoofdbundel niet groeit. Mislukt het laden, dan werkt het formulier zonder die onderdelen verder.
 
 De browsertest `e2e/zoek-publicatietijd-1461.spec.mjs` controleert de App met vaste klok en afgevangen netwerk, inclusief bronkeuze, aantallen, foutstatus en invoer en wissen met toetsenbord. `e2e/zoek-tijd-combinaties-1461.spec.mjs` controleert afzonderlijk de combinatie met zoekopties (koppen, hele woorden en OF); `e2e/zoek-tijd-overige-filters-1461.spec.mjs` controleert rubriek, regio, video, meerdere bronnen, relatieve tijd en sortering. De browser controleert toegankelijke namen en de statusregio; dit vervangt geen handmatige schermlezertest. Zonder tijdvensterimplementatie ontbreken de velden en falen de interacties en daaropvolgende controles.
+
+## Bestandsindeling Worker en samenvatting (#303)
+
+Geen gedragswijziging; alleen opgesplitst zodat elk bestand onder de 400 regels blijft.
+
+- `worker/src/index.ts`: de Durable Object `Runner` (alarm, slot, run-status) en de `fetch`/`scheduled`-handlers; `runBinnen` roept de fasen hieronder aan met een gedeelde `RunCtx`.
+- `worker/src/basis.ts` (Env, UA, tijdhulp), `worker/src/state.ts` (`State`, hash, categorielijsten), `worker/src/ophalen.ts` (`Fetcher`, `runJob`, feed- en artikelophaal).
+- `worker/src/run-ctx.ts` (gedeelde run-toestand) en de fasen `run-voorbereiden.ts`, `run-samenvatten.ts`, `run-media.ts`, `run-uitleg.ts`, `run-opslaan.ts`.
+- `functions/samenvatting.ts` (Pages Function) gebruikt `src/samenvatting-tekst.ts` (ondertiteling) en `src/samenvatting-audio.ts` (geluid/Whisper).
+- Karakteriseringstest: `tests/regressie/303-run-golden.test.ts` (volledige Runner-run, vaste klok, geen netwerk).

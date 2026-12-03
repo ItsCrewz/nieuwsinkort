@@ -1,0 +1,254 @@
+import { ogImage } from "../../src/beeld";
+import { instagramToegestaan, rechtVoorHost } from "../../src/bronrechten";
+import { publicatieTijd, vanVandaag } from "../../src/vandaag";
+import { artikelTekst, jinaTekst } from "./artikel";
+import { Env, hhmm } from "./basis";
+import { UA, BR_UA, IG_UA } from "./ua";
+import { foutcode, type Broncode } from "./bronfouten";
+import { IG_TTL_MS, ruimIg, type IgCache } from "./opslag";
+import { parseFeed, type Entry } from "./parse";
+import { externeFetch, externeUrl } from "./url";
+import { igPostEmbed, igProfileUrl, igUser, igVideo, igVideoUrl, parseDumpert, parseIgProfile, parseYouTube, type Video, ytEmbedGeblokkeerd, ytEmbedStatus } from "./videos";
+import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
+import { DurableObject } from "cloudflare:workers";
+
+// ---------------------------------------------------------------- fetcher-DO
+export type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
+
+export type Res = { code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+
+export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
+  const mislukt: number[] = [];
+  const resultaten = await Promise.all(batches.map(async (jobs, i) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const ophalen = async () => {
+        const antwoord = await env.FETCHER.get(env.FETCHER.idFromName(`${fase}${i}`)).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs, since }) });
+        if (!antwoord.ok) throw new Error("HTTP-fout");
+        const data: unknown = await antwoord.json();
+        if (!Array.isArray(data) || !data.every((r) => r && typeof r.url === "string")) throw new Error("ongeldig antwoord");
+        return data as Res[];
+      };
+      return await Promise.race([ophalen(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 180000); })]);
+    } catch {
+      console.error(`fetcher-batch mislukt: fase=${fase} batch=${i}`);
+      mislukt.push(i);
+      return [];
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }));
+  return { uit: resultaten.flat(), mislukt: mislukt.sort((a, b) => a - b) };
+}
+
+
+export const igGet = (url: string) => fetch(url, { headers: { "User-Agent": IG_UA, Accept: "text/html", "Accept-Language": "nl-NL,nl;q=0.9" }, signal: AbortSignal.timeout(15000) });
+
+// Instagram: profiel-embed -> entries (bronstats) + van vandaag de video's met hun MP4 (max 3 per account).
+export async function runInsta(j: Job, _since: number, t0: number, ig?: IgCache): Promise<Res> {
+  const user = igUser(j.url);
+  if (!user) throw new Error("onbekend Instagram-account");
+  const r = await igGet(igProfileUrl(user));
+  if (!r.ok) return { url: j.url, ok: false, status: r.status, err: `Instagram HTTP ${r.status}`, ms: Date.now() - t0 };
+  const posts = parseIgProfile(await r.text());
+  const now = Date.now();
+  const entries: Entry[] = posts.map((p) => ({ t: (p.text.split("\n")[0] || `Post van @${p.user}`).slice(0, 160), l: `https://www.instagram.com/p/${p.code}/`, d: p.t || null, s: p.text.slice(0, 600), img: p.img }));
+  const videos: Video[] = [];
+  for (const p of posts.filter((p) => p.video && vanVandaag(p.t, now)).slice(0, j.max ?? 3)) {
+    try {
+      // MP4-adres per post 20 uur in DO-opslag van de Fetcher (ondertekend adres is enkele dagen geldig; geen KV-writes): alleen nieuwe reels opvragen
+      const c = ig?.map[p.code];
+      let mp4 = c && now - c[1] < IG_TTL_MS ? c[0] : "";
+      if (!mp4) {
+        const e = await igGet(igPostEmbed(p.code));
+        mp4 = e.ok ? igVideoUrl(await e.text()) : "";
+        if (mp4 && ig) { ig.map[p.code] = [mp4, now]; ig.vuil = true; }
+      }
+      if (mp4) videos.push(igVideo(p, mp4, j.label || user, hhmm));
+    } catch { /* deze video overslaan */ }
+  }
+  return {
+    url: j.url, ok: true, status: 200, ms: Date.now() - t0, total: entries.length, videos,
+    newest: entries.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null),
+    entries: entries.flatMap((e) => { const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; }),
+  };
+}
+
+// og:image van een artikel (alleen als de feed zelf geen foto had). Leest alleen de <head>; cachen doet de Runner (3 dagen, DO-opslag).
+export async function runOg(j: Job, t0: number): Promise<Res> {
+  if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
+  const r = await externeFetch(j.url, { headers: { "User-Agent": UA, Accept: "text/html" }, signal: AbortSignal.timeout(8000), redirect: "follow" });
+  let html = "";
+  if (r.ok && r.body && /html/i.test(r.headers.get("content-type") || "html")) {
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    while (html.length < 250000) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      html += dec.decode(value, { stream: true });
+      if (/<\/head>/i.test(html)) break;
+    }
+    rd.cancel().catch(() => {});
+  } else r.body?.cancel().catch(() => {});
+  const img = ogImage(html, r.url || j.url);
+  return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, text: img, ...(r.ok ? {} : { err: `HTTP ${r.status}` }) };
+}
+
+// "Lees verder": de artikeltekst zelf (alinea's, zonder AI). Browser-UA (DPG e.d. weigeren bots), max 900 kB lezen.
+export async function runArt(j: Job, t0: number): Promise<Res> {
+  const r = await externeFetch(j.url, { headers: { "User-Agent": BR_UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, signal: AbortSignal.timeout(10000), redirect: "follow" });
+  if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
+    r.body?.cancel().catch(() => {});
+    return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
+  }
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let html = "";
+  while (html.length < 900000) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    html += dec.decode(value, { stream: true });
+  }
+  rd.cancel().catch(() => {});
+  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
+}
+
+// Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.
+export async function runArtJ(j: Job, t0: number): Promise<Res> {
+  if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
+  const r = await fetch(`https://r.jina.ai/${j.url}`, { headers: { Accept: "text/plain", "X-Return-Format": "markdown", "X-Timeout": "15" }, signal: AbortSignal.timeout(25000) });
+  if (!r.ok) { r.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
+  const md = (await r.text()).slice(0, 400000);
+  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, via: "jina", json: jinaTekst(md) };
+}
+
+// X: fxtwitter -> syndication. Tekstposts als entries (bronstats + politiek), video's van vandaag als filmpjes.
+export async function runX(j: Job, _since: number, t0: number): Promise<Res> {
+  const user = xUser(j.url);
+  if (!user) throw new Error("onbekend X-account");
+  const { posts, via, err } = await xPosts(user);
+  const now = Date.now();
+  const entries = posts.filter((p) => !p.mp4).map(xEntry); // tekst/foto-posts naar het nieuws, video's naar Filmpjes
+  const videos = posts.filter((p) => p.mp4 && vanVandaag(p.t, now)).slice(0, j.max ?? 3).map((p) => xVideo(p, j.label || user, hhmm));
+  return {
+    url: j.url, ok: true, status: 200, ms: Date.now() - t0, via, ...(err ? { err } : {}), total: entries.length, videos,
+    newest: entries.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null),
+    entries: j.alleenVideo ? [] : entries.flatMap((e) => { const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; }),
+  };
+}
+
+export const HN_RSS = /^https?:\/\/news\.ycombinator\.com\/rss\/?$/;
+
+
+// Extra headers voor de 403-retry, alleen voor uitgevers met botbescherming (#572): passende Accept per feedtype en een Referer van dezelfde uitgever
+export function hostHeaders(url: string): Record<string, string> {
+  let h = ""; try { h = new URL(url).hostname; } catch { return {}; }
+  if (h !== "www.bleepingcomputer.com" && h !== "www.cisa.gov") return {};
+  return { Accept: /\.json(\?|$)/.test(url) ? "application/json, */*;q=0.5" : "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5", Referer: `https://${h}/` };
+}
+
+export async function get(url: string, timeout = 15000, ua = UA, extra: Record<string, string> = {}): Promise<Response> {
+  // SRU (overheid.nl) geeft JSON terug zodra "application/json" in Accept staat: dan alleen XML vragen
+  const accept = /\/sru\?/.test(url) ? "application/xml, text/xml" : "application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, text/html;q=0.8, */*;q=0.5";
+  // ORI-elastic zonder query geeft willekeurige documenten: nieuwste eerst
+  if (/openraadsinformatie\.nl\/.*\/_search$/.test(url)) url += "?size=50&sort=start_date:desc&_source=name,start_date,last_discussed_at,date_modified,@type";
+  return fetch(url, { headers: { "User-Agent": ua, Accept: accept, "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8", ...extra }, signal: AbortSignal.timeout(timeout), redirect: "follow" });
+}
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> {
+  const t0 = Date.now();
+  let status = 0;
+  try {
+    if (j.kind === "ytembed" || j.kind === "ytoembed") {
+      const host = (url: string, basis: string) => { try { return new URL(url, basis).hostname; } catch { return ""; } };
+      let r: Response;
+      let redirectHost = "";
+      try {
+        const ophalen = (cookie = false) => fetch(j.url, { headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, signal: AbortSignal.timeout(5000), redirect: "manual" });
+        r = await ophalen();
+        if (j.kind === "ytoembed") return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0 };
+        let html = r.ok ? await r.text() : "";
+        if (r.status >= 300 && r.status < 400) redirectHost = host(r.headers.get("Location") || "", j.url);
+        const consent = redirectHost === "consent.youtube.com" || /<title[^>]*>[^<]*consent/i.test(html) || /consent\.youtube\.com/i.test(html);
+        if (consent) {
+          r = await ophalen(true);
+          html = r.ok ? await r.text() : "";
+          if (r.status >= 300 && r.status < 400) redirectHost = host(r.headers.get("Location") || "", j.url);
+        }
+        const gevonden = ytEmbedStatus(html);
+        const reden = r.status >= 300 && r.status < 400 ? "redirect" : gevonden ? `status:${gevonden}` : "geen-status";
+        return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, json: { geblokkeerd: r.ok ? ytEmbedGeblokkeerd(html) : null, status: gevonden, titel: (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "").trim().slice(0, 100), host: r.url ? host(r.url, j.url) : "", redirectHost, reden } };
+      } catch (e: any) {
+        return { url: j.url, ok: false, status: 0, ms: Date.now() - t0, json: { redirectHost, reden: e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "fout" } };
+      }
+    }
+    if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
+    if (j.kind === "og") return await runOg(j, t0);
+    if (j.kind === "art") return await runArt(j, t0);
+    if (j.kind === "artj") return rechtVoorHost(j.url, "jina") ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
+    if (j.kind === "x") return await runX(j, since, t0);
+    // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
+    const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;
+    const ua1 = UA;
+    let r = await get(u, 15000, ua1).catch(async () => { await sleep(1500); return get(u, 20000, ua1); }); // 1x opnieuw bij time-out/netwerkfout
+    // De officiële uploads-playlist hoort bij hetzelfde kanaal; iedere run probeert eerst de kanaalfeed.
+    const uploads = j.kind === "feed" ? /^https:\/\/www\.youtube\.com\/feeds\/videos\.xml\?channel_id=UC([A-Za-z0-9_-]+)$/.exec(j.url) : null;
+    let ytPad: Res["ytPad"] = uploads && r.ok ? "primair" : undefined;
+    if (uploads && (r.status === 404 || (r.status >= 500 && r.status < 600))) {
+      r = await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=UU${uploads[1]}`, 15000, ua1);
+      if (r.ok) ytPad = "fallback";
+    }
+    if (r.status === 403 || r.status === 429) { await sleep(1500); r = await get(u, 15000, BR_UA, hostHeaders(u)); }
+    if (uploads && r.ok && !ytPad) ytPad = "primair";
+    status = r.status;
+    if (!r.ok) return { url: j.url, ok: false, status, code: "SRC_HTTP", err: `HTTP ${status}`, ms: Date.now() - t0 };
+    const body = await r.text();
+    const base: Res = { url: j.url, ok: true, status, ms: 0, ...(ytPad ? { ytPad } : {}) };
+    if (j.kind === "json") base.json = JSON.parse(body);
+    else if (j.kind === "text") base.text = body.length > 400000 ? body.slice(0, 400000) : body;
+    else if (j.kind === "dumpert") base.videos = parseDumpert(body, hhmm);
+    else {
+      if (!body.trim()) return { url: j.url, ok: false, status, code: "SRC_EMPTY", err: "lege respons", ms: Date.now() - t0 };
+      if (/^\s*<!doctype html|^\s*<html/i.test(body.slice(0, 300))) throw new Error("HTML i.p.v. feed");
+      const all = parseFeed(body, j.url, j.pad);
+      const now = Date.now();
+      base.total = all.length;
+      base.newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
+      base.entries = all.flatMap((e) => { const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; });
+      if (/youtube\.com\/feeds/.test(j.url)) base.videos = parseYouTube(body, j.label || "YouTube", since, hhmm);
+    }
+    base.ms = Date.now() - t0;
+    return base;
+  } catch (e: any) {
+    return { url: j.url, ok: false, status, code: foutcode(e, status), err: String(e?.message || e).slice(0, 120), ms: Date.now() - t0, ...(j.kind === "x" && e instanceof XFout ? { xFout: { fx: e.fx, syn: e.syn } } : {}) };
+  }
+}
+
+export class Fetcher extends DurableObject<Env> {
+  async fetch(req: Request): Promise<Response> {
+    const { jobs, since } = (await req.json()) as { jobs: Job[]; since: number };
+    const out: Res[] = new Array(jobs.length);
+    // Instagram-mp4-cache (20 uur) in DO-opslag: één lezing vooraf, één schrijfactie achteraf (de pool draait parallel)
+    let ig: IgCache | undefined;
+    if (jobs.some((j) => j.kind === "insta")) {
+      try { ig = { map: ((await this.ctx.storage.get("igcache")) as IgCache["map"] | undefined) || {}, vuil: false }; } catch { console.error("igcache lezen mislukt"); }
+    }
+    const rest = jobs.map((j, i) => [j, i] as const);
+    const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig), since); };
+    await Promise.all(Array.from({ length: 4 }, pool));
+    if (ig?.vuil) await this.ctx.storage.put("igcache", ruimIg(ig.map, Date.now())).catch(() => console.error("igcache schrijven mislukt"));
+    return Response.json(out);
+  }
+  // Social (X/Instagram): laatste gelukte resultaat bewaren (DO-opslag, niet KV: geen schrijflimiet-zorgen).
+  // Mislukt het ophalen, dan blijven de berichten van vandaag staan (ok blijft false, dus Bronnen zegt eerlijk "Ophalen mislukt").
+  async mem(j: Job, r: Res, since: number): Promise<Res> {
+    if (!["x", "insta"].includes(j.kind)) return r;
+    const key = `lg:${j.url}`;
+    try {
+      if (r.ok) { await this.ctx.storage.put(key, { at: Date.now(), entries: r.entries || [], videos: r.videos || [], newest: r.newest ?? null }); return r; }
+      const c: any = await this.ctx.storage.get(key);
+      if (c && c.at >= since) return { ...r, cachedAt: c.at, entries: c.entries, videos: c.videos, newest: c.newest };
+    } catch { /* opslag optioneel */ }
+    return r;
+  }
+}
