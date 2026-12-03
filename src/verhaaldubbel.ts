@@ -79,8 +79,10 @@ type Item = { kop?: string; ai?: string; samenvatting?: string; t?: number; tijd
 export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: ReadonlySet<T> = new Set()): T[] {
   const groepen: T[][] = [];
   const verhaal = (i: Item) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
+  const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
+    a.kop === b.kop && a.ai === b.ai && a.samenvatting === b.samenvatting;
   for (const i of items) {
-    const g = groepen.find((groep) => groep.every((x) => zelfdeVerhaal(verhaal(x), verhaal(i))));
+    const g = groepen.find((groep) => groep.every((x) => identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))));
     if (g) g.push(i); else groepen.push([i]);
   }
   return groepen.map((g) => {
