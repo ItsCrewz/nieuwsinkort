@@ -1,18 +1,18 @@
+import { huidigeRoute, useHashRoute, type AppRoute } from "./app-route";
 import { useAppZoeken } from "./app-zoeken";
 import { useData } from "./app-data";
 export { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
-import { flushSync } from "react-dom";
 export { useTheme } from "./app-thema";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
-import { DUUR, animeer, kanOvergang, metOvergang, rustig, scrollGedrag } from "./beweging";
+import { DUUR, animeer, rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
-import { Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Bron, Item, View } from "./types";
-import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, ruimOudeFocusKeuzeOp, volgFocusKeuze } from "./focuslezen";
+import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
 import { Icon } from "./icons";
 import { soortVan, startSoort } from "./videosoort";
@@ -23,7 +23,7 @@ import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
 import { CAT_LABEL, rubriekTabId, wisselRichting } from "./tabs";
 import { TabBriefing, kopKompact } from "./tabbriefing";
-import { parseHash, viewHash, viewTitel, type Route } from "./route";
+import { viewHash, viewTitel } from "./route";
 import { LeegMelding } from "./leegmelding";
 import { zetMeerVersie } from "./meer";
 import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, normaliseer, scopeTekst, zelfdeZoekselectie } from "./zoek";
@@ -37,7 +37,7 @@ import { Briefing, Tabs } from "./app-tabs";
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
 const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
 const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.VideoGrid })));
-import { ArtikelDetail, DetailView, laadDetail } from "./app-detail";
+import { ArtikelDetail, DetailView } from "./app-detail";
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 
 
@@ -48,16 +48,6 @@ const feedNav = maakFeedNavigatie({ get location() { return window.location; }, 
 
 
 // De oude Alles-route vervangen zonder een extra geschiedenisitem.
-type AppRoute = Route & { gedeeldeDag?: string };
-function huidigeRoute(): AppRoute {
-  if (window.location.hash === "#/alles") {
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
-  }
-  const route = parseHash(window.location.hash);
-  const gedeeld = window.history.state?.gedeeld;
-  return gedeeld?.id === route.selected && typeof gedeeld.dag === "string" ? { ...route, gedeeldeDag: gedeeld.dag } : route;
-}
-
 // ---------------------------------------------------------------- nieuws
 import { NewsList } from "./app-nieuwslijst";
 
@@ -151,45 +141,9 @@ export default function App() {
   useEffect(() => volgGeluid(), []); // ook zonder open speler de voorkeur uit andere tabbladen volgen (#1039)
   useVoorladen(vids, data?.gegenereerd, !!route.video); // thumbs vooraf in idle-tijd; video pas bij intentie (tab aanraken/focus)
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const routeRef = useRef(route);
-  routeRef.current = route;
-
   useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)
 
-  const geveegd = useRef(false);
-  useEffect(() => {
-    ruimOudeFocusKeuzeOp(browserStorage());
-    let volgnummer = 0;
-    const onHash = async () => {
-      const nummer = ++volgnummer;
-      const next = huidigeRoute();
-      const prev = routeRef.current;
-      const back = prev.selected && !next.selected ? prev.selected : null;
-      const veeg = geveegd.current;
-      geveegd.current = false;
-      const openen = !prev.selected && !!next.selected;
-      const sluiten = !!back;
-      const video = [prev.view, next.view].some((v) => v === "filmpjes" || v === "dumpert");
-      if (openen && !video) {
-        try { await laadDetail(); } catch { /* Suspense toont de bestaande foutafhandeling. */ }
-        if (nummer !== volgnummer) return;
-      }
-      const update = () => { setFocusKey(back); setRoute(next); };
-      if (kanOvergang(prev, next, veeg)) {
-        void metOvergang(() => flushSync(update), openen ? "open" : "terug");
-      }
-      else {
-        if (sluiten && (veeg || !video)) {
-          flushSync(update);
-          const overzicht = document.querySelector(".nf, main.wrap");
-          if (overzicht) animeer(overzicht, [{ transform: "translateX(-24px)", opacity: 0.6 }, { transform: "translateX(0)", opacity: 1 }], { duration: DUUR[2] });
-        }
-        else startTransition(update);
-      }
-    };
-    window.addEventListener("hashchange", onHash);
-    return () => { volgnummer++; window.removeEventListener("hashchange", onHash); };
-  }, []);
+  const geveegd = useHashRoute(route, setRoute, setFocusKey);
 
   // Scroll na het wisselen van pagina: naar boven bij detail, terug naar het bericht bij "terug".
   const prevSel = useRef(route.selected);

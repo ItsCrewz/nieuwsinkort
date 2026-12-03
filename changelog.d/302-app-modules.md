@@ -4,3 +4,4 @@
 - Nieuwslijst en nieuwsrijen uit App.tsx verplaatst.
 - Zoekstatus en URL-synchronisatie naar een app-hook verplaatst.
 - App-kader naar een module verplaatst.
+- Hashnavigatie naar een app-hook verplaatst.

@@ -502,3 +502,5 @@ De nieuwsrijen en lijst staan in `src/app-nieuwslijst.tsx`.
 De zoekstatus van de app staat in `src/app-zoeken.ts`.
 
 Het app-kader en de gedeelde introstatus staan in `src/app-frame.tsx`.
+
+Hashnavigatie en routeherstel staan in `src/app-route.ts`.
