@@ -1,8 +1,9 @@
-import { startTransition, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { parseHash, type Route } from "./route";
 import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
+import { wisselRichting } from "./tabs";
 import { laadDetail } from "./app-detail";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
@@ -55,4 +56,16 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
   }, []);
 
   return geveegd;
+}
+
+export function useRubriekAnimatie(route: AppRoute) {
+  // Rubriekwissel (#538): alleen het paneel schuift 12px in, richting volgt de tabvolgorde; geen uitgaande animatie, een nieuwe wissel annuleert de lopende (animeer).
+  const vorigeView = useRef(route.view);
+  useLayoutEffect(() => {
+    const van = vorigeView.current;
+    vorigeView.current = route.view;
+    const r = wisselRichting(van, route.view);
+    const paneel = r && !route.selected ? document.getElementById("rubriek-paneel") : null;
+    if (paneel) animeer(paneel, [{ opacity: 0, transform: `translateX(${r * 12}px)` }, { opacity: 1, transform: "none" }], { duration: DUUR[3], easing: "cubic-bezier(.05,.7,.1,1)" });
+  }, [route.view, route.selected]);
 }

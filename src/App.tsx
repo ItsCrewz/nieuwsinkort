@@ -1,6 +1,6 @@
 import { useAppBronnen } from "./app-bronnen";
 import { Dateline, FilterNotitie, LaadStatus } from "./app-status";
-import { huidigeRoute, useHashRoute, type AppRoute } from "./app-route";
+import { huidigeRoute, useHashRoute, useRubriekAnimatie, type AppRoute } from "./app-route";
 import { useAppZoeken } from "./app-zoeken";
 import { useData } from "./app-data";
 export { useData } from "./app-data";
@@ -9,7 +9,7 @@ import { TopBar } from "./app-topbar";
 export { useTheme } from "./app-thema";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
-import { DUUR, animeer, rustig, scrollGedrag } from "./beweging";
+import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +22,7 @@ import { videoSlug } from "./slug";
 import { FilterBalk, TIJD_LABEL, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
-import { CAT_LABEL, rubriekTabId, wisselRichting } from "./tabs";
+import { CAT_LABEL, rubriekTabId } from "./tabs";
 import { TabBriefing, kopKompact } from "./tabbriefing";
 import { viewHash, viewTitel } from "./route";
 import { LeegMelding } from "./leegmelding";
@@ -101,15 +101,7 @@ export default function App() {
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
   useLayoutEffect(() => { document.title = selectedItem ? `${selectedItem.kop} – Nieuws in het kort` : viewTitel(route.view); }, [route.view, selectedItem]);
-  // Rubriekwissel (#538): alleen het paneel schuift 12px in, richting volgt de tabvolgorde; geen uitgaande animatie, een nieuwe wissel annuleert de lopende (animeer).
-  const vorigeView = useRef(route.view);
-  useLayoutEffect(() => {
-    const van = vorigeView.current;
-    vorigeView.current = route.view;
-    const r = wisselRichting(van, route.view);
-    const paneel = r && !route.selected ? document.getElementById("rubriek-paneel") : null;
-    if (paneel) animeer(paneel, [{ opacity: 0, transform: `translateX(${r * 12}px)` }, { opacity: 1, transform: "none" }], { duration: DUUR[3], easing: "cubic-bezier(.05,.7,.1,1)" });
-  }, [route.view, route.selected]);
+  useRubriekAnimatie(route);
   const [bionic, setBionic] = useState(() => leesFocusKeuze(browserStorage(), browserSessieStorage())); // lazy: geen flits van aan naar uit
   const [sheet, setSheet] = useState(false);
   const [fsheet, setFsheet] = useState(false);

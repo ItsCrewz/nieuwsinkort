@@ -7,3 +7,4 @@
 - Hashnavigatie naar een app-hook verplaatst.
 - Laadstatus, datumregel en filtermelding uit App.tsx verplaatst.
 - Bronnenstatus naar een app-hook verplaatst.
+- Rubriekwisselanimatie naar de routehook verplaatst.
