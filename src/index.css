@@ -569,6 +569,7 @@ iframe.f-media{opacity:1}
 .bl-slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;overflow:hidden}
 .bl-slide img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;-webkit-user-drag:none;user-select:none}
 .bl-slide img.in{opacity:1}
+.foto-zoom .bl-track{touch-action:pan-y pinch-zoom}
 .bl.multi .bl-track{cursor:pointer}
 .bl-dots{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;pointer-events:none;z-index:1}
 .bl-dots span{width:16px;height:6px;margin:0 -2.5px;border-radius:8px/3px;transform:scaleX(.375);background:rgba(255,255,255,.55);box-shadow:0 0 0 .5px rgba(0,0,0,.25)}
