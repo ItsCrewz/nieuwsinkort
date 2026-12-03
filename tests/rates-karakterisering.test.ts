@@ -1,5 +1,5 @@
 // #564 karakterisering: neuronen per model in de Function (chat in functions/samenvatting.ts) en de Worker-tabel zijn gelijk aan main vóór #564.
-// Deterministisch: nepklant voor AI, vaste usage, geen klok of netwerk.
+// Deterministisch: nepklant voor AI, vaste usage; Date.now, setTimeout en clearTimeout zijn vervangen (de timeout van 1000 ms vuurt nooit), geen echte klok, timer of netwerk.
 import assert from "node:assert/strict";
 import { chat } from "../functions/samenvatting";
 import { RATES as WORKER_RATES } from "../worker/src/ai";
@@ -24,10 +24,24 @@ const ONBEKEND = ["@cf/onbekend/model", "", "@cf/openai/whisper-large-v3-turbo"]
 
 const PT = 120000, CT = 45000;
 const nieuweMeting = (): Meting => ({ calls: 0, fails: 0, inTok: 0, outTok: 0, neurons: 0, geschat: 0 } as Meting);
+// Neptimers: chat() leest Date.now() en metTimeout zet een setTimeout; beide worden hier vervangen en na afloop hersteld.
+async function metNepklok<T>(f: () => Promise<T>): Promise<T> {
+  const echt = { now: Date.now, set: globalThis.setTimeout, clear: globalThis.clearTimeout };
+  const gezet = new Set<number>();
+  let id = 0;
+  Date.now = () => 1_700_000_000_000;
+  globalThis.setTimeout = ((_f: () => void, _ms?: number) => { gezet.add(++id); return id; }) as unknown as typeof setTimeout;
+  globalThis.clearTimeout = ((h: number) => { gezet.delete(h); }) as unknown as typeof clearTimeout;
+  try {
+    const r = await f();
+    assert.equal(gezet.size, 0, "geen openstaande timer na chat()");
+    return r;
+  } finally { Date.now = echt.now; globalThis.setTimeout = echt.set; globalThis.clearTimeout = echt.clear; }
+}
 async function neuronen(model: string): Promise<number> {
   const u = nieuweMeting();
   const ai = { run: async () => ({ response: "ok", usage: { prompt_tokens: PT, completion_tokens: CT } }) };
-  await chat(ai, model, "sys", "user", 100, u, 1000);
+  await metNepklok(() => chat(ai, model, "sys", "user", 100, u, 1000));
   assert.equal(u.inTok, PT); assert.equal(u.outTok, CT);
   return u.neurons;
 }
