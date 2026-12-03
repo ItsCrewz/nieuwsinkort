@@ -103,7 +103,7 @@ try {
     groqAntwoord(500);
     const u = usage({ sleutel: "k", wacht: { totaal: 0 } });
     assert.equal((await summarize(cf("kapot") as any, "m", items, u)).size, 0);
-    assert.equal(groqCalls.length, 3, "één keer de bestaande keten (elk Groq-model hooguit één keer), geen tweede ronde");
+    assert.equal(groqCalls.length, 6, "elk Groq-model maximaal twee pogingen, geen tweede ronde");
     assert.deepEqual([u.terugval, u.fails, u.fAanroep, u.fOutput || 0], [1, 1, 1, 0]);
     assert.equal(u.laatsteFout?.bericht, "AI-aanbieder HTTP 500");
   });

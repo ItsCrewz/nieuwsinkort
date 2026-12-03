@@ -9,7 +9,7 @@
 // Alleen cat "nl" wordt ooit herindeeld; andere rubrieken blijven ongemoeid.
 // Eindgrens via lookahead: \b ziet ë (België, Servië) niet als woordteken. Geen NAVO: dat kan ook Nederlands zijn.
 // Hoofdletterongevoelig (#1156): "israël" telt als "Israël". Dubbelzinnige woorden blijven hoofdlettergevoelig; voor polen telt de context mee.
-const BUITEN_ONGEVOELIG =/\b(Amerika\w*|Trump|Biden|China|Chin\w+|Rusland|Russ\w+|Poetin|Oekraïn\w*|Zelensky|Israël\w*|Gaza|Iran\w*|Spanje|Spaans\w*|Brazili\w+|Bolsonaro|Lula|Duitsland|Duits\w*|Frankrijk|Engeland|Brit\w+|Londen|Italië|Itali\w+|Meloni|België|Belgisch\w*|Japan\w*|India(?!an)\w*|Canad\w+|Mexico|Turk(?!oois)\w+|Syri\w+|Libanon|Alaska|Cuba|Venezuela|Soedan|Finland|Zweden|Zweeds\w*|Bahama's|Washington|New York|Verenigde Staten|Florida|Californi(?:ë|e)|Texas|Louisiana|Alabama|Arizona|Nevada|Ohio|Oklahoma|Minnesota|Michigan|Tennessee|Hawaii|Los Angeles|Miami|Moskou|Kiev|Kyiv|Peking|Tokio|Teheran|Jeruzalem|Beiroet|Bagdad|Kaboel|Netanyahu|Likoed|Australi\w+|Noord-Korea|Kim Jong-un|Servi(?:ë|sch\w*|ër\w*)|Egypt\w*|Pakista\w+|Azi(?:ë|atisch\w*)|Kremlin|Hamas|Hezbollah|Houthi\w*)(?![\p{L}\d])/iu;
+const BUITEN_ONGEVOELIG =/\b(Ierland|Iers\w*|Estland|Ests\w*|Ljubljana|Bangladesh|Bengaals\w*|Amerika\w*|Trump|Biden|China|Chin\w+|Rusland|Russ\w+|Poetin|Oekraïn\w*|Zelensky|Israël\w*|Gaza|Iran\w*|Spanje|Spaans\w*|Brazili\w+|Bolsonaro|Lula|Duitsland|Duits\w*|Frankrijk|Engeland|Brit\w+|Londen|Italië|Itali\w+|Meloni|België|Belgisch\w*|Japan\w*|India(?!an)\w*|Canad\w+|Mexico|Turk(?!oois)\w+|Syri\w+|Libanon|Alaska|Cuba|Venezuela|Soedan|Finland|Zweden|Zweeds\w*|Bahama's|Washington|New York|Verenigde Staten|Florida|Californi(?:ë|e)|Texas|Louisiana|Alabama|Arizona|Nevada|Ohio|Oklahoma|Minnesota|Michigan|Tennessee|Hawaii|Los Angeles|Miami|Moskou|Kiev|Kyiv|Peking|Tokio|Teheran|Jeruzalem|Beiroet|Bagdad|Kaboel|Netanyahu|Likoed|Australi\w+|Noord-Korea|Kim Jong-un|Servi(?:ë|sch\w*|ër\w*)|Egypt\w*|Pakista\w+|Azi(?:ë|atisch\w*)|Kremlin|Hamas|Hezbollah|Houthi\w*)(?![\p{L}\d])/iu;
 const BUITEN_GEVOELIG =/\b(VS|V\.S\.|Polen|Pools\w*|Frans\w*|Congres|Senaat|Republikein\w*|Democraten)(?![\p{L}\d])/u;
 // Een lidwoord duidt bij kleine letters op de aardpolen of inwoners, niet op het land.
 const POLEN_LAND = /(?<!\bde\s)(?<!\bbeide\s)(?<!\btwee\s)\bpolen(?![\p{L}\d])/iu;
@@ -18,7 +18,7 @@ export const BUITEN_WOORD = { test: (t: string) => BUITEN_ONGEVOELIG.test(t) || 
 // een Amerikaanse staat of de Verenigde Staten niet. Alleen VS, geen andere landen, wereldsteden of bijvoeglijke naamwoorden ("Amerikaanse investeerder").
 export const BUITEN_LOCATIE =/\b(Verenigde Staten|Amerikaanse staat|Florida|Californi(?:ë|e)|Texas|Louisiana|Alabama|Arizona|Nevada|Ohio|Oklahoma|Minnesota|Michigan|Tennessee|Hawaii|Los Angeles|Chicago|Miami|Las Vegas|New York)(?![\p{L}\d])/iu;
 // Hoofdletterongevoelig (#1330): een feed die "nederland" schrijft telt gelijk. Echte woordgrenzen (ook voor ë/é), zodat een deel van een langer woord geen anker is.
-const NL_ANKER = /(?<![\p{L}\d])(Nederland\p{L}*|Nederlander\p{L}*|Nederlandse?|kabinet|Tweede Kamer|Eerste Kamer|Den Haag|Haagse|Amsterdam\p{L}*|Rotterdam\p{L}*|Utrecht\p{L}*|Eindhoven|Groningen|Haarlem|Jetten|KNMI|ProRail|Rijkswaterstaat|Wekdienst|Schiphol|NS)(?![\p{L}\d])/iu;
+const NL_ANKER = /(?<![\p{L}\d])(AEX|Nederland\p{L}*|Nederlander\p{L}*|Nederlandse?|kabinet|Tweede Kamer|Eerste Kamer|Den Haag|Haagse|Amsterdam\p{L}*|Rotterdam\p{L}*|Utrecht\p{L}*|Eindhoven|Groningen|Haarlem|Jetten|KNMI|ProRail|Rijkswaterstaat|Wekdienst|Schiphol|NS)(?![\p{L}\d])/iu;
 const nlAnker = (tekst: string) => NL_ANKER.test(tekst);
 // Ook gebruikt door het regiofilter (filters.tsx), zodat filter en indeling dezelfde afweging maken.
 export const heeftNlAnker = nlAnker;
@@ -59,5 +59,6 @@ export function isBuitenland(it: { kop?: string; ai?: string; omschrijving?: str
 }
 
 export function herindeel<T extends { cat: string; kop?: string; ai?: string; omschrijving?: string; bronnen?: BronIn[] }>(it: T): T {
+  if (it.cat === "buitenland" && /\b(?:AEX|(?:in|te) Amsterdam)\b/i.test(it.kop || "")) return { ...it, cat: "nl" };
   return it.cat === "nl" && isBuitenland(it) ? { ...it, cat: "buitenland" } : it;
 }

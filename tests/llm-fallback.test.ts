@@ -36,7 +36,7 @@ try {
     const { k, duur } = klok(250);
     const a = nep("eerste", async () => { duur(); throw e; }), b = nep("tweede", goed("ok"));
     assert.equal(await keten([a, b], {}, v, () => {}, k.wacht), "ok");
-    assert.deepEqual(codes(), [code]);
+    assert.deepEqual(codes(), code === "LLM_TIMEOUT" || code === "LLM_HTTP_5XX" ? [code, code] : [code]);
     const regel = logs.find((l) => l[0] === "LLM-fout")!;
     assert.deepEqual(regel.slice(2), ["eerste", "m", "250ms"]);
     assert.equal(llmCode(e), code);

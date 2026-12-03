@@ -89,3 +89,12 @@ const opnieuwVol: LlmState = Object.fromEntries(aanbieder.modellen.map((m) => [`
 wacht.totaal = 170000;
 await assert.rejects(keten([aanbieder], opnieuwVol, v, () => {}, wacht));
 assert.equal(geslapen, 15000);
+
+// Een vastgelopen aanbieder krijgt twee timeouts en daarna volgt de terugval.
+{
+  let timers = 0;
+  const timer = { zet: (fn: () => void) => { if (timers++ < 2) queueMicrotask(fn); return fn; }, wis: () => {} };
+  const vast = { ...aanbieder, naam: "vast", modellen: ["a"], call: () => new Promise<never>(() => {}) };
+  const terugval = { ...aanbieder, naam: "terugval", modellen: ["b"] };
+  assert.equal(await keten([vast, terugval], {}, v, () => {}, { totaal: 0, nu: () => nu, slaap: async () => {}, timer }), "ok");
+}
