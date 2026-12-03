@@ -457,3 +457,5 @@ De nieuwsfeed bewaart per rubriek in sessionStorage het zichtbare artikel en de 
 Trek bovenaan de nieuwsfeed om te verversen: `src/trekverversen.ts` bevat de
 weerstand, drempel, verversrem en touchhook. Die gebruikt de bestaande
 `load()` voor `/data.json`; er komt geen aparte opslag- of AI-aanroep bij.
+
+Verzamelpagina's (#1351): `verzamelUrl` in `src/puntenrelevantie.ts` herkent alleen `/kort-…-en-meer`-paden op `computable.nl` (en subdomeinen) als verzamelpagina met meerdere zelfstandige berichten. Hetzelfde padpatroon op een andere host, of een gewoon pad op Computable, is een gewone artikelpagina en houdt dus zijn verdieping (`prefetchMeer` in `src/meer.ts`) en de volledige invoer in de Worker. Er zijn geen bronnen toegevoegd of verwijderd. Test: `tests/regressie/1351-verzamelpagina-uitgever.test.ts`.

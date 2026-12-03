@@ -3,7 +3,7 @@ import { webcrypto } from "node:crypto";
 import { Runner } from "../../worker/src/index";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
-const url = "https://voorbeeld.nl/kort-nieuws-en-meer";
+const url = "https://www.computable.nl/kort-nieuws-en-meer";
 const tekst = "Dr. Jansen onderzoekt de belangrijke zaak en verwacht binnenkort meer duidelijkheid over alle betrokkenen. Daarna ander nieuws.";
 const bronnen = { groepen: [{ id: "nl", bronnen: [{ id: "test", naam: "Testbron", feeds: [{ url: "https://voorbeeld.nl/rss" }] }] }] };
 const kv = new Map<string, string>(), opslag = new Map<string, unknown>(), prompts: string[] = [];
