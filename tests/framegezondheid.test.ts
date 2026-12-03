@@ -163,3 +163,13 @@ t("echte stilstand zonder wisseling en normale voortgang blijven gelijk; frameTe
   assert.equal(frameTellerBron({ gepresenteerd: 0, gedecodeerd: 9, rvfc: true, decode: false }), "presentatie");
   assert.equal(frameTellerBron({ gepresenteerd: 0, gedecodeerd: 9, rvfc: false, decode: false }), null);
 });
+
+t("decodeTeller: een falende browserteller laat de waakhond zonder teller doorgaan", () => {
+  const video = {
+    getVideoPlaybackQuality: () => { throw new Error("kwaliteit niet beschikbaar"); },
+    get webkitDecodedFrameCount(): number { throw new Error("teller niet beschikbaar"); },
+  };
+  const frames = decodeTeller(video);
+  assert.equal(frames, null);
+  assert.equal(speel(new FrameGezondheid(), 0, 20000, { frames: () => frames }).b, "ok");
+});
