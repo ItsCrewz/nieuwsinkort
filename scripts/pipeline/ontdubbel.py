@@ -26,10 +26,6 @@ def video_keys(v):
         if m: ks.add("ig:" + m.group(1))
         m = re.search(r"(?:x|twitter)\.com/[^/]+/status/(\d+)", u)
         if m: ks.add("x:" + m.group(1))
-        m = re.search(r"reddit\.com/r/\w+/comments/(\w+)", u)
-        if m: ks.add("rd:" + m.group(1))
-        m = re.search(r"v\.redd\.it/(\w+)", u)
-        if m: ks.add("vr:" + m.group(1))
         m = re.search(r"dumpert\.nl/(?:item|mediabase|embed)/([\w_]+)", u)
         if m: ks.add("dp:" + m.group(1))
         if re.search(r"\.(mp4|m3u8)(\?|$)", u):

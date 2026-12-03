@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const verboden = /reddit|redd\.it/i;
-for (const map of ["worker/src", "src"]) {
-  for (const bestand of readdirSync(map).filter((naam) => /\.(ts|tsx)$/.test(naam))) {
-    const inhoud = readFileSync(join(map, bestand), "utf8");
-    assert.doesNotMatch(inhoud, verboden, `${map}/${bestand}`);
-  }
-}
-for (const bestand of ["scripts/pipeline/feeds.json", "scripts/pipeline/feeds_detail.json", "public/bronnen.json"]) {
+const verboden = /redd/i;
+const bestanden = (map: string): string[] => readdirSync(map, { withFileTypes: true }).flatMap((entry) => {
+  const pad = join(map, entry.name);
+  return entry.isDirectory() ? bestanden(pad) : [pad];
+});
+for (const bestand of [...["worker/src", "src", "scripts"].flatMap(bestanden), "public/bronnen.json", "wrangler.toml", "worker/wrangler.toml"]) {
   assert.doesNotMatch(readFileSync(bestand, "utf8"), verboden, bestand);
 }
 console.log("✓ bronconfiguratie en actieve code bevatten geen verwijderde bron");
