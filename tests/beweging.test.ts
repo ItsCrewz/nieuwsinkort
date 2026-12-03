@@ -62,13 +62,13 @@ await t("animeer: een geweigerde el.animate gooit niet en geeft null; een gewone
   zetWindow(mq(false));
   g.document = { hidden: false };
   let pogingen = 0;
-  const kapot = { animate: () => { pogingen++; throw new DOMException("geweigerd", "NotSupportedError"); } } as unknown as Element;
-  assert.doesNotThrow(() => assert.equal(animeer(kapot, [{ opacity: 0 }, { opacity: 1 }]), null));
-  assert.equal(pogingen, 1);
-  // Zelfde element, nu met werkende animate: er blijft geen restant van de mislukte poging hangen.
   let opt: KeyframeAnimationOptions | undefined;
-  const heel = { animate: (_f: unknown, o: KeyframeAnimationOptions) => { opt = o; return { cancel() {}, addEventListener() {} }; } } as unknown as Element;
-  const a = animeer(heel, [{ opacity: 0 }, { opacity: 1 }]);
+  const el = { animate: () => { pogingen++; throw new DOMException("geweigerd", "NotSupportedError"); } } as unknown as Element & { animate: unknown };
+  assert.doesNotThrow(() => assert.equal(animeer(el, [{ opacity: 0 }, { opacity: 1 }]), null));
+  assert.equal(pogingen, 1);
+  // Hetzelfde element, nu met werkende animate: er blijft geen restant van de mislukte poging hangen.
+  el.animate = (_f: unknown, o: KeyframeAnimationOptions) => { opt = o; return { cancel() {}, addEventListener() {} }; };
+  const a = animeer(el, [{ opacity: 0 }, { opacity: 1 }]);
   assert.notEqual(a, null);
   assert.equal(opt?.duration, DUUR[3]);
 });
@@ -92,11 +92,6 @@ await t("animeer: reduced motion blijft zonder animate-aanroep, ook als animate 
   const el = { animate: () => { pogingen++; throw new Error("nee"); } } as unknown as Element;
   assert.equal(animeer(el, [{ opacity: 0 }]), null);
   assert.equal(pogingen, 0);
-});
-
-await t("App: de rubriekwissel loopt via animeer, dat zelf nooit gooit (#1454)", () => {
-  const app = readFileSync("src/App.tsx", "utf8");
-  assert.match(app, /if \(paneel\) animeer\(paneel,/);
 });
 
 await t("kanOvergang: alleen artikel openen en sluiten met beschikbare API", () => {

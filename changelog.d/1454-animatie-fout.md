@@ -1,1 +1,1 @@
-Een mislukte of geweigerde browseranimatie bij het wisselen van rubriek onderbreekt de bediening niet meer: de rubriek wisselt en de inhoud blijft zichtbaar.
+Een mislukte, ontbrekende of afgebroken browseranimatie bij het wisselen van rubriek onderbreekt de bediening niet meer: de rubriek wisselt en de inhoud blijft zichtbaar. Dit is met een interactietest op de echte App bewezen.
