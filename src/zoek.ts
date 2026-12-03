@@ -210,7 +210,7 @@ export function zoekItems(items: Item[], query: string, modusOfKoppen: Zoekmodus
   if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(kloktijd)) return items.filter((item) => item.tijd === kloktijd);
   const { plus, min } = splitsUitsluiting(query);
   const termen = termenVan(plus);
-  if (!termen.length && !min.length) return query.trim() ? [] : items;
+  if (!termen.length && !min.length) return query ? [] : items;
   return items.filter((item) => {
     const { woorden, lijm } = zoektekst(alleenKoppen ? alleenKop(item) : item);
     // Een uitsluitterm die op een woordbegin past laat het item afvallen.
