@@ -42,8 +42,10 @@ test("toetsenbord bedient foto's bij vergrote viewport", async ({ page, browserN
   expect(await page.evaluate(() => window.visualViewport.scale)).toBe(2);
   await groep.focus();
   await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 2 van 2");
   await page.keyboard.press("ArrowLeft");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   await expect(groep).toBeFocused();
 });
@@ -75,10 +77,20 @@ test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, 
     for (let distance = 15; distance <= 100; distance += 5) {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(distance) });
     }
+    expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+    await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
     await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   }
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await page.locator(".bl-track").last().focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 2 van 2");
+  await page.keyboard.press("ArrowLeft");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   const box = await page.locator(".bl-track").last().boundingBox();
   const y = box.y + box.height / 2;
