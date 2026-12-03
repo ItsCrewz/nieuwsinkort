@@ -1,1 +1,1 @@
-export function meetBronlinks(items: { bronnen?: { href?: unknown }[] }[], resultaten: ("werkend" | "niet-werkend" | "onbekend")[]): { totaal: number; werkend: number; nietWerkend: number; onbekend: number; percentageWerkend: number | null };
+export function meetBronlinks(items: { bronnen?: { href?: unknown }[] }[], resultaten: ("werkend" | "niet-werkend" | "onbekend")[]): { totaal: number; werkend: number; nietWerkend: number; onbekend: number; percentageWerkend: number | null; grenzen: { onder: number; boven: number } | null };

@@ -17,5 +17,5 @@ export function meetBronlinkReeks(reeks) {
     nietWerkend += resultaat.nietWerkend;
     onbekend += resultaat.onbekend;
   }
-  return { metingen: reeks.length, totaalBerichten, werkend, nietWerkend, onbekend, percentageWerkend: werkend / totaalBerichten * 100 };
+  return { metingen: reeks.length, totaalBerichten, werkend, nietWerkend, onbekend, percentageWerkend: werkend / totaalBerichten * 100, grenzen: { onder: werkend / totaalBerichten * 100, boven: (werkend + onbekend) / totaalBerichten * 100 } };
 }
