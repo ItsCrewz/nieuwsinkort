@@ -11,3 +11,8 @@ const zomer = Date.parse("2025-07-05T12:00:00Z");
 assert.equal(meetDagdekking([{ t: Date.parse("2025-07-05T04:00:00Z") }], zomer).dektVanafZes, true);
 assert.equal(meetDagdekking([{ t: zes }], zes - 1).dektVanafZes, null);
 assert.throws(() => meetDagdekking([], NaN));
+
+// Grote feeds moeten meetbaar blijven, ook wanneer ongeldige tijden ertussen staan.
+const groteFeed = Array.from({ length: 150_000 }, (_, i) => ({ t: i === 149_999 ? zes : nu }));
+groteFeed.push({ t: NaN }, { t: nu + 1 });
+assert.deepEqual(meetDagdekking(groteFeed, nu), { oudste: zes, doel: zes, dektVanafZes: true });
