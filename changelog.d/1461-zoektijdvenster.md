@@ -1,1 +1,2 @@
 - Zoeken kan op een begin- en eindtijd van publicatie worden begrensd, met melding bij een ongeldig of omgekeerd bereik en een wisknop; de bijbehorende velden worden los geladen zodat de hoofdbundel niet groeit.
+- De zoekbediening voor publicatietijd is ook in de browser getest met bronkeuze en toetsenbord.
