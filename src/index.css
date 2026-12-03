@@ -274,7 +274,7 @@ li:last-child > .srcrow,.srcrow:last-child{border-bottom:0}
 .srcrow .ic{color:var(--muted)}
 
 /* ---------- Verticale video-feed ---------- */
-.feed{position:fixed;inset:0;z-index:60;height:100vh;height:100dvh;background:#000;color:#fff;overscroll-behavior:contain;touch-action:pan-y}
+.feed{position:fixed;inset:0;z-index:60;height:100vh;height:100dvh;background:#000;color:#fff;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 .feed-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:0}
 .feed-scroll::-webkit-scrollbar,.nf::-webkit-scrollbar,.bl-track::-webkit-scrollbar{display:none}
 .fslide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;justify-content:center;contain:size layout style}
