@@ -79,6 +79,13 @@ test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, 
     expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
     await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   }
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await page.locator(".bl-track").last().focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 2 van 2");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   const box = await page.locator(".bl-track").last().boundingBox();
   const y = box.y + box.height / 2;

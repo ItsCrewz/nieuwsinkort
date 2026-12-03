@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
 
-test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined } });
-
 test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
   await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
@@ -12,6 +10,7 @@ test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ p
   await page.goto("/#/dumpert");
   await page.locator(".vcard-open").first().tap();
   const feed = page.locator(".feed");
+  await expect(feed).toHaveCSS("touch-action", /pinch-zoom/);
   await expect(feed).toBeVisible();
   if (process.env.PINCH_ZONDER_FIX === "1") await feed.evaluate((el) => { el.style.touchAction = "pan-y"; });
   const cdp = await page.context().newCDPSession(page);

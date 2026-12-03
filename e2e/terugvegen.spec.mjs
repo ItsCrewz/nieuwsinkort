@@ -113,6 +113,22 @@ test("reduced motion: terugvegen sluit zonder animatie en herstelt de feed", asy
   await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector(".nf").scrollTop - window.positie583))).toBeLessThan(3);
 });
 
+test("reduced motion: terugvegen bij behouden vergroting", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openArtikel(page);
+  const y = await startY(page);
+  const cdp = await page.context().newCDPSession(page);
+  const punten = (d) => [{ x: 180 - d, y, id: 1 }, { x: 180 + d, y, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(10) });
+  for (let d = 15; d <= 100; d += 5) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(d) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  const g = await veeg(page, [40, y], [200, y + 5]);
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await g.eind();
+  await expect(page.locator("article.detail")).toBeVisible();
+});
+
 test("terugvegen als onderdeel van een pinch sluit het artikel niet", async ({ page }) => {
   await openArtikel(page);
   const y = await startY(page);
@@ -120,8 +136,9 @@ test("terugvegen als onderdeel van een pinch sluit het artikel niet", async ({ p
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 60, y, id: 1 }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 60, y, id: 1 }, { x: 100, y, id: 2 }] });
   for (let d = 0; d <= 140; d += 10) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 60 + d, y, id: 1 }, { x: 100 + d, y: y + d / 2, id: 2 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 60, y: y - d / 2, id: 1 }, { x: 100 + d, y: y + d / 2, id: 2 }] });
   }
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(page.locator("article.detail")).toBeVisible();
 });
