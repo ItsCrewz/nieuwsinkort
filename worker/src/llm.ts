@@ -1,6 +1,7 @@
 // Generieke, opeenvolgende keten met conservatieve reserveringen per model.
 // Volgorde (#874): hoofdmodel → klein model (kiest index.ts per tier) → externe aanbieder (alleen met sleutel; `externe()` in ai.ts) → extractief (feedtekst, `ruw: true`).
 import { llmCode, logLlmFout, LLM_TIMEOUT_MS } from "./llmfout";
+import { llmFetch, metRetry, type Timer } from "../../src/llm-aanroep";
 export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number };
 export type LlmState = Record<string, Teller>;
 export type Verzoek = { sys: string; user: string; maxTokens: number; json: boolean; timeoutMs?: number };
@@ -40,7 +41,7 @@ export function groq(sleutel?: string): Aanbieder | undefined {
   if (!sleutel) return undefined;
   return { naam: "groq", modellen: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], limieten: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 },
     async call(model, v) {
-      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)" }, body: JSON.stringify({ model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }], ...(groqJson(model, v) ? { max_completion_tokens: v.maxTokens * 2, reasoning_effort: "low" } : { max_tokens: v.maxTokens }), temperature: 0.3, ...(v.json ? { response_format: { type: "json_object" } } : {}) }), signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS) });
+      const r = await llmFetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)" }, body: JSON.stringify({ model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }], ...(groqJson(model, v) ? { max_completion_tokens: v.maxTokens * 2, reasoning_effort: "low" } : { max_tokens: v.maxTokens }), temperature: 0.3, ...(v.json ? { response_format: { type: "json_object" } } : {}) }), signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS) });
       if (!r.ok) throw await httpFout(r, sleutel);
       const data: any = await r.json();
       const tekst = data?.choices?.[0]?.message?.content;
@@ -54,7 +55,7 @@ export function mistral(sleutel?: string, maandTokens?: string, tussenpoos?: str
   const max = Number(maandTokens), poos = Number(tussenpoos);
   return { naam: "mistral", modellen: ["mistral-small-latest"], limieten: { rpm: 60, rpd: 2000, tpm: 100000, tpd: 1000000, maandTokens: maandTokens && Number.isSafeInteger(max) && max >= 0 ? max : 30000000, tussenpoos: tussenpoos && Number.isSafeInteger(poos) && poos >= 0 ? poos : MISTRAL_TUSSENPOOS },
     async call(model, v) {
-      const r = await fetch("https://api.mistral.ai/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)" }, body: JSON.stringify({ model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }], max_tokens: v.maxTokens, temperature: 0.3, ...(v.json ? { response_format: { type: "json_object" } } : {}) }), signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS) });
+      const r = await llmFetch("https://api.mistral.ai/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)" }, body: JSON.stringify({ model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }], max_tokens: v.maxTokens, temperature: 0.3, ...(v.json ? { response_format: { type: "json_object" } } : {}) }), signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS) });
       if (!r.ok) throw await httpFout(r, sleutel);
       const data: any = await r.json();
       const tekst = data?.choices?.[0]?.message?.content;
@@ -125,7 +126,7 @@ export async function bewaarLlmVerschil(kv: { get(k: string, t: "json"): Promise
 export const groqTokens = (dag: string, ...standen: (LlmState | null | undefined)[]) =>
   standen.reduce((n, s) => n + Object.entries(s || {}).reduce((m, [k, t]) => m + (k.startsWith("groq:") && t?.dag === dag ? +t.tokens || 0 : 0), 0), 0);
 
-export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void> };
+export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void>; timer?: Timer };
 
 export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, gebruik: (naam: string, model: string, antwoord: Antwoord) => void, wacht: Wacht = { totaal: 0 }, bijFout?: (naam: string, e: unknown) => void): Promise<string> {
   const klok = wacht.nu || Date.now;
@@ -158,27 +159,28 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
       continue;
     }
     alleenVenster = false;
-    for (let herhaal = 0, vanaf = nu; ; herhaal++) {
-      // Slot synchroon reserveren, zodat ook gelijktijdige aanroepen de tussenpoos aanhouden.
-      const tijd = slot(a, vanaf);
-      // Ook mislukte verzoeken kunnen bij de aanbieder meetellen.
-      t.calls++; t.tokens += schatting; if (a.limieten.maandTokens !== undefined) t.maandTokens = (t.maandTokens || 0) + schatting; t.venster.push({ tijd, tokens: schatting });
-      await slaap(tijd - klok());
-      const start = klok(); aangeroepen = true;
-      try { const antwoord = await a.call(model, v); gebruik(a.naam, model, antwoord); return antwoord.tekst; } catch (e) {
-        const melding = e instanceof Error ? e.message : "";
-        bijFout?.(a.naam, e);
-        const http = /^AI-aanbieder HTTP (\d{3})$/.exec(melding);
-        const details = e instanceof HttpFout && Object.keys(e.details).length ? [e.details] : [];
-        console.error("AI-aanbieder mislukt", a.naam, model, http ? `HTTP ${http[1]}` : melding === "Leeg AI-antwoord" ? melding : "overige fout", ...details);
-        logLlmFout(llmCode(e), a.naam, model, klok() - start);
-        if (herhaal || http?.[1] !== "429") break;
-        // Eenmaal opnieuw na Retry-After (max 5 s); zonder header alleen bij een aanbieder met tussenpoos.
-        const ms = retryAfterMs((e as HttpFout).retryAfter, klok()) ?? (a.limieten.tussenpoos || undefined);
-        if (ms === undefined || ms > MAX_RETRY_AFTER) break;
-        vanaf = klok() + ms;
-      }
-    }
+    try {
+      const antwoord = await metRetry(async () => {
+        const tijd = slot(a, klok());
+        t.venster = t.venster.filter((x) => x.tijd > klok() - 60000);
+        if (t.calls >= a.limieten.rpd || t.tokens + schatting > a.limieten.tpd ||
+            (a.limieten.maandTokens !== undefined && (t.maandTokens || 0) + schatting > a.limieten.maandTokens) ||
+            t.venster.length >= a.limieten.rpm || t.venster.reduce((n, x) => n + x.tokens, 0) + schatting > a.limieten.tpm) throw new Error("AI-budget uitgeput");
+        t.calls++; t.tokens += schatting; if (a.limieten.maandTokens !== undefined) t.maandTokens = (t.maandTokens || 0) + schatting; t.venster.push({ tijd, tokens: schatting });
+        await slaap(tijd - klok());
+        aangeroepen = true;
+        return a.call(model, v);
+      }, { model, timer: wacht.timer, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => true, slaap, nu: klok,
+        log: () => {}, onFout: (e, soort, duur) => {
+          bijFout?.(a.naam, e);
+          const melding = e instanceof Error ? e.message : "";
+          const http = /^AI-aanbieder HTTP (\d{3})$/.exec(melding);
+          const details = e instanceof HttpFout && Object.keys(e.details).length ? [e.details] : [];
+          console.error("AI-aanbieder mislukt", a.naam, model, http ? `HTTP ${http[1]}` : melding === "Leeg AI-antwoord" ? melding : "overige fout", ...details);
+          logLlmFout(soort === "timeout" ? "LLM_TIMEOUT" : llmCode(e), a.naam, model, duur);
+        } });
+      gebruik(a.naam, model, antwoord); return antwoord.tekst;
+    } catch { /* Volgend model of volgende aanbieder. */ }
   }
   if (poging || !modellen || !alleenVenster || eerste > 20000 || wacht.totaal + eerste > 180000 || !Number.isFinite(eerste)) break;
   await slaap(eerste);

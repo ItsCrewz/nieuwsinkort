@@ -360,7 +360,7 @@ De AI-ronde kiest bij de eerste twee budgettrappen eerst hooguit één cluster p
 
 ## AI-aanbieders
 
-De uur-Worker gebruikt een uitbreidbare keten van tekstmodellen met Groq en daarna Mistral als fallback en per model conservatieve UTC-dag- en minuutlimieten. Mistral heeft daarnaast een UTC-maandlimiet, instelbaar via `MISTRAL_MAAND_TOKENS`, en minimaal 1,1 s tussen verzoeken (`MISTRAL_TUSSENPOOS_MS`); bij HTTP 429 volgt eenmaal een retry na `Retry-After` (max 5 s). Lees verder geeft Groq voorrang. De bestaande Workers AI-budgettrappen blijven gelden. Zie [AI-aanbieders en secrets](ai-aanbieders.md).
+De uur-Worker gebruikt een uitbreidbare keten van tekstmodellen met Groq en daarna Mistral als fallback en per model conservatieve UTC-dag- en minuutlimieten. Mistral heeft daarnaast een UTC-maandlimiet, instelbaar via `MISTRAL_MAAND_TOKENS`, en minimaal 1,1 s tussen verzoeken (`MISTRAL_TUSSENPOOS_MS`); bij timeout of HTTP 5xx volgt maximaal één herpoging; bij 429 volgt direct het volgende model. Lees verder geeft Groq voorrang. De bestaande Workers AI-budgettrappen blijven gelden. Zie [AI-aanbieders en secrets](ai-aanbieders.md).
 
 ### Taboverzichten (#134)
 

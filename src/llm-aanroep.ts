@@ -42,14 +42,16 @@ const echteTimer: Timer = { zet: (f, ms) => setTimeout(f, ms), wis: (h) => clear
 export async function metTimeout<T>(run: () => Promise<T>, ms: number, timer: Timer = echteTimer): Promise<T> {
   let h: unknown;
   const wacht = new Promise<never>((_, nee) => { h = timer.zet(() => nee(new LlmTimeout(ms)), ms); });
-  const p = run();
-  p.catch(() => {}); // een laat mislukkende call na de timeout mag geen onverwerkte rejection geven
-  try { return await Promise.race([p, wacht]); } finally { timer.wis(h); }
+  try {
+    const p = run();
+    p.catch(() => {}); // een laat mislukkende call na de timeout mag geen onverwerkte rejection geven
+    return await Promise.race([p, wacht]);
+  } finally { timer.wis(h); }
 }
 
 export type RetryOpties = {
   model: string; timeoutMs: number;
-  onFout?: (e: unknown, soort: FoutSoort) => void; // elke mislukte poging, ook de laatste: hier hoort de budgetmeting
+  onFout?: (e: unknown, soort: FoutSoort, duur: number) => void; // elke mislukte poging, ook de laatste: hier hoort de budgetmeting
   nu?: () => number; timer?: Timer; slaap?: (ms: number) => Promise<void>; backoffMs?: number;
   log?: (regel: string) => void;
   magRetry?: () => boolean; // budgetcheck vóór de retry na een timeout; zonder callback of bij false geen retry (de eerste call loopt door en kan nog kosten)
@@ -64,10 +66,15 @@ export async function metRetry<T>(run: () => Promise<T>, o: RetryOpties): Promis
     catch (e) {
       const soort = classificeer(e);
       log(`llm: ${soort} model=${o.model} duur=${nu() - t0}ms poging=${poging}`); // nooit prompt, antwoord of sleutels
-      o.onFout?.(e, soort);
+      o.onFout?.(e, soort, nu() - t0);
       if (poging >= 2 || (soort !== "timeout" && soort !== "5xx")) throw e;
       if (soort === "timeout" && !o.magRetry?.()) throw e; // niet-afgebroken eerste call: geen tweede zonder ruimte
       await slaap(o.backoffMs ?? LLM_BACKOFF);
     }
   }
+}
+
+/** HTTP-verzoek en response-uitlezen vallen samen onder de timeout van metRetry. */
+export async function llmFetch(url: string, init: RequestInit): Promise<Response> {
+  return fetch(url, init);
 }
