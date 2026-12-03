@@ -28,4 +28,4 @@ De toetsenbordproef meet de vergroting ook direct na beide pijltoetsen; dit bewi
 
 `PW_CHROME` kiest optioneel een lokaal geïnstalleerde Chromium-binary voor de Chromium- en Pixel-projecten; zonder deze variabele gebruikt Playwright zijn eigen browser. Firefox en WebKit krijgen deze binary niet. De echte pinchproef meet schaal en carrouselpositie ook tijdens het gebaar en na beide pijltoetsen.
 
-Bij behouden pinchvergroting test de carrouselproef een echte horizontale aanraakveeg: schaal blijft boven 1 en foto 2 wordt actief. Zonder de bijbehorende veegafhandeling blijft foto 1 actief. De proef bewijst nog geen verticale scroll tijdens pinch of bediening van alle navigatie bij zoom; een fysiek mobiel apparaat is niet getest.
+De overgeslagen reproductie voor een fotoveeg bij behouden pinchvergroting laat in de nulmeting foto 1 staan. Een poging tot herstel was niet stabiel bij herhaling en is teruggedraaid; deze proef bewijst nog geen werkende fotoveeg.

@@ -88,23 +88,6 @@ function BeeldImg({ url, bijFout, ...props }: ComponentProps<"img"> & { url: str
     onError={() => { if (naarRechtstreeks(url, src)) setSrc(url); else bijFout(); }} />;
 }
 type Reg = { el: HTMLElement; wake: () => void; first: () => string | undefined; second: () => string | undefined };
-// Eén viewportluisteraar voor alle carrousels, ook in een lange nieuwslijst.
-let zoomGebruikers = 0;
-function meetZoom() {
-  document.documentElement.classList.toggle("foto-zoom", (window.visualViewport?.scale ?? 1) > 1.01);
-}
-function volgZoom() {
-  if (zoomGebruikers++ === 0) {
-    window.visualViewport?.addEventListener("resize", meetZoom);
-    meetZoom();
-  }
-  return () => {
-    if (--zoomGebruikers === 0) {
-      window.visualViewport?.removeEventListener("resize", meetZoom);
-      document.documentElement.classList.remove("foto-zoom");
-    }
-  };
-}
 const regs = new Set<Reg>();
 const zichtbaar = new Set<Reg>();
 let richting = 1; // 1 = omlaag/verder, -1 = terug
@@ -206,8 +189,6 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
   const zichtbare = list.slice(0, 6);
   const instructieId = useId();
   const track = useRef<HTMLDivElement>(null);
-  const veeg = useRef<{ x: number; y: number; ongeldig: boolean } | null>(null);
-  useEffect(volgZoom, []);
   const box = useRef<HTMLDivElement>(null);
   // Pas foto's plaatsen als het bericht (bijna) in beeld is, of als de vooruitlader hem al heeft binnengehaald
   // (volgende 3 berichten in de scrollrichting). Niet alle 200 tegelijk.
@@ -342,23 +323,7 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
           }
         } : undefined}
         onScroll={multi ? onScroll : undefined}
-        onTouchStart={multi ? (e) => {
-          handmatig();
-          if ((window.visualViewport?.scale ?? 1) <= 1.01 || e.touches.length !== 1) { veeg.current = null; return; }
-          veeg.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, ongeldig: false };
-        } : undefined}
-        onTouchMove={multi ? (e) => {
-          if (e.touches.length !== 1 && veeg.current) veeg.current.ongeldig = true;
-        } : undefined}
-        onTouchCancel={multi ? () => { veeg.current = null; } : undefined}
-        onTouchEnd={multi ? (e) => {
-          const start = veeg.current;
-          veeg.current = null;
-          if (!start || start.ongeldig || e.touches.length || e.changedTouches.length !== 1) return;
-          const dx = e.changedTouches[0].clientX - start.x;
-          const dy = e.changedTouches[0].clientY - start.y;
-          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) ga(dx < 0 ? 1 : -1);
-        } : undefined}
+        onTouchStart={multi ? handmatig : undefined}
         onWheel={multi ? handmatig : undefined}
         onClick={multi ? (e) => {
           const r = e.currentTarget.getBoundingClientRect();
