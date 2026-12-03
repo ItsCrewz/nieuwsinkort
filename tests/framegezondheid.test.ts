@@ -165,8 +165,11 @@ t("echte stilstand zonder wisseling en normale voortgang blijven gelijk; frameTe
 });
 
 t("decodeTeller: een falende browserteller laat de waakhond zonder teller doorgaan", () => {
+  const kapotteKwaliteit = () => { throw new Error("kwaliteit niet beschikbaar"); };
+  assert.equal(decodeTeller({ getVideoPlaybackQuality: kapotteKwaliteit, webkitDecodedFrameCount: 3 }), 3);
+  assert.equal(decodeTeller({ getVideoPlaybackQuality: kapotteKwaliteit }), null);
   const video = {
-    getVideoPlaybackQuality: () => { throw new Error("kwaliteit niet beschikbaar"); },
+    getVideoPlaybackQuality: kapotteKwaliteit,
     get webkitDecodedFrameCount(): number { throw new Error("teller niet beschikbaar"); },
   };
   const frames = decodeTeller(video);

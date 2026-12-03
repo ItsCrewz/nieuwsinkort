@@ -1,0 +1,1 @@
+- Filmpjes blijven doorspelen als een browserbeeldteller niet uitleesbaar is (#1070).
