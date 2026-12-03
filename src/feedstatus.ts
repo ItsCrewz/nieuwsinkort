@@ -27,7 +27,10 @@ export function leesFeed(): FeedStatus | null {
   const geldig = (waarde: unknown): waarde is FeedStatus => {
     if (!waarde || typeof waarde !== "object") return false;
     const s = waarde as Partial<FeedStatus>;
-    return (s.cat === "dumpert" || s.cat === "filmpjes") && typeof s.slug === "string" && Array.isArray(s.lijst);
+    return (s.cat === "dumpert" || s.cat === "filmpjes") && typeof s.slug === "string"
+      && (s.soort === "short" || s.soort === "journaal") && typeof s.positie === "number" && Number.isFinite(s.positie) && s.positie >= 0
+      && typeof s.speelt === "boolean" && Array.isArray(s.lijst)
+      && s.lijst.every((v) => v && typeof v === "object" && typeof v.titel === "string" && typeof v.href === "string");
   };
   try {
     const s = JSON.parse(sessionStorage.getItem(KEY) || "null");
