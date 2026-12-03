@@ -43,3 +43,25 @@ test("toetsenbord bedient foto's bij vergrote viewport", async ({ page, browserN
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   await expect(groep).toBeFocused();
 });
+
+test("echt pinchgebaar vergroot foto en navigatie", async ({ page, browserName, isMobile }) => {
+  test.skip(process.env.PW_PINCH_EXPERIMENT !== "1", "Experimenteel: headless Chromium verandert de schaal hier niet");
+  test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
+  await page.goto("/");
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.className = "bl multi";
+    host.style.cssText = "position:fixed;top:150px;left:0;width:100%;height:220px;z-index:9999";
+    host.innerHTML = '<div class="bl-track"><div class="bl-slide"><img alt="" src="/apple-touch-icon.png"></div></div>';
+    document.body.append(host);
+  });
+  const cdp = await page.context().newCDPSession(page);
+  for (const doel of [page.locator(".bl-track").last(), page.locator(".topbar")]) {
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    const box = await doel.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await cdp.send("Input.synthesizePinchGesture", { x, y, scaleFactor: 2, relativeSpeed: 800, gestureSourceType: "touch" });
+    expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  }
+});

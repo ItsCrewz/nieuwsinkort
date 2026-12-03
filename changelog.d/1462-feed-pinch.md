@@ -1,0 +1,1 @@
+- Sta pinch-zoom toe op de videofeed met behoud van verticaal pannen. Echte pinchbediening moet nog op een mobiel apparaat worden gecontroleerd (#1462).

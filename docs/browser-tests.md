@@ -17,3 +17,7 @@ De beeldtest `e2e/beelden-639.spec.mjs` controleert de toetsenbordvolgorde en to
 De mobiele browserproef `e2e/pinch-zoom-1462.spec.mjs` controleert de berekende aanraakregels; de bestaande carrouseltests controleren de toetsenbordbediening. Daadwerkelijk pinch-zoomen moet nog op een mobiele browser worden gecontroleerd. `tests/regressie/1462-pinch-zoom.test.ts` bewaakt de viewport en aanraakregels. Controle op een fysiek mobiel apparaat blijft nuttig voor browserspecifiek gedrag.
 
 Terugvegen in een artikel (#583) staat in `e2e/terugvegen.spec.mjs`: iPhone-emulatie met aanraakgebeurtenissen, vaste tijd en geblokkeerde externe verzoeken. De test controleert ook herstel van de feedpositie, korte en verticale gebaren en reduced motion. Draai lokaal met `PW_CHROME=/usr/bin/google-chrome npx playwright test e2e/terugvegen.spec.mjs --project=chromium` (of laat `PW_CHROME` weg voor de geïnstalleerde Playwright-browser).
+
+### Pinch-zoom (#1462)
+
+De CSS-regressietest controleert zoomtoestemming op de feed, fotocarrousel en navigatie; de mobiele toetsenbordtest gebruikt een via CDP ingestelde schaal. Een experimentele test is afzonderlijk te draaien met `PW_PINCH_EXPERIMENT=1` en het pixel-project. In headless Chromium 156 op Linux bleef `visualViewport.scale` na `Input.synthesizePinchGesture` op 1, ook met mobiele emulatie. Dit bewijst niet dat een echte pinch werkt, noch scrollen, bladeren of terugvegen tijdens en na die pinch. Controleer die handmatig op een mobiel apparaat voordat #1462 wordt gesloten.
