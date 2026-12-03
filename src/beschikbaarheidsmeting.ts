@@ -18,5 +18,6 @@ export function meetBeschikbaarheid(invoer: unknown) {
     else httpAnders++;
   }
   const bekend = httpsBereikbaar + httpsOnbereikbaar;
-  return { totaal: invoer.length, httpsBereikbaar, httpsOnbereikbaar, httpsOnbekend, http301, httpAnders, httpOnbekend, percentage: bekend ? 100 * httpsBereikbaar / bekend : null };
+  const grenzen = invoer.length ? { onder: 100 * httpsBereikbaar / invoer.length, boven: 100 * (httpsBereikbaar + httpsOnbekend) / invoer.length } : null;
+  return { grenzen, totaal: invoer.length, httpsBereikbaar, httpsOnbereikbaar, httpsOnbekend, http301, httpAnders, httpOnbekend, percentage: bekend ? 100 * httpsBereikbaar / bekend : null };
 }
