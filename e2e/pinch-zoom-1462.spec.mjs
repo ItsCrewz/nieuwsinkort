@@ -13,7 +13,7 @@ test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ pag
   const track = page.locator(".bl-track").last();
   await expect(track).toBeVisible();
   for (const doel of [track, page.locator(".topbar"), page.locator(".tabs")]) {
-    await expect(doel).toHaveCSS("touch-action", /pinch-zoom/);
+    await expect(doel).toHaveCSS("touch-action", /pinch-zoom|manipulation/);
   }
   await expect(page.locator(".topbar")).toBeVisible();
 });
