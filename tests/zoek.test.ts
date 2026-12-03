@@ -37,6 +37,17 @@ assert.deepEqual(zoekItems([katten], "kat debat"), []);
 assert.deepEqual(zoekItems([{ cat: "nl", kop: "Top 100 van 2026" } as Item], "20"), []);
 assert.deepEqual(zoekItems([{ cat: "nl", kop: "Top 20 van 2026" } as Item], "20"), [{ cat: "nl", kop: "Top 20 van 2026" }]);
 assert.deepEqual(zoekItems([{ cat: "nl", kop: "Top 100 van 2026" } as Item], "00"), []);
+// Lettervarianten werken in beide richtingen, ook met hoofdletters en zoekopties (#1459).
+for (const [origineel, gewoon] of [["Solskjær", "Solskjaer"], ["Łódź", "Lodz"], ["Søren", "Soren"], ["Straße", "Strasse"], ["Đorđe", "Dorde"], ["Café", "Cafe"]]) {
+  const varianten = [origineel, gewoon].map((naam) => ({ cat: "nl", kop: `${naam} wint` } as Item));
+  for (const term of [origineel, gewoon, origineel.toUpperCase(), gewoon.toUpperCase()]) {
+    assert.deepEqual(zoekItems(varianten, term), varianten, term);
+    assert.deepEqual(zoekItems(varianten, `${term} wint`, "alle", false, true), varianten, term);
+    assert.deepEqual(zoekItems(varianten, `${term} -wint`), [], term);
+  }
+  assert.deepEqual(zoekItems(varianten, `${gewoon} verliest`), []);
+  assert.deepEqual(zoekItems(varianten, `${gewoon}x`), []);
+}
 // Apostroffen binnen namen vervallen zonder woordgrenzen te verliezen.
 const namen = ["ONeill", "O'Neill", "O’Neill"].map((naam) => ({ cat: "nl", kop: `${naam} wint` } as Item));
 for (const term of ["oneill", "O'NEILL", "o’neill", '"o’neill wint"', "wint oneill"]) assert.deepEqual(zoekItems(namen, term), namen, term);

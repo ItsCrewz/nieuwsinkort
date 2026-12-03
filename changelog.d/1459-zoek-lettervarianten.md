@@ -1,0 +1,1 @@
+- Zoekresultaten voor internationale lettervarianten zijn met regressietests afgedekt (#1459).
