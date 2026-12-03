@@ -1,5 +1,5 @@
 import { useAppZoeken } from "./app-zoeken";
-import { afgewezenBerichten, useData } from "./app-data";
+import { useData } from "./app-data";
 export { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
@@ -10,15 +10,14 @@ import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { DUUR, animeer, kanOvergang, metOvergang, rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
-import { Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Bron, Item, View } from "./types";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, ruimOudeFocusKeuzeOp, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
-import { Icon, IconSprite } from "./icons";
+import { Icon } from "./icons";
 import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
-import { debug } from "./debug";
 import { FilterBalk, TIJD_LABEL, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
@@ -46,7 +45,7 @@ let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
 // Intro-animatie alleen bij de eerste keer laden; daarna (tabwissel, herladen) niet opnieuw.
-let introDone = false;
+
 
 // De oude Alles-route vervangen zonder een extra geschiedenisitem.
 type AppRoute = Route & { gedeeldeDag?: string };
@@ -73,8 +72,8 @@ export { NewsCard, KaartInhoud } from "./app-kaart";
 import { NewsFeed } from "./app-nieuwsfeed";
 
 // ---------------------------------------------------------------- app
-// true zodra data.json van de uur-Worker komt (functions/data.json.ts zet "uur")
-let UUR_ACTIEF = false;
+import { appStatus, Frame, Front } from "./app-frame";
+
 function Footer() {
   return (
     <footer className="foot">
@@ -87,28 +86,9 @@ function Footer() {
         Nieuws in het kort
       </div>
       <p>Samenvattingen op nieuwsinkort worden gemaakt met AI en kunnen fouten bevatten. Lees bij twijfel altijd de bron.</p>
-      <p>Samengevat uit de bronnen die bij elk bericht staan. {UUR_ACTIEF ? "Elk kwartier bijgewerkt (06:00–23:00)" : "Elke dag om 08:00 en 12:00 bijgewerkt"}, met nieuws vanaf middernacht. nieuwsinkort.nl</p>
+      <p>Samengevat uit de bronnen die bij elk bericht staan. {appStatus.uurActief ? "Elk kwartier bijgewerkt (06:00–23:00)" : "Elke dag om 08:00 en 12:00 bijgewerkt"}, met nieuws vanaf middernacht. nieuwsinkort.nl</p>
       <p><a href="/over">Over deze site</a></p>
     </footer>
-  );
-}
-
-function Front({ children }: { children: ReactNode }) {
-  const [enter] = useState(() => !introDone && !rustig());
-  return <div className={`front ${enter ? "enter" : ""}`}>{children}</div>;
-}
-
-function Frame({ children, top, feed }: { children: ReactNode; top: ReactNode; feed?: boolean }) {
-  return (
-    <div className={`app ${feed ? "app-feed" : ""}`}>
-      <IconSprite />
-      {debug && <div style={{ position: "fixed", right: 4, top: 4, zIndex: 2147483647, background: "black", color: "white", padding: 4, fontSize: 10 }}>Afgewezen berichten: {afgewezenBerichten}</div>}
-      <div className="shell">
-        <a className="skip" href="#top" onClick={(e) => { e.preventDefault(); document.getElementById("top")?.focus(); }}>Naar de inhoud</a>
-        {top}
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -121,7 +101,7 @@ export default function App() {
     error && raw ? "Bijwerken lukt even niet; je ziet het nieuws van de laatste keer." : "",
     raw?.uur?.ai === "op" ? "Samenvatten lukt even niet meer vandaag (dagruimte op). Nieuwe berichten staan er wel, met de tekst van de bron." : "",
   ].filter(Boolean).join(" ");
-  UUR_ACTIEF = Date.now() - Date.parse((raw as any)?.uur?.gegenereerd || "") < 2.5 * 3600e3; // alleen als de uur-run recent draaide
+  appStatus.uurActief = Date.now() - Date.parse((raw as any)?.uur?.gegenereerd || "") < 2.5 * 3600e3; // alleen als de uur-run recent draaide
   const { theme, toggle } = useTheme();
   const { cat: catalog, status: catalogStatus, opnieuw: catalogOpnieuw } = useCatalog();
   const { off, setMany, reset } = useSourceFilter();
@@ -235,7 +215,7 @@ export default function App() {
   }, [route.selected]);
 
   useEffect(() => {
-    if (data) introDone = true;
+    if (data) appStatus.introDone = true;
   }, [data]);
 
   const setBionicPersist = (v: boolean) => {
@@ -520,7 +500,7 @@ export default function App() {
               list={view === "filmpjes" ? vids!.filmpjes : vids!.dumpert}
               bionic={bionic}
               bronFilter={view === "filmpjes"}
-              enter={!introDone && !rustig()}
+              enter={!appStatus.introDone && !rustig()}
               video={route.video}
               onOpen={(slug) => openFeed(view, slug)}
               onCloseFeed={() => closeFeed(view)}
@@ -528,7 +508,7 @@ export default function App() {
             />
           </Suspense></Foutgrens>
         ) : (
-          <NewsList introDone={introDone}
+          <NewsList introDone={appStatus.introDone}
             key={view}
             view={view}
             items={uitkomst?.items ?? []}
