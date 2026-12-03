@@ -1,5 +1,5 @@
-import { hoofdselectie, isColumnKop, isGelijkeTekst } from "./hoofdselectie";
-import { vanVandaag } from "./vandaag";
+import { isColumnKop, isGelijkeTekst } from "./hoofdselectie";
+import { alleenVandaag, vanVandaag } from "./vandaag";
 
 type Item = { kop: string; ai?: string; samenvatting?: string; cat?: string; t?: number; ruw?: boolean };
 
@@ -27,8 +27,10 @@ export function meetRuis(items: unknown[], nu: number) {
 /** Meet de feed van vandaag en de hoofdselectie uit een opgeslagen datarespons. */
 export function meetRuisBestand(data: unknown, nu: number) {
   if (!data || typeof data !== "object" || !Array.isArray((data as { items?: unknown }).items)) throw new TypeError("Respons bevat geen items-lijst");
-  const items = (data as { items: unknown[] }).items;
-  const feed = meetRuis(items, nu);
-  const gekozen = hoofdselectie(items.filter((i): i is Item & { bronnen?: { site: string; href: string }[] } => !!i && typeof i === "object" && typeof (i as Item).kop === "string"), nu).items;
-  return { ...feed, selectie: telRuis(gekozen) };
+  if (!Number.isFinite(nu)) throw new TypeError("Ongeldig meettijdstip");
+  const respons = data as { items: unknown[]; hoofdselectie?: { items?: unknown } };
+  const geldig = (i: unknown): i is Item => !!i && typeof i === "object" && typeof (i as Item).kop === "string";
+  const feed = alleenVandaag(respons, nu).items.filter(geldig);
+  const selectie = respons.hoofdselectie?.items;
+  return { ...telRuis(feed), selectie: telRuis(Array.isArray(selectie) ? selectie.filter(geldig) : []) };
 }
