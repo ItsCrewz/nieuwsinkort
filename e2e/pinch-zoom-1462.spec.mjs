@@ -135,11 +135,15 @@ const midden = (page, selector) => page.evaluate((sel) => {
 const touch = (cdp, type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
 // Twee vingers uit elkaar; blijft liggen of laat los (`los`). Geeft de schaal tijdens het gebaar terug.
 async function pinch(page, cdp, p, { los = true } = {}) {
+  await page.evaluate(() => { window.viewportKlaar = new Promise((resolve) => visualViewport.addEventListener("scrollend", resolve, { once: true })); });
   const punten = (d) => [{ x: p.x - d, y: p.y, id: 1 }, { x: p.x + d, y: p.y, id: 2 }];
   await touch(cdp, "touchStart", punten(10));
   for (let d = 15; d <= 100; d += 5) await touch(cdp, "touchMove", punten(d));
   const tijdens = await schaal(page);
-  if (los) await touch(cdp, "touchEnd", []);
+  if (los) {
+    await touch(cdp, "touchEnd", []);
+    await page.evaluate(() => window.viewportKlaar);
+  }
   return tijdens;
 }
 // Eén vinger horizontaal van `van` naar `naar` (schermpixels), in vaste stappen van 20.
@@ -149,7 +153,6 @@ async function veeg(cdp, y, van, naar) {
   for (let x = van + stap; stap < 0 ? x >= naar : x <= naar; x += stap) await touch(cdp, "touchMove", [{ x, y }]);
   await touch(cdp, "touchEnd", []);
 }
-const rustig = (page) => page.evaluate(() => new Promise((ok) => { let n = 0; const f = () => (++n > 30 ? ok() : requestAnimationFrame(f)); f(); }));
 
 
 async function zetApp(page) {
@@ -166,7 +169,6 @@ const vvTop = (page) => page.evaluate(() => visualViewport.offsetTop);
 async function pinchOp(page, cdp, selector, { los = true } = {}) {
   const m = await midden(page, selector);
   const tijdens = await pinch(page, cdp, m, { los });
-  await rustig(page);
   return tijdens;
 }
 // Eén vinger verticaal; `pauze` laat de vinger voor het loslaten stilstaan (geen momentum).
@@ -193,11 +195,13 @@ async function paneNaar(page, cdp, selector) {
     if (r.okX && r.okY) return;
     const ax = r.okX ? 0 : Math.sign(r.nodigX) * Math.min(Math.abs(r.nodigX), r.w * 0.6), ay = r.okY ? 0 : Math.sign(r.nodigY) * Math.min(Math.abs(r.nodigY), r.h * 0.6);
     const x = r.w / 2 + ax / 2, y = r.h / 2 + ay / 2;
+    await page.evaluate(() => { window.viewportKlaar = new Promise((resolve) => visualViewport.addEventListener("scrollend", resolve, { once: true })); });
+    const voor = await page.evaluate(() => ({ x: visualViewport.offsetLeft, y: visualViewport.offsetTop }));
     await touch(cdp, "touchStart", [{ x, y }]);
     for (let i = 1; i <= 6; i++) await touch(cdp, "touchMove", [{ x: x - (ax * i) / 6, y: y - (ay * i) / 6 }]);
-    await page.waitForTimeout(150);
+    await expect.poll(() => page.evaluate(({ x, y }) => Math.abs(visualViewport.offsetLeft - x) + Math.abs(visualViewport.offsetTop - y), voor)).toBeGreaterThan(0);
     await touch(cdp, "touchEnd", []);
-    await rustig(page);
+    await page.evaluate(() => window.viewportKlaar);
   }
   throw new Error(`niet in beeld te pannen: ${selector}`);
 }
@@ -210,8 +214,7 @@ test("fotoveeg bij behouden pinchvergroting bladert door de carrousel", async ({
   const cdp = await zetFotos(page);
   const m0 = await midden(page, ".bl-track");
   expect(await pinch(page, cdp, m0)).toBeGreaterThan(1); // schaal tijdens het gebaar
-  await rustig(page);
-  expect(await schaal(page)).toBeGreaterThan(1); // en erna
+  await expect.poll(() => schaal(page)).toBeGreaterThan(1); // en erna
   await expect(label(page)).toHaveText("Foto 1 van 2");
   const m = await midden(page, ".bl-track");
   const breed = await page.evaluate(() => visualViewport.width);
@@ -219,7 +222,7 @@ test("fotoveeg bij behouden pinchvergroting bladert door de carrousel", async ({
   await veeg(cdp, m.y, m.x + breed * 0.45, m.x - breed * 0.45);
   await expect(label(page)).toHaveText("Foto 2 van 2");
   expect(await schaal(page)).toBeGreaterThan(1);
-  await rustig(page);
+  await expect.poll(() => page.locator(".bl-track").last().evaluate((el) => el.scrollLeft / el.clientWidth)).toBeCloseTo(1, 1);
   await veeg(cdp, m.y, m.x - breed * 0.45, m.x + breed * 0.45);
   await expect(label(page)).toHaveText("Foto 1 van 2");
   expect(await schaal(page)).toBeGreaterThan(1);
@@ -237,18 +240,15 @@ test("verticaal scrollen tijdens en na een pinch", async ({ page, browserName, i
   const voor = await vvTop(page);
   // Vingers blijven liggen en schuiven omhoog: tweevingerspan tijdens de pinch verschuift het beeld.
   for (let dy = -20; dy >= -200; dy -= 20) await touch(cdp, "touchMove", punten(100, dy));
-  await rustig(page);
+  await expect.poll(() => vvTop(page)).toBeGreaterThan(voor);
   expect(await schaal(page)).toBeGreaterThan(1);
-  expect(await vvTop(page)).toBeGreaterThan(voor);
   await touch(cdp, "touchEnd", []);
-  await rustig(page);
   // Na het loslaten scrolt één vinger de berichtenlijst, met behoud van de vergroting.
   const m1 = await midden(page, ".nf");
   const top1 = await nfTop(page);
   await veegV(cdp, m1.x, m1.y + 40, m1.y - 40);
-  await rustig(page);
+  await expect.poll(() => nfTop(page)).toBeGreaterThan(top1);
   expect(await schaal(page)).toBeGreaterThan(1);
-  expect(await nfTop(page)).toBeGreaterThan(top1);
 });
 
 // Restcriterium 3: tabs, topbar en navigatie. Zoom op de bediening zelf (zoals een lezer doet) en bedien hem.
