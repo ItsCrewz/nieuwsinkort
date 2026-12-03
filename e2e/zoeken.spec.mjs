@@ -71,7 +71,7 @@ test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page
   await invoer.fill("onvindbarezoekterm506");
   await expect(page.locator("[aria-live=polite]").filter({ hasText: "0 resultaten" })).toBeAttached();
   await expect(page.getByText("Niets gevonden voor “onvindbarezoekterm506”")).toBeVisible();
-  for (const term of ["!!!", "😀"]) {
+  for (const term of ["!!!", "😀", "...", "?!", "-", "   "]) {
     await invoer.fill(term);
     await expect(page.locator(".zoek-leeg")).toContainText("Voer letters of cijfers in om te zoeken.");
     await expect(page.locator(".zoek-status")).toHaveText("Voer letters of cijfers in om te zoeken.");
