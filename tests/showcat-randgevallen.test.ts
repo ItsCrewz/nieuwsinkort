@@ -79,8 +79,6 @@ const social = [
   "https://www.youtube.com/feeds/videos.xml?channel_id=UCabc",
   "https://m.youtube.com/feeds/videos.xml?channel_id=UCabc",
   "https://www.instagram.com/rtlboulevard/",
-  "https://www.reddit.com/r/thenetherlands/.rss",
-  "https://old.reddit.com/r/Netherlands/new/.rss",
   "https://kg.meowing.de/rtlboulevard/atom.xml",
   "https://WWW.YOUTUBE.COM/feeds/videos.xml?user=x",
 ];

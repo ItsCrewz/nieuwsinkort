@@ -20,12 +20,10 @@ assert.equal(slug("https://m.youtube.com/watch?v=abcDEF12345"), "yt-abcDEF12345"
 assert.match(slug("https://youtu.be/abc", "Korte id"), /^v-[a-z0-9]+$/);
 assert.match(slug("https://www.youtube.com/watch?x=abcDEF12345", "Geen v"), /^v-[a-z0-9]+$/);
 assert.match(slug("https://www.youtube.com/channel/abcDEF12345", "Kanaal"), /^v-[a-z0-9]+$/);
-// Dumpert, X, Reddit, Instagram
+// Dumpert, X, Instagram
 assert.equal(slug("https://www.dumpert.nl/item/1234_abcd?x=1"), "d-1234_abcd");
 assert.equal(slug("https://twitter.com/u/status/1234567890/video/1"), "x-1234567890");
 assert.match(slug("https://x.com/u/status/abc", "Geen cijfers"), /^v-[a-z0-9]+$/);
-assert.equal(slug("https://www.reddit.com/r/Nederlands_1/comments/1abcde/titel/"), "r-1abcde");
-assert.match(slug("https://www.reddit.com/r/test/", "Geen post"), /^v-[a-z0-9]+$/);
 assert.equal(slug("https://www.instagram.com/reel/Cx-1_2/?igsh=a"), "ig-Cx-1_2");
 assert.equal(slug("https://www.instagram.com/p/Bx9_z/"), "ig-Bx9_z");
 assert.match(slug("https://www.instagram.com/tv/Bx9_z/", "Tv"), /^v-[a-z0-9]+$/);

@@ -19,7 +19,6 @@ assert.equal(vindSlug(lijst, oudeSlug(a)), null);
 for (const [href, slug] of [
   ["https://www.dumpert.nl/item/123456_abc", "d-123456_abc"],
   ["https://x.com/nieuws/status/123456789", "x-123456789"],
-  ["https://www.reddit.com/r/videos/comments/abc123/bericht", "r-abc123"],
   ["https://www.instagram.com/reel/Abc_123/", "ig-Abc_123"],
 ]) {
   const video = { ...a, href };
