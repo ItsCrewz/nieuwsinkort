@@ -9,7 +9,7 @@ type Kandidaat = {
 
 /** Selectie uit de beschikbare dagberichten; bronbereikbaarheid en inhoud vergen aparte controle. */
 export function hoofdselectie<T extends Kandidaat>(items: T[], nu: number) {
-  const geschikt = items.filter((i) => {
+  const geschikt = items.map((i) => i && { ...i, bronnen: Array.isArray(i.bronnen) ? i.bronnen.filter((b) => typeof b?.site === "string" && typeof b.href === "string") : [] }).filter((i) => {
     if (!i || i.ruw || i.cat === "politiek" || !vanVandaag(i.t, nu)) return false;
     if (typeof i.kop !== "string" || !i.kop.trim() || typeof i.ai !== "string" || typeof i.samenvatting !== "string") return false;
     const norm = (s: string) => s.trim().toLocaleLowerCase("nl");

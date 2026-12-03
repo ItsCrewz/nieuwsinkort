@@ -8,7 +8,7 @@ const S = { gegenereerd: nu, items: [], filmpjes: [], dumpert: [] };
 const H = { gegenereerd: nu, items: [], filmpjes: [], dumpert: [], meta: { aiStand: "normaal" } };
 const sv = { klaar: { abc: { tekst: "Klaar" } } };
 const body = await berekenBody(S, H, sv);
-const verwacht = JSON.stringify(slim({ ...schoon(alleenVandaag(merge(S, H), Date.now())), samenvattingen: sv.klaar }));
+const verwacht = JSON.stringify(slim({ ...schoon(alleenVandaag(merge(S, H), Date.now())), samenvattingen: sv.klaar, hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } }));
 assert.equal(body, verwacht);
 const tag = await etag(body);
 const dag = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
@@ -31,6 +31,8 @@ const origineleTijd = Date.now;
 try {
   const nachtBody = '{"items":[{"titel":"Gisteren"}]}';
   const nachtTag = await etag(nachtBody);
+  const nachtVerwacht = JSON.stringify({ ...JSON.parse(nachtBody), hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
+  const nachtResponsTag = await etag(nachtVerwacht);
   let nachtAssets = 0;
   let voorafDag = "2026-10-28";
   const nachtEnv = {
@@ -39,8 +41,8 @@ try {
   };
   Date.now = () => Date.parse("2026-10-28T23:30:00Z"); // 00:30 in Amsterdam
   r = await onRequestGet({ request: new Request("https://site.test/data.json"), env: nachtEnv });
-  assert.equal(await r.text(), nachtBody); assert.equal(r.headers.get("etag"), nachtTag); assert.equal(nachtAssets, 0);
-  r = await onRequestGet({ request: new Request("https://site.test/data.json", { headers: { "If-None-Match": nachtTag } }), env: nachtEnv });
+  assert.equal(await r.text(), nachtVerwacht); assert.equal(r.headers.get("etag"), nachtResponsTag); assert.equal(nachtAssets, 0);
+  r = await onRequestGet({ request: new Request("https://site.test/data.json", { headers: { "If-None-Match": nachtResponsTag } }), env: nachtEnv });
   assert.equal(r.status, 304); assert.equal(await r.text(), ""); assert.equal(nachtAssets, 0);
   r = await onRequestGet({ request: new Request("https://site.test/data.json?statisch=1"), env: nachtEnv });
   assert.notEqual(await r.text(), nachtBody); assert.equal(nachtAssets, 1);
@@ -111,7 +113,7 @@ console.log("✓ vooraf berekenen, snel pad, 304 en terugval");
     // oude pad: parse, dagfilter, stringify, etag; geen geheugen
     const oud = async (nu: number) => {
       const d = echteParse(payload), g = alleenVandaag(d, nu);
-      const b = JSON.stringify({ ...d, ...(Array.isArray(d.filmpjes) ? { filmpjes: g.filmpjes } : {}), ...(Array.isArray(d.dumpert) ? { dumpert: g.dumpert } : {}) });
+      const b = JSON.stringify({ ...d, ...(Array.isArray(d.filmpjes) ? { filmpjes: g.filmpjes } : {}), ...(Array.isArray(d.dumpert) ? { dumpert: g.dumpert } : {}), hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
       return { b, tag: await etag(b) };
     };
     let parses = 0;
