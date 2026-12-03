@@ -27,6 +27,13 @@ test("zoeken begrenst publicatietijd, combineert bron en herstelt met toetsenbor
   await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
   await page.getByRole("combobox", { name: "Bron" }).selectOption({ label: "AD (2)" });
   await expect(page.locator(".zoek-status")).toContainText("1 resultaat");
+  // Zonder werkende wisknop blijven beide grenzen staan en blijft het aantal 1.
+  await wis.focus();
+  await page.keyboard.press("Enter");
+  await expect(vanaf).toHaveValue("");
+  await expect(tot).toHaveValue("");
+  await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
+  await vanaf.fill("2026-10-28T10:00");
   await tot.fill("2026-10-28T09:00");
   await expect(status).toHaveText("De begintijd moet vóór of gelijk aan de eindtijd zijn.");
   await expect(vanaf).toHaveAttribute("aria-invalid", "true");
