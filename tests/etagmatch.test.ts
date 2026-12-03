@@ -25,8 +25,8 @@ assert.equal(etagMatch('""', 'W/""'), true);
 
 assert.equal(etagMatch("geen tag", '"abc"'), false);
 assert.equal(etagMatch('"onafgesloten', '"abc"'), false);
-assert.equal(etagMatch('tekst "abc" tekst', '"abc"'), true);
-assert.equal(etagMatch('w/"abc"', '"abc"'), true);
+assert.equal(etagMatch('tekst "abc" tekst', '"abc"'), false);
+assert.equal(etagMatch('w/"abc"', '"abc"'), false);
 assert.equal(etagMatch('"abc"', 'w/"abc"'), false);
 
 console.log("✓ etagMatch: zwakke vergelijking, lijsten en randgevallen");
