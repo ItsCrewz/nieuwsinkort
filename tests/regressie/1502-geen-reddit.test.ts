@@ -38,6 +38,7 @@ async function volledigeRun(config: unknown, routineItems: unknown[] = []) {
     assert.ok(resultaat.ok, "de volledige run is voltooid");
     assert.ok(verzoeken.length > 2, "ook bronjobs zijn uitgevoerd");
     assert.deepEqual(overtredingen, [], "de worker doet geen Reddit-verzoeken");
+    if (routineItems.length) assert.ok(verzoeken.some((adres) => new URL(adres).hostname === "voorbeeld.nl"), "een gewone routinebron blijft beschikbaar voor artikeljobs");
   } finally { globalThis.fetch = oudeFetch; Date.now = oudeNu; }
 }
 await volledigeRun(bronnen, [
