@@ -27,3 +27,16 @@ assert.throws(() => meetRuisBestand({ items: "fout" }, nu));
 assert.equal(meetRuisBestand({ items }, nu).selectie.ruis, 0);
 assert.equal(meetRuisBestand({ items }, nu).selectie.totaal, 1);
 assert.equal(meetRuisBestand({ items: [] }, nu).selectie.aandeel, null);
+
+// Een opgeslagen respons volgt de productie-dagfilter en meet de opgeslagen selectie.
+const gen = "2026-12-03T10:00:00Z";
+const zonderT = { ...ok, t: undefined, tijd: "10:45", kop: "Column: zichtbaar" };
+const { t: _t, ...zonderNumeriekeT } = zonderT;
+const opgeslagen = [{ ...ok, kop: "Column: opgeslagen" }];
+const respons = { gegenereerd: gen, items: [zonderNumeriekeT], hoofdselectie: { items: opgeslagen } };
+assert.equal(meetRuisBestand(respons, nu).column, 1);
+assert.equal(meetRuisBestand(respons, nu).selectie.column, 1);
+assert.equal(meetRuisBestand({ ...respons, gegenereerd: "2026-12-02T10:00:00Z" }, nu).totaal, 0);
+assert.equal(meetRuisBestand({ ...respons, items: [{ ...zonderNumeriekeT, tijd: "12:00" }, { ...zonderNumeriekeT, t: null }] }, nu).totaal, 0);
+assert.equal(meetRuisBestand({ ...respons, hoofdselectie: undefined }, nu).selectie.aandeel, null);
+assert.throws(() => meetRuisBestand(respons, NaN));
