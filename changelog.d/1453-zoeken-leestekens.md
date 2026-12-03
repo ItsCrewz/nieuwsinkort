@@ -1,1 +1,1 @@
-Zoekopdrachten met alleen leestekens of witruimte tonen een uitleg in plaats van alle berichten.
+Zoekopdrachten met alleen leestekens of onzichtbare tekens tonen een uitleg; bij alleen witruimte blijven alle berichten zichtbaar.

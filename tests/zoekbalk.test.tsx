@@ -9,12 +9,16 @@ const leeg = renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWi
 assert.match(leeg, /Niets gevonden voor “niets”/);
 assert.match(leeg, /Wis zoekopdracht/);
 assert.match(renderToStaticMarkup(createElement(ZoekLeeg, { query: "C++", onWis: () => {} })), /Niets gevonden voor “C\+\+”/);
-for (const query of ["!!!", "😀"]) {
+for (const query of ["!!!", "😀", "\u200b", "\u200c", "\u200d", "\ufeff", "\u2060", " \u200b\ufeff "]) {
   const melding = renderToStaticMarkup(createElement(ZoekLeeg, { query, onWis: () => {} }));
   const balk = renderToStaticMarkup(createElement(Zoekbalk, { query, onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>() }));
   assert.match(melding, /Voer letters of cijfers in om te zoeken/);
   assert.match(balk, /aria-live="polite">Voer letters of cijfers in om te zoeken/);
   assert.doesNotMatch(balk, /resultaten?/);
+}
+for (const query of ["", " ", "\t", "\u00a0", "café"]) {
+  const balk = renderToStaticMarkup(createElement(Zoekbalk, { query, onChange: () => {}, aantal: 1, invoer: createRef<HTMLInputElement>() }));
+  assert.doesNotMatch(balk, /Voer letters of cijfers in om te zoeken/);
 }
 for (const aantal of [0, 1, 2]) {
   // Een nieuwe mount simuleert terugkeer uit een bericht met behouden zoekterm.

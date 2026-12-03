@@ -84,8 +84,9 @@ test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page
     await expect(page.locator(".zoek-leeg")).toHaveCount(0);
     await expect(page.locator(".zoek-status")).toBeEmpty();
   }
-  for (const term of ["!!!", "😀", "...", "?!", "-"]) {
+  for (const term of ["!!!", "😀", "...", "?!", "-", "\u200b", "\u200c", "\u200d", "\ufeff", "\u2060", " \u200b\ufeff "]) {
     await invoer.fill(term);
+    await expect(page.locator(".nc-title a")).toHaveCount(0);
     await expect(page.locator(".zoek-leeg")).toContainText("Voer letters of cijfers in om te zoeken.");
     await expect(page.locator(".zoek-status")).toHaveText("Voer letters of cijfers in om te zoeken.");
   }

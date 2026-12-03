@@ -14,7 +14,12 @@ const items = [item];
 for (const term of [" ", "   ", "\t\n", "\u00a0"]) assert.equal(zoekItems(items, term), items);
 assert.equal(zoekItems(items, ""), items);
 for (const term of ["!!!", "😀", " ! 😀 ", "...", "?!", "-"]) assert.deepEqual(zoekItems(items, term), []);
+for (const term of ["\u200b", "\u200c", "\u200d", "\ufeff", "\u2060", " \u200b\ufeff ", "\u00ad"]) {
+  assert.deepEqual(zoekItems(items, term), [], term);
+  assert.deepEqual(zoekItems(items, term, "of"), [], term);
+}
 assert.deepEqual(zoekItems(items, "!!!CAFÉ 😀"), [item]);
+assert.deepEqual(zoekItems(items, "CA\u200bFÉ"), [item]);
 assert.deepEqual(zoekItems([{ cat: "nl", kop: "cafe" } as Item], "Café" ).length, 1);
 assert.deepEqual(zoekItems([{ cat: "nl", kop: "test" } as Item], "onbekend"), []);
 const veranderlijk: Item = { ...item, punten: ["oud punt"], bronnen: [{ site: "Oude bron", href: "" }] };
