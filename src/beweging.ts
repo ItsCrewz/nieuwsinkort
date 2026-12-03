@@ -10,16 +10,25 @@ export const scrollGedrag = (): ScrollBehavior => (rustig() ? "auto" : "smooth")
 
 const lopend = new WeakMap<Element, Animation>();
 
-/** WAAPI-animatie (alleen transform/opacity meegeven). No-op bij reduced motion, zonder el.animate of in een verborgen tab; annuleert een lopende animatie op hetzelfde element. */
+/** WAAPI-animatie (alleen transform/opacity meegeven). No-op (null) bij reduced motion, zonder el.animate, bij een weigerende animate of in een verborgen tab; gooit nooit; annuleert een lopende animatie op hetzelfde element. */
 export function animeer(el: Element, frames: Keyframe[] | PropertyIndexedKeyframes, opt: KeyframeAnimationOptions = {}): Animation | null {
   if (rustig() || typeof el.animate !== "function" || (typeof document !== "undefined" && document.hidden)) return null;
-  lopend.get(el)?.cancel();
-  const a = el.animate(frames, { duration: DUUR[3], easing: "cubic-bezier(.05,.7,.1,1)", ...opt });
-  lopend.set(el, a);
-  const klaar = () => { if (lopend.get(el) === a) lopend.delete(el); };
-  a.addEventListener("finish", klaar);
-  a.addEventListener("cancel", klaar);
-  return a;
+  try { lopend.get(el)?.cancel(); } catch { /* een weigerende cancel mag de bediening niet blokkeren */ }
+  lopend.delete(el);
+  let a: Animation | undefined;
+  try {
+    a = el.animate(frames, { duration: DUUR[3], easing: "cubic-bezier(.05,.7,.1,1)", ...opt });
+    lopend.set(el, a);
+    const eigen = a;
+    const klaar = () => { if (lopend.get(el) === eigen) lopend.delete(el); };
+    a.addEventListener("finish", klaar);
+    a.addEventListener("cancel", klaar);
+    return a;
+  } catch {
+    // Optionele animatie: bij een weigering (extensie, browser) gewoon zonder animatie doorgaan; de inhoud blijft zichtbaar.
+    if (a) { lopend.delete(el); try { a.cancel(); } catch { /* niets te doen */ } }
+    return null;
+  }
 }
 
 import type { Route } from "./route";
