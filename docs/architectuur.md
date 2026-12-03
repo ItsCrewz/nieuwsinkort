@@ -482,3 +482,13 @@ De paslogica voor nieuwskaarten staat in `src/kaart-passen.ts`.
 De datahook van de app staat in `src/app-data.ts`.
 
 De bovenbalk van de app staat in `src/app-topbar.tsx`.
+
+## Bestandsindeling Worker en samenvatting (#303)
+
+Opgesplitst zodat elk bestand onder de 400 regels blijft; de karakterisering vergelijkt specifieke succesvolle en negatieve runs met de uitgangssituatie.
+
+- `worker/src/index.ts`: de Durable Object `Runner` (alarm, slot, run-status) en de `fetch`/`scheduled`-handlers; `runBinnen` roept de fasen hieronder aan met een gedeelde `RunCtx`.
+- `worker/src/basis.ts` (Env, UA, tijdhulp), `worker/src/state.ts` (`State`, hash, categorielijsten), `worker/src/ophalen.ts` (`Fetcher`, `runJob`, feed- en artikelophaal).
+- `worker/src/run-ctx.ts` (gedeelde run-toestand) en de fasen `run-voorbereiden.ts`, `run-samenvatten.ts`, `run-media.ts`, `run-uitleg.ts`, `run-opslaan.ts`.
+- `functions/samenvatting.ts` (Pages Function) gebruikt `src/samenvatting-tekst.ts` (ondertiteling) en `src/samenvatting-audio.ts` (geluid/Whisper).
+- Karakteriseringstest: `tests/regressie/303-run-golden.test.ts` (volledige Runner-run, vaste klok, geen netwerk).

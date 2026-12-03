@@ -1,0 +1,1 @@
+- worker/src/index.ts (814 regels) en functions/samenvatting.ts (430) opgesplitst in kleinere bestanden (elk onder 400 regels); specifieke succesvolle en negatieve runs vergeleken met de uitgangssituatie (#303).

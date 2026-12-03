@@ -18,9 +18,13 @@ import { MAX_WHISPER_UUR, utcDag, neuronFactor, nieuwsNeuronen, aiFout, meetChat
 
 import { llmTimeoutMs, metRetry, metTimeout, WHISPER_TIMEOUT } from "../src/llm-aanroep";
 
+import { ytCaptions } from "../src/samenvatting-tekst";
+import { MAX_SEC, MAX_MP4, hlsAudio, mp4Audio, groqAudio } from "../src/samenvatting-audio";
+
 import { llmCode, logLlmFout } from "../worker/src/llmfout";
 import { groq, keten, somStand, kopieStand, verschilStand, telOp, type LlmState } from "../worker/src/llm";
 
+export { mp4Audio };
 type Usage = Meting;
 export async function chat(ai: any, model: string, sys: string, user: string, maxTokens: number, u: Usage, timeoutMs = llmTimeoutMs(), magRetry?: () => boolean): Promise<string> {
   const tarief = RATES[model] || [10000, 30000];
@@ -45,9 +49,6 @@ const BUDGET_DEF = 9000;
 const MAIN = MODEL_HOOFD, SMALL = MODEL_KLEIN;
 const WHISPER = MODEL_WHISPER;
 const WHISPER_PER_MIN = 46.64; // $0.000513 per audiominuut / $0.011 per 1000 neuronen
-const MAX_SEC = 180; // hooguit de eerste 3 minuten geluid
-const MAX_HLS = 12e6; // gezamenlijke grens voor daadwerkelijk gelezen segmentbytes
-const MAX_MP4 = 12e6; // mp4 zonder knippen: alleen korte filmpjes
 const PER_RUN = 260;
 const PRE_MAX = 0.85, PRE_MARGE = 600; // vooraf maken: niet boven 85% van het budget, en 600 neuronen marge // reserve per nog komend uur-nieuws (gemiddelde run ±210–480)
 const FOUT_TTL = 1800; // een falend filmpje kost hooguit één keer per half uur geld
@@ -67,177 +68,6 @@ const MSG = {
   type: "Alleen JSON wordt geaccepteerd.",
   origin: "Verzoek van een andere website geweigerd.",
 };
-
-// ---------------- tekst uit YouTube-ondertiteling
-function capText(j: any): string {
-  const out: string[] = [];
-  for (const e of j?.events || []) {
-    const t = (e.segs || []).map((s: any) => s.utf8 || "").join("").replace(/\s+/g, " ").trim();
-    if (t && t !== out[out.length - 1]) out.push(t);
-  }
-  return out.join(" ").replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
-}
-function vttText(v: string): string {
-  const out: string[] = [];
-  for (const l of v.split("\n")) {
-    if (!l.trim() || l.includes("-->") || /^(WEBVTT|Kind:|Language:|\d+$)/.test(l)) continue;
-    const t = l.replace(/<[^>]+>/g, "").trim();
-    if (t && t !== out[out.length - 1]) out.push(t);
-  }
-  return out.join(" ");
-}
-async function ytCaptions(id: string, why: string[]): Promise<string> {
-  const pick = (tr: any[]) => [...tr].sort((a, b) => (a.languageCode !== "nl" ? 1 : 0) - (b.languageCode !== "nl" ? 1 : 0) || (a.kind === "asr" ? 1 : 0) - (b.kind === "asr" ? 1 : 0))[0];
-  for (const c of [
-    { ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip", client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 30 } },
-    { ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3 like Mac OS X)", client: { clientName: "IOS", clientVersion: "20.10.4", deviceModel: "iPhone16,2" } },
-    { ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", client: { clientName: "WEB_EMBEDDED_PLAYER", clientVersion: "1.20250310.01.00" }, embed: true },
-    { ua: "Mozilla/5.0 (PlayStation; PlayStation 4/12.00) AppleWebKit/605.1.15 (KHTML, like Gecko)", client: { clientName: "TVHTML5_SIMPLY_EMBEDDED_PLAYER", clientVersion: "2.0" }, embed: true },
-    { ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1", client: { clientName: "MWEB", clientVersion: "2.20250311.03.00" } },
-  ] as any[]) {
-    try {
-      const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": c.ua }, body: JSON.stringify({ context: { client: { ...c.client, hl: "nl", gl: "NL" }, ...(c.embed ? { thirdParty: { embedUrl: "https://nieuwsinkort.nl/" } } : {}) }, videoId: id }), signal: AbortSignal.timeout(8000) });
-      const j: any = await r.json();
-      const tr = j?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
-      if (!tr.length) { why.push(`YouTube ${c.client.clientName}: geen ondertiteling (${j?.playabilityStatus?.status || r.status})`); continue; }
-      const t = pick(tr);
-      const x = await fetch(String(t.baseUrl).replace(/&fmt=[^&]*/, "") + "&fmt=json3", { headers: { "User-Agent": c.ua }, signal: AbortSignal.timeout(8000) });
-      if (!x.ok) { why.push(`YouTube-ondertiteling ${c.client.clientName}: HTTP ${x.status}`); continue; }
-      const txt = capText(await x.json());
-      if (txt.length > 40) return txt;
-      why.push(`YouTube-ondertiteling ${c.client.clientName}: leeg`);
-    } catch (e: any) { console.error("samenvatting: verwerking mislukt"); why.push(`YouTube ${c.client.clientName}: ${String(e?.message || e).slice(0, 60)}`); }
-  }
-  // terugval: Invidious-spiegels
-  for (const h of ["inv.nadeko.net", "yewtu.be", "invidious.nerdvpn.de"]) {
-    try {
-      const r = await fetch(`https://${h}/api/v1/captions/${id}`, { signal: AbortSignal.timeout(6000) });
-      if (!r.ok) { why.push(`Invidious ${h}: HTTP ${r.status}`); continue; }
-      const caps = ((await r.json()) as any)?.captions || [];
-      if (!caps.length) { why.push(`Invidious ${h}: geen ondertiteling`); continue; }
-      caps.sort((a: any, b: any) => (a.languageCode !== "nl" ? 1 : 0) - (b.languageCode !== "nl" ? 1 : 0));
-      const v = await fetch(`https://${h}${caps[0].url}`, { signal: AbortSignal.timeout(6000) });
-      const txt = vttText(await v.text());
-      if (txt.length > 40) return txt;
-    } catch (e: any) { console.error("samenvatting: verwerking mislukt"); why.push(`Invidious ${h}: ${String(e?.message || e).slice(0, 50)}`); }
-  }
-  return "";
-}
-
-// ---------------- geluid voor Whisper
-async function hlsAudio(url: string, why: string[], maxSec = MAX_SEC): Promise<{ bytes: Uint8Array; sec: number } | null> {
-  const get = async (u: string) => { const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (nieuwsinkort.nl)" }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
-  let response = await get(url);
-  let list = await response.text();
-  let base = response.url || url;
-  if (/#EXT-X-STREAM-INF/.test(list)) {
-    // Kies een los audiospoor of de variant met de laagste bitrate
-    const audio = /#EXT-X-MEDIA:TYPE=AUDIO[^\n]*URI="([^"]+)"/.exec(list)?.[1];
-    let pickU = audio;
-    if (!pickU) {
-      const vs = [...list.matchAll(/#EXT-X-STREAM-INF:[^\n]*BANDWIDTH=(\d+)[^\n]*\n([^\n#]+)/g)].map((m) => ({ bw: +m[1], u: m[2].trim() })).sort((a, b) => a.bw - b.bw);
-      pickU = vs[0]?.u;
-    }
-    if (!pickU) { why.push("HLS: geen spoor"); return null; }
-    base = new URL(pickU, base).toString();
-    response = await get(base);
-    base = response.url || base;
-    list = await response.text();
-  }
-  if (/#EXT-X-MAP|\.m4s/.test(list)) { why.push("HLS: fMP4-stukjes (niet ondersteund)"); return null; }
-  const segs: { u: string; d: number }[] = [];
-  let d = 0;
-  for (const m of list.matchAll(/#EXTINF:([\d.]+)[^\n]*\n([^\n#]+)/g)) segs.push({ d: +m[1], u: new URL(m[2].trim(), base).toString() });
-  const take: string[] = [];
-  for (const s of segs) { if (d >= maxSec || take.length >= 40) break; take.push(s.u); d += s.d; }
-  if (!take.length) { why.push("HLS: geen stukjes"); return null; }
-  const parts: Uint8Array[] = [];
-  let n = 0;
-  for (const u of take) {
-    const r = await get(u);
-    const lengte = r.headers.get("content-length");
-    if (lengte && /^\d+$/.test(lengte) && Number(lengte) > MAX_HLS - n) {
-      await r.body?.cancel();
-      throw new Error("HLS: geluid te groot");
-    }
-    if (!r.body) throw new Error("HLS: leeg antwoord");
-    const lezer = r.body.getReader();
-    try {
-      while (true) {
-        const { done, value } = await lezer.read();
-        if (done) break;
-        n += value.byteLength;
-        if (n > MAX_HLS) throw new Error("HLS: geluid te groot");
-        parts.push(value);
-      }
-    } catch (e) {
-      await lezer.cancel().catch(() => {});
-      throw e;
-    } finally { lezer.releaseLock(); }
-  }
-  const bytes = new Uint8Array(n);
-  let o = 0; for (const p of parts) { bytes.set(p, o); o += p.length; }
-  return { bytes, sec: d };
-}
-export async function mp4Audio(url: string, why: string[], maxBytes = MAX_MP4): Promise<{ bytes: Uint8Array; sec: number } | null> {
-  const H = { "User-Agent": "Mozilla/5.0 (nieuwsinkort.nl)" };
-  // eerst alleen het begin: staat de index (moov) vooraan, dan is een afgeknipt stuk nog af te spelen
-  const r = await fetch(url, { headers: { ...H, Range: `bytes=0-${maxBytes - 1}` }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) { why.push(`mp4: HTTP ${r.status}${r.status === 403 ? " (link verlopen)" : ""}`); return null; }
-  const delen: Uint8Array[] = [];
-  let lengte = 0;
-  const lezer = r.body?.getReader();
-  if (lezer) {
-    try {
-      while (true) {
-        const { done, value } = await lezer.read();
-        if (done) break;
-        lengte += value.length;
-        if (lengte > maxBytes) {
-          await lezer.cancel().catch(() => {});
-          why.push("mp4: te groot (downloadlimiet overschreden)");
-          return { bytes: new Uint8Array(0), sec: -1 };
-        }
-        delen.push(value);
-      }
-    } finally { lezer.releaseLock(); }
-  }
-  const bytes = new Uint8Array(lengte);
-  let offset = 0; for (const deel of delen) { bytes.set(deel, offset); offset += deel.length; }
-  const total = +((r.headers.get("content-range") || "").split("/")[1] || 0) || bytes.length;
-  if (total <= bytes.length) return { bytes, sec: 0 };
-  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 4096));
-  const moov = head.indexOf("moov"), mdat = head.indexOf("mdat");
-  if (moov >= 0 && (mdat < 0 || moov < mdat)) { why.push(`mp4: eerste ${Math.round(maxBytes / 1e6)} van ${Math.round(total / 1e6)} MB`); return { bytes, sec: 0 }; }
-  why.push(`mp4: te groot (${Math.round(total / 1e6)} MB, index achteraan)`);
-  return { bytes: new Uint8Array(0), sec: -1 };
-}
-
-// KV is een conservatieve rem, maar biedt geen atomaire tellers tussen locaties.
-async function groqAudio(env: Env, bytes: Uint8Array, schatting: number): Promise<{ tekst: string; sec: number } | null> {
-  if (!env.GROQ_API_KEY || bytes.length > 25_000_000) return null;
-  const nu = Date.now(), key = `groq-audio:${new Date(nu).toISOString().slice(0, 10)}`;
-  try {
-    const oud: { tijd: number; sec: number }[] = await env.NIEUWS.get(key, "json") || [];
-    const gisteren = `groq-audio:${new Date(nu - 3600000).toISOString().slice(0, 10)}`;
-    const vorig: { tijd: number; sec: number }[] = gisteren === key ? [] : await env.NIEUWS.get(gisteren, "json") || [];
-    const uur = [...vorig, ...oud].filter((x) => x.tijd > nu - 3600000);
-    if (oud.length >= 2000 || uur.filter((x) => x.tijd > nu - 60000).length >= 20 || uur.reduce((n, x) => n + x.sec, 0) + schatting > 7200 || oud.reduce((n, x) => n + x.sec, 0) + schatting > 28800) return null;
-    const item = { tijd: nu, sec: schatting };
-    oud.push(item);
-    await env.NIEUWS.put(key, JSON.stringify(oud), { expirationTtl: 3 * 86400 });
-    const form = new FormData();
-    form.append("file", new Blob([new Uint8Array(bytes)], { type: "application/octet-stream" }), "audio.mp4");
-    form.append("model", "whisper-large-v3-turbo"); form.append("response_format", "verbose_json");
-    const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` }, body: form, signal: AbortSignal.timeout(30000) });
-    if (!r.ok) return null;
-    const data: any = await r.json();
-    if (typeof data.text !== "string") return null;
-    const duur = Number(data.duration);
-    if (Number.isFinite(duur) && duur > 0) { item.sec = Math.max(schatting, duur); await env.NIEUWS.put(key, JSON.stringify(oud), { expirationTtl: 3 * 86400 }); }
-    return { tekst: data.text.replace(/\s+/g, " ").trim(), sec: Number.isFinite(duur) && duur > 0 ? duur : schatting };
-  } catch { console.error("samenvatting: Groq-audio niet beschikbaar"); return null; }
-}
 
 // ---------------- samenvatten
 const STIJL = "Je schrijft voor de Nederlandse nieuwssite 'Nieuws in het kort'. Schrijf in heel simpel, informeel Nederlands: korte zinnen, gewone woorden, geen jargon. Gebruik ALLEEN wat in de tekst staat; verzin niets, geen eigen mening. Is de tekst Engels, schrijf toch in het Nederlands.";
