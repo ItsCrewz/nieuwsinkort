@@ -1,1 +1,1 @@
-Foto's en navigatie laten knijpen om te zoomen toe, met behoud van scrollen en fotobediening.
+- Sta pinch-zoom toe op de videofeed met behoud van verticaal pannen. Mobiele Chrome-emulatie test echte pinch op de geopende feed, verticaal scrollen en fotobladeren na terugzetten van de schaal, en terugvegen tijdens multitouch (#1462).

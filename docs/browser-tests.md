@@ -14,6 +14,10 @@ De beeldtest `e2e/beelden-639.spec.mjs` controleert de toetsenbordvolgorde en to
 
 `e2e/a11y-serverpaginas.spec.mjs` (#584) draait axe (wcag2a/aa, 21a/aa) op `/vandaag` en een `/bericht/…`-fixturepagina, beide via de echte Pages Functions, in licht en donker en eist 0 serious/critical. Het wacht eerst op lopende animaties, omdat axe anders tussenkleuren van een fade als contrastfout meet. Lokaal: `PW_CHROME=/usr/bin/google-chrome npx playwright test e2e/a11y-serverpaginas.spec.mjs --project=chromium`. De deelknop op `/bericht` had al `aria-label="Deel dit bericht"` en 48×48 px (test in `e2e/bericht.spec.mjs`).
 
-De mobiele browserproef `e2e/pinch-zoom-1462.spec.mjs` controleert de berekende aanraakregels; de bestaande carrouseltests controleren de toetsenbordbediening. Daadwerkelijk pinch-zoomen moet nog op een mobiele browser worden gecontroleerd. `tests/regressie/1462-pinch-zoom.test.ts` bewaakt de viewport en aanraakregels. Controle op een fysiek mobiel apparaat blijft nuttig voor browserspecifiek gedrag.
+De mobiele browserproef `e2e/pinch-zoom-1462.spec.mjs` controleert de berekende aanraakregels; de bestaande carrouseltests controleren de toetsenbordbediening. Een CDP-multi-touchreeks meet de werkelijke visualViewport-schaal op foto en navigatie. `tests/regressie/1462-pinch-zoom.test.ts` bewaakt de viewport en aanraakregels. Controle op een fysiek mobiel apparaat blijft nuttig voor browserspecifiek gedrag.
 
 Terugvegen in een artikel (#583) staat in `e2e/terugvegen.spec.mjs`: iPhone-emulatie met aanraakgebeurtenissen, vaste tijd en geblokkeerde externe verzoeken. De test controleert ook herstel van de feedpositie, korte en verticale gebaren en reduced motion. Draai lokaal met `PW_CHROME=/usr/bin/google-chrome npx playwright test e2e/terugvegen.spec.mjs --project=chromium` (of laat `PW_CHROME` weg voor de geïnstalleerde Playwright-browser).
+
+### Pinch-zoom (#1462)
+
+De CSS-regressietest controleert zoomtoestemming op de feed, fotocarrousel en navigatie. De pixeltest verstuurt twee aanraakpunten via CDP en meet een schaal groter dan 1; deze gebruikt geen ingestelde paginaschaal als bewijs. Controle op een fysiek mobiel apparaat blijft nuttig.
