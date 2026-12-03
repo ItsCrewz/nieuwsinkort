@@ -480,3 +480,5 @@ De themahook staat in `src/app-thema.ts`; `App.tsx` gebruikt dezelfde hook voor 
 De paslogica voor nieuwskaarten staat in `src/kaart-passen.ts`.
 
 De datahook van de app staat in `src/app-data.ts`.
+
+De bovenbalk van de app staat in `src/app-topbar.tsx`.
