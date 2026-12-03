@@ -1,0 +1,1 @@
+- Voeg een offline meting toe voor rubriekjuistheid en overeenstemming tussen twee beoordelaars.
