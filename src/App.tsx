@@ -32,7 +32,7 @@ import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { maakFeedNavigatie } from "./feedsluiten";
 import { amsterdamTime, itemKey } from "./nieuws-hulp";
-import { WeatherBox } from "./app-weer";
+const WeatherBox = lazyHerstel(() => import("./app-weer").then((m) => ({ default: m.WeatherBox })));
 import { Briefing, Tabs } from "./app-tabs";
 
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
@@ -329,7 +329,7 @@ export default function App() {
                 {dateline}
                 <Front>
                   {alles ? <Briefing text={raw.dag_samenvatting} bionic={bionic} sources={kortSources} time={amsterdamTime(raw.gegenereerd)} note={briefNote} /> : <TabBriefing text={raw.tab_samenvatting?.[view]?.tekst} aantal={basisItems.length}><Briefing text={raw.tab_samenvatting?.[view]?.tekst || ""} bionic={bionic} sources={0} time="" /></TabBriefing>}
-                  {alles && <WeatherBox W={raw.weer} bionic={bionic} />}
+                  {alles && <Foutgrens code="CLIENT_WEER" herstel={WeatherBox.herstel}><Suspense fallback={null}><WeatherBox W={raw.weer} bionic={bionic} /></Suspense></Foutgrens>}
                 </Front>
               </div>
             }
