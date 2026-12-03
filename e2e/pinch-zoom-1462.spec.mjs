@@ -42,8 +42,10 @@ test("toetsenbord bedient foto's bij vergrote viewport", async ({ page, browserN
   expect(await page.evaluate(() => window.visualViewport.scale)).toBe(2);
   await groep.focus();
   await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 2 van 2");
   await page.keyboard.press("ArrowLeft");
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
   await expect(page.locator(".bl [aria-live=polite]").last()).toHaveText("Foto 1 van 2");
   await expect(groep).toBeFocused();
 });
