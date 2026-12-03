@@ -1,3 +1,4 @@
 - De samenvattingsknop en het dialoogvenster van de videofeed staan in een aparte module, zonder zichtbare wijziging.
 - De YouTube-speler van de videofeed staat in een aparte module, met dezelfde bediening.
 - De bedienbare voortgangsbalk is naar een aparte feedmodule verplaatst.
+- De videofeed (`feed.tsx`) is opgesplitst in kleinere modules (balk, pool, slide, native speler, swipe, gebaren, zicht), elk onder de 400 regels, zonder gedragswijziging.
