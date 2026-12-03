@@ -57,13 +57,13 @@ Na het laden van de homepage warmt de site in idle-tijd thumbnails op. Bij aanwi
 npm ci
 npm run dev      # Vite dev-server
 npm run lint     # ESLint (typescript-eslint, react-hooks); 0 errors, warnings zijn informatief
-npm run check    # lint, tests, build, CSS- en HTML-lint, gzip-budget en typechecks voor Worker, Functions en tests
+npm run check    # lint, tests, build, CSS- en HTML-lint, gzip-budget en typechecks voor Worker en Functions
 npm run lint:css # Stylelint voor src/**/*.css
 npm run lint:html # HTML-validatie van index.html en dist/index.html (na build)
 npm run check:bronlinks # offline controle van bron-URL’s
 npm test         # tests
 npm run coverage # tests met Vitest en regeldekking per kritieke groep
-npm run typecheck:tests  # typecheck van tests/ (ook in check; vereist @types/node)
+npm run typecheck:tests  # typecheck van tests/ (los van build; vereist @types/node)
 npm run build    # bronnen.json + tsc + vite build -> dist/
 ```
 
