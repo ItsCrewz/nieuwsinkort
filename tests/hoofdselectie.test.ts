@@ -11,6 +11,23 @@ assert.ok(resultaat.leestijd <= 5);
 const veel = Array.from({ length: 20 }, (_, n) => ({ ...items[n % 2], id: String(n), kop: `Bericht ${n}`, bronnen: [{ site: "NOS", href: `https://nos.nl/${n}` }] }));
 assert.equal(hoofdselectie(veel, nu).items.length, 15);
 assert.equal(hoofdselectie(veel, nu).tekort, 0);
+const dubbel = { ...items[0], id: "dubbel", bronnen: [{ site: "andere bron", href: "https://example.org/a" }] };
+const ander = { ...items[0], id: "ander", samenvatting: "Een ander treintraject is hervat." };
+const uniek = hoofdselectie([items[0], dubbel, ander], nu);
+assert.equal(uniek.items.length, 2);
+assert.equal(uniek.tekort, 8);
+assert.ok(uniek.items.some((i) => i.id === "ander"));
+assert.equal(uniek.items.find((i) => i.id !== "ander")?.bronnen.length, 2);
+
+const lang = { ...items[0], id: "lang", t: nu - 1000, samenvatting: "woord ".repeat(1150) };
+const passend = { ...items[1], id: "passend", t: nu - 2000 };
+const grens = hoofdselectie([lang, passend], nu);
+assert.deepEqual(grens.items.map((i) => i.id), ["passend"]);
+assert.equal(grens.tekort, 9);
+assert.ok(grens.woorden <= 1150);
+const precies = { ...items[0], id: "precies", kop: "Kop", ai: "Kern", samenvatting: "woord ".repeat(1148), t: nu };
+assert.equal(hoofdselectie([precies, passend], nu).woorden, 1150);
+assert.deepEqual(hoofdselectie([precies, passend], nu).items.map((i) => i.id), ["precies"]);
 const ongeschikt = [
   { ...items[0], cat: "politiek" }, { ...items[0], ruw: true },
   { ...items[0], bronnen: [] }, { ...items[0], bronnen: [{ site: "x", href: "javascript:alert(1)" }] },
