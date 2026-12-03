@@ -11,7 +11,7 @@ assert.equal(normaliseer("Straße STRAẞE"), "strasse strasse");
 for (const term of ["ajax", "wedstrijd", "cafe", "supporters", "nos", "buitenland", "ajax psv", "CAFÉ"]) assert.deepEqual(zoekItems([item], term), [item], term);
 assert.deepEqual(zoekItems([item], "ajax onbekend"), []);
 const items = [item];
-assert.deepEqual(zoekItems(items, "   "), []);
+for (const term of [" ", "   ", "\t\n", "\u00a0"]) assert.equal(zoekItems(items, term), items);
 assert.equal(zoekItems(items, ""), items);
 for (const term of ["!!!", "😀", " ! 😀 ", "...", "?!", "-"]) assert.deepEqual(zoekItems(items, term), []);
 assert.deepEqual(zoekItems(items, "!!!CAFÉ 😀"), [item]);
