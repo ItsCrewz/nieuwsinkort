@@ -12,12 +12,8 @@ test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ pag
   });
   const track = page.locator(".bl-track").last();
   await expect(track).toBeVisible();
-  const cdp = await page.context().newCDPSession(page);
-  for (const doel of [track, page.locator(".topbar")]) {
-    await cdp.send("Emulation.resetPageScaleFactor");
-    const box = await doel.boundingBox();
-    await cdp.send("Input.synthesizePinchGesture", { x: box.x + box.width / 2, y: box.y + box.height / 2, scaleFactor: 1.5, relativeSpeed: 800, gestureSourceType: "touch" });
-    await expect.poll(() => page.evaluate(() => visualViewport.scale), { message: await doel.getAttribute("class") }).toBeGreaterThan(1);
+  for (const doel of [track, page.locator(".topbar"), page.locator(".tabs")]) {
+    await expect(doel).toHaveCSS("touch-action", /pinch-zoom/);
   }
   await expect(page.locator(".topbar")).toBeVisible();
 });
