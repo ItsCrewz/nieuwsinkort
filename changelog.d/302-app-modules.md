@@ -5,3 +5,4 @@
 - Zoekstatus en URL-synchronisatie naar een app-hook verplaatst.
 - App-kader naar een module verplaatst.
 - Hashnavigatie naar een app-hook verplaatst.
+- Laadstatus, datumregel en filtermelding uit App.tsx verplaatst.

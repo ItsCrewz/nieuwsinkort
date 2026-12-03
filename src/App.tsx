@@ -1,3 +1,4 @@
+import { Dateline, FilterNotitie, LaadStatus } from "./app-status";
 import { huidigeRoute, useHashRoute, type AppRoute } from "./app-route";
 import { useAppZoeken } from "./app-zoeken";
 import { useData } from "./app-data";
@@ -14,7 +15,6 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { Bron, Item, View } from "./types";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, buildSources, itemBronSleutel, migreerBronKeuzes, useCatalog, useFiltered, useSourceFilter } from "./sources";
-import { Icon } from "./icons";
 import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
@@ -30,7 +30,7 @@ import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, z
 import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { maakFeedNavigatie } from "./feedsluiten";
-import { amsterdamTime, cap, itemKey } from "./nieuws-hulp";
+import { amsterdamTime, itemKey } from "./nieuws-hulp";
 import { WeatherBox } from "./app-weer";
 import { Briefing, Tabs } from "./app-tabs";
 
@@ -211,23 +211,7 @@ export default function App() {
     }
   };
 
-  const dateline = (
-      <div className="dateline">
-        <span className="date">{raw ? cap(raw.datum) : "\u00a0"}</span>
-        {raw ? (
-          <span className="upd">
-            <i className={`live ${error ? "off" : ""}`} />
-            {amsterdamTime(raw.gegenereerd) ? (
-              <>
-                Bijgewerkt om <span className="tnum">{amsterdamTime(raw.gegenereerd)}</span>
-              </>
-            ) : (
-              "Bijgewerkt vandaag"
-            )}
-          </span>
-        ) : null}
-      </div>
-  );
+  const dateline = <Dateline raw={raw} error={error} />;
   const isFeedView = !!data && !route.selected && route.view !== "filmpjes" && route.view !== "dumpert";
   const zoekBasis = useMemo(() => isFeedView && data ? (route.view === "alles" ? (flt.f.cats.length ? data.items : data.items.filter((i) => i.cat !== "politiek")) : data.items.filter((i) => i.cat === route.view)) : [], [isFeedView, data, route.view, flt.f.cats]);
   const zoekFilter = useMemo(() => isFeedView && data && raw ? filterNieuws(zoekBasis, flt.f, flt.vorig, raw.gegenereerd, route.view === "alles") : null, [isFeedView, data, raw, zoekBasis, flt.f, flt.vorig, route.view]);
@@ -276,31 +260,7 @@ export default function App() {
       <Frame top={top}>
         <main className="wrap" id="top" tabIndex={-1}>
           <h1 className="sr-only">Nieuws</h1>
-          {error ? (
-            <div className="empty" style={{ marginTop: 24 }}>
-              <Icon name="alert" />
-              Het nieuws laden lukt even niet.
-              <button type="button" className="linkbtn" onClick={reload}>
-                Probeer opnieuw
-              </button>
-            </div>
-          ) : (
-            <div aria-busy="true" aria-label="Nieuws laden" className="skeleton">
-              <div className="front">
-                <div>
-                  <div className="skel" style={{ width: 90, height: 12 }} />
-                  <div className="skel" style={{ height: 22, marginTop: 14 }} />
-                  <div className="skel" style={{ height: 22, marginTop: 10 }} />
-                  <div className="skel" style={{ height: 22, marginTop: 10, width: "70%" }} />
-                </div>
-                <div className="skel" style={{ height: 240 }} />
-              </div>
-              <div className="skel" style={{ height: 40, marginTop: 40 }} />
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="skel" style={{ height: 96, marginTop: 20 }} />
-              ))}
-            </div>
-          )}
+          <LaadStatus error={error} reload={reload} />
           <Footer />
         </main>
       </Frame>
@@ -351,19 +311,7 @@ export default function App() {
   const isVideo = view === "filmpjes" || view === "dumpert";
   const kortSources = raw.items.reduce((n, a) => n + (a.bronnen?.length ?? 0), 0);
   const hidden = filtered?.hidden ?? 0;
-  const filterNote = off.size ? (
-    <div className="filternote" role="status">
-      <span>
-        {hidden ? `${hidden} ${hidden === 1 ? "bericht" : "berichten"} verborgen` : "Bronnenfilter staat aan"} · {off.size} {off.size === 1 ? "bron" : "bronnen"} uit
-      </span>
-      <button type="button" className="textbtn" onClick={() => setSheet(true)}>
-        Aanpassen
-      </button>
-      <button type="button" className="textbtn" onClick={reset}>
-        Alles tonen
-      </button>
-    </div>
-  ) : null;
+  const filterNote = <FilterNotitie aantal={off.size} hidden={hidden} onAanpassen={() => setSheet(true)} onReset={reset} />;
   const alles = view === "alles";
   const rubriekItems = (items: typeof data.items) => alles ? (flt.f.cats.length ? items : items.filter((i) => i.cat !== "politiek")) : items.filter((i) => i.cat === view);
   const basisItems = rubriekItems(data.items);

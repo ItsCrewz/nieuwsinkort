@@ -504,3 +504,5 @@ De zoekstatus van de app staat in `src/app-zoeken.ts`.
 Het app-kader en de gedeelde introstatus staan in `src/app-frame.tsx`.
 
 Hashnavigatie en routeherstel staan in `src/app-route.ts`.
+
+Laadstatus, datumregel en filtermelding staan in `src/app-status.tsx`.
