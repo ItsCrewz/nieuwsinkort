@@ -150,7 +150,6 @@ async function veeg(cdp, y, van, naar) {
   await touch(cdp, "touchEnd", []);
 }
 const rustig = (page) => page.evaluate(() => new Promise((ok) => { let n = 0; const f = () => (++n > 30 ? ok() : requestAnimationFrame(f)); f(); }));
-const viewportX = (page) => page.evaluate(() => visualViewport.offsetLeft);
 
 
 async function zetApp(page) {
