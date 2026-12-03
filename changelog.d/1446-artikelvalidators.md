@@ -1,0 +1,1 @@
+- Artikelpagina’s herkennen samengestelde cachevalidators en wijzen ongeldige tags af (#1446).

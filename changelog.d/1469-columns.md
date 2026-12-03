@@ -1,0 +1,1 @@
+- Duidelijk als column gemarkeerde berichten verschijnen niet meer in de hoofdselectie; de volledige feed blijft beschikbaar.

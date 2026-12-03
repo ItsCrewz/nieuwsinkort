@@ -159,4 +159,11 @@ await t("alarmteller: oude teller van het huidige uur behoudt n (limiet blijft),
   assert.deepEqual(voorafTeller({ uur: 7, n: 3 }, uurSleutel(z), z), { uur: uurSleutel(z), n: 0 });
 });
 
+await t("alarmteller: oude teller rond Amsterdamse middernacht gebruikt het lokale uur", () => {
+  const voor = Date.parse("2026-06-01T21:59:00Z"), na = Date.parse("2026-06-01T22:00:00Z");
+  assert.deepEqual(voorafTeller({ uur: 23, n: 4 }, uurSleutel(voor), voor), { uur: uurSleutel(voor), n: 4 });
+  assert.deepEqual(voorafTeller({ uur: 0, n: 4 }, uurSleutel(na), na), { uur: uurSleutel(na), n: 4 });
+  assert.deepEqual(voorafTeller({ uur: 23, n: 4 }, uurSleutel(na), na), { uur: uurSleutel(na), n: 0 });
+});
+
 console.log(`${n} tests ok`);
