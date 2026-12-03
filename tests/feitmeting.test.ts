@@ -21,3 +21,10 @@ assert.equal(meetFeiten(steekproef(29, "goed")).steekproefOmvangGehaald, false);
 assert.equal(meetFeiten([...steekproef(29, "goed"), { id: "f", getallen: null, namen: null, steekproef: "fout" }]).steekproefOmvangGehaald, true);
 assert.equal(meetFeiten([...steekproef(29, "goed"), { id: "n", getallen: null, namen: null, steekproef: null }]).steekproefOmvangGehaald, false);
 assert.equal(meetFeiten([]).steekproefOmvangGehaald, false);
+
+// Een fout is doorslaggevend; zonder voldoende en volledige controles blijft de uitkomst onbekend.
+assert.equal(meetFeiten(steekproef(30, "goed").map((rij) => ({ ...rij, getallen: "goed", namen: "goed" }))).doel, "gehaald");
+assert.equal(meetFeiten(steekproef(29, "goed").map((rij) => ({ ...rij, getallen: "goed", namen: "goed" }))).doel, "onbekend");
+assert.equal(meetFeiten(steekproef(30, "goed")).doel, "onbekend");
+assert.equal(meetFeiten([{ id: "f", getallen: "fout", namen: null, steekproef: null }]).doel, "niet gehaald");
+assert.equal(meetFeiten([]).doel, "onbekend");
