@@ -1,0 +1,1 @@
+Voeg een offline meting van handmatig beoordeelde onterechte samenvoegingen toe (#1469).
