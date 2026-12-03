@@ -46,6 +46,7 @@ import { ontdubbelSport } from "./sportdubbel";
 import { herindeelShow, showCat, nietAlsNieuws } from "./showcat";
 import { zonderUitleg } from "../../src/uitgebreid";
 import { deelIn, groepeerFilmpjes, groepSleutel, leesOpslag, type FilmIn } from "./filmgroep";
+import { MODEL_KLEIN } from "../../src/modellen";
 
 export { Budget };
 
@@ -704,7 +705,7 @@ export class Runner extends DurableObject<Env> {
     // ---- AI-budget in trappen (gratis = 10.000 neuronen/dag, BUDGET = eigen plafond daaronder)
     //  <70%: hoofdmodel voor alles · 70–90%: klein model, minder berichten · 90–100%: klein model, alleen NL/Haarlem · daarna: geen AI.
     // Per run hooguit 2x het eerlijke deel van wat er nog over is, zodat ook de late uren samenvattingen krijgen.
-    const SMALL = env.SMALL_MODEL || "@cf/meta/llama-3.2-1b-instruct";
+    const SMALL = env.SMALL_MODEL || MODEL_KLEIN;
     // video-samenvattingen op verzoek (functions/samenvatting.ts) tellen mee in hetzelfde dagbudget
     const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
     let vidN = await leesVid();
