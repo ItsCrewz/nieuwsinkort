@@ -64,9 +64,16 @@ test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page
   const vak = await knop.boundingBox();
   expect(vak.width).toBeGreaterThanOrEqual(44);
   expect(vak.height).toBeGreaterThanOrEqual(44);
+  const titel = await page.locator(".nc-title a").first().innerText();
+  const woord = titel.match(/[\p{L}]{4,}/u)?.[0];
+  expect(woord).toBeTruthy();
   await knop.click();
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await expect(invoer).toBeFocused();
+  await invoer.fill(`!${woord}!`);
+  await expect(page.locator(".nc-title a").first()).toBeVisible();
+  await invoer.fill("");
+  await expect(page.locator(".nc-title a").first()).toBeVisible();
   expect(await invoer.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   await invoer.fill("onvindbarezoekterm506");
   await expect(page.locator("[aria-live=polite]").filter({ hasText: "0 resultaten" })).toBeAttached();
