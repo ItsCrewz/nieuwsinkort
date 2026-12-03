@@ -111,5 +111,5 @@ if (process.env.GOLDEN_SCHRIJF) { writeFileSync(pad, JSON.stringify(stand, null,
 else {
   const verwacht = JSON.parse(readFileSync(pad, "utf8"));
   assert.deepEqual(stand, verwacht);
-  echteLog("✓ volledige run is ongewijzigd (golden)");
+  echteLog("✓ twee succesvolle runs komen overeen met golden");
 }

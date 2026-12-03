@@ -477,7 +477,7 @@ De browsertest `e2e/zoek-publicatietijd-1461.spec.mjs` controleert de App met va
 
 ## Bestandsindeling Worker en samenvatting (#303)
 
-Geen gedragswijziging; alleen opgesplitst zodat elk bestand onder de 400 regels blijft.
+Opgesplitst zodat elk bestand onder de 400 regels blijft; de karakterisering vergelijkt specifieke succesvolle en negatieve runs met de uitgangssituatie.
 
 - `worker/src/index.ts`: de Durable Object `Runner` (alarm, slot, run-status) en de `fetch`/`scheduled`-handlers; `runBinnen` roept de fasen hieronder aan met een gedeelde `RunCtx`.
 - `worker/src/basis.ts` (Env, UA, tijdhulp), `worker/src/state.ts` (`State`, hash, categorielijsten), `worker/src/ophalen.ts` (`Fetcher`, `runJob`, feed- en artikelophaal).
