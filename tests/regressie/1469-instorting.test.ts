@@ -13,6 +13,7 @@ assert.equal(zelfdeVerhaal(verhaal("Wilhelminatoren stortte in"), { kop: "Wilhel
 
 const inValkenburg = (kop: string) => ({ kop, tekst: "De gebeurtenis was in Valkenburg.", tijd });
 assert.equal(zelfdeVerhaal(inValkenburg("Wilhelminatoren ingestort"), inValkenburg("Parkeergarage bij Wilhelminatoren ingestort")), false);
+assert.equal(zelfdeVerhaal(inValkenburg("Parkeergarage bij Wilhelminatoren ingestort"), inValkenburg("Wilhelminatoren niet ingestort")), false);
 assert.equal(zelfdeVerhaal(inValkenburg("Wilhelminatoren is ingestort"), inValkenburg("Wilhelminatoren is niet ingestort")), false);
 assert.equal(zelfdeVerhaal(verhaal("Wilhelminatoren stortte in"), verhaal("Instorting Wilhelminatoren")), false);
 assert.equal(zelfdeVerhaal(inValkenburg("Wilhelminatoren stortte in"), inValkenburg("Instorting Wilhelminatoren")), true);
