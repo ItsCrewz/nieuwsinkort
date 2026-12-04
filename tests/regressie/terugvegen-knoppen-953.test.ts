@@ -92,3 +92,28 @@ console.log("✓ terugvegen laat knoppen en ARIA-bediening hun eigen gebaar (#95
   assert.equal(n, 0); assert.equal(h.a.style.transform, "");
   h.stop(); rustig = false; delete g.window.visualViewport;
 }
+{ // Schaal wordt >1 midden in een veeg: de veeg wordt geannuleerd (klaar), het artikel sluit niet en de stijl is hersteld.
+  rustig = true; let n = 0; const h = mk(() => n++);
+  const klassen = new Set<string>();
+  h.a.classList = { add: (c: string) => klassen.add(c), remove: (c: string) => klassen.delete(c) };
+  g.window.visualViewport = { scale: 1 };
+  raak("touchstart", etekst, 100);
+  assert.equal(raak("touchmove", etekst, 150, 10), true); // veeg is gestart
+  assert.ok(klassen.has("veegt")); assert.equal(g.document.body.style.overflowX, "hidden");
+  g.window.visualViewport = { scale: 2 };
+  assert.equal(raak("touchmove", etekst, 300, 20), false); // guard: geen preventDefault meer
+  assert.ok(!klassen.has("veegt")); assert.equal(h.a.style.transform, ""); assert.equal(g.document.body.style.overflowX, "");
+  raak("touchend", etekst, 300, 30);
+  assert.equal(n, 0);
+  h.stop(); rustig = false; delete g.window.visualViewport;
+}
+{ // Positief: bij schaal 1 sluit dezelfde veeg het artikel nog steeds.
+  rustig = true; let n = 0; const h = mk(() => n++);
+  g.window.visualViewport = { scale: 1 };
+  raak("touchstart", etekst, 100);
+  assert.equal(raak("touchmove", etekst, 300, 10), true);
+  raak("touchend", etekst, 300, 20);
+  assert.equal(n, 1);
+  h.stop(); rustig = false; delete g.window.visualViewport;
+}
+console.log("✓ terugvegen annuleert een veeg bij vergroting en sluit bij schaal 1 (#1462)");

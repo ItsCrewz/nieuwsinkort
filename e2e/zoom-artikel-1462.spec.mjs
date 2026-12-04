@@ -18,9 +18,26 @@ test("artikel blijft open tijdens pinch en pan bij vergroting", async ({ page, b
   await expect(artikel).toBeVisible();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 60, y: 180 }] });
-  for (let x = 80; x <= 180; x += 20) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: 180 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // Vang elke tijdelijke veeg op: de klasse `veegt` mag nooit verschijnen terwijl de pagina vergroot is.
+  await page.evaluate(() => {
+    window.__veegt = 0;
+    new MutationObserver(() => { if (document.querySelector("article.detail.veegt")) window.__veegt++; })
+      .observe(document.querySelector("article.detail"), { attributes: true, attributeFilter: ["class"] });
+  });
+  // Pan meerdere keren naar rechts tot de visuele viewport de linkerrand raakt; daar levert de browser de aanraakbeweging volledig door.
+  for (let ronde = 0; ronde < 4; ronde++) {
+    // Begin op lopende tekst (kop of lead): knoppen en links starten bewust geen veeg.
+    const py = await page.evaluate(() => {
+      for (let y = 20; y < 390; y += 10) if (document.elementFromPoint(40, y)?.closest("article.detail .d-title, article.detail .d-lead")) return y;
+      return 0;
+    });
+    if (!py) break; // artikel is al weg: de asserties hieronder melden dat
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 40, y: py }] });
+    for (let x = 60; x <= 400; x += 20) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: py }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  expect(await page.evaluate(() => window.__veegt)).toBe(0);
   await expect(artikel).toBeVisible();
   await expect(artikel).not.toHaveClass(/veegt/);
 });
