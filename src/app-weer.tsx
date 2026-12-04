@@ -46,7 +46,7 @@ export function WeatherBox({ W, bionic }: { W?: Weer; bionic: boolean }) {
   const kind = weatherKind(nu.omschrijving);
   const dates = dayDates(dagen.slice(0, 4));
   return (
-    <section className="wx" aria-label={`Weer in ${plaats === "Nederland" ? "heel Nederland" : plaats}`}>
+    <section className="wx" tabIndex={0} aria-label={`Weer in ${plaats === "Nederland" ? "heel Nederland" : plaats}`}>
       <div className="wx-head">
         <h2 className="kicker">Weer · {plaats}</h2>
         {W?.bijgewerkt ? <span className="wx-upd tnum">{W.bijgewerkt}</span> : null}

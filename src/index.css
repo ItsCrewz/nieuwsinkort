@@ -119,9 +119,9 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .brief-text.bn b{font-weight:600;color:var(--ink)}
 .brief-meta{font-size:0.8125rem;color:var(--muted)}
 
-.wx{display:flex;flex-direction:column;gap:16px;min-width:0;--wx-h:570px;min-height:var(--wx-h);background:var(--card);border:1px solid var(--cl);border-radius:16px;padding:22px 22px 18px}
-.wx-ph{height:var(--wx-h);overflow:hidden}
-/* Vaste ruimte per breedte: de gevulde kaart (echte weerdata) blijft erbinnen, dus placeholder, kaart, leegstaat en fout verschillen nooit. */
+.wx{display:flex;flex-direction:column;gap:16px;min-width:0;--wx-h:570px;height:var(--wx-h);overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--cl);border-radius:16px;padding:22px 22px 18px}
+.wx-ph{overflow:hidden}
+/* Vaste hoogte per breedte voor placeholder, kaart, leegstaat en fout. Past de inhoud (bijv. lange verwachting plus waarschuwing) niet, dan scrolt de kaart zelf: niets gaat verloren en de feed schuift niet. */
 @media (max-width:374px){.wx{--wx-h:620px}}
 @media (min-width:861px) and (max-width:1099px){.wx{--wx-h:630px}}
 @media (min-width:1100px){.wx{--wx-h:580px}}

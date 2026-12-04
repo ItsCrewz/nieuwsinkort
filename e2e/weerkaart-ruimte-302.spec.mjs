@@ -12,7 +12,10 @@ const GEVULD = JSON.parse(readFileSync("public/data.json", "utf8")).weer; // ech
 const LEEG = { plaats: "Haarlem", bijgewerkt: "", nu: {}, vandaag: {}, verwachting: "", waarschuwing: "", dagen: [], bronnen: [] };
 // Lage viewports: de kop (.nc-head) is dan hoger dan het scherm, dus een hoogteverschil schuift het eerste feeditem.
 const VIEWPORTS = { mobiel: { width: 390, height: 600, ruimte: 570 }, desktop: { width: 1280, height: 500, ruimte: 580 } };
-const STATEN = { gevuld: GEVULD, leeg: LEEG };
+// Lange verwachting plus waarschuwing: natuurlijke hoogte ruim boven de vaste ruimte; de kaart scrolt dan zelf.
+const ZIN = "In het noorden en westen is het wisselend bewolkt met af en toe een bui, elders blijft het overwegend droog met flinke opklaringen en een matige tot vrij krachtige wind uit zuidwest. ";
+const LANG = { ...GEVULD, verwachting: ZIN.repeat(6).trim(), waarschuwing: "Code oranje: zware windstoten tot 100 km/u in de kustgebieden. " + ZIN.repeat(2).trim() };
+const STATEN = { gevuld: GEVULD, leeg: LEEG, lang: LANG };
 
 async function meet(page) {
   return page.evaluate(() => {
@@ -55,6 +58,15 @@ for (const [naam, { ruimte: RUIMTE, ...viewport }] of Object.entries(VIEWPORTS))
       await expect(page.locator(".wx:not(.wx-ph)")).toHaveCount(1);
       if (staat === "leeg") await expect(page.locator(".wx-empty")).toBeVisible();
       else await expect(page.locator(".wx-now")).toBeVisible();
+      if (staat === "lang") {
+        // Geen info kwijt: de inhoud is hoger dan de kaart, de kaart scrolt en de bron onderaan is bereikbaar.
+        const scroll = await page.locator(".wx").evaluate((el) => ({ binnen: el.scrollHeight > el.clientHeight, y: getComputedStyle(el).overflowY, tab: el.tabIndex }));
+        expect(scroll).toEqual({ binnen: true, y: "auto", tab: 0 });
+        await page.locator(".wx-src").evaluate((el) => el.scrollIntoView({ block: "end" }));
+        const bron = await page.locator(".wx-src").evaluate((el) => { const k = el.closest(".wx").getBoundingClientRect(), b = el.getBoundingClientRect(); return b.bottom <= k.bottom + 0.5 && b.top >= k.top; });
+        expect(bron, "bron bereikbaar door te scrollen").toBe(true);
+        await expect(page.locator(".wx-text")).toContainText("zuidwest");
+      }
       const na = await meet(page);
       expect(na.wx, `${staat} kaart`).toBe(RUIMTE);
       expect(na.kop, "kop blijft even hoog").toBe(voor.kop);
