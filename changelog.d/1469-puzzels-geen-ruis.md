@@ -1,0 +1,1 @@
+- Ruis: NRC-puzzelpagina's (`/puzzels/…`) komen niet meer in de hoofdfeed; ze telden als 8 van de 22 ruisberichten in de meting van 4 december (#1469).
