@@ -20,6 +20,9 @@ t("voetbalsamenstellingen en motorsport", () => {
   // Verkeerd autosportpad (#1469): een andere bron onder overige sport wint; zonder die bron blijft het Auto
   assert.equal(check("Japanse turner Tsukahara overleden", ["https://www.telegraaf.nl/sport/autosport/x", "https://www.nu.nl/sport-overig/1/y.html"]), "sport");
   assert.equal(check("Japanse turner Tsukahara overleden", ["https://www.telegraaf.nl/sport/autosport/x"]), "auto");
+  // Algemene sport-overig-bron zonder ander sportwoord verplaatst MotoGP/autosport niet (review #1547)
+  assert.equal(check("Nieuwe regels voor het kampioenschap", ["https://www.telegraaf.nl/sport/motogp/123/nieuwe-regels", "https://www.nu.nl/sport-overig/123/nieuwe-regels"], "auto"), "auto");
+  assert.equal(check("Nieuwe regels voor het kampioenschap", ["https://www.telegraaf.nl/sport/autosport/123/x", "https://www.nu.nl/sport-overig/123/x"], "auto"), "auto");
   assert.equal(check("Sven Mijnans keert terug bij PSV"), "voetbal");
   assert.equal(check("Mika Godts scoort voor PSG", ["https://www.nu.nl/voetbal/1"]), "voetbal");
 });
