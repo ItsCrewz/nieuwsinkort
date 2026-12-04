@@ -369,4 +369,4 @@ Zie [aanvullende architectuurdetails](architectuur-details.md) voor AI-aanbieder
 
 De losse Python-pipeline en de Worker lezen Dumpert via dezelfde RSS-feed van Dumpert. De RSS-feed bevat niet gegarandeerd thumbnails of videolinks. `fix-dumpert.mjs` vraagt geen itempagina's meer op.
 
-De briefing gebruikt de standaardregelafbreking van de browser; een experiment zonder `text-wrap: pretty` moet nog met stabielere LCP-metingen worden beoordeeld voordat het wordt overgenomen (#295).
+Voor de briefing is `text-wrap: pretty` verwijderd; de browser gebruikt daardoor de standaardregelafbreking. De gemeten LCP-waarden overlappen, zodat eventuele winst onzeker blijft en stabielere metingen nodig zijn (#295).
