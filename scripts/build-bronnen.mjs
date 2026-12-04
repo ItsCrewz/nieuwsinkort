@@ -76,7 +76,7 @@ const SUFFIX = /\s+(algemeen|buitenland|binnenland|economie|politiek|mixed|alt|a
 function brand(f) {
   let n = String(f.naam || "").trim();
   for (const [re, v] of OVERRIDES) if (re.test(n)) return v;
-  n = n.replace(/\s*\((youtube|kittygram|community|podcast|sru|ori\/notubiz)\)\s*/gi, " ").trim();
+  n = n.replace(/\s*\((youtube|community|podcast|sru|ori\/notubiz)\)\s*/gi, " ").trim();
   let prev;
   do {
     prev = n;
@@ -88,13 +88,12 @@ function brand(f) {
 function soort(f) {
   const u = (f.url || "").toLowerCase();
   if (u.includes("youtube.com")) return "YouTube";
-  if (u.includes("kg.meowing.de") || /instagram/i.test(f.naam)) return "Instagram";
   if (/(^|\/\/)(www\.)?(x|twitter)\.com/.test(u)) return "X";
   if (/podcast/i.test(f.naam)) return "Podcast";
   return "";
 }
 
-const GENERIC_HOSTS = /^(youtube\.com|x\.com|twitter\.com|feedburner\.com|kg\.meowing\.de|githubusercontent\.com|hnrss\.org|blog\.google|npo\.nl)$/;
+const GENERIC_HOSTS = /^(youtube\.com|x\.com|twitter\.com|feedburner\.com|githubusercontent\.com|hnrss\.org|blog\.google|npo\.nl)$/;
 function hostOf(url) {
   try {
     const h = new URL(url).hostname.replace(/^www\./, "");
@@ -140,8 +139,7 @@ if (existsSync(FILMPJES)) {
     const id = norm(b);
     const info = b === "YouTube" && kanalen.length ? kanalen.join(", ") : b === "Dumpert" ? "Toppers van vandaag" : "";
     groups.get(cat).set(id, { id, naam: b, alias: new Set([id]), hosts: new Set(), soort: new Set(), feeds: 1, info });
-  }  // X-video's: elk uur door de uur-Worker (fxtwitter/syndication), niet meer via de routine
-  groups.get("filmpjes").set("x", { id: "x", naam: "X", alias: new Set(["x", "twitter"]), hosts: new Set(), soort: new Set(), feeds: 1, info: "Video's van RTL Nieuws, De Telegraaf, AD, PowNed, GeenStijl, NH Nieuws, BNR en de politieke accounts" });
+  }
 }
 
 const out = {

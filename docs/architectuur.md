@@ -239,7 +239,7 @@ Uitgaande fetches van de Worker lopen via `haal(url, { ua, accept, timeout, head
 - `scripts/build-bronnen.mjs`: bouwt `public/bronnen.json` (env `FEEDS_JSON`, `FILMPJES_PY`; laat het bestaande bestand staan als `feeds.json` ontbreekt).
 - `scripts/fix-dumpert.mjs`: behoudt linkkaarten zonder itempagina's op te halen.
 - `scripts/add-beelden.mts` + `dhash.py`: foto's per bericht (og:image, dubbele foto's weg via URL en perceptuele hash); cache in `scripts/.cache/` (genegeerd door git).
-- `scripts/pipeline/`: gereviewde invoer voor `build-bronnen.mjs` (`feeds.json`, `filmpjes.py`; zie `scripts/pipeline/README.md`).
+- `scripts/pipeline/`: gereviewde invoer voor `build-bronnen.mjs` (`feeds.json`, `filmpjes.py`; zie `scripts/pipeline/README.md`). De oude filmpjespipeline gebruikt YouTube en Dumpert en neemt geen Instagram- of X-links op.
 - `tests/`: één `*.test.ts` per onderwerp, zoals `dedup.test.ts` (video-ontdubbelen), `beeld-ontdubbelen.test.ts`, `data-merge.test.ts` (merge/schoon), `stall.test.ts` (videoherstel) en andere regressietests via `npm test`, plus `live-dedup.ts` (handmatige check op echte data).
 
 ## Testopzet

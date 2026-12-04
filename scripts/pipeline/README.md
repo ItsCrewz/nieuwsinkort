@@ -14,7 +14,7 @@ Grok Bot-routine "Dagelijks Nieuws". Hier staan ze als kopie; lokaal onderhoud s
 | `feeds.json` | Lijst van bronnen/feeds. |
 | `feeds_detail.json` | Extra detailgegevens per feed. |
 
-De filmpjespipeline meldt ook fouten bij het lezen van politieke feeds en Instagram-berichten op stderr.
+De filmpjespipeline gebruikt YouTube en Dumpert; Instagram- en X-links worden niet als filmpje opgenomen. De filmpjespipeline meldt ook fouten bij het lezen van politieke feeds op stderr.
 
 ## Koppeling met de rest van de repo
 
