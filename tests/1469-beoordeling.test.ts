@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const dir = mkdtempSync(join(tmpdir(), "1469-beoordeling-"));
+const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/1469-beoordeling.mjs", ...args], { encoding: "utf8" });
+const read = (naam: string) => JSON.parse(readFileSync(join(dir, naam), "utf8"));
+const write = (naam: string, value: unknown) => writeFileSync(join(dir, naam), JSON.stringify(value));
+try {
+  const bron = "tests/fixtures/1469-meting/data.json";
+  assert.equal(run("export", bron, dir).status, 0);
+  const set = read("goudset.json"), clusters = read("clusterlijst.json");
+  assert.equal(set.items.length, 182);
+  assert.ok(clusters.items.length > 0);
+  const eersteExport = readFileSync(join(dir, "goudset.json"), "utf8");
+  assert.equal(run("export", bron, dir).status, 0);
+  assert.equal(readFileSync(join(dir, "goudset.json"), "utf8"), eersteExport);
+  const a = read("beoordelaar1.json"), b = read("beoordelaar2.json");
+  a.beoordelaar = "Een"; b.beoordelaar = "Twee";
+  a.rubrieken[0].oordeel = set.items[0].rubriek;
+  b.rubrieken[0].oordeel = set.items[0].rubriek;
+  a.clusters[0].onterecht = true; b.clusters[0].onterecht = true;
+  write("a.json", a); write("b.json", b);
+  const meting = run("meet", join(dir, "goudset.json"), join(dir, "a.json"), join(dir, "b.json"));
+  assert.equal(meting.status, 0);
+  const uitkomst = JSON.parse(meting.stdout);
+  assert.equal(uitkomst.rubrieken.aandeelJuist, 1);
+  assert.equal(uitkomst.samenvoegingen.aandeelOnterecht, 1);
+  assert.equal(uitkomst.rubrieken.onvolledig, 181);
+  b.clusters[0].onterecht = false; write("b.json", b);
+  const verschil = JSON.parse(run("meet", join(dir, "goudset.json"), join(dir, "a.json"), join(dir, "b.json")).stdout);
+  assert.equal(verschil.clusterVerschil, 1);
+  assert.equal(verschil.samenvoegingen.aandeelOnterecht, null);
+  b.beoordelaar = " een "; write("b.json", b);
+  assert.notEqual(run("meet", join(dir, "goudset.json"), join(dir, "a.json"), join(dir, "b.json")).status, 0);
+  b.beoordelaar = "Twee"; b.rubrieken[1].id = b.rubrieken[0].id; write("b.json", b);
+  assert.notEqual(run("meet", join(dir, "goudset.json"), join(dir, "a.json"), join(dir, "b.json")).status, 0);
+  b.rubrieken[1].id = set.items[1].id; b.clusters[0].onterecht = "ja"; write("b.json", b);
+  assert.notEqual(run("meet", join(dir, "goudset.json"), join(dir, "a.json"), join(dir, "b.json")).status, 0);
+} finally { rmSync(dir, { recursive: true, force: true }); }
