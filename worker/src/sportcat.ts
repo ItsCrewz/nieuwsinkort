@@ -1,5 +1,8 @@
 // Deel algemeen nieuws conservatief in op basis van bronpad en titel.
-type Cat = "f1" | "voetbal" | "auto" | "sport";
+type Cat = "f1" | "voetbal" | "auto" | "sport" | "tech";
+// Thuisbatterij-/stroomberichten van een autobron (Electrek) zonder enig autowoord zijn geen autonieuws (#1469); met Tesla/EV/auto blijft het Auto.
+const ENERGIE_WOORD = /\b(?:thuisbatterij\w*|home batter(?:y|ies)|stroomrekening|bill credits|zonnepanelen|solar panels?)\b/i;
+const AUTO_SIGNAAL = /\b(?:auto|auto's|autos|ev|evs|elektrische auto\w*|tesla|cybertruck|powerwall|laadpaal|laadpalen|charger|chargers|charging|car|cars|vehicle|truck|rivian|lucid|byd)\b/i;
 // Feedbeschrijving: alleen sterke, eenduidige voetbalsignalen (geen clubnamen, Oranje of losse woorden; "oud-voetballer" niet).
 const VOETBAL_BESCHRIJVING = /(?<!oud-)\b(?!oud-)(?:[a-z]+-?)?voetbal(?:l?ers?|sters?|clubs?|bond|trainers?|podcasts?)(?![a-z])|\b(?:eredivisie|champions league|europa league|knvb)\b/i;
 // Overige sport (#435): eenduidige sportwoorden en sportnamen. "Schaatsen" is alleen sport zonder weer-/natuurijscontext (Thialf en wedstrijdwoorden wegen zwaarder); kale "dart" (NASA) telt niet.
@@ -35,6 +38,8 @@ export function sportCat({ cat, kop, hrefs, besch = "" }: { cat: string; kop: st
   const voetbal = club || VOETBAL_BESCHRIJVING.test(besch) || voetbalWoord || (sportpad && /\b(?:spits|doelman|aanvaller|middenvelder|scheidsrechter|bondscoach)\b/i.test(kop)) || CLUB_STERK.test(kop) || (CLUB_LOS.test(kop) && (sportpad || /\b\d{1,2}-\d{1,2}\b/.test(kop))) || /\b(?:eredivisie|champions league|europa league|knvb|doelpunt)\b/i.test(kop) || (/\boranje\b/i.test(kop) && /\b(?:voetbal|bondscoach|koeman|wk|ek)\b/i.test(kop));
   if (pad(/(?:\/formule-?1(?:\/|$)|\/formula1(?:\/|$)|\/f1(?:\/|$)|nossportformule1)/) || f1) return "f1";
   if (pad(/\/(?:voetbal|eredivisie|champions-league|football|soccer)(?:\/|$)/) || voetbal) return "voetbal";
+  // Energie-regel komt ná de voorrang van F1 en voetbal: die onderwerpen blijven Sport, ook met energiewoorden.
+  if (cat === "auto" && ENERGIE_WOORD.test(`${kop} ${besch}`) && !AUTO_SIGNAAL.test(`${kop} ${besch}`) && !pad(/\/(?:auto|autos|autovisie|autosport|motogp|formule-?1|f1)(?:\/|$)/)) return "tech";
   // Motorsport zonder F1 (MotoGP, motorcoureurs) hoort bij Auto. Een motorsportpad telt niet als een andere bron onder /sport-overig/ ook een titel met een ander sportwoord heeft: dan is het verkeerd gerubriceerd, bv. een overleden turner (#1469). Een algemene sport-overig-bron alleen is geen bewijs tegen MotoGP/autosport.
   const overigSport = pad(/\/sport-overig(?:\/|$)/);
   const andereSport = overigSport && (SPORT_VAGE.test(kop) || sportWoord(kop) || sportWoord(besch));

@@ -109,4 +109,9 @@ assert.equal(isShowLink("https://www.rtl.nl/nieuws/boulevard/x"), false);
 assert.equal(isShowLink("https://linda.nl.voorbeeld.com/x"), false);
 assert.equal(isShowLink("/boulevard/relatief"), false);
 assert.equal(isShowLink(""), false);
+// Satellietonderwerp onder een AD-/show/-pad is geen showbizz (#1469); echt showbizz met Musk blijft
+const adShow = "https://www.ad.nl/show/regionale-rampenzenders-wijken-bij-nood-uit-naar-starlink~a04b/";
+assert.equal(showCat({ cat: "nl", items: [{ href: adShow }], kop: "Regionale rampenzenders gebruiken Starlink van Elon Musk bij noodsituaties" }), null);
+assert.equal(showCat({ cat: "buitenland", items: [{ href: adShow }], kop: "Satellietbedrijf kondigt aan" }), null);
+assert.equal(showCat({ cat: "nl", items: [{ href: adShow }], kop: "Elon Musk gaat trouwen" }), "showbizz");
 console.log("✓ showcat-randgevallen");

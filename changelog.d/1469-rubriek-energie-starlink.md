@@ -1,0 +1,1 @@
+- Rubrieken (Refs #1469): een thuisbatterij-/stroomrekeningbericht van een autobron zonder autowoord gaat naar Tech in plaats van Auto (Electrek, Texas), en een satelliet-/Starlinkbericht onder een AD-/show/-pad wordt niet meer naar Showbizz verplaatst. Gevonden in de momentopname van 4 december 2026; geen kwaliteitscijfers.

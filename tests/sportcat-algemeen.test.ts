@@ -133,4 +133,17 @@ t("autobron gaat niet naar Sport", () => {
   assert.equal(check("Chelsea wint met 2-0 van Manchester United", [], "auto"), "voetbal");
   assert.equal(check("Wielrenner wint", [], "sport"), "sport");
 });
+t("thuisbatterij van een autobron is geen Auto (#1469)", () => {
+  const el = ["https://electrek.co/2026/12/03/enphase-texas-home-battery-pilot-offers-2100-in-bill-credits/"];
+  assert.equal(check("Texas-bewoners krijgen 2.100 dollar korting op stroomrekening Enphase Texas home battery pilot offers $2,100 in bill credits", el, "auto"), "tech");
+  assert.equal(check("Tesla Powerwall-thuisbatterij wordt goedkoper", [], "auto"), null);
+  assert.equal(check("Home battery pilot voor EV-bezitters", [], "auto"), null);
+  assert.equal(check("Thuisbatterij pilot in Texas", [], "nl"), null);
+  assert.equal(check("Thuisbatterij pilot in Texas", ["https://www.autovisie.nl/auto/x"], "auto"), "auto");
+  // Voorrang van F1 en voetbal blijft bestaan, ook met energiewoorden (review #1551)
+  assert.equal(check("Formule 1 verlaagt stroomrekening van fans", [], "auto"), "f1");
+  assert.equal(check("Manchester United verlaagt stroomrekening stadion", [], "auto"), "voetbal");
+  assert.equal(check("Verstappen test thuisbatterij en zonnepanelen", [], "auto"), "f1");
+  assert.equal(check("Ajax plaatst zonnepanelen op stadiondak", [], "auto"), "voetbal");
+});
 console.log(`${n} tests ok`);
