@@ -1,35 +1,10 @@
 import assert from "node:assert/strict";
 import { Suspense, act, createElement } from "react";
 import { Foutgrens, lazyHerstel, registreerClientfouten } from "../src/foutgrens";
+import { NodeMock, doc } from "./dom-mock";
 
 const g = globalThis as any;
-g.IS_REACT_ACT_ENVIRONMENT = true;
-g.MessageChannel = class {
-  port1 = { onmessage: null as null | ((e: { data: unknown }) => void) };
-  port2 = { postMessage: (data: unknown) => setImmediate(() => this.port1.onmessage?.({ data })) };
-};
-class NodeMock {
-  nodeType: number;
-  nodeName: string;
-  tagName: string;
-  namespaceURI = "http://www.w3.org/1999/xhtml";
-  ownerDocument: any;
-  parentNode: NodeMock | null = null;
-  children: NodeMock[] = [];
-  textContent = "";
-  style = {};
-  constructor(naam: string, document: any, type = 1) { this.nodeName = naam.toUpperCase(); this.tagName = this.nodeName; this.ownerDocument = document; this.nodeType = type; }
-  appendChild(n: NodeMock) { n.parentNode = this; this.children.push(n); return n; }
-  removeChild(n: NodeMock) { this.children.splice(this.children.indexOf(n), 1); n.parentNode = null; return n; }
-  insertBefore(n: NodeMock, voor: NodeMock) { n.parentNode = this; this.children.splice(this.children.indexOf(voor), 0, n); return n; }
-  setAttribute() {}
-  removeAttribute() {}
-  addEventListener() {}
-  removeEventListener() {}
-}
-const doc: any = { addEventListener() {}, removeEventListener() {}, createElement: (naam: string) => new NodeMock(naam, doc), createTextNode: (tekst: string) => { const n = new NodeMock("#text", doc, 3); n.textContent = tekst; return n; } };
-g.window = Object.assign(new EventTarget(), { HTMLIFrameElement: class {}, document: doc });
-g.document = doc;
+
 const { createRoot } = await import("react-dom/client");
 const container = new NodeMock("div", doc);
 const root = createRoot(container as unknown as Element);

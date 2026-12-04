@@ -1,6 +1,6 @@
 import { Component, createElement, lazy, type ComponentType, type ReactNode } from "react";
 
-type Props = { children: ReactNode; code: string; herstel?: () => void };
+type Props = { children: ReactNode; code: string; herstel?: () => void; ruimte?: string };
 
 // React onthoudt een afgewezen lazy-import; een verse lazy probeert de chunk opnieuw.
 export function lazyHerstel<C extends ComponentType<any>>(laad: () => Promise<{ default: C }>) {
@@ -22,7 +22,7 @@ export class Foutgrens extends Component<Props, { fout: boolean; poging: number 
 
   render() {
     if (this.state.fout) return (
-      <div className="empty" role="alert">
+      <div className={this.props.ruimte ?? "empty"} role="alert">
         Dit onderdeel kon niet worden weergegeven.
         <button type="button" className="linkbtn" onClick={() => { this.props.herstel?.(); this.setState((s) => ({ fout: false, poging: s.poging + 1 })); }}>
           Opnieuw proberen
