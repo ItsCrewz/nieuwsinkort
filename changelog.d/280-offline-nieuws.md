@@ -1,0 +1,1 @@
+- Laat bij een mislukte nieuwsaanvraag de laatst bewaarde data van maximaal 24 uur oud zien, met bewaartijd (#280).
