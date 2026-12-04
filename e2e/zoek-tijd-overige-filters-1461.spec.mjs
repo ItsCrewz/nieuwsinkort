@@ -26,6 +26,9 @@ for (const [naam, filter] of gevallen) {
     await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
     await page.getByLabel("Vanaf").fill("2026-10-28T11:20");
     await expect(page.locator(".zoek-status")).toContainText("1 resultaat");
+    await page.getByLabel("Tot en met").fill("2026-10-28T11:00");
+    await expect(page.getByRole("status").filter({ hasText: "De begintijd" })).toBeVisible();
+    await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
     await page.getByRole("button", { name: "Wis tijdvenster" }).click();
     await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
   });
