@@ -1,0 +1,1 @@
+- Lees Dumpert in de losse Python-pipeline uit de RSS-feed en haal geen itempagina's meer op met het reparatiescript (#127; Worker-route volgt nog).

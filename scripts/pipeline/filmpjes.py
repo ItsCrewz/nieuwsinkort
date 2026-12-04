@@ -16,7 +16,7 @@ plus hulpvelden _kanaal, _score, _gepubliceerd (weghalen voor de Page). 'ai' is 
 (beschrijving); de routine maakt er één korte, neutrale zin van en filtert op echt nieuws.
 
 Bronnen:
-  Dumpert   www.dumpert.nl/toppers (embedded JSON; de mobile_api zit achter Cloudflare 403)
+  Dumpert   RSS-feed van Dumpert (geen itempagina-opvragingen)
   YouTube   kanaal-RSS van nieuwskanalen (met views uit media:statistics)
   X         niet in dit script: gebruik de X-tools (has:videos, nieuwsaccounts), zie status.
   YouTube trending NL via Invidious: overgeslagen (geeft alleen livestreams met 0 views).
@@ -25,6 +25,8 @@ Bronnen:
 Elk filmpje krijgt "soort": "short" (Shorts, Reels, X) of "journaal" (uitzending/reportage).
 """
 import html, json, re, sys, time, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -143,72 +145,32 @@ def strip(h):
 DUMPERT_MIN = 8  # minder Dumpert-toppers vanaf 00:00? dan terugval naar de laatste 24 uur
 
 
-def dumpert_embed(it):
-    """Afspeelbare URL voor een Dumpert-item (zelfde regels als scripts/fix-dumpert.mjs op de site).
-    Voorkeur: MP4 (1080p/720p/tablet/mobile) -> HLS ('stream', anders een andere .m3u8-variant)
-    -> YouTube-embed voor items die op YouTube staan. Leeg = geen video (bv. foto-item)."""
-    yt_re = re.compile(r"(?:youtube(?:-nocookie)?\.com/(?:embed/|shorts/|watch\?(?:.*&)?v=)|youtu\.be/)([\w-]{6,})")
-    for md in it.get("media") or []:
-        t = (md.get("mediatype") or "").upper()
-        vs = [(v.get("version") or "", v.get("uri") or "") for v in md.get("variants") or []]
-        for _, u in vs:
-            m = yt_re.search(u)
-            if m:
-                return f"https://www.youtube-nocookie.com/embed/{m.group(1)}?autoplay=1&rel=0"
-        if "YOUTUBE" in t:
-            for ver, u in vs:
-                if re.fullmatch(r"[\w-]{11}", u or ""):
-                    return f"https://www.youtube-nocookie.com/embed/{u}?autoplay=1&rel=0"
-        if t and t != "VIDEO":
-            continue
-        d = dict(vs)
-        for ver in ("1080p", "720p", "tablet", "mobile", "original"):
-            if re.search(r"\.mp4(\?|$)", d.get(ver, ""), re.I):
-                return d[ver]
-        for _, u in vs:
-            if re.search(r"\.mp4(\?|$)", u, re.I):
-                return u
-        if re.search(r"\.m3u8(\?|$)", d.get("stream", ""), re.I):
-            return d["stream"]
-        for ver in ("720p", "tablet", "1080p", "mobile"):
-            if re.search(r"\.m3u8(\?|$)", d.get(ver, ""), re.I):
-                return d[ver]
-    return ""
-
-
 def dumpert(since):
-    h = get("https://www.dumpert.nl/toppers")
-    m = re.search(r'window\.__DUMPERT_CONTEXT__ = JSON\.parse\(\s*("(?:[^"\\]|\\.)*")\s*\)', h, re.S)
-    ctx = json.loads(json.loads(m.group(1)))
-    st = ctx["state"]
-    key = next(k for k in st if "list=toppers" in k)
+    """Lees de RSS-feed; gegevens ontbreken wanneer de feed ze niet levert."""
+    try:
+        root = ET.fromstring(get("https://api-live.dumpert.nl/mobile_api/json/rss"))
+    except ET.ParseError as exc:
+        raise ValueError("ongeldige Dumpert-feed") from exc
+    if root.tag != "rss" or root.find("channel") is None:
+        raise ValueError("geen Dumpert RSS-feed")
     out = []
-    for it in st[key]["data"]["result"]["data"]["items"]:
-        if it.get("nsfw") or it.get("partner_content") or it.get("secret"):
+    for item in root.findall("./channel/item"):
+        title = (item.findtext("title") or "").strip()
+        href = (item.findtext("link") or "").strip()
+        try:
+            u = urllib.parse.urlsplit(href)
+            pub = parsedate_to_datetime(item.findtext("pubDate") or "")
+            if pub.tzinfo is None or pub < since:
+                continue
+        except (ValueError, TypeError):
             continue
-        s = it.get("stats") or {}
-        if not s.get("views_today"):
+        if not title or u.scheme != "https" or u.hostname not in ("dumpert.nl", "www.dumpert.nl") or not re.fullmatch(r"/item/[\w-]+/?", u.path):
             continue
-        pub = iso2dt(it["published_at"])
-        if pub < since:
-            continue
-        stream = dumpert_embed(it)
-        if not stream:
-            continue  # foto-items en items zonder video: geen filmpje
-        out.append({
-            "titel": it["title"].strip(),
-            "ai": strip(it.get("description")),
-            "bron": "Dumpert",
-            "href": f"https://www.dumpert.nl/item/{it['id']}",
-            "embed": stream,  # MP4 als die er is, anders de HLS-stream (.m3u8); of een YouTube-embed
-            "thumb": (it.get("stills") or {}).get("still-medium") or it.get("still") or it.get("thumbnail") or "",
-            "populariteit": f"{kort_getal(s.get('views_today'), 'views')} · {s.get('kudos_today', 0)} kudos",
-            "tijd": hhmm(pub),
-            "_tags": it.get("tags", ""),
-            "_score": s.get("kudos_today", 0),
-            "_gepubliceerd": pub.isoformat(),
-        })
-    out.sort(key=lambda x: -x["_score"])
+        thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
+        image = thumb.get("url", "") if thumb is not None else ""
+        out.append({"titel": title, "ai": "", "bron": "Dumpert", "href": href,
+                    "thumb": image if image.startswith("https://") else "", "populariteit": "",
+                    "tijd": hhmm(pub), "_score": 0, "_gepubliceerd": pub.isoformat()})
     return out
 
 
