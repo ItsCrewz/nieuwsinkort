@@ -33,14 +33,12 @@ t("Instagram p/ en reel/ zelfde shortcode", () => {
   assert.equal(r.list.length, 1);
 });
 
-t("zelfde clip op twee platforms via bijna-gelijke titel; beste (afspeelbaar) blijft, ander in 'ook'", () => {
+t("bijna-gelijke titel zonder bewijs op twee platforms blijft staan", () => {
   const r = dedupVideos([
     { titel: "Brand in Haarlemse binnenstad: brandweer rukt groots uit #nieuws", href: "https://www.instagram.com/reel/QQQ111/", bron: "Instagram", embed: "https://x.cdninstagram.com/v.mp4?oe=1", populariteit: "120 likes" },
     { titel: "Brand in Haarlemse binnenstad, brandweer rukt groots uit | NH Nieuws", href: "https://www.youtube.com/shorts/aaaaaaaaaaa", bron: "YouTube", embed: "https://www.youtube.com/embed/aaaaaaaaaaa", populariteit: "5,1k views" },
   ]);
-  assert.equal(r.list.length, 1);
-  assert.equal(r.list[0].bron, "YouTube");
-  assert.deepEqual((r.list[0] as any).ook, [{ bron: "Instagram", href: "https://www.instagram.com/reel/QQQ111/" }]);
+  assert.equal(r.list.length, 2);
 });
 
 t("verschillende filmpjes blijven", () => {

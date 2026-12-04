@@ -47,10 +47,10 @@ t("merge + schoon: uur-filmpjes en statische filmpjes ontdubbeld, foto's per ber
     filmpjes: [{ titel: "Zelfde clip over de storm in Haarlem vandaag!", href: "https://www.instagram.com/reel/ZZZ/", bron: "Instagram", embed: "https://x/v.mp4", tijd: "23:59" },
       { titel: "x", href: "https://youtu.be/ccccccccccc?si=2", bron: "YouTube", tijd: "23:59" }] };
   const out = schoon(merge(S, H));
-  assert.equal(out.filmpjes.length, 1, JSON.stringify(out.filmpjes));
+  assert.equal(out.filmpjes.length, 2, JSON.stringify(out.filmpjes));
   assert.equal(out.items[0].beelden.length, 1);
   assert.equal(out.uur.ai, "zuinig");
-  assert.equal(out.ontdubbeld.filmpjes, 2);
+  assert.equal(out.ontdubbeld.filmpjes, 1);
 });
 
 console.log(`\n${n} tests geslaagd`);
