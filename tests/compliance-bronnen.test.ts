@@ -1,16 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-
-// TODO: opnemen na de vervolgissues voor Reddit (#126) en Instagram/X (#1546).
-const uitgesteldeBestanden: string[] = [
-  "scripts/pipeline/feeds_detail.json",
-  "scripts/pipeline/filmpjes.py",
-];
-assert.deepEqual(uitgesteldeBestanden, [
-  "scripts/pipeline/feeds_detail.json",
-  "scripts/pipeline/filmpjes.py",
-]);
 
 // Bestaande verwijzingen op main: socials en de Dumpert-proxy zijn nog actief.
 // Per bestand en patroon begrensd; verwijder uitzonderingen zodra de code verdwijnt.
@@ -41,7 +31,11 @@ function controleer(pad: string, tekst: string) {
     assert.ok(aantal <= (uitzonderingen[pad]?.[naam] ?? 0), `${pad}: ${naam} (${aantal}) overschrijdt de uitzondering`);
   }
 }
-for (const pad of ["public/bronnen.json", "scripts/pipeline/feeds.json", ...uitgesteldeBestanden, ...["worker/src", "functions", "src"].flatMap(bestanden)].filter((pad) => !uitgesteldeBestanden.includes(pad))) {
+const locaties = ["public/bronnen.json", "scripts/pipeline/feeds.json", "scripts/pipeline/feeds_detail.json", "scripts/pipeline/filmpjes.py", "worker/src", "functions", "src"];
+for (const verplicht of ["public/bronnen.json", "scripts/pipeline/feeds.json", "scripts/pipeline/feeds_detail.json", "scripts/pipeline/filmpjes.py", "worker/src", "functions", "src"]) {
+  assert.ok(locaties.includes(verplicht), `Bronlocatie ontbreekt in de controle: ${verplicht}`);
+}
+for (const pad of locaties.flatMap((locatie) => statSync(locatie).isDirectory() ? bestanden(locatie) : [locatie])) {
   controleer(pad, readFileSync(pad, "utf8"));
 }
 for (const voorbeeld of ["kg.meowing.de", "api.fxtwitter.com", "syndication.twitter.com", "video.twimg.com", "redlib.example.org", "libreddit.example.org", "red.artemislena.eu", "safereddit.com", "l.opnxng.com", "instagram.com/user/embed", "/media/dumpert"]) {

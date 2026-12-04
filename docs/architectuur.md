@@ -371,4 +371,4 @@ De losse Python-pipeline en de Worker lezen Dumpert via dezelfde RSS-feed van Du
 
 Voor de briefing is `text-wrap: pretty` verwijderd; de browser gebruikt daardoor de standaardregelafbreking. De gemeten LCP-waarden overlappen, zodat eventuele winst onzeker blijft en stabielere metingen nodig zijn (#295).
 
-De offline test `tests/compliance-bronnen.test.ts` bewaakt verboden bronpatronen in `public/bronnen.json`, `scripts/pipeline/feeds.json`, Worker, Functions en frontend. Bestaande actieve verwijzingen staan begrensd als uitzonderingen in de test. `scripts/pipeline/feeds_detail.json` en `scripts/pipeline/filmpjes.py` staan voorlopig op een expliciet bewaakte TODO-lijst: voeg ze na de vervolgissues voor Reddit (#126) en Instagram/X (#1546) bewust toe aan de controle (#130).
+De offline test `tests/compliance-bronnen.test.ts` bewaakt verboden bronpatronen in `public/bronnen.json`, `scripts/pipeline/feeds.json`, `scripts/pipeline/feeds_detail.json`, `scripts/pipeline/filmpjes.py`, Worker, Functions en frontend. Bestaande actieve verwijzingen staan begrensd als uitzonderingen in de test; de test bewaakt ook dat deze locaties gecontroleerd blijven (#130).

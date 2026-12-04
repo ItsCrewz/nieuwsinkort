@@ -1,1 +1,1 @@
-- Leg de uitgestelde compliancecontrole voor twee pipelinebestanden vast en bewaak de TODO-lijst (#130).
+- Bewaak dat alle bronlocaties en pipelinebestanden gecontroleerd blijven op verboden bronpatronen (#130).

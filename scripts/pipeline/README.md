@@ -23,7 +23,7 @@ De filmpjespipeline gebruikt YouTube en Dumpert; Instagram- en X-links worden ni
   (standaard `scripts/pipeline/filmpjes.py`). Een andere invoer kan met die variabelen;
   een `FEEDS_JSON` buiten de repo geeft een waarschuwing.
 - Vastgelegde `/workspace`-paden in de scripts zijn bewust niet aangepast.
-- De offline test `tests/compliance-bronnen.test.ts` controleert `feeds.json` op verboden bronpatronen. `feeds_detail.json` en `filmpjes.py` staan op een begrensde TODO-lijst in die test; neem ze na de vervolgissues #126 en #1546 bewust op in de controle (#130).
+- De offline test `tests/compliance-bronnen.test.ts` controleert `feeds.json`, `feeds_detail.json` en `filmpjes.py` op verboden bronpatronen en bewaakt dat deze bestanden in de controle blijven (#130).
 
 ## Optionele velden in `feeds.json`
 
