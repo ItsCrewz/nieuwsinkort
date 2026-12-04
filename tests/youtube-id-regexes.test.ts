@@ -1,11 +1,11 @@
 // #565 punt 23: de YouTube-ID-regexes verschillen bewust en worden hier naast elkaar vastgelegd (niet samengevoegd).
 //  - src/slug.ts `youtubeId`: host-/padbewust, id is `[\w-]{6,}` (ruim: ook oude/korte of niet-standaard ids).
 //  - worker/src/videos.ts `ytVideoId`: roept `youtubeId` aan en eist daarna precies 11 tekens (`[\w-]{11}`).
-//  - worker/src/videos.ts `ruimYtCache` (sleutels) en `dumpertEmbed` (kale id in een Dumpert-variant): `/^[\w-]{11}$/` op de ruwe string.
+//  - worker/src/videos.ts `ruimYtCache` (sleutels): `/^[\w-]{11}$/` op de ruwe string.
 //  (reddit.ts is met #1502 verwijderd en heeft geen regex meer.) Geen netwerk, geen klok.
 import assert from "node:assert/strict";
 import { youtubeId } from "../src/slug";
-import { dumpertEmbed, ruimYtCache, ytVideoId } from "../worker/src/videos";
+import { ruimYtCache, ytVideoId } from "../worker/src/videos";
 
 let n = 0;
 const t = (naam: string, fn: () => void) => { fn(); n++; console.log("✓", naam); };
@@ -68,16 +68,6 @@ t("ruimYtCache: sleutels moeten precies 11 tekens zijn", () => {
   const verse = { geblokkeerd: false, at: nu - 1000 };
   const cache = ruimYtCache({ [ID]: verse, abcdefghij: verse, abcdefghijkl: verse, "ab cdefghijk": verse, "abc-_defgh1": verse }, nu);
   assert.deepEqual(Object.keys(cache).sort(), [ID, "abc-_defgh1"].sort());
-});
-
-t("dumpertEmbed: kaal id (YOUTUBE-mediatype) moet precies 11 tekens zijn; een youtube-URL gebruikt youtubeId", () => {
-  const item = (mediatype: string, uri: string) => ({ media: [{ mediatype, variants: [{ version: "stream", uri }] }] });
-  const embed = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
-  assert.equal(dumpertEmbed(item("YOUTUBE", ID)), embed(ID));
-  assert.notEqual(dumpertEmbed(item("YOUTUBE", "abcdefghij")), embed("abcdefghij"));
-  assert.notEqual(dumpertEmbed(item("YOUTUBE", "abcdefghijkl")), embed("abcdefghijkl"));
-  assert.equal(dumpertEmbed(item("VIDEO", `https://youtu.be/${ID}`)), embed(ID));
-  assert.equal(dumpertEmbed(item("VIDEO", "https://youtu.be/abcdef")), embed("abcdef")); // youtubeId is ruimer dan {11}
 });
 
 console.log(`\n${n} YouTube-id-regextests geslaagd`);
