@@ -54,6 +54,9 @@ const t = (name: string, fn: () => void | Promise<void>) => {
     const html = readFileSync("index.html", "utf8"), head = html.split("</head>")[0];
     const fetchAt = head.indexOf("window.__vroegData = fetch("), bundel = head.indexOf('<script type="module" src="/src/main.tsx"></script>');
     assert.ok(fetchAt >= 0 && bundel > fetchAt, "bundel hoort na de vroege fetch, in de head");
+    assert.ok(fetchAt < head.indexOf("<title>"), "datafetch start vóór metadata en externe hints");
+    assert.equal((head.match(/window\.__vroegData = fetch\(/g) || []).length, 1, "slechts één vroege aanvraag");
+    assert.match(head, /window\.__vroegData\.catch\(function \(\) \{\}\)/);
     assert.ok(!html.split("</head>")[1].includes('type="module"'));
   });
   t("YouTube-thumbnails: preconnect met crossorigin staat in de head", () => {

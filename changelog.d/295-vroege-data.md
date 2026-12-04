@@ -1,0 +1,1 @@
+- Start de data-aanvraag eerder in de HTML-head om de mobiele laadtijd te onderzoeken.
