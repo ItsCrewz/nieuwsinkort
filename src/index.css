@@ -115,7 +115,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .front{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:48px;padding:24px 0 8px;align-items:start}
 .brief{display:flex;flex-direction:column;gap:12px;padding-top:8px}
 .brief > .kicker{color:var(--a);font-weight:600}
-.brief-text{font-size:1.1875rem;line-height:1.65;font-weight:400;color:var(--ink);text-wrap:pretty;max-width:62ch}
+.brief-text{font-size:1.1875rem;line-height:1.65;font-weight:400;color:var(--ink);max-width:62ch}
 .brief-text.bn b{font-weight:600;color:var(--ink)}
 .brief-meta{font-size:0.8125rem;color:var(--muted)}
 
