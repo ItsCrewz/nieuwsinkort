@@ -1,0 +1,1 @@
+- Laat een artikel open bij horizontaal pannen terwijl de pagina vergroot is (#1462).

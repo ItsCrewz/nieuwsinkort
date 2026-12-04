@@ -36,3 +36,9 @@ Let op: CDP-aanraakpunten zijn CSS-pixels van de visuele viewport, geen schermpi
 Stabiliteit: de proef `echt pinchgebaar vergroot foto en navigatie` wacht na de pijltoetsen op de echte `scrollLeft` van de carrousel (het label springt direct om, de soepele scroll loopt nog door) en op `visualViewport.scale === 1` vóór de laatste veeg.
 
 `PW_CHROME` kiest optioneel een lokaal geïnstalleerde Chromium-binary voor de Chromium- en Pixel-projecten; zonder deze variabele gebruikt Playwright zijn eigen browser. Firefox en WebKit krijgen deze binary niet. De echte pinchproef meet schaal en carrouselpositie ook tijdens het gebaar en na beide pijltoetsen.
+
+Terugvegen bij vergroting (#1462): `luisterTerugvegen` start geen veeg als `visualViewport.scale > 1` en annuleert een lopende veeg (`klaar()`) zodra de schaal tijdens het gebaar groter dan 1 wordt; een horizontale pan is dan van de browser. Twee bewakers:
+- `tests/regressie/terugvegen-knoppen-953.test.ts` (draait in `npm run check`, nepdocument zonder echte klok of netwerk): geen veeg bij schaal 2, schaal >1 midden in een veeg annuleert en herstelt stijl en body-overflow zonder sluiten, en een veeg bij schaal 1 sluit het artikel nog wel.
+- `e2e/zoom-artikel-1462.spec.mjs` (Pixel 7, CDP): pinch in een geopend artikel, daarna vier panveegbewegingen naar rechts vanaf lopende tekst, tot de visuele viewport de linkerrand raakt. De test eist dat het artikel zichtbaar blijft en dat de klasse `veegt` nooit verschijnt. Hij is lokaal rood zonder de fix in `src/terugvegen.ts` (`veegt` verscheen) en groen met de fix. CI draait geen Playwright; draai hem lokaal: `PW_CHROME=/usr/bin/google-chrome npx playwright test e2e/zoom-artikel-1462.spec.mjs --project=pixel`.
+
+Nog niet aangetoond: de onderste feednavigatie en fotovegen in de echte feed bij pinchvergroting; een fysieke toestelcheck blijft open (#1462).
