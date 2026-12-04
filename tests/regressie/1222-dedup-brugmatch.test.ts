@@ -21,16 +21,16 @@ t("kopieën met dezelfde id blijven samen en houden ook", () => {
 
 t("YouTube ↔ Instagram van dezelfde uitgever blijft samen", () => {
   const r = dedupVideos([
-    { titel: "Een steen als huisdier in huis", href: "https://www.youtube.com/watch?v=aaaaaaaaaaa", embed: "https://www.youtube.com/embed/aaaaaaaaaaa", bron: "YouTube", _k: "NU.nl", ai: "Een steen als huisdier in huis, vertelt een vrouw." },
-    { titel: "Een steen als huisdier in huis", href: "https://www.instagram.com/reel/ABC12345/", bron: "Instagram", _k: "nu.nl" },
+    { titel: "Een steen als huisdier in huis", href: "https://www.youtube.com/watch?v=aaaaaaaaaaa", embed: "https://www.youtube.com/embed/aaaaaaaaaaa", bron: "YouTube", _k: "NU.nl", tijd: "10:00", ai: "Een steen als huisdier in huis, vertelt een vrouw." },
+    { titel: "Een steen als huisdier in huis", href: "https://www.instagram.com/reel/ABC12345/", bron: "Instagram", _k: "nu.nl", tijd: "10:05" },
   ]);
   assert.equal(r.list.length, 1);
 });
 
-t("against: andere dp-id met gelijke titel blokkeert niet, zelfde id of titel zonder id wel", () => {
+t("against: andere dp-id met gelijke titel blokkeert niet, zelfde id wel en alleen titel niet", () => {
   const dp = (id: string) => ({ titel: TITEL, href: `https://www.dumpert.nl/item/${id}`, bron: "Dumpert" });
   assert.equal(dedupVideos([{ ...yt("aaaaaaaaaaa"), href: "https://www.dumpert.nl/item/1111-x" }], [dp("2222-y")]).list.length, 1);
   assert.equal(dedupVideos([{ ...yt("aaaaaaaaaaa"), href: "https://www.dumpert.nl/item/1111-x" }], [dp("1111-x")]).list.length, 0);
-  assert.equal(dedupVideos([yt("aaaaaaaaaaa")], [dp("2222-y")]).list.length, 0);
+  assert.equal(dedupVideos([yt("aaaaaaaaaaa")], [dp("2222-y")]).list.length, 1);
 });
 console.log(`${n} tests`);

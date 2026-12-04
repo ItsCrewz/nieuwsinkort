@@ -121,16 +121,16 @@ t("dedupVideos zonder against en zonder dubbelen laat lijst en volgorde staan", 
   assert.deepEqual(r.groups, []);
 });
 
-t("dedupVideos haalt items weg die via URL of titel al in against staan", () => {
+t("dedupVideos haalt items met gedeelde URL uit against weg en bewaart gelijke titels", () => {
   const against = [v("Kat redt hond uit sloot bij Alkmaar", "https://www.dumpert.nl/item/100_abc", "Dumpert")];
   const r = dedupVideos([
     v("Ander filmpje", "https://dumpert.nl/item/100_abc/?utm_source=x", "Reddit"),
     v("Kat redt hond uit sloot bij Alkmaar | NH Nieuws", "https://www.youtube.com/shorts/aaaaaaaaaaa"),
     v("Storm raast over Zeeland", "https://nos.nl/b"),
   ], against);
-  assert.deepEqual(r.list.map((x) => x.href), ["https://nos.nl/b"]);
-  assert.equal(r.removed, 2);
-  assert.equal(r.groups.length, 2);
+  assert.deepEqual(r.list.map((x) => x.href), ["https://www.youtube.com/shorts/aaaaaaaaaaa", "https://nos.nl/b"]);
+  assert.equal(r.removed, 1);
+  assert.equal(r.groups.length, 1);
   for (const g of r.groups) assert.match(g[0], /\(al bij Dumpert\)$/);
 });
 
@@ -175,7 +175,7 @@ t("popNum leest een punt met drie cijfers vóór k/m als decimaalteken (#1185)",
 });
 
 t("dedupVideos kiest bij gelijke kwaliteit de populairste kopie (#1185)", () => {
-  const mk = (bron: string, populariteit: string): DVideo => ({ titel: "Zelfde filmpje van de week", href: `https://youtu.be/${bron}`, embed: `https://www.youtube.com/embed/${bron}`, bron, populariteit });
+  const mk = (bron: string, populariteit: string): DVideo => ({ titel: "Zelfde filmpje van de week", href: `https://youtu.be/${bron}`, embed: "https://www.youtube.com/embed/aaaaaaaaaaa", bron, populariteit });
   const klein = mk("a", "1.234k");
   const groot = mk("b", "2k");
   assert.equal(dedupVideos([klein, groot]).list[0].bron, "b");
