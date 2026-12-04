@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bewaarOffline, leesOffline } from "./offline-data";
 import type { Data } from "./types";
 import { soortVan } from "./videosoort";
 import { sorteerOpGroep } from "./filmgroep";
@@ -16,12 +17,24 @@ export function useData() {
   const generatie = useRef<string | undefined>(undefined);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
+  const [offlineTijd, setOfflineTijd] = useState<number | null>(null);
+  const heeftData = useRef(false);
   const load = useCallback(async () => {
     const aanvraag = ++volgnummer.current;
     try {
-      const antwoord = await laadData(neemVroegeData());
+      let antwoord: unknown;
+      let offline: number | null = null;
+      try {
+        antwoord = await laadData(neemVroegeData());
+      } catch (fout) {
+        const bewaard = !heeftData.current && leesOffline();
+        if (!bewaard) throw fout;
+        antwoord = bewaard.data;
+        offline = bewaard.tijd;
+      }
       if (aanvraag !== volgnummer.current) return;
       const gevalideerd = valideer(antwoord);
+      if (offline === null) bewaarOffline(antwoord);
       afgewezenBerichten = gevalideerd.afgewezen;
       const d = schoon(gevalideerd.data as Data); // ook hier ontdubbelen: statische data zonder Pages Function
       d.items ??= [];
@@ -33,7 +46,9 @@ export function useData() {
       const nieuw = !!generatie.current && Date.parse(d.gegenereerd || "") > Date.parse(generatie.current);
       if (!generatie.current || nieuw) generatie.current = d.gegenereerd;
       setData((prev) => kiesNieuweData(prev, verwijderGisteren(d, Date.now())));
-      setError(false);
+      heeftData.current = true;
+      setOfflineTijd(offline);
+      setError(offline !== null);
       return nieuw;
     } catch {
       if (aanvraag === volgnummer.current) setError(true);
@@ -54,6 +69,6 @@ export function useData() {
   // Gisteren-video's weg rond de eerstvolgende 10:00 (één timer, geen controle per seconde); een nieuwe `data` herplant, zonder gisteren-items stopt het (#1125)
   const metGisteren = heeftGisteren(data);
   useEffect(() => (metGisteren ? bewaakGrens(() => setData((d) => d && verwijderGisteren(d, Date.now()))) : undefined), [metGisteren, data]);
-  return { data, error, reload: load };
+  return { data, error, offlineTijd, reload: load };
 }
 
