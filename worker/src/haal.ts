@@ -18,7 +18,7 @@ export interface HaalOpties {
 
 export function haal(url: string, o: HaalOpties = {}): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (o.ua) headers["User-Agent"] = o.ua;
+  if (o.ua !== undefined) headers["User-Agent"] = o.ua;
   if (o.accept) headers.Accept = o.accept;
   Object.assign(headers, o.headers);
   const init: RequestInit = {};

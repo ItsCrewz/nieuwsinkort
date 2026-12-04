@@ -33,6 +33,11 @@ try {
     await get("https://nieuws.nl/rss");
     assert.deepEqual(opnames, [{ url: "https://nieuws.nl/rss", method: "GET", headers: { "user-agent": UA, accept: lang, "accept-language": taal }, timeout: 15000, redirect: "follow", body: null }]);
   });
+  await t("get(): lege UA blijft leeg; weggelaten UA krijgt de standaard", async () => {
+    await get("https://nieuws.nl/rss", 15000, "");
+    await get("https://nieuws.nl/rss");
+    assert.deepEqual(opnames.map((o) => o.headers["user-agent"]), ["", UA]);
+  });
   await t("get(): SRU vraagt alleen XML; ORI-zoekpad krijgt query; eigen timeout, UA en extra headers (extra wint)", async () => {
     await get("https://zoek.officielebekendmakingen.nl/sru?query=x", 20000, BR_UA, { Referer: "https://a.nl/" });
     await get("https://id.openraadsinformatie.nl/api/_search", 15000, UA, { Accept: "application/json" });
