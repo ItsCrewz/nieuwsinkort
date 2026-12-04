@@ -8,7 +8,8 @@ import { foutcode, type Broncode } from "./bronfouten";
 import { IG_TTL_MS, ruimIg, type IgCache } from "./opslag";
 import { parseFeed, type Entry } from "./parse";
 import { isPuzzelLink } from "./puzzel";
-import { externeFetch, externeUrl } from "./url";
+import { haal } from "./haal";
+import { externeUrl } from "./url";
 import { igPostEmbed, igProfileUrl, igUser, igVideo, igVideoUrl, parseDumpert, parseIgProfile, parseYouTube, type Video, ytEmbedGeblokkeerd, ytEmbedStatus } from "./videos";
 import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
 import { DurableObject } from "cloudflare:workers";
@@ -43,7 +44,7 @@ export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: 
 }
 
 
-export const igGet = (url: string) => fetch(url, { headers: { "User-Agent": IG_UA, Accept: "text/html", "Accept-Language": "nl-NL,nl;q=0.9" }, signal: AbortSignal.timeout(15000) });
+export const igGet = (url: string) => haal(url, { ua: IG_UA, accept: "text/html", headers: { "Accept-Language": "nl-NL,nl;q=0.9" }, timeout: 15000 });
 
 // Instagram: profiel-embed -> entries (bronstats) + van vandaag de video's met hun MP4 (max 3 per account).
 export async function runInsta(j: Job, _since: number, t0: number, ig?: IgCache): Promise<Res> {
@@ -78,7 +79,7 @@ export async function runInsta(j: Job, _since: number, t0: number, ig?: IgCache)
 // og:image van een artikel (alleen als de feed zelf geen foto had). Leest alleen de <head>; cachen doet de Runner (3 dagen, DO-opslag).
 export async function runOg(j: Job, t0: number): Promise<Res> {
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
-  const r = await externeFetch(j.url, { headers: { "User-Agent": UA, Accept: "text/html" }, signal: AbortSignal.timeout(8000), redirect: "follow" });
+  const r = await haal(j.url, { ua: UA, accept: "text/html", timeout: 8000, redirect: "follow", extern: true });
   let html = "";
   if (r.ok && r.body && /html/i.test(r.headers.get("content-type") || "html")) {
     const rd = r.body.getReader(), dec = new TextDecoder();
@@ -96,7 +97,7 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
 
 // "Lees verder": de artikeltekst zelf (alinea's, zonder AI). Browser-UA (DPG e.d. weigeren bots), max 900 kB lezen.
 export async function runArt(j: Job, t0: number): Promise<Res> {
-  const r = await externeFetch(j.url, { headers: { "User-Agent": BR_UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, signal: AbortSignal.timeout(10000), redirect: "follow" });
+  const r = await haal(j.url, { ua: BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {});
     return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
@@ -115,7 +116,7 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
 // Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.
 export async function runArtJ(j: Job, t0: number): Promise<Res> {
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
-  const r = await fetch(`https://r.jina.ai/${j.url}`, { headers: { Accept: "text/plain", "X-Return-Format": "markdown", "X-Timeout": "15" }, signal: AbortSignal.timeout(25000) });
+  const r = await haal(`https://r.jina.ai/${j.url}`, { accept: "text/plain", headers: { "X-Return-Format": "markdown", "X-Timeout": "15" }, timeout: 25000 });
   if (!r.ok) { r.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
   const md = (await r.text()).slice(0, 400000);
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, via: "jina", json: jinaTekst(md) };
@@ -151,7 +152,7 @@ export async function get(url: string, timeout = 15000, ua = UA, extra: Record<s
   const accept = /\/sru\?/.test(url) ? "application/xml, text/xml" : "application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, text/html;q=0.8, */*;q=0.5";
   // ORI-elastic zonder query geeft willekeurige documenten: nieuwste eerst
   if (/openraadsinformatie\.nl\/.*\/_search$/.test(url)) url += "?size=50&sort=start_date:desc&_source=name,start_date,last_discussed_at,date_modified,@type";
-  return fetch(url, { headers: { "User-Agent": ua, Accept: accept, "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8", ...extra }, signal: AbortSignal.timeout(timeout), redirect: "follow" });
+  return haal(url, { ua, accept, headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8", ...extra }, timeout, redirect: "follow" });
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -165,7 +166,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       let r: Response;
       let redirectHost = "";
       try {
-        const ophalen = (cookie = false) => fetch(j.url, { headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, signal: AbortSignal.timeout(5000), redirect: "manual" });
+        const ophalen = (cookie = false) => haal(j.url, { headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, timeout: 5000, redirect: "manual" });
         r = await ophalen();
         if (j.kind === "ytoembed") return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0 };
         let html = r.ok ? await r.text() : "";

@@ -6,6 +6,7 @@
 import { berekenBody, etag } from "../../functions/data.json";
 import { ams } from "../../src/tijd";
 import { Env, UA } from "./basis";
+import { haal } from "./haal";
 import { type Bronfout } from "./bronfouten";
 import { Budget, neuronFactor, nieuwsNeuronen, utcDag } from "./budget";
 import { telOp, type LlmState, verschilStand } from "./llm";
@@ -119,7 +120,7 @@ export class Runner extends DurableObject<Env> {
     if (r.klaar !== undefined) {
       try {
         const [statR, uur, sv] = await Promise.all([
-          fetch(`${env.SITE.replace(/\/$/, "")}/data.json?statisch=1`, { headers: { "User-Agent": UA } }),
+          haal(`${env.SITE.replace(/\/$/, "")}/data.json?statisch=1`, { ua: UA }),
           env.NIEUWS.get("uur", "json"), env.NIEUWS.get("sv-klaar", "json"),
         ]);
         if (statR.ok && uur) {

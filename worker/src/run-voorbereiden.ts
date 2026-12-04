@@ -2,6 +2,7 @@ import type { RunCtx } from "./run-ctx";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { ams, midnight } from "../../src/tijd";
 import { Env, UA } from "./basis";
+import { haal } from "./haal";
 import { batchesOphalen, foutcode } from "./bronfouten";
 import { neuronFactor, utcDag, zetDagTeller } from "./budget";
 import { normLink } from "./cluster";
@@ -34,8 +35,8 @@ export async function voorbereiden(c: RunCtx) {
     c.BUDGET = BUDGET;
     const site = env.SITE.replace(/\/$/, "");
     const [bronnenR, staticR, geladen] = await Promise.all([
-      fetch(`${site}/bronnen.json?t=${now}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) }),
-      fetch(`${site}/data.json?statisch=1&t=${now}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) }).catch(() => new Response(null, { status: 503 })),
+      haal(`${site}/bronnen.json?t=${now}`, { ua: UA, timeout: 15000 }),
+      haal(`${site}/data.json?statisch=1&t=${now}`, { ua: UA, timeout: 15000 }).catch(() => new Response(null, { status: 503 })),
       leesState(opslag),
     ]);
     // state staat primair in DO-opslag; de KV-kopie wordt alleen gelezen en wint bij nieuwere inhoud (terugrollen naar de vorige Worker, of een mislukte DO-write), zie kvStateWint
