@@ -36,3 +36,5 @@ Let op: CDP-aanraakpunten zijn CSS-pixels van de visuele viewport, geen schermpi
 Stabiliteit: de proef `echt pinchgebaar vergroot foto en navigatie` wacht na de pijltoetsen op de echte `scrollLeft` van de carrousel (het label springt direct om, de soepele scroll loopt nog door) en op `visualViewport.scale === 1` vóór de laatste veeg.
 
 `PW_CHROME` kiest optioneel een lokaal geïnstalleerde Chromium-binary voor de Chromium- en Pixel-projecten; zonder deze variabele gebruikt Playwright zijn eigen browser. Firefox en WebKit krijgen deze binary niet. De echte pinchproef meet schaal en carrouselpositie ook tijdens het gebaar en na beide pijltoetsen.
+
+Bij vergroting laat terugvegen een horizontale pan aan de browser: de regressietest `terugvegen-knoppen-953` controleert dat een vergroot artikel niet sluit. De onderste feednavigatie en fotovegen in de echte feed bij pinchvergroting zijn hiermee nog niet aangetoond; een fysieke toestelcheck blijft open (#1462).
