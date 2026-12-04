@@ -8,7 +8,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { uniekeBeelden, ogImage } from "../src/beeld.ts";
-import { parseFeed } from "../worker/src/parse.ts";
+import { oudeInstagramFeed, parseFeed } from "../worker/src/parse.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] || path.join(here, "..", "public", "data.json");
@@ -53,7 +53,7 @@ const FEEDS = process.env.FEEDS_JSON || "/workspace/nieuws/feeds.json";
 let feedsOk = 0;
 const feedsFout: string[] = [];
 if (fs.existsSync(FEEDS)) {
-  const feeds = JSON.parse(fs.readFileSync(FEEDS, "utf8")).filter((f: any) => f.werkt && ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"].includes(f.cat) && !/^https?:\/\/(x|twitter)\.com/.test(f.url));
+  const feeds = JSON.parse(fs.readFileSync(FEEDS, "utf8")).filter((f: any) => f.werkt && ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"].includes(f.cat) && !oudeInstagramFeed(f.url) && !/^https?:\/\/(x|twitter)\.com/.test(f.url));
   await pool(feeds, 8, async (f: any) => {
     try {
       const r = await fetch(f.url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(12000) });
