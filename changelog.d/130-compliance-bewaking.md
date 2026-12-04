@@ -1,0 +1,1 @@
+- Bewaak verboden bronpatronen met een offline test en expliciete uitzonderingen voor bestaande functionaliteit (#130).
