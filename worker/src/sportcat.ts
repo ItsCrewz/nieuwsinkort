@@ -1,5 +1,8 @@
 // Deel algemeen nieuws conservatief in op basis van bronpad en titel.
-type Cat = "f1" | "voetbal" | "auto" | "sport";
+type Cat = "f1" | "voetbal" | "auto" | "sport" | "tech";
+// Thuisbatterij-/stroomberichten van een autobron (Electrek) zonder enig autowoord zijn geen autonieuws (#1469); met Tesla/EV/auto blijft het Auto.
+const ENERGIE_WOORD = /\b(?:thuisbatterij\w*|home batter(?:y|ies)|stroomrekening|bill credits|zonnepanelen|solar panels?)\b/i;
+const AUTO_SIGNAAL = /\b(?:auto|auto's|autos|ev|evs|elektrische auto\w*|tesla|cybertruck|powerwall|laadpaal|laadpalen|charger|chargers|charging|car|cars|vehicle|truck|rivian|lucid|byd)\b/i;
 // Feedbeschrijving: alleen sterke, eenduidige voetbalsignalen (geen clubnamen, Oranje of losse woorden; "oud-voetballer" niet).
 const VOETBAL_BESCHRIJVING = /(?<!oud-)\b(?!oud-)(?:[a-z]+-?)?voetbal(?:l?ers?|sters?|clubs?|bond|trainers?|podcasts?)(?![a-z])|\b(?:eredivisie|champions league|europa league|knvb)\b/i;
 // Overige sport (#435): eenduidige sportwoorden en sportnamen. "Schaatsen" is alleen sport zonder weer-/natuurijscontext (Thialf en wedstrijdwoorden wegen zwaarder); kale "dart" (NASA) telt niet.
@@ -27,6 +30,7 @@ export function sportCat({ cat, kop, hrefs, besch = "" }: { cat: string; kop: st
   if (!["nl", "buitenland", "tech", "auto", "sport"].includes(cat)) return null;
   const paden = hrefs.map((href) => { try { return new URL(href).pathname.toLowerCase(); } catch { return ""; /* geen geldige URL: geen pad */ } });
   const pad = (re: RegExp) => paden.some((p) => re.test(p));
+  if (cat === "auto" && ENERGIE_WOORD.test(`${kop} ${besch}`) && !AUTO_SIGNAAL.test(`${kop} ${besch}`) && !pad(/\/(?:auto|autos|autovisie|autosport|motogp|formule-?1|f1)(?:\/|$)/)) return "tech";
   const f1 = /\b(?:formule\s*1|f1|grand prix|gp|verstappen|lando norris|oscar piastri|charles leclerc|lewis hamilton|george russell|fernando alonso|carlos sainz|kimi antonelli|isack hadjar|red bull racing|pole position|poleposition|pitstop)\b/i.test(kop);
   const club = /\b(?:ajax|psv|feyenoord|az|fc twente)\b/i.test(kop);
   // Samenstellingen (amateurvoetballer, voetbalclub) tellen; "oud-voetballer" niet, want die komt ook in showbizz voor. Losse woorden als club, wedstrijd, race of finale zijn geen signaal.
