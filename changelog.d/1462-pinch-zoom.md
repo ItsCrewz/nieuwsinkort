@@ -1,1 +1,1 @@
-- Sta pinch-zoom toe op de videofeed met behoud van verticaal pannen. Mobiele Chrome-emulatie test echte pinch op de geopende feed, verticaal scrollen en fotobladeren na terugzetten van de schaal, en terugvegen tijdens multitouch (#1462).
+- Sta pinch-zoom toe op de videofeed met behoud van verticaal pannen. Mobiele Chrome-emulatie (Pixel 7) test een echte pinch op een losse, apart gemonteerde fotocarrousel, topbar en tabs, en fotobladeren met een veeg bij behouden zoom (#1462).
