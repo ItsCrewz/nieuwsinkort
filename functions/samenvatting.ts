@@ -80,7 +80,7 @@ async function punten(env: Env, model: string, titel: string, bron: string, teks
     try {
       // Beginstand = eigen stand + wat de uur-Worker vandaag al via Groq gebruikte (limiet per model telt over beide); daarna alleen het verschil bijschrijven.
       const eigen: LlmState = await env.NIEUWS.get(key, "json") || {};
-      const worker: LlmState | null = (await env.NIEUWS.get("state", "json").catch(() => null))?.llm || null;
+      const worker: LlmState | null = (await env.NIEUWS.get("state", "json").catch(() => { console.error("samenvatting: KV state lezen mislukt"); return null; }))?.llm || null;
       const state = somStand(eigen, worker, dag), voor = kopieStand(state);
       try { t = await keten([aanbieder], state, { sys: STIJL, user, maxTokens: 320, json: false }, (_naam, m) => { gebruikt = m; }); }
       finally { await bewaarGroqStand(env, key, verschilStand(voor, state)); }
@@ -151,16 +151,16 @@ export function kvPoort(env: Env): Poort {
       await env.NIEUWS.put(slot, "1", { expirationTtl: 60 }).catch(() => { console.error("samenvatting: KV schrijven mislukt"); });
       return "1";
     },
-    async geefVrij(id) { bezigNu.delete(id); await env.NIEUWS.delete(`vs-bezig:${id}`).catch(() => {}); }, // klaar (of geweigerd): slot niet 60 s laten hangen
+    async geefVrij(id) { bezigNu.delete(id); await env.NIEUWS.delete(`vs-bezig:${id}`).catch(() => {}); /* best-effort: het slot verloopt na 60 s vanzelf */ }, // klaar (of geweigerd): slot niet 60 s laten hangen
     async stand(datum) { return +(await env.NIEUWS.get(`vid-neurons:${datum}`).catch(() => { console.error("samenvatting: KV lezen mislukt"); throw new PoortFout(); })) || 0; },
     // lezen-controleren-schrijven achter elkaar per isolate (opKv): gelijktijdige verzoeken overschrijven elkaars stand niet
     reserveer: (r) => opKv(async () => {
       const video = +(await env.NIEUWS.get(`vid-neurons:${r.datum}`).catch(() => { console.error("samenvatting: KV lezen mislukt"); throw new PoortFout(); })) || 0;
       if (r.nieuws + video + r.reserve + r.marge + r.schatting > r.budget) return "budget";
       const uurKey = `vs-uur:${r.uur}`;
-      const nUur = +(await env.NIEUWS.get(uurKey).catch(() => 0)) || 0;
+      const nUur = +(await env.NIEUWS.get(uurKey).catch(() => { console.error("samenvatting: KV uurteller lezen mislukt"); return 0; })) || 0;
       if (nUur >= MAX_WHISPER_UUR) return "druk";
-      await env.NIEUWS.put(uurKey, String(nUur + 1), { expirationTtl: 2 * 3600 }).catch(() => {});
+      await env.NIEUWS.put(uurKey, String(nUur + 1), { expirationTtl: 2 * 3600 }).catch(() => { console.error("samenvatting: KV uurteller schrijven mislukt"); });
       await env.NIEUWS.put(`vid-neurons:${r.datum}`, String(Math.max(0, Math.round((video + r.schatting) * 10) / 10)), { expirationTtl: 3 * 86400 });
       return "ok";
     }),
@@ -193,7 +193,7 @@ export const onRequestPost = async ({ request, env }: Ctx): Promise<Response> =>
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin) return json({ ok: false, code: "origin", fout: MSG.origin }, 403);
   let body: any = {};
-  try { body = await request.json(); } catch { console.error("samenvatting: fout bij fallback"); }
+  try { body = await request.json(); } catch { console.error("samenvatting: ongeldige request-body"); }
   const id = String(body?.id || "");
   // pre = vooraf maken door de uur-Worker: strenger budget (marge voor nieuws + verzoeken), korter luisteren
   const pre = body?.pre === true;
@@ -207,7 +207,7 @@ export const onRequestPost = async ({ request, env }: Ctx): Promise<Response> =>
   const poort = env.BUDGET_DO ? doPoort(env.BUDGET_DO) : kvPoort(env);
   const nietBeschikbaar = () => json({ ok: false, code: "fout", fout: MSG.fout }, 503); // niet cachen: tijdelijk
   let tok: string | null;
-  try { tok = await poort.claim(id); } catch { return nietBeschikbaar(); }
+  try { tok = await poort.claim(id); } catch { console.error("samenvatting: slot claimen mislukt"); return nietBeschikbaar(); }
   if (!tok) return json({ ok: false, code: "bezig", fout: MSG.bezig }, 409);
   try {
     return await maak(env, poort, v, id, key, pre);
@@ -215,7 +215,7 @@ export const onRequestPost = async ({ request, env }: Ctx): Promise<Response> =>
     if (e instanceof PoortFout) return nietBeschikbaar();
     throw e;
   } finally {
-    await poort.geefVrij(id, tok).catch(() => {});
+    await poort.geefVrij(id, tok).catch(() => { console.error("samenvatting: slot vrijgeven mislukt"); });
   }
 };
 
@@ -225,7 +225,7 @@ async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pr
   const A = ams();
   const U = utcDag(); // Cloudflare telt per UTC-dag; A (Amsterdam) alleen voor het uur en de uurrem
   // echte dagquota-fout eerder vandaag gezien (door Worker of Function): geen AI meer tot 00:00 UTC
-  if (await env.NIEUWS.get(quotaSleutel(U)).catch(() => null)) return json({ ok: false, code: "budget", fout: MSG.budget });
+  if (await env.NIEUWS.get(quotaSleutel(U)).catch(() => { console.error("samenvatting: KV quotamarkering lezen mislukt"); return null; })) return json({ ok: false, code: "budget", fout: MSG.budget });
   const st: any = await env.NIEUWS.get("state", "json").catch(() => { console.error("samenvatting: KV lezen mislukt"); return null; });
   const nieuws = nieuwsNeuronen(st, U);
   const video = await poort.stand(U);
@@ -304,7 +304,7 @@ async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pr
     if (p.length < 2) {
       why.push("samenvatting leeg");
       const out = { ok: false, code: "fout", fout: MSG.fout };
-      await env.NIEUWS.put(key, JSON.stringify(out), { expirationTtl: FOUT_TTL }).catch(() => {});
+      await env.NIEUWS.put(key, JSON.stringify(out), { expirationTtl: FOUT_TTL }).catch(() => { console.error("samenvatting: KV foutcache schrijven mislukt"); });
       return uit(out);
     }
     const out = { ok: true, punten: p, bron, sec, model: resultaat.model, neuronen: Math.round(u.neurons * 10) / 10, gemaakt: new Date().toISOString(), ...(pre ? { vooraf: true } : {}) };
@@ -323,7 +323,7 @@ async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pr
     if (soort === "tijdelijk") return json({ ok: false, code: "fout", fout: MSG.fout }, 503); // rate-limit: niet cachen, later opnieuw
     why.push(m.slice(0, 120));
     const out = { ok: false, code: "fout", fout: MSG.fout };
-    await env.NIEUWS.put(key, JSON.stringify(out), { expirationTtl: FOUT_TTL }).catch(() => {});
+    await env.NIEUWS.put(key, JSON.stringify(out), { expirationTtl: FOUT_TTL }).catch(() => { console.error("samenvatting: KV foutcache schrijven mislukt"); });
     return uit(out, 500);
   }
 }
@@ -331,7 +331,7 @@ async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pr
 let kvKeten: Promise<unknown> = Promise.resolve();
 function opKv<T>(f: () => Promise<T>): Promise<T> {
   const r = kvKeten.then(f, f);
-  kvKeten = r.catch(() => {});
+  kvKeten = r.catch(() => {}); // de fout zelf gaat via `r` naar de aanroeper; de keten mag er niet op blijven hangen
   return r;
 }
 export const addNeurons = (env: Env, k: string, n: number) => opKv(() => optel(env, k, n));

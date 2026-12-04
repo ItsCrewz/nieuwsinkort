@@ -89,8 +89,8 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
       html += dec.decode(value, { stream: true });
       if (/<\/head>/i.test(html)) break;
     }
-    rd.cancel().catch(() => {});
-  } else r.body?.cancel().catch(() => {});
+    rd.cancel().catch(() => {}); // best-effort: stream sluiten
+  } else r.body?.cancel().catch(() => {}); // best-effort
   const img = ogImage(html, r.url || j.url);
   return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, text: img, ...(r.ok ? {} : { err: `HTTP ${r.status}` }) };
 }
@@ -99,7 +99,7 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
 export async function runArt(j: Job, t0: number): Promise<Res> {
   const r = await haal(j.url, { ua: BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
-    r.body?.cancel().catch(() => {});
+    r.body?.cancel().catch(() => {}); // best-effort
     return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
   }
   const rd = r.body.getReader(), dec = new TextDecoder();
@@ -109,7 +109,7 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     if (done) break;
     html += dec.decode(value, { stream: true });
   }
-  rd.cancel().catch(() => {});
+  rd.cancel().catch(() => {}); // best-effort: stream sluiten
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }
 
@@ -117,7 +117,7 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
 export async function runArtJ(j: Job, t0: number): Promise<Res> {
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
   const r = await haal(`https://r.jina.ai/${j.url}`, { accept: "text/plain", headers: { "X-Return-Format": "markdown", "X-Timeout": "15" }, timeout: 25000 });
-  if (!r.ok) { r.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
+  if (!r.ok) { r.body?.cancel().catch(() => {}); /* best-effort */ return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
   const md = (await r.text()).slice(0, 400000);
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, via: "jina", json: jinaTekst(md) };
 }
@@ -142,7 +142,7 @@ export const HN_RSS = /^https?:\/\/news\.ycombinator\.com\/rss\/?$/;
 
 // Extra headers voor de 403-retry, alleen voor uitgevers met botbescherming (#572): passende Accept per feedtype en een Referer van dezelfde uitgever
 export function hostHeaders(url: string): Record<string, string> {
-  let h = ""; try { h = new URL(url).hostname; } catch { return {}; }
+  let h = ""; try { h = new URL(url).hostname; } catch { return {}; } // ongeldige URL: geen extra headers
   if (h !== "www.bleepingcomputer.com" && h !== "www.cisa.gov") return {};
   return { Accept: /\.json(\?|$)/.test(url) ? "application/json, */*;q=0.5" : "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5", Referer: `https://${h}/` };
 }
@@ -162,7 +162,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
   let status = 0;
   try {
     if (j.kind === "ytembed" || j.kind === "ytoembed") {
-      const host = (url: string, basis: string) => { try { return new URL(url, basis).hostname; } catch { return ""; } };
+      const host = (url: string, basis: string) => { try { return new URL(url, basis).hostname; } catch { return ""; /* ongeldige URL: geen host */ } };
       let r: Response;
       let redirectHost = "";
       try {

@@ -91,7 +91,7 @@ export class Runner extends DurableObject<Env> {
     finally { await geefSlot(opslag, nu).catch(() => console.error("run-slot vrijgeven mislukt")); }
     await telKvDag(this.ctx.storage, utcDag(Date.now()), tel.kvN()).catch(() => console.error("kv-dagteller opslaan mislukt"));
     // lege succesrun zichtbaar maken (#478): alleen in het bestaande tellerregel-object, geen extra opslag-write
-    const uitkomst: any = await res.clone().json().catch(() => null), leeg = legeRun(uitkomst);
+    const uitkomst: any = await res.clone().json().catch(() => null) /* geen JSON (bv. 429-tekst): geen lege-run-controle */, leeg = legeRun(uitkomst);
     if (leeg) console.warn("LEGE RUN: success zonder effect");
     await voegTellerToe(this.ctx.storage, { at: new Date().toISOString(), soort: "run", kv: tel.kvN(), doWrites: tel.doN(), ...(leeg ? { leeg: true as const } : {}) }).catch(() => console.error("tellers opslaan mislukt"));
     return leeg ? Response.json({ ...uitkomst, leeg: true }, { status: res.status }) : res;
@@ -104,8 +104,8 @@ export class Runner extends DurableObject<Env> {
     const k: any = (await opslag.get("vooraf")) || { uur: uurNu, n: 0 };
     if (k.uur !== uurNu || k.n >= MAX_ALARMS_PER_UUR) return;
     // eerlijk deel per run van wat er tot 85% nog over is na de nieuwsreserve, x1.5 (begin van de dag inhalen)
-    const st: any = (await leesStateRest(opslag).catch(() => null)) ?? await env.NIEUWS.get("state", "json").catch(() => null); // DO-state; KV alleen vóór de eerste run na de overstap
-    const vidN = +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
+    const st: any = (await leesStateRest(opslag).catch(() => { console.error("alarm: DO-state lezen mislukt"); return null; })) ?? await env.NIEUWS.get("state", "json").catch(() => { console.error("alarm: KV state lezen mislukt"); return null; }); // DO-state; KV alleen vóór de eerste run na de overstap
+    const vidN = +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => { console.error("alarm: KV video-neuronen lezen mislukt"); return null; })) || 0) || 0;
     const used = nieuwsNeuronen(st, U) + vidN;
     const runsLeft = Math.max(1, 23 - A.h + 1);
     const vrij = 0.85 * BUDGET - used - Math.max(0, 23 - A.h) * 260;
@@ -162,7 +162,7 @@ export class Runner extends DurableObject<Env> {
     try {
       const g = await leesState(tel.opslag);
       // basis als in runBinnen: wint de KV-kopie (halve DO-write), dan die als basis en alle DO-delen opnieuw schrijven
-      const kv = g ? await tel.kv.get("state", "json").catch(() => null) : null;
+      const kv = g ? await tel.kv.get("state", "json").catch(() => { console.error("run: KV state lezen mislukt"); return null; }) : null;
       const kvWint = !!g && kvStateWint(g.st, kv, g.at);
       if (g?.onvolledig && !kvWint) console.error(onvolledigMelding(kv));
       const st = !g ? await tel.kv.get("state", "json") : kvWint ? (g.onvolledig ? herstelBasis(g.st, kv) : kv) : g.st;
@@ -253,7 +253,7 @@ export default {
       // vooraf-log en KV-tellers staan in DO-opslag van de Runner (/info); KV `vooraf-log` alleen als terugval voor de overgang
       let vf: unknown = null, tellers: unknown[] = [];
       try { const i: any = await (await env.RUNNER.get(env.RUNNER.idFromName("runner")).fetch("https://do/info")).json(); vf = i.vooraf ?? null; tellers = Array.isArray(i.tellers) ? i.tellers.slice(-12) : []; } catch { /* Runner onbereikbaar: terugval */ }
-      if (!vf) vf = await env.NIEUWS.get("vooraf-log", "json").catch(() => null);
+      if (!vf) vf = await env.NIEUWS.get("vooraf-log", "json").catch(() => { console.error("info: KV vooraf-log lezen mislukt"); return null; });
       return Response.json(d ? { gegenereerd: d.gegenereerd, ...d.meta, vooraf: vf, kvTellers: tellers } : { leeg: true });
     }
     return new Response("nieuwsinkort-uur", { status: 200 });

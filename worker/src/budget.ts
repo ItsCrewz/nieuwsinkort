@@ -28,7 +28,7 @@ export class Budget extends DurableObject<BudgetEnv> {
   private keten: Promise<unknown> = Promise.resolve();
   private serieel<T>(f: () => Promise<T>): Promise<T> {
     const r = this.keten.then(f, f);
-    this.keten = r.catch(() => {});
+    this.keten = r.catch(() => {}); // de fout zelf gaat via `r` naar de aanroeper; de keten mag er niet op blijven hangen
     return r;
   }
   async fetch(req: Request): Promise<Response> {

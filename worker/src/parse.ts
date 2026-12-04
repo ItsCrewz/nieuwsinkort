@@ -58,7 +58,7 @@ function parseSitemap(body: string, url: string, pad?: string): Entry[] {
 
 // Met `pad` gezet: alleen een geldige link waarvan het pathname `pad` bevat
 function padOk(l: string, pad: string): boolean {
-  try { return new URL(l).pathname.includes(pad); } catch { return false; }
+  try { return new URL(l).pathname.includes(pad); } catch { return false; /* geen geldige link: telt niet mee */ }
 }
 
 // Atom: eerste HTML-artikellink (rel ontbreekt of bevat alternate), ongeacht attribuutvolgorde; self/hub/enclosure/related/via nooit.

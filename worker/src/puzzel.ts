@@ -4,5 +4,5 @@ export function isPuzzelLink(l: string): boolean {
     const u = new URL(l);
     const h = u.hostname.toLowerCase();
     return (h === "nrc.nl" || h.endsWith(".nrc.nl")) && /^\/puzzels(\/|$)/i.test(u.pathname);
-  } catch { return false; }
+  } catch { return false; } // geen geldige URL: geen puzzellink
 }

@@ -12,7 +12,7 @@ export function isShowLink(href: string): boolean {
   try {
     const u = new URL(href);
     return SHOW_PAD_PER_HOST.some(([h, p]) => h.test(u.hostname.toLowerCase()) && p.test(u.pathname));
-  } catch { return false; }
+  } catch { return false; } // geen geldige URL: geen showlink
 }
 export const SOCIAL_URL = /youtube\.com|instagram\.com|kg\.meowing\.de/i;
 // Social-feeds en podcasts zijn geen nieuws, behalve bij politiek.

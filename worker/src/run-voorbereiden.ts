@@ -40,7 +40,7 @@ export async function voorbereiden(c: RunCtx) {
       leesState(opslag),
     ]);
     // state staat primair in DO-opslag; de KV-kopie wordt alleen gelezen en wint bij nieuwere inhoud (terugrollen naar de vorige Worker, of een mislukte DO-write), zie kvStateWint
-    const kvState = (await env.NIEUWS.get("state", "json").catch(() => null)) as State | null;
+    const kvState = (await env.NIEUWS.get("state", "json").catch(() => { console.error("voorbereiden: KV state lezen mislukt"); return null; })) as State | null;
     const kvWint = !geladen || kvStateWint(geladen.st, kvState, geladen.at);
     if (geladen?.onvolledig && !kvWint) console.error(onvolledigMelding(kvState));
     const stateRaw: State | null = kvWint ? (geladen?.onvolledig ? herstelBasis(geladen.st, kvState) : kvState) ?? geladen?.st ?? null : geladen!.st;
@@ -49,7 +49,7 @@ export async function voorbereiden(c: RunCtx) {
     c.vorigeDelen = vorigeDelen;
     const bronnen: any = await bronnenR.json();
     c.bronnen = bronnen;
-    const stat: any = staticR.ok ? await staticR.json().catch(() => null) : null;
+    const stat: any = staticR.ok ? await staticR.json().catch(() => { console.error("voorbereiden: statische data.json onleesbaar"); return null; }) : null;
     c.stat = stat;
     if (Array.isArray(stat?.items)) stat.items = stat.items.filter((i: any) => !isWeigering(i));
     // cache per Amsterdamse dag, neuronenteller per UTC-dag: de teller loopt door over de Amsterdamse datumgrens
@@ -104,7 +104,7 @@ export async function jobs(c: RunCtx) {
     const tcCache = new Map<string, TierCache<Res>>();
     // altijd laden: ook een mislukte fetch in een 15/30-run valt terug op het tc:-resultaat van vandaag
     await Promise.all(all.filter((j) => jobGroep(j) !== "core").map(async (j) => {
-      const c = await opslag.get<TierCache<Res>>(`tc:${j.url}`).catch(() => undefined);
+      const c = await opslag.get<TierCache<Res>>(`tc:${j.url}`).catch(() => { console.error("voorbereiden: tier-cache lezen mislukt"); return undefined; });
       if (c && c.r && typeof c.at === "number") tcCache.set(j.url, c);
     }));
     const vd = verdeelJobs(all, bronTier, tcCache, since), uitvoeren = new Set(vd.uitvoeren.map((j) => j.url));

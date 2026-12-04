@@ -6,7 +6,7 @@ export function externeUrl(h: string): string | null {
     if (!/^https?:$/.test(u.protocol) || (u.port && u.port !== "80" && u.port !== "443")) return null;
     if (/^(localhost|.*\.localhost|local|.*\.local|internal|.*\.internal|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(host)) return null;
     return u.toString();
-  } catch { return null; }
+  } catch { return null; } // ongeldige URL: niet extern
 }
 
 // Controleer elk redirectdoel vóór het ophalen; de timeout geldt voor de hele keten.
@@ -18,12 +18,12 @@ export async function externeFetch(url: string, init: RequestInit): Promise<Resp
     bezocht.add(h);
     const r = await fetch(h, { ...init, redirect: "manual" });
     if (!externeUrl(r.url || h)) {
-      await r.body?.cancel().catch(() => {});
+      await r.body?.cancel().catch(() => {}); // best-effort: body vrijgeven; een fout hier verandert de uitkomst niet
       throw new Error("geweigerde redirect-URL");
     }
     if (![301, 302, 303, 307, 308].includes(r.status)) return r;
     const locatie = r.headers.get("location");
-    await r.body?.cancel().catch(() => {});
+    await r.body?.cancel().catch(() => {}); // best-effort: body vrijgeven; een fout hier verandert de uitkomst niet
     let doel: string | null = null;
     try { if (locatie?.trim()) doel = externeUrl(new URL(locatie, h).toString()); } catch { /* ongeldige Location */ }
     if (!doel) throw new Error("geweigerde redirect-URL");

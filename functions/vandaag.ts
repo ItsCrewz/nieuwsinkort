@@ -45,6 +45,6 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const beleid = overzichtBeleid(start, klaar, gegenereerd, true); // swr alleen voor zover de grens het toelaat
   if (!beleid) return new Response(html, { headers: { ...HDR, "Cache-Control": "no-store" } });
   const response = new Response(html, { headers: { ...HDR, "Cache-Control": beleid.cc, [GELDIG_TOT]: beleid.tot } });
-  if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {}));
+  if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {})); // best-effort: een mislukte cache-write verandert het antwoord niet
   return response;
 }

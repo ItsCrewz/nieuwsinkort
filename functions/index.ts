@@ -9,7 +9,7 @@ type CacheMetDefault = CacheStorage & { default?: Cache };
 export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const u = new URL(ctx.request.url), cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
   const sleutel = new Request(`${u.origin}/`);
-  const bestaand = await cache?.match(sleutel).catch(() => undefined);
+  const bestaand = await cache?.match(sleutel).catch(() => undefined); // cachefout mag de pagina niet breken
   if (bestaand) return bestaand;
   const sjabloon = await ctx.env.ASSETS.fetch(new Request(`${u.origin}/`));
   if (!sjabloon.ok) return sjabloon;
@@ -30,6 +30,6 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.delete("Content-Length"); headers.delete("Content-Encoding"); headers.delete("ETag");
   const response = new Response(html, { headers });
-  if (geldig && cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {}));
+  if (geldig && cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {})); // best-effort: een mislukte cache-write verandert het antwoord niet
   return response;
 }

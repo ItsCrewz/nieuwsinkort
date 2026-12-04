@@ -17,7 +17,7 @@ export const isPaginaVerzoek = (method: string, pad: string): boolean => {
 
 export const wwwDoel = (rawUrl: string, method = "GET"): string | null => {
   let u: URL;
-  try { u = new URL(rawUrl); } catch { return null; }
+  try { u = new URL(rawUrl); } catch { return null; } // ongeldige URL: niet herschrijven
   const h = u.hostname.toLowerCase();
   if (h !== WWW && !(h === PAGES && isPaginaVerzoek(method.toUpperCase(), u.pathname))) return null;
   return `https://${APEX}${u.pathname}${u.search}`;
@@ -25,7 +25,7 @@ export const wwwDoel = (rawUrl: string, method = "GET"): string | null => {
 
 // Pure keuze: preview-host (subdomein van pages.dev-project) of productie-pages.dev (niet-paginaverzoeken) → noindex.
 export const isPreview = (rawUrl: string): boolean => {
-  try { const h = new URL(rawUrl).hostname.toLowerCase(); return h === PAGES || h.endsWith("." + PAGES); } catch { return false; }
+  try { const h = new URL(rawUrl).hostname.toLowerCase(); return h === PAGES || h.endsWith("." + PAGES); } catch { return false; } // ongeldige URL: niet de Pages-host
 };
 
 export const onRequest = async ({ request, next }: Ctx): Promise<Response> => {
