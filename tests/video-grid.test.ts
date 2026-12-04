@@ -41,6 +41,7 @@ const dumpert = render([filmpje({ titel: "Dumpertclip", embed: undefined })], { 
 assert.match(dumpert, /Dumpertclip/);
 assert.doesNotMatch(dumpert, /Soort filmpjes/);
 assert.match(dumpert, /speelt alleen bij Bron A/);
+assert.match(dumpert, /Bekijk op Dumpert/);
 
 const journaal = render([filmpje({ titel: "Uitzending", soort: "journaal" })]);
 assert.match(journaal, /Uitzending/);

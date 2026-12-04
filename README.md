@@ -153,4 +153,4 @@ Zoeken filtert lokaal op alle zoekwoorden, ongeacht hoofdletters en accenten. Ov
 
 Na een deploy kan de orchestrator `npm run rooktest:live` uitvoeren (of `npm run rooktest:live -- https://voorbeeld.nl` voor een andere basis-URL). De rooktest controleert de kernpagina's, minstens 20 feeditems, minstens 10 koppen en een berichtpagina; elk verzoek heeft een timeout van 10 seconden. De test wordt niet automatisch bij deploy uitgevoerd en start geen AI.
 
-De losse Python-pipeline gebruikt voor Dumpert de RSS-feed van Dumpert. De Worker gebruikt voorlopig nog de bestaande toppers-route.
+De Python-pipeline en Worker lezen Dumpert uit dezelfde RSS-feed. Items verschijnen als linkkaarten; een thumbnail ontbreekt als de feed die niet levert.

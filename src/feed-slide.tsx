@@ -119,7 +119,7 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
           <div className="f-fail">
             <p>{!p ? "Dit filmpje speelt hier niet af." : v.bron === "Instagram" ? "Afspelen lukt niet: de Instagram-link is verlopen of geblokkeerd." : "Afspelen lukt even niet: de bron gaf geen beeld."}</p>
             <a className="f-btn" href={veiligeUrl(v.href)} target="_blank" rel="noreferrer">
-              Bekijk bij {v.bron} <Icon name="ext" className="sm" />
+              {cat === "dumpert" ? "Bekijk op Dumpert" : `Bekijk bij ${v.bron}`} <Icon name="ext" className="sm" />
             </a>
           </div>
         ) : null}
