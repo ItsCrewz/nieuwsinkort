@@ -120,6 +120,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .brief-meta{font-size:0.8125rem;color:var(--muted)}
 
 .wx{display:flex;flex-direction:column;gap:16px;min-width:0;background:var(--card);border:1px solid var(--cl);border-radius:16px;padding:22px 22px 18px}
+.wx-ph{height:570px;overflow:hidden}
 .wx-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .wx-upd{font-size:0.8125rem;color:var(--muted)}
 .wx-now{display:flex;align-items:center;gap:18px}

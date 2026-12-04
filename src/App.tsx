@@ -7,6 +7,7 @@ import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
+import { WeerKaart } from "./weer-kaart";
 import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
@@ -40,7 +41,6 @@ export { useData } from "./app-data";
 export { useTheme } from "./app-thema";
 export { NewsCard, KaartInhoud } from "./app-kaart";
 
-const WeatherBox = lazyHerstel(() => import("./app-weer").then((m) => ({ default: m.WeatherBox })));
 
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
 const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
@@ -315,7 +315,7 @@ export default function App() {
                 {dateline}
                 <Front>
                   {alles ? <Briefing text={raw.dag_samenvatting} bionic={bionic} sources={kortSources} time={amsterdamTime(raw.gegenereerd)} note={briefNote} /> : <TabBriefing text={raw.tab_samenvatting?.[view]?.tekst} aantal={basisItems.length}><Briefing text={raw.tab_samenvatting?.[view]?.tekst || ""} bionic={bionic} sources={0} time="" /></TabBriefing>}
-                  {alles && <Foutgrens code="CLIENT_WEER" herstel={WeatherBox.herstel}><Suspense fallback={null}><WeatherBox W={raw.weer} bionic={bionic} /></Suspense></Foutgrens>}
+                  {alles && <WeerKaart W={raw.weer} bionic={bionic} />}
                 </Front>
               </div>
             }
