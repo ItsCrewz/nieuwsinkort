@@ -119,8 +119,12 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .brief-text.bn b{font-weight:600;color:var(--ink)}
 .brief-meta{font-size:0.8125rem;color:var(--muted)}
 
-.wx{display:flex;flex-direction:column;gap:16px;min-width:0;background:var(--card);border:1px solid var(--cl);border-radius:16px;padding:22px 22px 18px}
-.wx-ph{height:570px;overflow:hidden}
+.wx{display:flex;flex-direction:column;gap:16px;min-width:0;--wx-h:570px;min-height:var(--wx-h);background:var(--card);border:1px solid var(--cl);border-radius:16px;padding:22px 22px 18px}
+.wx-ph{height:var(--wx-h);overflow:hidden}
+/* Vaste ruimte per breedte: de gevulde kaart (echte weerdata) blijft erbinnen, dus placeholder, kaart, leegstaat en fout verschillen nooit. */
+@media (max-width:374px){.wx{--wx-h:620px}}
+@media (min-width:861px) and (max-width:1099px){.wx{--wx-h:630px}}
+@media (min-width:1100px){.wx{--wx-h:580px}}
 .wx-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .wx-upd{font-size:0.8125rem;color:var(--muted)}
 .wx-now{display:flex;align-items:center;gap:18px}
