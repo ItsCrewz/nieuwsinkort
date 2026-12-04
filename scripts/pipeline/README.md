@@ -27,3 +27,5 @@ De filmpjespipeline meldt ook fouten bij het lezen van politieke feeds en Instag
 ## Optionele velden in `feeds.json`
 
 `pad` (#448): alleen items waarvan het URL-pad dit stuk bevat tellen mee. Bedoeld voor sitemaps die meerdere regio's mengen (Alarmeringen Kennemerland: `alarmeringen.nl/sitemap-news.xml` met `/noord-holland/kennemerland/`). `build-bronnen.mjs` zet het in `bronnen.json` (`feeds[].pad`).
+
+`filmpjes.py` leest Dumpert uit de RSS-feed van Dumpert. Deze levert niet voor elk item een thumbnail en bevat geen afspeelbare video-URL; de lijst bestaat uit links. Ook de Worker leest deze feed.

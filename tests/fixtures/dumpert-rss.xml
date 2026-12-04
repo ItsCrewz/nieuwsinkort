@@ -1,0 +1,6 @@
+<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+<item><title>Een titel</title><link>https://www.dumpert.nl/item/123_ab</link><pubDate>Fri, 04 Dec 2026 09:10:00 +0000</pubDate><media:thumbnail url="https://img.dumpert.nl/test.jpg"/></item>
+<item><title>Oud</title><link>https://www.dumpert.nl/item/124_ab</link><pubDate>Thu, 03 Dec 2026 09:10:00 +0000</pubDate></item>
+<item><title>Kwaad</title><link>https://evil.example/item/125_ab</link><pubDate>Fri, 04 Dec 2026 09:10:00 +0000</pubDate></item>
+<item><title>Geen datum</title><link>https://www.dumpert.nl/item/126_ab</link></item>
+</channel></rss>

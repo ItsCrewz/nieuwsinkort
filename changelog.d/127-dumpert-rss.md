@@ -1,0 +1,1 @@
+- Lees Dumpert in de Worker en Python-pipeline uit de RSS-feed en toon items als linkkaart (#127).

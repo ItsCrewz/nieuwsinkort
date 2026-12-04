@@ -14,7 +14,7 @@ for (const [naam, id] of Object.entries({ Haarlem105: "UCFDVl_p6fwkloGr8lraSZgQ"
 const feeds = JSON.parse(readFileSync("scripts/pipeline/feeds.json", "utf8"));
 for (const id of ["UCFDVl_p6fwkloGr8lraSZgQ", "UCxngTZl7im1n_fQYxVh5hXA"]) assert.ok(feeds.some((f: { url: string }) => f.url.includes(id)));
 const url = "https://media.dumpert.nl/dmp/media/video/abc/720/test.m3u8";
-assert.equal(playerFor({ embed: url, href: "https://dumpert.nl/", titel: "", ai: "", bron: "", thumb: "", populariteit: "", tijd: "" })?.kind, "hls");
+assert.equal(playerFor({ embed: url, href: "https://dumpert.nl/", titel: "", ai: "", bron: "", thumb: "", populariteit: "", tijd: "" }), null);
 assert.equal(viaProxy(url), "/media/dumpert/dmp/media/video/abc/720/test.m3u8");
 assert.equal((await onRequest({ request: new Request("https://site.nl/media/dumpert/ongeldig"), params: { path: "ongeldig" } })).status, 404);
 console.log("✓ sociale bronnen, YouTube en Dumpert-afspelen");

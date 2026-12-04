@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Data } from "./types";
-import { playerFor, soortVan } from "./videosoort";
+import { soortVan } from "./videosoort";
 import { sorteerOpGroep } from "./filmgroep";
 import { zaaiSamenvattingen } from "./samenvattingcache";
 import { schoon } from "./schoon";
@@ -29,7 +29,6 @@ export function useData() {
       d.filmpjes ??= [];
       zaaiSamenvattingen(d.samenvattingen);
       d.dumpert ??= [];
-      d.dumpert = d.dumpert.filter((v) => !!playerFor(v)); // alleen echte, afspeelbare filmpjes
       d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken
       const nieuw = !!generatie.current && Date.parse(d.gegenereerd || "") > Date.parse(generatie.current);
       if (!generatie.current || nieuw) generatie.current = d.gegenereerd;

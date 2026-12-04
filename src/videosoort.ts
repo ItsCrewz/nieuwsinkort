@@ -12,6 +12,7 @@ export type Player =
 
 export function playerFor(v: Video): Player {
   const e = v.embed || "";
+  try { if (new URL(e).hostname === "media.dumpert.nl") return null; } catch { /* geen media-URL */ }
   const yt = youtubeId(e) || youtubeId(v.href);
   if (yt) {
     return {

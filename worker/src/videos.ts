@@ -20,7 +20,7 @@ export const YT_NIEUWS: Record<string, string> = {
   "Autovisie": "UCAkqAwuyz_qu3vfgAMQPCBw",
 };
 export const ytUrl = (cid: string) => `https://www.youtube.com/feeds/videos.xml?channel_id=${cid}`;
-export const DUMPERT_URL = "https://www.dumpert.nl/toppers";
+export const DUMPERT_URL = "https://api-live.dumpert.nl/mobile_api/json/rss";
 
 export type Video = { titel: string; ai: string; bron: string; href: string; embed?: string; thumb: string; populariteit: string; tijd: string; _score?: number; _pub?: number; soort?: Soort };
 
@@ -32,8 +32,6 @@ export function kortGetal(n: number | undefined | null, eenheid: string) {
   else s = String(n);
   return `${s} ${eenheid}`;
 }
-const isMp4 = (u?: string) => /\.mp4(\?|$)/i.test(u || "");
-const isHls = (u?: string) => /\.m3u8(\?|$)/i.test(u || "");
 // Alleen een herkenbare status van de embedspeler is bewijs; andere pagina's blijven onbekend.
 export function ytEmbedStatus(html: string): string | null {
   return /"(?:previewPlayabilityStatus|playabilityStatus)"\s*:\s*\{\s*"status"\s*:\s*"([A-Z_]+)"/.exec(html.replace(/\\+"/g, '"'))?.[1] || null;
@@ -89,53 +87,21 @@ export function ytNieuweControles(ids: string[], cache: YtCache, max = 15): stri
   return [...new Set(ids)].filter((id) => !cache[id]).slice(0, max);
 }
 
-export function dumpertEmbed(it: any): string {
-  for (const md of it?.media || []) {
-    const t = String(md.mediatype || "").toUpperCase();
-    const vs: [string, string][] = (md.variants || []).map((v: any) => [v.version || "", v.uri || ""]);
-    for (const [, u] of vs) { const id = youtubeId(u); if (id) return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`; }
-    if (t.includes("YOUTUBE")) { const id = vs.map(([, u]) => u).find((u) => /^[\w-]{11}$/.test(u)); if (id) return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`; }
-    if (t && t !== "VIDEO") continue;
-    const d = Object.fromEntries(vs);
-    for (const v of ["1080p", "720p", "tablet", "mobile", "original"]) if (isMp4(d[v])) return d[v];
-    const any = vs.find(([, u]) => isMp4(u)); if (any) return any[1];
-    if (isHls(d.stream)) return d.stream;
-    for (const v of ["720p", "tablet", "1080p", "mobile"]) if (isHls(d[v])) return d[v];
-  }
-  return "";
-}
-
-/** Bruikbare Dumpert-items: toppers eerst, daarna de latest-lijst van dezelfde pagina (toppers is 's ochtends bijna alleen van gisteren), gesorteerd op kudos vandaag. */
-export function parseDumpert(html: string, hhmm: (t: number) => string): (Video & { _pub: number })[] {
-  const m = /window\.__DUMPERT_CONTEXT__ = JSON\.parse\(\s*("(?:[^"\\]|\\.)*")\s*\)/.exec(html);
-  if (!m) throw new Error("geen __DUMPERT_CONTEXT__");
-  const st = JSON.parse(JSON.parse(m[1])).state;
-  const lijst = (naam: string): any[] | null => {
-    const key = Object.keys(st).find((k) => k.includes(`list=${naam}`));
-    const items = key && st[key]?.data?.result?.data?.items;
-    return Array.isArray(items) ? items : null;
-  };
-  const toppers = lijst("toppers"), latest = lijst("latest");
-  if (!toppers && !latest) throw new Error("geen toppers-lijst");
+/** Lees uitsluitend openbare RSS-velden; ontbrekende thumbnails blijven leeg. */
+export function parseDumpert(xml: string, hhmm: (t: number) => string): (Video & { _pub: number })[] {
+  if (!/<rss\b/i.test(xml) || !/<channel\b/i.test(xml)) throw new Error("geen Dumpert RSS-feed");
   const out: (Video & { _pub: number })[] = [];
-  const gezien = new Set<string>();
-  for (const it of [...(toppers || []), ...(latest || [])]) {
-    if (it.nsfw || it.partner_content || it.secret) continue;
-    const s = it.stats || {};
-    if (!s.views_today) continue;
-    const embed = dumpertEmbed(it);
-    if (!embed) continue;
-    const id = String(it.id);
-    if (gezien.has(id)) continue;
-    gezien.add(id);
-    const pub = Date.parse(it.published_at);
-    out.push({
-      titel: String(it.title).trim(), ai: stripHtml(it.description || ""), bron: "Dumpert", href: `https://www.dumpert.nl/item/${it.id}`, embed,
-      thumb: it.stills?.["still-medium"] || it.still || it.thumbnail || "", populariteit: `${kortGetal(s.views_today, "views")} · ${s.kudos_today || 0} kudos`,
-      tijd: hhmm(pub), _score: s.kudos_today || 0, _pub: pub,
-    });
+  for (const item of xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || []) {
+    const veld = (naam: string) => decode((new RegExp(`<${naam}[^>]*>([\\s\\S]*?)<\/${naam}>`, "i").exec(item)?.[1] || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")).trim();
+    const titel = veld("title"), href = veld("link"), pub = Date.parse(veld("pubDate"));
+    try {
+      const u = new URL(href);
+      if (!titel || !Number.isFinite(pub) || u.protocol !== "https:" || u.username || u.password || u.port || !["dumpert.nl", "www.dumpert.nl"].includes(u.hostname) || !/^\/item\/[\w-]+\/?$/.test(u.pathname)) continue;
+    } catch { continue; }
+    const thumb = decode(/<media:thumbnail\b[^>]*\burl=["']([^"']+)["']/i.exec(item)?.[1] || "");
+    out.push({ titel, ai: "", bron: "Dumpert", href, thumb: /^https:\/\//i.test(thumb) ? thumb : "", populariteit: "", tijd: hhmm(pub), _pub: pub });
   }
-  return out.sort((a, b) => (b._score || 0) - (a._score || 0));
+  return out;
 }
 
 export function parseYouTube(xml: string, kanaal: string, since: number, hhmm: (t: number) => string): Video[] {

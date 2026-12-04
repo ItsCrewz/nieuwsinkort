@@ -152,3 +152,5 @@ Bij het afdrukken van een bericht verdwijnen navigatie, bediening en media. De t
 Zoeken filtert lokaal op alle zoekwoorden, ongeacht hoofdletters en accenten. Overeenkomsten in titel en samenvatting worden gemarkeerd; bij geen resultaten wist de knop de zoekopdracht en brengt de focus terug naar het zoekveld.
 
 Na een deploy kan de orchestrator `npm run rooktest:live` uitvoeren (of `npm run rooktest:live -- https://voorbeeld.nl` voor een andere basis-URL). De rooktest controleert de kernpagina's, minstens 20 feeditems, minstens 10 koppen en een berichtpagina; elk verzoek heeft een timeout van 10 seconden. De test wordt niet automatisch bij deploy uitgevoerd en start geen AI.
+
+De Python-pipeline en Worker lezen Dumpert uit dezelfde RSS-feed. Items verschijnen als linkkaarten; een thumbnail ontbreekt als de feed die niet levert.

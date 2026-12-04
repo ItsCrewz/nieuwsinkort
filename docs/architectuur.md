@@ -225,7 +225,7 @@ Uitgaande fetches van de Worker lopen via `haal(url, { ua, accept, timeout, head
 - **YouTube**: officiële gratis kanaal-RSS voor Filmpjes van NOS, RTL Nieuws, NU.nl, Hart van Nederland, NH Nieuws, PowNews, WNL, EenVandaag, RTL Z, BNR, NOS Stories, Nieuwsuur, Omroep PowNed, Radar, NOS Sport, Ziggo Sport, ESPN NL, OnsOranje, FORMULA 1, AutoWeek en Autovisie, inclusief Shorts. Ondertiteling geeft vanaf Cloudflare vaak LOGIN_REQUIRED; `functions/samenvatting.ts` onthoudt een mislukte samenvatting dan 3 uur per video; de kanaalfeeds blijven gewoon opgehaald worden.
 - **TikTok en Facebook**: geen kanaalfeed voor Filmpjes, omdat daarvoor geen gratis feed beschikbaar is die aan de voorwaarden voldoet.
 - **Instagram**: profiel-embed, reels als filmpjes.
-- **Dumpert**: toppers-pagina en HLS via de proxy (max 720p, H.264). `parseDumpert` leest uit dezelfde pagina (zelfde `__DUMPERT_CONTEXT__`, geen extra fetch) eerst de toppers-lijst en vult aan met de `list=latest`-lijst, ontdubbeld op item-id en met dezelfde filters (nsfw, partner_content, secret, views_today, embed). Reden (#394): de rollende toppers-lijst bevat 's ochtends vrijwel alleen items van gisteren, waardoor het dagfilter (alleen vandaag, #56) alles weghaalde. Ontbreekt één lijst, dan volstaat de andere; ontbreken beide, dan een fout.
+- **Dumpert**: de Worker leest de RSS-feed van Dumpert en maakt linkkaarten met titel, link en eventueel thumbnail. Het dagfilter toont alleen items van vandaag.
 - Video-ontdubbeling (`src/dedup.ts`) vergelijkt media- en thumbnail-URL’s met behoud van betekenisvolle queryparameters; bekende trackingparameters en fragmenten tellen niet mee. Platform-ID’s en de overige herkenningsregels blijven zelfstandig gelden. Test: `tests/regressie/media-query-847.test.ts`.
 - Ontdubbelen over platforms per uitgever (#429, `sameUitgever` in `src/dedup.ts`): zelfde uitgever (`_k`/`_kanaal`, bijv. YouTube-kanaal "NU.nl" ↔ Instagram-account "NU.nl"), verschillend platform, ≤ 6 uur uit elkaar, en de titel van de één staat in titel + beschrijving (`ai`) van de ander (min. 16 tekens en 2 titelwoorden). Een bekende `duur` die meer dan 3 s of 15% afwijkt, voorkomt samenvoegen. Onbekende uitgever of zelfde platform: nooit via deze regel. YouTube blijft staan, de rest komt in `ook`. De Worker ontdubbelt vóór `_k` wordt weggehaald. Test: `tests/dedup.test.ts`.
 - Filmpjes worden eerst ontdubbeld en op score geselecteerd: maximaal 18 Shorts en 14 Journaals. Binnen die plafonds krijgen X en Instagram elk maximaal twee beschikbare unieke filmpjes voorrang; de resterende plaatsen volgen de scorevolgorde. Dumpert heeft een eigen tab.
@@ -237,7 +237,7 @@ Uitgaande fetches van de Worker lopen via `haal(url, { ua, accept, timeout, head
 
 - `export_from_canvas.mjs`: canvas-bron → `public/data.json` (draait `fix-dumpert.mjs` en `add-beelden.mts`).
 - `scripts/build-bronnen.mjs`: bouwt `public/bronnen.json` (env `FEEDS_JSON`, `FILMPJES_PY`; laat het bestaande bestand staan als `feeds.json` ontbreekt).
-- `scripts/fix-dumpert.mjs`: zorgt voor afspeelbare Dumpert-embeds, laat items zonder video weg.
+- `scripts/fix-dumpert.mjs`: behoudt linkkaarten zonder itempagina's op te halen.
 - `scripts/add-beelden.mts` + `dhash.py`: foto's per bericht (og:image, dubbele foto's weg via URL en perceptuele hash); cache in `scripts/.cache/` (genegeerd door git).
 - `scripts/pipeline/`: gereviewde invoer voor `build-bronnen.mjs` (`feeds.json`, `filmpjes.py`; zie `scripts/pipeline/README.md`).
 - `tests/`: één `*.test.ts` per onderwerp, zoals `dedup.test.ts` (video-ontdubbelen), `beeld-ontdubbelen.test.ts`, `data-merge.test.ts` (merge/schoon), `stall.test.ts` (videoherstel) en andere regressietests via `npm test`, plus `live-dedup.ts` (handmatige check op echte data).
@@ -366,3 +366,5 @@ De AI-ronde kiest bij de eerste twee budgettrappen eerst hooguit één cluster p
 ## Verdere architectuurdetails
 
 Zie [aanvullende architectuurdetails](architectuur-details.md) voor AI-aanbieders, bronuitval, toegankelijkheid, zoeken en de verdere bestandsindeling.
+
+De losse Python-pipeline en de Worker lezen Dumpert via dezelfde RSS-feed van Dumpert. De RSS-feed bevat niet gegarandeerd thumbnails of videolinks. `fix-dumpert.mjs` vraagt geen itempagina's meer op.

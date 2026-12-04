@@ -3,7 +3,6 @@ import { dedupVideos, videoKeys } from "../../src/dedup";
 import { videoSlug, vindSlug, youtubeId } from "../../src/slug";
 import type { Video } from "../../src/types";
 import { playerFor } from "../../src/videosoort";
-import { dumpertEmbed } from "../../worker/src/videos";
 import { onRequestPost } from "../../functions/samenvatting";
 
 const id = "abcdefghijk";
@@ -13,7 +12,6 @@ for (const url of [`https://m.youtube.com/watch?t=1&v=${id}`, `https://www.youtu
   assert.ok(videoKeys(video(url)).includes(`yt:${id}`));
   assert.equal(videoSlug(video(url)), `yt-${id}`);
   assert.equal(playerFor(video(url))?.kind, "youtube");
-  assert.equal(dumpertEmbed({ media: [{ variants: [{ uri: url }] }] }), `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`);
 }
 for (const url of [`https://youtube.com.evil.test/watch?v=${id}`, `https://evil.test/youtube.com/watch?v=${id}`, `https://evil.test/?url=https://youtube.com/watch?v=${id}`, `ftp://youtube.com/watch?v=${id}`]) {
   assert.equal(youtubeId(url), null);
@@ -21,7 +19,6 @@ for (const url of [`https://youtube.com.evil.test/watch?v=${id}`, `https://evil.
   assert.match(videoSlug(video(url)), /^v-/);
   assert.equal(playerFor(video(url)), null);
   assert.equal(playerFor({ ...video("https://ander.test"), embed: url }), null);
-  assert.equal(dumpertEmbed({ media: [{ variants: [{ uri: url }] }] }), "");
 }
 for (const [host, pad, sleutel] of [
   ["instagram.com", "/reel/abcde", "ig:abcde"], ["x.com", "/naam/status/123", "x:123"],
