@@ -115,7 +115,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       else if (timer !== undefined) klaar(); // nieuw gebaar tijdens terugveren: annuleert (#658) en herstelt eerst
       stand = "uit";
       const t = ev.touches[0];
-      if (ev.touches.length !== 1 || !t || !magStarten(t.clientX) || selectie()) return;
+      if (ev.touches.length !== 1 || !t || (window.visualViewport?.scale ?? 1) > 1 || !magStarten(t.clientX) || selectie()) return;
       const artikel = el();
       if (!magStartenOp(artikel, typeof Element !== "undefined" && ev.target instanceof Element ? ev.target : null)) return;
       breedte0 = window.innerWidth;
@@ -124,7 +124,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
     const beweeg = (ev: TouchEvent) => {
       if (stand === "uit" || stand === "sluit") return;
       const t = ev.touches[0];
-      if (!t || ev.touches.length !== 1 || selectie()) { if (stand === "veeg") klaar(); stand = "uit"; return; }
+      if (!t || ev.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1 || selectie()) { if (stand === "veeg") klaar(); stand = "uit"; return; }
       dx = t.clientX - x0;
       punten.push({ dx, t: ev.timeStamp });
       if (punten.length > 12) punten.shift();
