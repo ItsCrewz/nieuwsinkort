@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { showCat, herindeelShow, nietAlsNieuws, isShowLink, MISDAAD, SOCIAL_URL } from "../worker/src/showcat";
+import { showCat, herindeelShow, nietAlsNieuws, isShowLink, isMisdaad, SOCIAL_URL } from "../worker/src/showcat";
 import { herindeelSport } from "../worker/src/sportcat";
 
 const show = "https://www.rtl.nl/boulevard/artikel/1/bn-er";
@@ -17,7 +17,7 @@ const misdaad = [
 ];
 for (const w of misdaad) {
   const kop = `BN'er en ${w} in het nieuws`;
-  assert.ok(MISDAAD.test(kop), w);
+  assert.ok(isMisdaad(kop), w);
   assert.equal(showCat({ cat: "nl", items: [{ href: show }, { cat: "showbizz", href: show2 }], kop }), null, w);
   assert.equal(showCat({ cat: "buitenland", items: [{ href: show }], kop: kop.toUpperCase() }), null, `${w} (hoofdletters)`);
   const inTitel = { cat: "nl", c: [{ href: show, cat: "showbizz", t: kop }, { href: show2 }] };
@@ -29,11 +29,16 @@ for (const w of misdaad) {
 }
 // Heel woord: afleidingen zonder \w*-staart tellen niet
 for (const kop of ["Politieke satire van cabaretier", "Rechterlijke kleding op de rode loper", "Moderne roman", "Romeo en Julia in Carré"]) {
-  assert.equal(MISDAAD.test(kop), false, kop);
+  assert.equal(isMisdaad(kop), false, kop);
   assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop }), "showbizz", kop);
 }
-// Huidig gedrag: "om" telt hoofdletterongevoelig, ook als gewoon voorzetsel
-assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop: "Davina trouwt om acht uur" }), null);
+// Het voorzetsel "om" is geen OM (#1469); "OM" in hoofdletters blijft misdaad.
+assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop: "Davina trouwt om acht uur" }), "showbizz");
+assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop: "Cardi B aangeklaagd om geannuleerd optreden in Jamaica" }), "showbizz");
+assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop: "Davina en het OM" }), null);
+// Politie-serie is televisie; politie in andere zin blijft misdaad (#1469)
+assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop: "Ewout Genemans gaat nog jaren door met politie-serie" }), "showbizz");
+assert.equal(showCat({ cat: "nl", items: [{ href: show }], kop: "Politie zoekt BN'er" }), null);
 
 // Sport gaat voor: na herindeelSport is de rubriek geen nl/buitenland meer
 const f1 = { cat: "buitenland", c: [{ t: "Verstappen op de rode loper", href: show }, { t: "Max en Kelly", href: show2 }] };
