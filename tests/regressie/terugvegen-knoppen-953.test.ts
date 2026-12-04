@@ -83,3 +83,12 @@ for (const d of [eknop, erol]) {
   h.stop(); rustig = false;
 }
 console.log("✓ terugvegen laat knoppen en ARIA-bediening hun eigen gebaar (#953)");
+{ // Bij vergroting moet een horizontale pan het artikel niet sluiten of blokkeren.
+  rustig = true; let n = 0; const h = mk(() => n++);
+  g.window.visualViewport = { scale: 2 };
+  raak("touchstart", etekst, 100);
+  assert.equal(raak("touchmove", etekst, 300, 10), false);
+  raak("touchend", etekst, 300, 20);
+  assert.equal(n, 0); assert.equal(h.a.style.transform, "");
+  h.stop(); rustig = false; delete g.window.visualViewport;
+}
