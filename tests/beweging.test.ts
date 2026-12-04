@@ -200,3 +200,49 @@ await t("rubriekwissel/shimmer (#538): richting, keyframes alleen transform, 300
   assert.doesNotMatch(alles, /animation:pulse|animation:ml /);
   assert.match(alles, /\.seg-ind\{[^}]*transition:transform var\(--dur-3\) var\(--ease-in\)/);
 });
+
+// Bewaking (#535): geen animatie of scroll omzeilt de centrale helper. Bronscan, geen browser nodig.
+const { readdirSync } = await import("node:fs");
+const brontekst = readdirSync("src").filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => [f, readFileSync(`src/${f}`, "utf8")] as const);
+const zonderBeweging = brontekst.filter(([f]) => f !== "beweging.ts");
+
+await t("bewaking: rechtstreekse el.animate( bestaat alleen in feed-bar.ts (voortgangsbalk, lineair, alleen transform)", () => {
+  const treffers = zonderBeweging.filter(([, s]) => /\.animate\(/.test(s)).map(([f]) => f);
+  assert.deepEqual(treffers, ["feed-bar.ts"], "nieuwe WAAPI-animaties horen via animeer() uit src/beweging.ts te lopen");
+  const bar = readFileSync("src/feed-bar.ts", "utf8");
+  assert.match(bar, /el\.animate\(\[\{ transform: `scaleX\(\$\{p\}\)` \}, \{ transform: "scaleX\(1\)" \}\], \{[^}]*easing: "linear"/);
+});
+
+await t("bewaking: startViewTransition wordt alleen in beweging.ts aangeroepen", () => {
+  const treffers = zonderBeweging.filter(([, s]) => /startViewTransition/.test(s)).map(([f]) => f);
+  assert.deepEqual(treffers, []);
+});
+
+await t("bewaking: scrolls met behavior gebruiken scrollGedrag(), nergens een letterlijke smooth", () => {
+  for (const [f, s] of brontekst) {
+    assert.doesNotMatch(s.replace(/\/\/.*$/gm, ""), /behavior:\s*["'`]smooth/, `${f}: letterlijke smooth-scroll`);
+    for (const m of s.matchAll(/(?:scrollTo|scrollBy|scrollIntoView)\(\{[^}]*behavior:\s*([^,}]+)/g)) {
+      assert.equal(m[1].trim(), "scrollGedrag()", `${f}: behavior moet scrollGedrag() zijn`);
+    }
+    if (f !== "beweging.ts" && /scrollGedrag\(\)/.test(s)) assert.match(s, /import \{[^}]*scrollGedrag[^}]*\} from "\.\/beweging"/, `${f} importeert scrollGedrag niet uit beweging`);
+  }
+});
+
+await t("bewaking: geen JS-bron buiten beweging.ts leest prefers-reduced-motion zelf", () => {
+  const treffers = zonderBeweging.filter(([, s]) => /reduced-motion/.test(s)).map(([f]) => f);
+  assert.deepEqual(treffers, []);
+  assert.doesNotMatch(readFileSync("index.html", "utf8"), /prefers-reduced-motion/);
+});
+
+await t("bewaking: CSS zet nergens smooth scroll aan en kent geen no-preference-uitzondering", () => {
+  assert.doesNotMatch(alles, /scroll-behavior:\s*smooth/);
+  assert.equal((uitgesteld.match(/@media \(prefers-reduced-motion:reduce\)/g) ?? []).length, 1);
+  assert.doesNotMatch(alles, /prefers-reduced-motion:\s*no-preference/);
+});
+
+await t("bewaking: !important op animatie/transitie zet beweging alleen uit (reduced motion, print), nooit aan", () => {
+  assert.ok((alles.match(/@keyframes /g) ?? []).length > 0);
+  const treffers = [...alles.matchAll(/(?:animation|transition)(?:-duration|-delay|-iteration-count)?:\s*([^;}]*?)\s*!important/g)].map((m) => m[1]);
+  assert.ok(treffers.length > 0);
+  for (const w of treffers) assert.match(w, /^(none|\.01ms|0s|1)$/, `!important animatie die beweging aanzet: ${w}`);
+});

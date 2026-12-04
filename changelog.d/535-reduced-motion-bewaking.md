@@ -1,0 +1,1 @@
+- Tests: bewaking dat animaties, View Transitions en scrolls `prefers-reduced-motion` via `src/beweging.ts` en de CSS-blokken respecteren (#535).
