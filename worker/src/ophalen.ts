@@ -7,6 +7,7 @@ import { UA, BR_UA, IG_UA } from "./ua";
 import { foutcode, type Broncode } from "./bronfouten";
 import { IG_TTL_MS, ruimIg, type IgCache } from "./opslag";
 import { parseFeed, type Entry } from "./parse";
+import { isPuzzelLink } from "./puzzel";
 import { externeFetch, externeUrl } from "./url";
 import { igPostEmbed, igProfileUrl, igUser, igVideo, igVideoUrl, parseDumpert, parseIgProfile, parseYouTube, type Video, ytEmbedGeblokkeerd, ytEmbedStatus } from "./videos";
 import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
@@ -214,7 +215,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       const now = Date.now();
       base.total = all.length;
       base.newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
-      base.entries = all.flatMap((e) => { const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; });
+      base.entries = all.flatMap((e) => { if (isPuzzelLink(e.l)) return []; const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; });
       if (/youtube\.com\/feeds/.test(j.url)) base.videos = parseYouTube(body, j.label || "YouTube", since, hhmm);
     }
     base.ms = Date.now() - t0;
