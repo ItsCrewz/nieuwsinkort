@@ -33,7 +33,7 @@ export class Budget extends DurableObject<BudgetEnv> {
   }
   async fetch(req: Request): Promise<Response> {
     if (req.method !== "POST") return new Response("nee", { status: 405 });
-    const b: any = await req.json().catch(() => ({}));
+    const b: any = await req.json().catch(() => { console.error("budget: ongeldige request-body"); return {}; });
     return this.serieel(() => this.doe(new URL(req.url).pathname.slice(1), b));
   }
   private async doe(a: string, b: any): Promise<Response> {

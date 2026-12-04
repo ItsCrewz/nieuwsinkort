@@ -137,6 +137,7 @@ export function doPoort(ns: DO): Poort {
     stand: async (datum) => +(await call("stand", { datum })).video || 0,
     reserveer: async (r) => { const j = await call("reserveer", r); return j.ok ? "ok" : j.reden === "druk" ? "druk" : "budget"; },
     // een verloren verrekening laat het echte verbruik uit de teller (of een te hoge reservering staan): één nieuwe poging
+    // De eerste fout leidt tot één herpoging; pas een tweede fout wordt gelogd.
     verreken: async (datum, delta) => { if (delta) await call("verreken", { datum, delta }).catch(() => call("verreken", { datum, delta })).catch(() => { console.error("samenvatting: verrekening verloren"); }); },
   };
 }

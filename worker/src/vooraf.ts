@@ -49,7 +49,7 @@ export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: 
     calls++;
     try {
       const r = await haal(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json" }, ua: UA_VOORAF, body: JSON.stringify({ id, pre: true }), timeout: 90000 });
-      const j: any = await r.json().catch(() => ({}));
+      const j: any = await r.json().catch(() => { console.error("vooraf: samenvattingantwoord onleesbaar"); return {}; });
       neur += +j.neuronen || 0;
       if (j.ok) { gemaakt++; cache[ids.indexOf(id)] = j; }
       else if (j.code === "budget-pre" || j.code === "budget") { stop = "dagbudget"; break; }

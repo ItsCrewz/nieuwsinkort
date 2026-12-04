@@ -36,7 +36,7 @@ export async function voorbereiden(c: RunCtx) {
     const site = env.SITE.replace(/\/$/, "");
     const [bronnenR, staticR, geladen] = await Promise.all([
       haal(`${site}/bronnen.json?t=${now}`, { ua: UA, timeout: 15000 }),
-      haal(`${site}/data.json?statisch=1&t=${now}`, { ua: UA, timeout: 15000 }).catch(() => new Response(null, { status: 503 })),
+      haal(`${site}/data.json?statisch=1&t=${now}`, { ua: UA, timeout: 15000 }).catch(() => { console.error("voorbereiden: statische data.json ophalen mislukt"); return new Response(null, { status: 503 }); }),
       leesState(opslag),
     ]);
     // state staat primair in DO-opslag; de KV-kopie wordt alleen gelezen en wint bij nieuwere inhoud (terugrollen naar de vorige Worker, of een mislukte DO-write), zie kvStateWint

@@ -123,6 +123,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
         cf: { cacheTtl: -1, cacheEverything: false },
       });
     } catch {
+      console.error("beeld: upstream ophalen mislukt");
       klaar();
       return ac.signal.aborted ? fout(504) : fout(502);
     }
@@ -161,6 +162,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   try {
     do { eerste = await lezer.read(); } while (!eerste.done && eerste.value.byteLength === 0);
   } catch {
+    console.error("beeld: upstream lezen mislukt");
     klaar();
     return ac.signal.aborted ? fout(504) : fout(502);
   }
