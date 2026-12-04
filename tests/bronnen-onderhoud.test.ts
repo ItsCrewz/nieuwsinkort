@@ -26,7 +26,7 @@ assert.equal(rtlz[0].feeds[0].url, "https://www.rtl.nl/nieuws/economie/rss.xml")
 const alarm = bronnen.groepen.flatMap((g: any) => g.bronnen).flatMap((s: any) => s.feeds || []).find((f: any) => f.url === "https://alarmeringen.nl/sitemap-news.xml");
 assert.equal(alarm?.pad, "/noord-holland/kennemerland/");
 assert.equal(live.filter((u) => u.includes("POL_Haarlem")).length, 0);
-assert.equal(igUser(), "omroeppowned");
+assert.equal(igUser("https://kg.meowing.de/omroeppowned/atom.xml"), "omroeppowned");
 console.log("✓ bronnenlijst #448: groep A en B");
 
 // #455: Rodi alleen Haarlem
