@@ -368,3 +368,5 @@ De AI-ronde kiest bij de eerste twee budgettrappen eerst hooguit één cluster p
 Zie [aanvullende architectuurdetails](architectuur-details.md) voor AI-aanbieders, bronuitval, toegankelijkheid, zoeken en de verdere bestandsindeling.
 
 De losse Python-pipeline en de Worker lezen Dumpert via dezelfde RSS-feed van Dumpert. De RSS-feed bevat niet gegarandeerd thumbnails of videolinks. `fix-dumpert.mjs` vraagt geen itempagina's meer op.
+
+De briefing gebruikt de standaardregelafbreking van de browser; een experiment zonder `text-wrap: pretty` moet nog met stabielere LCP-metingen worden beoordeeld voordat het wordt overgenomen (#295).
