@@ -1,3 +1,5 @@
+export const oudeInstagramFeed = (url: string) => /kg\.meowing\.de|kittygram/i.test(url);
+
 // Kleine, regex-gebaseerde feed-parser (geen DOMParser in Workers). RSS 2.0, Atom, SRU, Google-news-sitemaps, een paar JSON-API's.
 export type Entry = { t: string; l: string; d: number | null; s: string; img?: string };
 
@@ -180,7 +182,7 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
     return out;
   }
   if (/<urlset[\s>]/i.test(body.slice(0, 2000))) return parseSitemap(body, url, pad);
-  const kg = /kg\.meowing\.de|kittygram/i.test(url);
+  const kg = oudeInstagramFeed(url);
   // Platte <item>/<entry> via regex; Atom met prefix (<atom:entry>) via atomPrefixBlokken (namespace per element)
   const blokken: { i: number; b: string; ps: string[] }[] = atomPrefixBlokken(body);
   for (const bm of body.matchAll(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/gi)) blokken.push({ i: bm.index ?? 0, b: bm[0], ps: [] });
