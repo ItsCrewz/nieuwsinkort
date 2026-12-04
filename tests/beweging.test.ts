@@ -206,11 +206,54 @@ const { readdirSync } = await import("node:fs");
 const brontekst = readdirSync("src").filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => [f, readFileSync(`src/${f}`, "utf8")] as const);
 const zonderBeweging = brontekst.filter(([f]) => f !== "beweging.ts");
 
-await t("bewaking: rechtstreekse el.animate( bestaat alleen in feed-bar.ts (voortgangsbalk, lineair, alleen transform)", () => {
-  const treffers = zonderBeweging.filter(([, s]) => /\.animate\(/.test(s)).map(([f]) => f);
-  assert.deepEqual(treffers, ["feed-bar.ts"], "nieuwe WAAPI-animaties horen via animeer() uit src/beweging.ts te lopen");
-  const bar = readFileSync("src/feed-bar.ts", "utf8");
-  assert.match(bar, /el\.animate\(\[\{ transform: `scaleX\(\$\{p\}\)` \}, \{ transform: "scaleX\(1\)" \}\], \{[^}]*easing: "linear"/);
+const zonderCommentaar = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+const tel = (s: string, re: RegExp) => (zonderCommentaar(s).match(re) ?? []).length;
+
+await t("bewaking: rechtstreekse .animate( alleen in de benoemde uitzondering feed-bar.ts, daar precies één (aantal per bestand)", () => {
+  // UITZONDERING (open vraag voor Joey: voortgangsbalk bij reduced motion, uitzondering laten of statisch maken):
+  // de voortgangsbalk toont de videovoortgang (informatie, geen versiering) en loopt daarom bewust door bij reduced motion.
+  // Begrensd: één aanroep, lineair, alleen transform. Elke andere of extra aanroep hoort via animeer() uit src/beweging.ts.
+  const aantallen: Record<string, number> = {};
+  for (const [f, s] of zonderBeweging) { const n = tel(s, /\.animate\(/g); if (n) aantallen[f] = n; }
+  assert.deepEqual(aantallen, { "feed-bar.ts": 1 }, "nieuwe of extra WAAPI-aanroepen horen via animeer() uit src/beweging.ts te lopen");
+  const bar = zonderCommentaar(readFileSync("src/feed-bar.ts", "utf8"));
+  const aanroep = bar.slice(bar.indexOf(".animate(")).match(/\.animate\(\[([^\]]*)\],\s*\{([^}]*)\}/);
+  assert.ok(aanroep, "vorm van de voortgangsbalk-animatie gewijzigd");
+  const [, frames, opties] = aanroep!;
+  const eigenschappen = [...frames.matchAll(/(\w+)\s*:/g)].map((m) => m[1]);
+  assert.ok(eigenschappen.length > 0 && eigenschappen.every((e) => e === "transform"), `alleen transform in de frames, gevonden: ${eigenschappen}`);
+  assert.match(opties, /easing:\s*"linear"/);
+});
+
+await t("bewaking: JS-gestuurde CSS-beweging (inline transition/animation) loopt via rustig() of valt onder het CSS reduced-motion-blok", () => {
+  // Toegestaan per bestand, met het aantal toekenningen; nieuwe plekken moeten hier bewust bij.
+  const toegestaan: Record<string, number> = { "app-tabs.tsx": 2, "terugvegen.ts": 2 }; // FLIP van de tabindicator, veeggebaar
+  const re = /\.style\.(?:transition|animation\w*)\s*=|setProperty\(\s*["'`](?:transition|animation)|style\.cssText[^;\n]*(?:transition|animation)/g;
+  const aantallen: Record<string, number> = {};
+  for (const [f, s] of zonderBeweging) { const n = tel(s, re); if (n) aantallen[f] = n; }
+  assert.deepEqual(aantallen, toegestaan, "nieuwe inline transition/animation: gebruik animeer()/metOvergang() of een CSS-klasse");
+  // Elk toegestaan bestand importeert rustig uit beweging en gebruikt het ook (FLIP/veeg slaat dan de beweging over) ...
+  for (const f of Object.keys(toegestaan)) {
+    const s = readFileSync(`src/${f}`, "utf8");
+    assert.match(s, /import \{[^}]*\brustig\b[^}]*\} from "\.\/beweging"/, `${f} importeert rustig niet`);
+    assert.ok(tel(s, /\brustig\(\)/g) >= 1, `${f} gebruikt rustig() niet`);
+  }
+  // ... en het centrale blok dwingt inline transities toch naar .01ms (!important wint van inline stijl).
+  const blok = css.slice(css.indexOf("@media (prefers-reduced-motion:reduce)"));
+  assert.match(blok.slice(0, blok.indexOf("\n}\n")), /transition-duration:\.01ms !important/);
+  // Geen inline animation-eigenschappen en geen setProperty op beweging in de bronnen: de lijst hierboven telt alleen transition.
+  assert.equal(Object.keys(aantallen).filter((f) => tel(readFileSync(`src/${f}`, "utf8"), /\.style\.animation\w*\s*=/g) > 0).length, 0);
+});
+
+await t("bewaking: reduced-motion-tokens in :root blijven bestaan en minimaal (alleen duur/afstand naar nul)", () => {
+  const blok = css.slice(css.indexOf("@media (prefers-reduced-motion:reduce)"));
+  const root = /:root\{([^}]*)\}/.exec(blok.slice(0, blok.indexOf("\n}\n")));
+  assert.ok(root, ":root-override in het reduced-motion-blok ontbreekt");
+  const tokens = Object.fromEntries([...root![1].matchAll(/(--[\w-]+):([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
+  assert.deepEqual(tokens, {
+    "--dur-1": ".01ms", "--dur-2": ".01ms", "--dur-3": ".01ms", "--dur-4": ".01ms",
+    "--stap": "0ms", "--schuif": "0px", "--f": ".01ms", "--bs": ".01ms", "--pg": ".01ms",
+  });
 });
 
 await t("bewaking: startViewTransition wordt alleen in beweging.ts aangeroepen", () => {
