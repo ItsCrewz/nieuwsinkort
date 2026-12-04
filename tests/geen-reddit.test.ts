@@ -11,3 +11,5 @@ for (const bestand of [...["worker/src", "src", "scripts"].flatMap(bestanden), "
   assert.doesNotMatch(readFileSync(bestand, "utf8"), verboden, bestand);
 }
 console.log("✓ bronconfiguratie en actieve code bevatten geen verwijderde bron");
+assert.ok(!/reddit/i.test(readFileSync("public/data.json", "utf8")), "public/data.json bevat Reddit");
+console.log("✓ statische fallback bevat geen Reddit");
