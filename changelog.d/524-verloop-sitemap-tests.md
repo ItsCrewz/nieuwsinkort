@@ -1,0 +1,1 @@
+- Regressietest voor het verloop van berichtpagina's: sitemap en `/bericht/…` gebruiken dezelfde dagdata en `artikelPad()`, en verdwijnen om 06:00 de volgende ochtend (winter, zomer en beide DST-wisselingen) tegelijk (Refs #524).
