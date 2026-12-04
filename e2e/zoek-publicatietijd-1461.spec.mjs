@@ -85,4 +85,8 @@ test("de tijdvelden zijn met het toetsenbord bereikbaar, in te vullen en te wiss
   await expect(vanaf).toHaveValue("");
   await expect(tot).toHaveValue("");
   await expect(page.locator(".zoek-status")).toContainText("3 resultaten");
+  await vanaf.focus();
+  await page.keyboard.press("Escape");
+  await expect(groep).toBeHidden();
+  await expect(page.getByRole("button", { name: "Zoeken", exact: true })).toBeFocused();
 });
