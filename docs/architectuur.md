@@ -370,3 +370,5 @@ Zie [aanvullende architectuurdetails](architectuur-details.md) voor AI-aanbieder
 De losse Python-pipeline en de Worker lezen Dumpert via dezelfde RSS-feed van Dumpert. De RSS-feed bevat niet gegarandeerd thumbnails of videolinks. `fix-dumpert.mjs` vraagt geen itempagina's meer op.
 
 Voor de briefing is `text-wrap: pretty` verwijderd; de browser gebruikt daardoor de standaardregelafbreking. De gemeten LCP-waarden overlappen, zodat eventuele winst onzeker blijft en stabielere metingen nodig zijn (#295).
+
+De offline test `tests/compliance-bronnen.test.ts` bewaakt verboden bronpatronen in de bronlijst, feeds, Worker, Functions en frontend. Bestaande actieve verwijzingen staan begrensd als uitzonderingen in de test; de eerder uitgestelde pipelinebestanden zijn opgenomen na afronding van de vervolgissues (#130).
