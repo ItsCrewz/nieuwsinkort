@@ -73,18 +73,18 @@ const vid = (id: string, embed: string, soort?: Video["soort"]): Video =>
   ({ titel: id, ai: "", bron: "x", href: `https://x.nl/${id}`, embed, thumb: `https://img.example/${id}.jpg`, populariteit: "", tijd: "", soort });
 const lijsten = (p: string) => ({
   filmpjes: [vid(`${p}f0`, `https://cdn.example/${p}f0.mp4`, "short"), vid(`${p}j0`, `https://www.youtube.com/embed/${p}jjjjjjj`, "journaal")],
-  dumpert: [vid(`${p}d0`, `https://cdn.example/v/${p}/index.m3u8`)],
+  dumpert: [vid(`${p}d0`, `https://hls.example/v/${p}/index.m3u8`)],
 });
 const reset = () => { links.length = plaatjes.length = fetches.length = 0; zichtbaar = "visible"; klaarState = "complete"; navVendor = "Google Inc."; navUa = "Mozilla/5.0 (X11; Linux x86_64)"; saveData = false; for (const k in abonnees) delete abonnees[k]; };
 
 const opTab = { closest: (q: string) => (q === "[data-video-tab]" ? {} : null) };
 const intentie = (type = "pointerdown", target: unknown = opTab) => (abonnees[type] || []).slice().forEach((f) => (f as any)({ target }));
-const alsVideo = (u: string) => /cdn\.example\/v\//.test(u);
+const alsVideo = (u: string) => /hls\.example\/v\//.test(u);
 
 t("overgeslagen intentie op videoroute blijft mogelijk na terugkeer en bij nieuwe data", async () => {
   reset();
   const h = maakHook();
-  const l = { filmpjes: [], dumpert: [fixture] };
+  const l = { filmpjes: [], dumpert: [{ ...fixture, embed: "https://hls.example/v/fixture/index.m3u8" }] };
   h.render(l, "2026-03-01T10:00", true);
   intentie("focusin");
   intentie("mouseover");

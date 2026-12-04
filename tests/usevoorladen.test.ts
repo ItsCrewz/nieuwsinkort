@@ -72,13 +72,13 @@ const vid = (id: string, embed: string, soort?: Video["soort"]): Video =>
   ({ titel: id, ai: "", bron: "x", href: `https://x.nl/${id}`, embed, thumb: `https://img.example/${id}.jpg`, populariteit: "", tijd: "", soort });
 const lijsten = (p: string) => ({
   filmpjes: [vid(`${p}f0`, `https://cdn.example/${p}f0.mp4`, "short"), vid(`${p}j0`, `https://www.youtube.com/embed/${p}jjjjjjj`, "journaal")],
-  dumpert: [vid(`${p}d0`, `https://cdn.example/v/${p}/index.m3u8`)],
+  dumpert: [vid(`${p}d0`, `https://hls.example/v/${p}/index.m3u8`)],
 });
 const reset = () => { links.length = plaatjes.length = fetches.length = 0; idleAanroepen = 0; zichtbaar = "visible"; klaarState = "complete"; navVendor = "Google Inc."; navUa = "Mozilla/5.0 (X11; Linux x86_64)"; for (const k in abonnees) delete abonnees[k]; };
 
 const opTab = { closest: (q: string) => (q === "[data-video-tab]" ? {} : null) };
 const intentie = (type = "pointerdown", target: unknown = opTab) => (abonnees[type] || []).slice().forEach((f) => (f as any)({ target }));
-const alsVideo = (u: string) => /cdn\.example\/v\//.test(u);
+const alsVideo = (u: string) => /hls\.example\/v\//.test(u);
 
 t("laadt vooraf: thumbs van de startsoort (short) en Dumpert, en preconnect", async () => {
   reset();
@@ -199,7 +199,7 @@ t("Save-Data voorkomt videoverzoeken en preconnects, maar niet posters", async (
   verbinding.saveData = false;
   intentie("focusin");
   await wacht();
-  assert.ok(fetches.some((u) => u.includes("cdn.example/v/")), "HLS na uitschakelen van Save-Data");
+  assert.ok(fetches.some((u) => u.includes("hls.example/v/")), "HLS na uitschakelen van Save-Data");
   assert.ok(fetches.some((u) => u.includes("if0.mp4")), "MP4 na uitschakelen van Save-Data");
   Object.defineProperty(g, "navigator", bewaard);
   h.unmount();
@@ -212,7 +212,7 @@ t("Safari/iOS: preconnect rechtstreeks naar de videobron", async () => {
   await wacht();
   intentie();
   await wacht();
-  assert.ok(links.some((l) => l.href === "https://cdn.example"));
+  assert.ok(links.some((l) => l.href === "https://hls.example"));
   h.unmount();
 });
 
