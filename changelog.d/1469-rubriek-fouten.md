@@ -1,0 +1,1 @@
+- Rubrieken (Refs #1469): het voorzetsel "om" telt niet meer als Openbaar Ministerie in de showbizzcontrole (alleen "OM"), "politie-serie" is geen misdaadbericht, en een verkeerd autosportpad wint niet van een bron onder overige sport (/sport-overig/). Gevonden in de momentopname van 4 december 2026 (Cardi B, Ewout Genemans, Tsukahara); geen kwaliteitscijfers.

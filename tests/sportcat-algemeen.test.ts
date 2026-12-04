@@ -17,6 +17,9 @@ t("voetbalsamenstellingen en motorsport", () => {
   assert.equal(check("Isack Hadjar moet zich melden bij stewards"), "f1");
   assert.equal(check("Isack Hadjar start vanaf pole position", ["https://www.telegraaf.nl/sport/autosport/x"]), "f1");
   assert.equal(check("Nieuwe regels", ["https://www.telegraaf.nl/sport/autosport/x"]), "auto");
+  // Verkeerd autosportpad (#1469): een andere bron onder overige sport wint; zonder die bron blijft het Auto
+  assert.equal(check("Japanse turner Tsukahara overleden", ["https://www.telegraaf.nl/sport/autosport/x", "https://www.nu.nl/sport-overig/1/y.html"]), "sport");
+  assert.equal(check("Japanse turner Tsukahara overleden", ["https://www.telegraaf.nl/sport/autosport/x"]), "auto");
   assert.equal(check("Sven Mijnans keert terug bij PSV"), "voetbal");
   assert.equal(check("Mika Godts scoort voor PSG", ["https://www.nu.nl/voetbal/1"]), "voetbal");
 });
