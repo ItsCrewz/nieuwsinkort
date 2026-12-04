@@ -17,7 +17,7 @@ export const stripHtml = (s: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 // Alleen http(s), relatieve links worden absoluut: een feed mag geen javascript:-href aanleveren
-export const absUrl = (l: string, base: string): string => { try { if (!l.trim()) return ""; const u = new URL(l.trim(), base); return /^https?:$/.test(u.protocol) ? u.toString() : ""; } catch { return ""; } };
+export const absUrl = (l: string, base: string): string => { try { if (!l.trim()) return ""; const u = new URL(l.trim(), base); return /^https?:$/.test(u.protocol) ? u.toString() : ""; } catch { return ""; /* ongeldige link: leeg */ } };
 function tag(block: string, names: string[]): string {
   for (const n of names) {
     const re = new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, "i");
