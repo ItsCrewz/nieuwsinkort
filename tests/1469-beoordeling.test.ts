@@ -14,6 +14,10 @@ try {
   const set = read("goudset.json"), clusters = read("clusterlijst.json");
   assert.equal(set.items.length, 182);
   assert.ok(clusters.items.length > 0);
+  for (const item of set.items) assert.equal(item.aiVoorbeoordelingVOORLOPIG.status, "VOORLOPIG - niet definitief");
+  for (const item of clusters.items) assert.equal(item.aiClusterVoorbeoordelingVOORLOPIG.status, "VOORLOPIG - niet definitief");
+  assert.equal(set.items.find((i: { id: string }) => i.id === "9gdsbrsl").aiVoorbeoordelingVOORLOPIG.oordeel, "sport");
+  assert.equal(clusters.items.find((i: { id: string }) => i.id === "2c0si52t").aiClusterVoorbeoordelingVOORLOPIG.onterecht, false);
   const eersteExport = readFileSync(join(dir, "goudset.json"), "utf8");
   assert.equal(run("export", bron, dir).status, 0);
   assert.equal(readFileSync(join(dir, "goudset.json"), "utf8"), eersteExport);
@@ -23,6 +27,11 @@ try {
   b.rubrieken[0].oordeel = set.items[0].rubriek;
   a.clusters[0].onterecht = true; b.clusters[0].onterecht = true;
   write("a.json", a); write("b.json", b);
+  const ongelabeld = structuredClone(set); delete ongelabeld.items[0].aiVoorbeoordelingVOORLOPIG.status;
+  write("ongelabeld.json", ongelabeld);
+  assert.notEqual(run("meet", join(dir, "ongelabeld.json"), join(dir, "a.json"), join(dir, "b.json")).status, 0);
+  const ai = structuredClone(a); ai.soort = "ai"; write("ai.json", ai);
+  assert.notEqual(run("meet", join(dir, "goudset.json"), join(dir, "ai.json"), join(dir, "b.json")).status, 0);
   const meting = run("meet", join(dir, "goudset.json"), join(dir, "a.json"), join(dir, "b.json"));
   assert.equal(meting.status, 0);
   const uitkomst = JSON.parse(meting.stdout);

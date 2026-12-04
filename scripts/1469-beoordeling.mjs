@@ -9,23 +9,26 @@ try {
   if (actie === "export" && args.length === 2) {
     const data = lees(args[0]);
     if (!Array.isArray(data.items) || !data.items.length || typeof data.gegenereerd !== "string") throw Error();
+    const voor = lees("data/1469/ai-voorlopig.json");
+    if (voor.status !== "VOORLOPIG - niet definitief") throw Error();
     const ids = new Set();
     const items = data.items.map((item) => {
       if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id) || typeof item.cat !== "string" || !item.cat.trim() || !Array.isArray(item.bronnen) || !item.bronnen.length || item.bronnen.some((b) => typeof b.site !== "string" || !b.site.trim() || typeof b.href !== "string" || !b.href.trim())) throw Error();
       ids.add(item.id);
-      return { id: item.id, kop: item.kop, ai: item.ai, samenvatting: item.samenvatting, rubriek: item.cat, tijd: item.t, bronnen: item.bronnen };
+      const rubriek = voor.rubrieken[item.id];
+      return { aiVoorbeoordelingVOORLOPIG: { status: voor.status, oordeel: rubriek?.oordeel ?? null, reden: rubriek?.reden ?? "Onvoldoende beoordeeld; menselijke beoordeling nodig." }, id: item.id, kop: item.kop, ai: item.ai, samenvatting: item.samenvatting, rubriek: item.cat, tijd: item.t, bronnen: item.bronnen };
     });
-    const clusters = items.filter((item) => new Set(item.bronnen.map((b) => b.site.trim().toLowerCase())).size >= 2);
+    const clusters = items.filter((item) => new Set(item.bronnen.map((b) => b.site.trim().toLowerCase())).size >= 2).map((item) => ({ ...item, aiClusterVoorbeoordelingVOORLOPIG: { status: voor.status, onterecht: voor.clusters[item.id]?.onterecht ?? null, reden: voor.clusters[item.id]?.reden ?? "Oorspronkelijke bronkoppen ontbreken; onvoldoende informatie voor een oordeel." } }));
     mkdirSync(args[1], { recursive: true });
-    schrijf(join(args[1], "goudset.json"), { gegenereerd: data.gegenereerd, items });
-    schrijf(join(args[1], "clusterlijst.json"), { gegenereerd: data.gegenereerd, items: clusters });
+    schrijf(join(args[1], "goudset.json"), { statusAiVoorbeoordeling: voor.status, gegenereerd: data.gegenereerd, items });
+    schrijf(join(args[1], "clusterlijst.json"), { statusAiVoorbeoordeling: voor.status, gegenereerd: data.gegenereerd, items: clusters });
     for (const naam of ["beoordelaar1", "beoordelaar2"]) {
-      schrijf(join(args[1], `${naam}.json`), { beoordelaar: "", rubrieken: items.map(({ id }) => ({ id, oordeel: null })), clusters: clusters.map(({ id }) => ({ id, onterecht: null })) });
+      schrijf(join(args[1], `${naam}.json`), { soort: "mens", beoordelaar: "", rubrieken: items.map(({ id }) => ({ id, oordeel: null })), clusters: clusters.map(({ id }) => ({ id, onterecht: null })) });
     }
   } else if (actie === "meet" && args.length === 3) {
     const set = lees(args[0]);
     const beoordelingen = args.slice(1).map(lees);
-    if (!Array.isArray(set.items) || beoordelingen.some((b) => typeof b.beoordelaar !== "string" || !b.beoordelaar.trim()) || beoordelingen[0].beoordelaar.trim().toLowerCase() === beoordelingen[1].beoordelaar.trim().toLowerCase()) throw Error();
+    if (set.statusAiVoorbeoordeling !== "VOORLOPIG - niet definitief" || !Array.isArray(set.items) || set.items.some((i) => i.aiVoorbeoordelingVOORLOPIG?.status !== "VOORLOPIG - niet definitief") || beoordelingen.some((b) => b.soort !== "mens" || typeof b.beoordelaar !== "string" || !b.beoordelaar.trim()) || beoordelingen[0].beoordelaar.trim().toLowerCase() === beoordelingen[1].beoordelaar.trim().toLowerCase()) throw Error();
     const items = set.items;
     const clusters = items.filter((item) => new Set(item.bronnen.map((b) => b.site.trim().toLowerCase())).size >= 2);
     const valideer = (lijst, verwacht, veld, geldig) => {

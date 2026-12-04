@@ -1,0 +1,19 @@
+{
+  "status": "VOORLOPIG - niet definitief",
+  "methode": "AI-voorbeoordeling door codex-2 op basis van de opgeslagen kop en samenvatting; clusterbeoordeling waar mogelijk ook op basis van opgeslagen bronpaden. Geen bronartikelen geraadpleegd.",
+  "rubrieken": {
+    "dhm4bttz": { "oordeel": "haarlem", "reden": "De gebeurtenis vindt plaats in Haarlem." },
+    "7bc5l01z": { "oordeel": "auto", "reden": "Het bericht gaat over een autoveiligheidstest." },
+    "5yzh3jjd": { "oordeel": "sport", "reden": "Het bericht gaat over golfer Tiger Woods." },
+    "05dn7c3q": { "oordeel": "f1", "reden": "Het gaat over een Formule 1-coureur en de slotrace." },
+    "2oz0c86f": { "oordeel": "tech", "reden": "Het bericht gaat over firmware." },
+    "dqute13f": { "oordeel": "showbizz", "reden": "Het betreft een rechtszaak rond een optreden van een artiest." },
+    "9gdsbrsl": { "oordeel": "sport", "reden": "Het bericht betreft een overleden turner; de toegekende rubriek auto lijkt onjuist." },
+    "68yznay7": { "oordeel": "voetbal", "reden": "Het gaat om plaatsing voor het WK voetbal." }
+  },
+  "clusters": {
+    "2c0si52t": { "onterecht": false, "reden": "Beide bronpaden wijzen op hogere warmtetarieven volgend jaar; oorspronkelijke artikelen niet gecontroleerd." },
+    "a8iqcdm2": { "onterecht": false, "reden": "Twee bronpaden beschrijven hetzelfde gestolen maanroverwiel; overige bronnen niet gecontroleerd." },
+    "d6lxudbj": { "onterecht": false, "reden": "Meerdere bronpaden beschrijven González' terugkeer; overige bronnen niet gecontroleerd." }
+  }
+}
