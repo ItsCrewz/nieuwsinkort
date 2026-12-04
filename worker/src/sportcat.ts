@@ -25,7 +25,7 @@ function sportWoord(tekst: string): boolean {
 export function sportCat({ cat, kop, hrefs, besch = "" }: { cat: string; kop: string; hrefs: string[]; besch?: string }): Cat | null {
   // Autobronnen publiceren ook F1/voetbal: die cat mag omhoog (F1 > voetbal > auto).
   if (!["nl", "buitenland", "tech", "auto", "sport"].includes(cat)) return null;
-  const paden = hrefs.map((href) => { try { return new URL(href).pathname.toLowerCase(); } catch { return ""; } });
+  const paden = hrefs.map((href) => { try { return new URL(href).pathname.toLowerCase(); } catch { return ""; /* geen geldige URL: geen pad */ } });
   const pad = (re: RegExp) => paden.some((p) => re.test(p));
   const f1 = /\b(?:formule\s*1|f1|grand prix|gp|verstappen|lando norris|oscar piastri|charles leclerc|lewis hamilton|george russell|fernando alonso|carlos sainz|kimi antonelli|isack hadjar|red bull racing|pole position|poleposition|pitstop)\b/i.test(kop);
   const club = /\b(?:ajax|psv|feyenoord|az|fc twente)\b/i.test(kop);

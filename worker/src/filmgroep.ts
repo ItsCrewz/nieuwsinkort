@@ -101,7 +101,7 @@ export function bouwPrompt(items: FilmIn[]): string {
 export function leesAntwoord(txt: string, n: number): Map<number, FilmGroep> {
   const uit = new Map<number, FilmGroep>();
   let j: any;
-  try { j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { return uit; }
+  try { j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { return uit; /* onleesbaar model-antwoord: geen nieuwe groepen */ }
   const arr = Array.isArray(j) ? j : j?.items;
   for (const x of Array.isArray(arr) ? arr : []) {
     const id = Number(x?.id);

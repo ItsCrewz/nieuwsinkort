@@ -28,7 +28,7 @@ const UA = "nieuwsinkort/1.0 (+https://nieuwsinkort.pages.dev)";
 const ACCEPT = { avif: "image/avif,image/webp,image/jpeg,image/png,image/gif", webp: "image/webp,image/jpeg,image/png,image/gif", basis: "image/png,image/jpeg,image/gif" } as const;
 export type Emmer = keyof typeof ACCEPT;
 const fout = (status: number, cache = "no-store") => new Response(status === 405 ? "Method not allowed" : "Not found", { status, headers: { ...HDR, "Cache-Control": cache, ...(status === 405 ? { Allow: "GET, HEAD" } : {}) } });
-const weg = (r: Response) => { try { r.body?.cancel().catch(() => {}); } catch { /* al gelezen of vergrendeld */ } };
+const weg = (r: Response) => { try { r.body?.cancel().catch(() => {}); /* best-effort */ } catch { /* al gelezen of vergrendeld */ } };
 
 const ongewijzigd = (verzoek: Headers, antwoord: Headers): boolean => {
   const inm = verzoek.get("if-none-match");
@@ -72,7 +72,7 @@ export function upstreamUrl(path: string, search: string): URL | null {
   const host = path.slice(0, i);
   if (!beeldHostToegestaan(host) || !beeldPadToegestaan(host, path.slice(i), search)) return null;
   let u: URL;
-  try { u = new URL(`https://${host}${path.slice(i)}${search}`); } catch { return null; }
+  try { u = new URL(`https://${host}${path.slice(i)}${search}`); } catch { return null; } // ongeldige doel-URL
   if (u.protocol !== "https:" || u.hostname !== host || u.port || u.username || u.password || !beeldHostToegestaan(u.hostname)) return null;
   return u;
 }
@@ -123,6 +123,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
         cf: { cacheTtl: -1, cacheEverything: false },
       });
     } catch {
+      console.error("beeld: upstream ophalen mislukt");
       klaar();
       return ac.signal.aborted ? fout(504) : fout(502);
     }
@@ -161,6 +162,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   try {
     do { eerste = await lezer.read(); } while (!eerste.done && eerste.value.byteLength === 0);
   } catch {
+    console.error("beeld: upstream lezen mislukt");
     klaar();
     return ac.signal.aborted ? fout(504) : fout(502);
   }
@@ -188,7 +190,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   if (!cache) return new Response(body, { status: 200, headers: metVary(out) });
   // Alleen dit geslaagde antwoord in de Cache API (24 u); een afgebroken (te grote) stream wordt niet opgeslagen.
   const [naarBezoeker, naarCache] = body.tee();
-  const opslaan = cache.put(sleutel, new Response(naarCache, { status: 200, headers: out })).catch(() => {});
+  const opslaan = cache.put(sleutel, new Response(naarCache, { status: 200, headers: out })).catch(() => {}); // best-effort: mislukte cache-write verandert het antwoord niet
   if (waitUntil) waitUntil(opslaan); else await opslaan;
   return new Response(naarBezoeker, { status: 200, headers: metVary(new Headers(out)) });
 };

@@ -33,7 +33,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
     const data = await dagdata({ request: new Request(`${u.origin}/data.json`), env }, false);
     if (!data.ok) return tijdelijk();
     dag = await data.json();
-  } catch { return tijdelijk(); }
+  } catch { console.error("bericht: dagdata laden mislukt"); return tijdelijk(); }
   if (!dag || typeof dag.gegenereerd !== "string" || !Number.isFinite(Date.parse(dag.gegenereerd)) || !Array.isArray(dag.items) || ams(Date.parse(dag.gegenereerd)).iso !== pad.dag) return tijdelijk();
   const items = dag.items;
   // Een pad-id is nooit leeg, dus een bericht zonder id en bron matcht hier nooit en gaat naar /.
@@ -46,9 +46,9 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   // De pagina is de app zelf (index.html met eigen kop-tags); lukt dat ophalen niet, dan opent de hash-route in de app.
   // Ook het uitlezen van de body kan falen (afgebroken respons): dezelfde tijdelijke terugval, met behoud van de query.
   const terugval = () => redirect(302, `/${u.search}#/bericht/${artikelId(item)}`, "no-store");
-  const sjabloon = await env.ASSETS.fetch(new Request(`${u.origin}/`)).catch(() => null);
+  const sjabloon = await env.ASSETS.fetch(new Request(`${u.origin}/`)).catch(() => { console.error("bericht: sjabloon laden mislukt"); return null; });
   if (!sjabloon?.ok || !(sjabloon.headers.get("Content-Type") || "").includes("text/html")) return redirect(302, `/${u.search}#/bericht/${artikelId(item)}`, "no-store");
-  const tekst = await sjabloon.text().catch(() => null);
+  const tekst = await sjabloon.text().catch(() => { console.error("bericht: sjabloon lezen mislukt"); return null; });
   if (tekst === null) return terugval();
   const verwant = !item.cat ? [] : items.filter((i) => i !== item && i.cat === item.cat && heeftArtikelId(i) && indexeerbaar(i) && i.kop).slice(0, 5); // interne links naar dezelfde rubriek
   const html = berichtHtml(tekst, item, pad.dag, verwant), tag = await etag(html);
@@ -61,7 +61,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   else headers.delete(GELDIG_TOT);
   for (const naam of ["Content-Length", "Content-Encoding", "Expires", "CDN-Cache-Control", "Cloudflare-CDN-Cache-Control"]) headers.delete(naam);
   const response = new Response(html, { headers });
-  if (cache && beleid) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {}));
+  if (cache && beleid) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {})); // best-effort: een mislukte cache-write verandert het antwoord niet
   if (etagMatch(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers });
   return response;
 }

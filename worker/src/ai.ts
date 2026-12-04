@@ -105,7 +105,7 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
 function jsonFrom(s: string): any {
   const a = s.indexOf("{"), b = s.lastIndexOf("}");
   const a2 = s.indexOf("["), b2 = s.lastIndexOf("]");
-  const tryP = (x: string) => { try { return JSON.parse(x); } catch { return undefined; } };
+  const tryP = (x: string) => { try { return JSON.parse(x); } catch { return undefined; } }; // geen geldige JSON: volgende kandidaat (of ongeparsed model-antwoord)
   return (a >= 0 && b > a && tryP(s.slice(a, b + 1))) ?? (a2 >= 0 && b2 > a2 ? tryP(s.slice(a2, b2 + 1)) : undefined);
 }
 

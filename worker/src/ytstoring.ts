@@ -22,7 +22,7 @@ export async function ytCanary<J extends JobLike, R extends ResLike>(due: J[], h
   if (!yt.length) return { canary: [], rest: [], overslaan: [], storing: null };
   const proef = async (k: J) => {
     let canary: R[];
-    try { canary = await haal([k]); } catch { canary = [{ url: k.url, ok: false, status: 0 } as R]; }
+    try { canary = await haal([k]); } catch { canary = [{ url: k.url, ok: false, status: 0 } as R]; } // fout telt als onbereikbaar (status 0) in de storingsbeoordeling
     const r = canary.find((x) => x.url === k.url) ?? ({ url: k.url, ok: false, status: 0 } as R);
     return { canary: canary.length ? canary : [r], r };
   };

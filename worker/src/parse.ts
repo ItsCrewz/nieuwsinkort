@@ -17,7 +17,7 @@ export const stripHtml = (s: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 // Alleen http(s), relatieve links worden absoluut: een feed mag geen javascript:-href aanleveren
-export const absUrl = (l: string, base: string): string => { try { if (!l.trim()) return ""; const u = new URL(l.trim(), base); return /^https?:$/.test(u.protocol) ? u.toString() : ""; } catch { return ""; } };
+export const absUrl = (l: string, base: string): string => { try { if (!l.trim()) return ""; const u = new URL(l.trim(), base); return /^https?:$/.test(u.protocol) ? u.toString() : ""; } catch { return ""; /* ongeldige link: leeg */ } };
 function tag(block: string, names: string[]): string {
   for (const n of names) {
     const re = new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, "i");
@@ -58,7 +58,7 @@ function parseSitemap(body: string, url: string, pad?: string): Entry[] {
 
 // Met `pad` gezet: alleen een geldige link waarvan het pathname `pad` bevat
 function padOk(l: string, pad: string): boolean {
-  try { return new URL(l).pathname.includes(pad); } catch { return false; }
+  try { return new URL(l).pathname.includes(pad); } catch { return false; /* geen geldige link: telt niet mee */ }
 }
 
 // Atom: eerste HTML-artikellink (rel ontbreekt of bevat alternate), ongeacht attribuutvolgorde; self/hub/enclosure/related/via nooit.

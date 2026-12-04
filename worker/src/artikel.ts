@@ -21,7 +21,7 @@ function ldBody(html: string): string[] {
   const out: string[] = [];
   for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     let j: any;
-    try { j = JSON.parse(m[1].trim()); } catch { continue; }
+    try { j = JSON.parse(m[1].trim()); } catch { continue; } // kapotte ld+json van de uitgever: blok overslaan
     const stack = [j];
     while (stack.length) {
       const x = stack.pop();

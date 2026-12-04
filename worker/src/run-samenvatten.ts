@@ -62,7 +62,7 @@ export async function routine(c: RunCtx) {
       try {
         const host = new URL(b.href).hostname.toLowerCase();
         return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
-      } catch { return false; }
+      } catch { return false; } // bron zonder geldige href: niet uitsluiten
     })) : [];
     c.statItems = statItems;
     for (const i of statItems) {
@@ -97,7 +97,7 @@ export async function samenvattingen(c: RunCtx) {
     // Keten-stand = Worker-stand + wat /samenvatting vandaag al via Groq gebruikte (KV groq-chat:<UTC-dag>), zodat de dagslimiet per model over beide telt.
     const groqChatKey = `groq-chat:${U}`;
     c.groqChatKey = groqChatKey;
-    const groqChat = ((await env.NIEUWS.get(groqChatKey, "json").catch(() => null)) as LlmState | null) || {};
+    const groqChat = ((await env.NIEUWS.get(groqChatKey, "json").catch(() => { console.error("samenvatten: KV Groq-teller lezen mislukt"); return null; })) as LlmState | null) || {};
     const ketenStand = somStand(st.llm!, groqChat, U), ketenVoor = kopieStand(ketenStand);
     c.ketenStand = ketenStand;
     c.ketenVoor = ketenVoor;
@@ -119,7 +119,7 @@ export async function budget(c: RunCtx) {
     // Per run hooguit 2x het eerlijke deel van wat er nog over is, zodat ook de late uren samenvattingen krijgen.
     const SMALL = env.SMALL_MODEL || MODEL_KLEIN;
     // video-samenvattingen op verzoek (functions/samenvatting.ts) tellen mee in hetzelfde dagbudget
-    const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => null)) || 0) || 0;
+    const leesVid = async () => +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => { console.error("samenvatten: KV video-neuronen lezen mislukt"); return null; })) || 0) || 0;
     c.leesVid = leesVid;
     c.vidN = await leesVid();
     const used = () => st.neurons + c.vidN + usage.neurons;
@@ -146,7 +146,7 @@ export async function budget(c: RunCtx) {
     // budget op (>=100%): geen AI-aanroep, wel één eenduidige logregel per run (alleen als er werk lag)
     if (tier0 === 4 && todo.length) logLlmFout("LLM_BUDGET", "budget", "-", 0);
     // quotaOut = alleen echt op: eigen budget bereikt of een echte dagquota-fout (KV-vlag ai-quota:<UTC-dag>). Een tijdelijke fout (429/rate-limit) stopt alleen de rest van deze run.
-    const quotaBekend = !!(await env.NIEUWS.get(quotaSleutel(U)).catch(() => null));
+    const quotaBekend = !!(await env.NIEUWS.get(quotaSleutel(U)).catch(() => { console.error("samenvatten: KV quotamarkering lezen mislukt"); return null; }));
     c.quotaOut = quotaBekend || st.neurons + c.vidN >= BUDGET;
     c.quotaReden = quotaBekend ? "dagquota" : c.quotaOut ? "budget" : "";
     c.tijdelijk = 0;

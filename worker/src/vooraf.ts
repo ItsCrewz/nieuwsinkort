@@ -6,6 +6,7 @@
 // Whisper. Per alarm hooguit MAX_CALLS verzoeken (free plan: 50 subrequests) en PER_ALARM neuronen; daarna
 // eventueel een volgend alarm (max 3 per uur) zodat het werk over het uur verspreid wordt.
 import { svSleutel, videoSlug } from "../../src/slug";
+import { haal } from "./haal";
 import { UA_VOORAF } from "./ua";
 import { soortVan } from "./videos";
 
@@ -32,10 +33,10 @@ const sha1 = async (s: string) => [...new Uint8Array(await crypto.subtle.digest(
 /** `vorig` = hash en tijd van de laatst geschreven `sv-klaar` (bewaart de Runner in DO-opslag); de nieuwe hash komt terug in `svKlaar`. */
 export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: string }, perAlarm: number, vorig?: { h: string; at: number } | null) {
   const T0 = Date.now();
-  const d: any = await (await fetch(`${env.SITE}/data.json?vooraf=${T0}`, { signal: AbortSignal.timeout(15000) })).json();
+  const d: any = await (await haal(`${env.SITE}/data.json?vooraf=${T0}`, { timeout: 15000 })).json();
   const lijst = volgorde(d);
   const ids = lijst.map((v) => videoSlug(v as any));
-  const cache = await Promise.all(ids.map((id) => env.NIEUWS.get(svSleutel(id), "json").catch(() => null)));
+  const cache = await Promise.all(ids.map((id) => env.NIEUWS.get(svSleutel(id), "json").catch(() => { console.error("vooraf: KV samenvatting lezen mislukt"); return null; })));
   const todo = lijst.map((v, i) => ({ v, id: ids[i] })).filter((_, i) => !cache[i]);
   let neur = 0, calls = 0, gemaakt = 0, stop = "";
   const fouten: string[] = [];
@@ -47,8 +48,8 @@ export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: 
     if (Date.now() - T0 > PER_ALARM_MS) { stop = "tijd"; break; }
     calls++;
     try {
-      const r = await fetch(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA_VOORAF }, body: JSON.stringify({ id, pre: true }), signal: AbortSignal.timeout(90000) });
-      const j: any = await r.json().catch(() => ({}));
+      const r = await haal(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json" }, ua: UA_VOORAF, body: JSON.stringify({ id, pre: true }), timeout: 90000 });
+      const j: any = await r.json().catch(() => { console.error("vooraf: samenvattingantwoord onleesbaar"); return {}; });
       neur += +j.neuronen || 0;
       if (j.ok) { gemaakt++; cache[ids.indexOf(id)] = j; }
       else if (j.code === "budget-pre" || j.code === "budget") { stop = "dagbudget"; break; }

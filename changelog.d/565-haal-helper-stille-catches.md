@@ -1,0 +1,1 @@
+- Onderhoud: de Worker haalt alles op via één `haal()`-helper (zelfde headers en timeouts, vastgelegd in tests), stille foutafhandeling in Worker en Functions heeft nu een toelichting of een logregel, de onjuiste logmelding bij een onleesbare `/samenvatting`-body is gecorrigeerd en de YouTube-ID-regexes staan in een test. Geen gedragswijziging voor bezoekers.
