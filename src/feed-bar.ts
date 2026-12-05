@@ -1,4 +1,5 @@
 import { useCallback, useRef } from "react";
+import { rustig } from "./beweging";
 import type { Video } from "./types";
 
 // ------------------------------------------------------------- voortgangsbalk
@@ -11,7 +12,8 @@ export function useBar(ref: React.RefObject<HTMLElement>): Bar {
       if (!el || !(dur > 0) || !isFinite(dur)) return;
       const p = Math.min(1, Math.max(0, cur / dur));
       anim.current?.cancel();
-      if (!playing || !el.animate) {
+      // Reduced motion: de balk is statisch (geen animatie of transitie); hij springt naar de stand bij elke melding van de speler.
+      if (!playing || rustig() || !el.animate) {
         el.style.transform = `scaleX(${p})`;
         anim.current = null;
         return;

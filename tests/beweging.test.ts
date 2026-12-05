@@ -209,10 +209,9 @@ const zonderBeweging = brontekst.filter(([f]) => f !== "beweging.ts");
 const zonderCommentaar = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 const tel = (s: string, re: RegExp) => (zonderCommentaar(s).match(re) ?? []).length;
 
-await t("bewaking: rechtstreekse .animate( alleen in de benoemde uitzondering feed-bar.ts, daar precies één (aantal per bestand)", () => {
-  // UITZONDERING (open vraag voor Joey: voortgangsbalk bij reduced motion, uitzondering laten of statisch maken):
-  // de voortgangsbalk toont de videovoortgang (informatie, geen versiering) en loopt daarom bewust door bij reduced motion.
-  // Begrensd: één aanroep, lineair, alleen transform. Elke andere of extra aanroep hoort via animeer() uit src/beweging.ts.
+await t("bewaking: rechtstreekse .animate( alleen in de voortgangsbalk feed-bar.ts, daar precies één (aantal per bestand)", () => {
+  // Enige benoemde plek: de voortgangsbalk. Die animeert alleen als reduced motion uit staat (rustig(), besluit Dev Lead);
+  // bij reduced motion is de balk statisch (gedrag getest in tests/feed-bar.test.ts). Begrensd: één aanroep, lineair, alleen transform.
   const aantallen: Record<string, number> = {};
   for (const [f, s] of zonderBeweging) { const n = tel(s, /\.animate\(/g); if (n) aantallen[f] = n; }
   assert.deepEqual(aantallen, { "feed-bar.ts": 1 }, "nieuwe of extra WAAPI-aanroepen horen via animeer() uit src/beweging.ts te lopen");
@@ -223,6 +222,9 @@ await t("bewaking: rechtstreekse .animate( alleen in de benoemde uitzondering fe
   const eigenschappen = [...frames.matchAll(/(\w+)\s*:/g)].map((m) => m[1]);
   assert.ok(eigenschappen.length > 0 && eigenschappen.every((e) => e === "transform"), `alleen transform in de frames, gevonden: ${eigenschappen}`);
   assert.match(opties, /easing:\s*"linear"/);
+  // De animatie staat achter rustig(): bij reduced motion mag de balk niet animeren.
+  assert.match(bar, /import \{[^}]*\brustig\b[^}]*\} from "\.\/beweging"/, "feed-bar.ts importeert rustig niet");
+  assert.match(bar.slice(0, bar.indexOf(".animate(")), /\brustig\(\)/, "rustig() hoort vóór de animate-aanroep te staan");
 });
 
 await t("bewaking: JS-gestuurde CSS-beweging (inline transition/animation) loopt via rustig() of valt onder het CSS reduced-motion-blok", () => {
