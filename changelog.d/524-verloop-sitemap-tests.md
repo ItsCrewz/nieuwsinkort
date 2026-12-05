@@ -1,1 +1,1 @@
-- Regressietest voor het verloop van berichtpagina's: sitemap en `/bericht/…` gebruiken dezelfde dagdata en `artikelPad()`, en verdwijnen om 06:00 de volgende ochtend (winter, zomer en beide DST-wisselingen) tegelijk (Refs #524).
+- Regressietest voor het verloop van berichtpagina's: sitemap en `/bericht/…` gebruiken dezelfde dagdata en `artikelPad()`. Een bericht leeft tot 06:00 de volgende ochtend (winter, zomer, beide DST-wisselingen); een nieuwe dataset vóór 06:00 vervangt de oude (oude bericht-URL dan 503, sitemap alleen nieuwe paden) (Refs #524).

@@ -1,4 +1,8 @@
-// #524 (T3/S1b): "verloop = de volgende dag opgeschoond". Sitemap en berichtroute lezen dezelfde dagdata en dezelfde artikelPad():
+// #524 (T3/S1b): "verloop = de volgende dag opgeschoond". Acceptatiecriteria (besluit Dev Lead 05-12, afgestemd op het huidige gedrag):
+//  1. Een bericht leeft tot 06:00 (Amsterdam) de volgende ochtend, zolang zijn dataset de actieve is; daarna 301 naar / en weg uit de sitemap.
+//  2. Een nieuwe dataset vóór 06:00 vervangt de oude: sitemap toont alleen nieuwe paden, de oude bericht-URL geeft dan 503 (nog geen 301).
+//  3. De sitemap toont alleen indexeerbare items (geen ruw/politiek/zonder t); de berichtroute kent elk item in de dagdata.
+// Sitemap en berichtroute lezen dezelfde dagdata en dezelfde artikelPad():
 // elke sitemap-URL moet door de berichtroute als geldig worden geaccepteerd en bij verloop verdwijnen beide op hetzelfde moment.
 // Vaste klok, lokale KV-/ASSETS-doubles, geen cache, geen netwerk. Dagen: winter, zomer en beide DST-wisselingen (Amsterdam).
 import assert from "node:assert/strict";
