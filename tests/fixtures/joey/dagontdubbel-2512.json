@@ -1,0 +1,3907 @@
+{
+  "bron": "Lokale live snapshot /workspace/do3-onderzoek/data.json, 25-12-2026; alle 179 nieuwskaarten, handmatig beoordeelde samenvoeggroepen. Overige kaarten blijven singleton; onderwerpverwantschap is onvoldoende.",
+  "gegenereerd": "2026-12-25T10:15:13.478Z",
+  "groepen": [
+    {
+      "naam": "canada",
+      "ids": [
+        "6ja55bpo",
+        "4whbdabh"
+      ]
+    },
+    {
+      "naam": "harry-potter",
+      "ids": [
+        "agi10mzk",
+        "2lbuom0j",
+        "cninmn75",
+        "38bz2l71",
+        "6jhbh2ba",
+        "e0ty9b1i"
+      ]
+    },
+    {
+      "naam": "doumbe-paul",
+      "ids": [
+        "4zazwjww",
+        "8l1awbky",
+        "dzzesazw"
+      ]
+    },
+    {
+      "naam": "hooikoorts",
+      "ids": [
+        "6mchg1vf",
+        "27z3njp3",
+        "bkgegtxy"
+      ]
+    },
+    {
+      "naam": "kaaswet",
+      "ids": [
+        "1cptn9by",
+        "cr4fbv63",
+        "47x0akii"
+      ]
+    },
+    {
+      "naam": "assen",
+      "ids": [
+        "ap8mo0ql",
+        "44hrulv5",
+        "47x0dnm3"
+      ]
+    },
+    {
+      "naam": "vuurwerk",
+      "ids": [
+        "9iosra31",
+        "29k9g9j8",
+        "32stdfba"
+      ]
+    },
+    {
+      "naam": "winterstorm",
+      "ids": [
+        "6z1rmaa6",
+        "47x0akul",
+        "ce4tizut"
+      ]
+    },
+    {
+      "naam": "iss",
+      "ids": [
+        "6nmntzr0",
+        "442ps3sh"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "1b18rzd3",
+      "cat": "voetbal",
+      "kop": "Bart Verbruggen is de nieuwe topkeeper voor Oranje",
+      "ai": "Bart Verbruggen laat in 2026 zien dat Oranje geen keepersprobleem heeft. Hij is de koning van de clean sheets.",
+      "samenvatting": "Bart Verbruggen is een topkeeper voor Oranje. Hij houdt de tegenstander in 2026 vaak zonder doelpunten.",
+      "punten": [],
+      "tijd": "11:15",
+      "bronnen": [
+        {
+          "site": "ESPN NL",
+          "href": "https://www.espn.nl/voetbal/artikel/_/id/17662050/bart-verbruggen-floreert-met-clean-sheets-in-2026"
+        }
+      ],
+      "t": 1798193714719,
+      "uur": true,
+      "beelden": [
+        "https://a.espncdn.com/combiner/i?img=%2Fphoto%2F2026%2F1221%2Fr1762793_1296x729_16%2D9.png"
+      ]
+    },
+    {
+      "id": "bd364kvv",
+      "cat": "voetbal",
+      "kop": "Robin van Persie tweede op VriendenLoterij Top 10",
+      "ai": "Van Persie staat op plek negen in de VriendenLoterij Eredivisie Top 1000, na Arjen Robben.",
+      "samenvatting": "Robin van Persie is na Arjen Robben de tweede bekende naam in de VriendenLoterij Top 10. Hij staat op plek negen.",
+      "punten": [],
+      "tijd": "11:15",
+      "bronnen": [
+        {
+          "site": "ESPN NL",
+          "href": "https://www.espn.nl/voetbal/artikel/_/id/17671793/robin-van-persie-plek-9-top-1000"
+        }
+      ],
+      "t": 1798193714719,
+      "uur": true,
+      "beelden": [
+        "https://a1.espncdn.com/combiner/i?img=%2Fphoto%2F2026%2F1223%2Fr1763688_1296x729_16%2D9.png"
+      ]
+    },
+    {
+      "id": "a1j1o9c5",
+      "cat": "voetbal",
+      "kop": "Financiële problemen bij Roma raken Donyell Malen mogelijk",
+      "ai": "De financiële situatie bij AS Roma zorgt voor onzekerheid. In het programma Rondje Buitenland bespreken Süleyman Öztürk, Bas van den Hoven en Matthijs Vegter de toekomst van Donyell Malen.",
+      "samenvatting": "AS Roma heeft financiële problemen. De club moet mogelijk spelers verkopen om de financiën op orde te krijgen. Dit kan gevolgen hebben voor aanvaller Donyell Malen.",
+      "punten": [],
+      "tijd": "11:15",
+      "bronnen": [
+        {
+          "site": "VI",
+          "href": "https://www.vi.nl/video/financiele-onrust-bij-roma-kan-gevolgen-hebben-voor-de-toekomst-van-malen"
+        }
+      ],
+      "t": 1798193700000,
+      "uur": true,
+      "meer": "vi.nl/video/financiele-onrust-bij-roma-kan-gevolgen-hebben-voor-de-toekomst-van-malen",
+      "beelden": [
+        "https://webp.vi.cdn.pxr.nl/videofeed/previews/2026-12-24t191342-financiele-onrust-bij-roma-kan-gevolgen-hebben-voor-de-toekomst-van-malen.jpg?width=1200"
+      ]
+    },
+    {
+      "id": "b2setcrx",
+      "cat": "nl",
+      "kop": "Instortend balkon mist vrouw met hond in Argentinië",
+      "ai": "In Argentinië stort een balkon plotseling in. Een vrouw met haar hond wordt net niet geraakt.",
+      "samenvatting": "Een balkon stort in Argentinië spontaan in. Een vrouw en haar hond ontspringen ternauwernood het ongeluk.",
+      "punten": [],
+      "tijd": "11:12",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/video/video/a515fb8b-0c45-40a5-abb5-0674952375c6/instortend-balkon-mist-vrouw-met-hond-maar"
+        }
+      ],
+      "t": 1798193571000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=a515fb8b-0c45-40a5-abb5-0674952375c6"
+      ]
+    },
+    {
+      "id": "6ja55bpo",
+      "cat": "buitenland",
+      "kop": "Canadese banken hebben tekort aan contant geld",
+      "ai": "Canadezen konden deze week moeilijk geld opnemen bij de bank. De overheid adviseerde burgers om voor 72 uur contant geld in huis te hebben.",
+      "samenvatting": "Sommige Canadezen hebben moeite om geld op te nemen. Dit komt door een advies van de overheid over noodpakketten. De centrale bank zegt dat er genoeg cash is.",
+      "punten": [],
+      "tijd": "11:09",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/canadese-banken-door-cash-heen-na-grote-vraag-door-noodpakketadvies-overheid/166739289.html"
+        }
+      ],
+      "t": 1798193385000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/6e51od-anp-577466867.jpg/alternates/BASE_SIXTEEN_NINE/ANP-577466867.jpg"
+      ]
+    },
+    {
+      "id": "24werlsi",
+      "cat": "buitenland",
+      "kop": "Rusland en Oekraïne spreken gevechtspauze af",
+      "ai": "Rusland en Oekraïne houden tijdens de komende feestdagen een pauze in het gevecht. Er wordt gesproken over de onzekerheid waar Poetin op inspeelt.",
+      "samenvatting": "Rusland en Oekraïne spreken een gevechtspauze af. Deze pauze geldt voor de komende feestdagen.",
+      "punten": [],
+      "tijd": "11:05",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/video/dat-is-een-onzekerheid-waar-poetin-op-inspeelt/166735347.html"
+        }
+      ],
+      "t": 1798193100000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/sfahf2-738.jpeg/alternates/BASE_SIXTEEN_NINE/738.jpeg"
+      ]
+    },
+    {
+      "id": "2jzqvjg6",
+      "cat": "haarlem",
+      "kop": "Haarlem leidt anderstaligen op voor de zorg",
+      "ai": "In Haarlem werken zorgorganisaties, het Nova College en de gemeente samen. Zij leiden anderstaligen en statushouders op voor de zorgsector.",
+      "samenvatting": "De zorg heeft een groot tekort aan personeel en stageplekken. Daarom worden anderstaligen en statushouders in Haarlem opgeleid. Dit doen zorgorganisaties samen met de gemeente en het Nova College.",
+      "punten": [],
+      "tijd": "11:05",
+      "bronnen": [
+        {
+          "site": "Rodi",
+          "href": "https://www.rodi.nl/haarlem/nieuws/516728/haarlem-leidt-anderstaligen-op-voor-werk-in-de-zorg"
+        }
+      ],
+      "t": 1798193100000,
+      "uur": true,
+      "meer": "rodi.nl/haarlem/nieuws/516728/haarlem-leidt-anderstaligen-op-voor-werk-in-de-zorg",
+      "beelden": [
+        "https://images.pubble.cloud/worker/jpg/default/840/2252958/648e3015/content/2019/8/0f1ae7a3-0565-e64b-f34f-4f60ba25442c"
+      ]
+    },
+    {
+      "id": "a84efu9t",
+      "cat": "auto",
+      "kop": "Drie leuke auto's kopen met je kerstbonus",
+      "ai": "Autoblog.nl noemt drie leuke occasions (tweedehands auto's) op Marktplaats die je kunt kopen met je kerstbonus.",
+      "samenvatting": "Je kunt je kerstbonus gebruiken om een auto te kopen. Autoblog.nl geeft drie voorbeelden van auto's op Marktplaats.",
+      "punten": [],
+      "tijd": "11:01",
+      "bronnen": [
+        {
+          "site": "Autoblog.nl",
+          "href": "https://www.autoblog.nl/nieuws/deze-drie-leuke-marktplaats-auto-s-koop-jij-van-je-kerstbonus"
+        }
+      ],
+      "t": 1798192860000,
+      "uur": true,
+      "meer": "autoblog.nl/nieuws/deze-drie-leuke-marktplaats-auto-s-koop-jij-van-je-kerstbonus",
+      "beelden": [
+        "https://webp.ab.cdn.pxr.nl/news/2026/12/24/f2bc3203efdc96a91d2d035b14667b2a36738b4a.png?width=1200"
+      ]
+    },
+    {
+      "id": "agi10mzk",
+      "cat": "showbizz",
+      "kop": "HBO-serie over Harry Potter is een groot succes",
+      "ai": "Het eerste seizoen van de HBO-serie bevat meer magie en nieuwe scènes. Er komen nog zes seizoenen aan.",
+      "samenvatting": "De nieuwe Harry Potter-serie op HBO is een voltreffer. Fans krijgen meer informatie over de personages en prachtige locaties. Er volgen nog zes seizoenen.",
+      "punten": [],
+      "tijd": "11:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/show/harry-potter-serie-blijkt-voltreffer-universum-is-rijker-en-voller-dan-ooit~a46e9c72/"
+        }
+      ],
+      "t": 1798192820000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/OGViZTJjYjkyMzUwNjBhOWVkOTUvZGlvLzI4MDkzNDkxNS9maXQtd2lkdGgvNDAw/harry-potter-en-de-steen-der-wijzen-hbo-max"
+      ]
+    },
+    {
+      "id": "c11n9vx2",
+      "cat": "nl",
+      "kop": "AI-hype zorgt voor grote beursgangen in 2026",
+      "ai": "Drie grote beursgangen stuwden de markt in 2026 omhoog. Zonder deze drie zwaargewichten daalt de totale waarde van wereldwijde beursgangen.",
+      "samenvatting": "De hype rond kunstmatige intelligentie (AI) zorgde voor grote beursgangen in 2026. Drie grote bedrijven beïnvloeden de cijfers sterk. Zonder deze bedrijven daalt de wereldwijde waarde.",
+      "punten": [],
+      "tijd": "11:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/samenleving/1623478/groter-groter-grootst-ai-hype-stuwde-beursgangen-in-2026"
+        }
+      ],
+      "t": 1798192800000,
+      "uur": true,
+      "beelden": [
+        "https://images.fd.nl/ac775b3d9c1693b01bb2b8059639d4b028a3e1d6.png?w=640&fm=jpg&cs=tinysrgb&bg=ffeadb"
+      ]
+    },
+    {
+      "id": "53r6c3e6",
+      "cat": "showbizz",
+      "kop": "Klaas van Kruistum onder de indruk van Top 2000",
+      "ai": "De dj was op eerste kerstdag tussen 04.00 en 06.00 uur te horen. Hij werkte vanuit het Top 2000 Café in Hilversum.",
+      "samenvatting": "Klaas van Kruistum maakte zijn debuut bij de Top 2000. Hij is onder de indruk van de energie in het café. Dit gold zelfs voor de vroege ochtend.",
+      "punten": [],
+      "tijd": "11:00",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672533/van-kruistum-onder-de-indruk-van-energie-tijdens-top-2000-debuut"
+        }
+      ],
+      "t": 1798192800000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226049-1.jpg?itok=Thfn0U7j&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "2yi1ni4f",
+      "cat": "nl",
+      "kop": "Tips voor gezellig kerstdiner met zeven lastige tafelgenoten",
+      "ai": "De Telegraaf geeft tips voor zeven lastige types tijdens het kerstdiner. Dit helpt om het feest vredig te houden.",
+      "samenvatting": "Sommige familieleden zijn lastig tijdens de kerst. De Telegraaf noemt zeven voorbeelden van lastige feestgangers. Er zijn tips om toch gezellig met hen om te gaan.",
+      "punten": [],
+      "tijd": "11:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/vrouw/kerstdiner-met-je-bemoeizieke-schoonmoeder-opstandige-puber-of-zweverige-zus-zo-hou-je-het-gezellig-met-deze-zeven-lastige-tafelgenoten/68026587.html"
+        }
+      ],
+      "t": 1798192800000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/hkpt5o-de-beste-tactiek-is-de-liefdevolle-aanval./alternates/BASE_SIXTEEN_NINE/De%20beste%20tactiek%20is%20de%20liefdevolle%20aanval."
+      ]
+    },
+    {
+      "id": "2lbuom0j",
+      "cat": "showbizz",
+      "kop": "Nieuwe Harry Potter-serie op HBO Max overtreft originele drietal",
+      "ai": "De nieuwe Harry Potter-serie is gestart op de streamingdienst HBO Max. De eerste twee afleveringen zijn al te zien.",
+      "samenvatting": "De populaire Harry Potter-filmreeks krijgt een nieuwe versie. De nieuwe Harry, Ron en Hermelien zijn beter dan het originele drietal. De eerste twee afleveringen staan op HBO Max.",
+      "punten": [],
+      "tijd": "11:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/cultuur/harry-potter-serie-pakt-goed-uit-nieuwe-harry-ron-en-hermelien-overklassen-originele-drietal/166723876.html"
+        }
+      ],
+      "t": 1798192800000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/8ztwhq-arabella-stanton-dominic-mclaughlin-alastair-stout.jpg/alternates/BASE_SIXTEEN_NINE/arabella-stanton-dominic-mclaughlin-alastair-stout.jpg"
+      ]
+    },
+    {
+      "id": "0v3egtgl",
+      "cat": "f1",
+      "kop": "Hadjar zegt dat Verstappen op een ander niveau is",
+      "ai": "Isack Hadjar geeft in een interview met RacingNews365 details over zijn samenwerking met Max Verstappen bij Red Bull.",
+      "samenvatting": "Isack Hadjar praat over zijn samenwerking met Max Verstappen. De coureur zegt dat Verstappen op een ander niveau rijdt.",
+      "punten": [],
+      "tijd": "11:00",
+      "bronnen": [
+        {
+          "site": "RacingNews365",
+          "href": "https://racingnews365.nl/exclusief-hadjar-onthult-op-welk-vlak-verstappen-van-een-ander-niveau-is"
+        }
+      ],
+      "t": 1798192800000,
+      "uur": true,
+      "meer": "racingnews365.nl/exclusief-hadjar-onthult-op-welk-vlak-verstappen-van-een-ander-niveau-is",
+      "beelden": [
+        "https://cdn.racingnews365.com/2026/Hadjar/SI202611220098.jpg?v=1798041245&width=1200&height=630&quality=75&crop=3837%2C2014%2C0%2C70"
+      ]
+    },
+    {
+      "id": "bb9jx28q",
+      "cat": "buitenland",
+      "kop": "Aantal dodelijke berenaanvallen in Rusland neemt toe",
+      "ai": "In Rusland zijn sinds de lente 35 mensen gedood door berenaanvallen. Dit is twee keer zoveel als normaal in een jaar.",
+      "samenvatting": "Rusland heeft te maken met een golf van dodelijke berenaanvallen. Er zijn al 35 mensen omgekomen.",
+      "punten": [
+        "Het aantal aanvallen stijgt door jagers in Oekraïne"
+      ],
+      "tijd": "10:55",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/dieren/6420966/aantal-berenaanvallen-in-rusland-neemt-toe-nu-veel-jagers-in-oekraine-vechten.html"
+        }
+      ],
+      "t": 1798192557000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/wbyxk83ampky_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "8ro0akhc",
+      "cat": "nl",
+      "kop": "Brand in transformatorhuis zorgt voor stroomuitval Den Haag",
+      "ai": "Er is brand uitgebroken in een transformatorhuis bij een ProRail-locatie aan de Von Geusaustraat in Den Haag. Het treinverkeer viel hierdoor uit tot 12.00 uur.",
+      "samenvatting": "Door een brand bij een verkeersleidingspost van ProRail is er stroomuitval in Den Haag. Het treinverkeer rond Den Haag Centraal en Den Haag HS rijdt hierdoor niet.",
+      "punten": [
+        "De brand ontstond op de eerste kerstdag"
+      ],
+      "tijd": "10:52",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/112-nieuws-den-haag/geen-treinverkeer-in-den-haag-mogelijk-op-eerste-kerstdag-door-brand-in-transformatorhuis~a2b217df/"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/brand-bij-verkeersleiding-prorail-treinen-rijden-niet-door-stroomuitval/166738590.html"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/binnenland/6420973/geen-treinen-rond-den-haag-door-brand-bij-verkeersleidingspost-prorail.html"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/binnenland/geen-treinen-van-en-naar-den-haag-en-leiden-na-brand-bij-verkeersleidingspost~bcd866bd/"
+        },
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645305"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672527/brand-bij-verkeersleidingspost-prorail-den-haag"
+        }
+      ],
+      "t": 1798192366000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/ZGExMmY3NWUzMWU5MzQ3YTM2ODcvZGlvLzI4MTYzMDQyMS9maXQtd2lkdGgvNDAw/door-de-brand-rijden-er-geen-treinen-in-den-haag",
+        "https://prod-img.telegraaf.nl/public/incoming/h1w72r-ferm9987.jpg/alternates/BASE_SIXTEEN_NINE/FERM9987.JPG",
+        "https://images.nu.nl/m/655xnb4ahbj8_wd1280.jpg",
+        "https://image.trouw.nl/280909293/feature-crop/320/320/afbeelding",
+        "https://images.cdn.nos.nl/8/7/z/K/C/h/YatDLeywKww4d94MvkEQXomizGLZ6jX8Mgzkt5G/8x305x3456x1944-1024x576.webp",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/REGIO15-TRANSFORMATORHUISJE.jpeg?itok=J0resOde&width=1024&height=576&impolicy=semi_dynamic",
+        "https://prod-img.telegraaf.nl/public/incoming/bbadru-895.jpeg/alternates/BASE_SIXTEEN_NINE/895.jpeg",
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=3f9142ee-56de-40ce-9222-aa4837053016"
+      ]
+    },
+    {
+      "id": "4zazwjww",
+      "cat": "sport",
+      "kop": "Cédric Doumbé slaat Jake Paul knock-out in Dubai",
+      "ai": "De 29-jarige Amerikaanse influencer Jake Paul verliest op kerstavond van de Fransman Cédric Doumbé. Het boksgevecht vindt plaats in Dubai.",
+      "samenvatting": "Cédric Doumbé slaat Jake Paul knock-out met een linkerhoek. Doumbé is een voormalig kickbokskampioen. De wedstrijd vindt plaats op kerstavond in Dubai.",
+      "punten": [
+        "Paul maakt zijn debuut in de boksring"
+      ],
+      "tijd": "10:51",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333552/video/doumbe-slaat-jake-paul-knock-out-met-snoeiharde-linkerhoek.html"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672500/influencer-jake-paul-knock-out-boksgevecht-met-doumbe-dubai"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/vechtsport/ik-heb-gewonnen-toch-knock-out-geslagen-jake-paul-grapt-met-jutta-leerdam-vanuit-ziekenhuis~a7a9fb7a/"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/video/jake-paul-deelt-ziekenhuisbeelden-na-knock-out-ik-heb-gewonnen-toch/166738279.html"
+        }
+      ],
+      "t": 1798192295000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/091x7keak7ww_wd1280.jpg",
+        "https://redactie.rtl.nl/sites/default/files/ANP251226002-1.jpg?itok=cGMqByvV&width=1024&height=576&impolicy=semi_dynamic",
+        "https://redactie.rtl.nl/sites/default/files/ANP251226050-1.jpg?itok=iguUgDMF&width=1024&height=576&impolicy=semi_dynamic",
+        "https://images.ad.nl/MmEzOWU0YjZhNzkwZWNkMjAxZjAvZGlvLzI4MTYyOTY0NC9maXQtd2lkdGgvNDAw/jutta-leerdam-jake-paul",
+        "https://prod-img.telegraaf.nl/public/video/ectxj9-jake.png/alternates/BASE_SIXTEEN_NINE/JAKE.png",
+        "https://prod-img.telegraaf.nl/public/sport/o034eh-collage-flexible-20261225-1.jpg/alternates/BASE_SIXTEEN_NINE/collage-flexible-20261225%201.jpg",
+        "https://images.nu.nl/m/7w6xdqmayig8_wd1280.jpg",
+        "https://images.nu.nl/m/w9ox8ttalvvp_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "2owmrh9w",
+      "cat": "showbizz",
+      "kop": "All You Need Is Love trekt 1,6 miljoen kijkers",
+      "ai": "De kerstspecial van All You Need Is Love trok ruim 1,6 miljoen kijkers op RTL. Dit zijn voorlopige cijfers van het Nationaal Media Onderzoek (NMO).",
+      "samenvatting": "Ruim 1,6 miljoen mensen keken naar de kerstspecial van All You Need Is Love. De cijfers zijn afkomstig van het Nationaal Media Onderzoek (NMO).",
+      "punten": [],
+      "tijd": "10:48",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672529/all-you-need-love-trekt-op-kerstavond-ruim-16-miljoen-kijkers"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/media/mierzoete-kerstspecial-van-all-you-need-is-love-trekt-op-kerstavond-ruim-16-miljoen-kijkers-minder-dan-vorig-jaar/166739077.html"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/media/6420977/kerstspecial-all-you-need-is-love-trekt-op-kerstavond-ruim-16-miljoen-kijkers.html"
+        }
+      ],
+      "t": 1798192110000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226058-1.jpg?itok=rfEybaU8&width=1024&height=576&impolicy=semi_dynamic",
+        "https://prod-img.telegraaf.nl/public/incoming/42dwd3-aynil-main-robert-met-oliebollen.jpg/alternates/BASE_SIXTEEN_NINE/AYNIL%20main%20Robert%20met%20oliebollen.jpg",
+        "https://images.nu.nl/m/mrqxjjeaf7ax_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "9g58a6ri",
+      "cat": "nl",
+      "kop": "Verdachte dodelijke steekpartij Dordrecht blijft twee weken vast",
+      "ai": "Een 17-jarige verdachte uit Papendrecht blijft twee weken in voorarrest. Dit besliste de raadkamer van de rechtbank in Rotterdam op vrijdag.",
+      "samenvatting": "De verdachte van het dodelijke steekincident op een mbo-school in Dordrecht blijft langer vast. De jongen van 17 jaar komt uit Papendrecht. De rechtbank in Rotterdam ziet genoeg reden voor twee weken extra voorarrest.",
+      "punten": [],
+      "tijd": "10:44",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/dordrecht/raadkamer-grijpt-in-verdachte-dodelijke-steekpartij-dordrecht-blijft-toch-vastzitten~a916adaf/"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/misdaad/17-jarige-verdachte-van-dodelijke-steekpartij-dordrecht-blijft-twee-weken-langer-vast/166738366.html"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/misdaad/6420969/rechter-wil-verdachte-17-weer-vastzetten-na-steekpartij-op-school-dordrecht.html"
+        },
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645306"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672526/steekpartij-dordrecht-verdachte-papendrecht-vastzitten-om"
+        }
+      ],
+      "t": 1798191857000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/YzQ4M2Q1MzRlMzQzZDA2MjExOGEvZGlvLzI4MTQzMzcxMC9maXQtd2lkdGgvNDAw/serie-afgekocht-adr-dordrecht-bloemen-en-vlag-halfstok-bij-davinci-school-waar-jongen-van-zeventien-werd-neergestoken",
+        "https://prod-img.telegraaf.nl/public/incoming/3ii0h9-anp-579022274.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579022274.jpg",
+        "https://images.nu.nl/m/1rcxa0xawqi0_wd1280.jpg",
+        "https://images.cdn.nos.nl/8/B/j/9/C/c/wqJcdSmxkc6B1JNovuaAkbDn3t3HFYnGxCwDFe5/0x607x3664x2061-1024x576.webp",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP%20STEEKPARTIJ%20DORECHT%20AANHOUDING.jpeg?itok=tCK8DPLd&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "2g7cn2cl",
+      "cat": "buitenland",
+      "kop": "Cyberaanvallen in Japan en Zuid-Korea stelen gegevens",
+      "ai": "Honderdduizenden mensen zijn mogelijk gedupeerd door cyberaanvallen in Japan en Zuid-Korea. In Japan is een belastingportaal getroffen.",
+      "samenvatting": "Nieuwe cyberaanvallen treffen Japan en Zuid-Korea. Mogelijk zijn de gegevens van honderdduizenden mensen buitgemaakt.",
+      "punten": [
+        "Zuid-Korea verloor informatie over reizigers"
+      ],
+      "tijd": "10:43",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/misdaad/japan-en-zuid-korea-getroffen-door-cyberaanvallen-ook-gegevens-reizigers-buitgemaakt/166739140.html"
+        }
+      ],
+      "t": 1798191824000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/t4sjma-gettyimages-2235048773.jpg/alternates/BASE_SIXTEEN_NINE/GettyImages-2235048773.jpg"
+      ]
+    },
+    {
+      "id": "8kr9npm0",
+      "cat": "tech",
+      "kop": "Trump ondertekent wet die ASML-export naar China beperkt",
+      "ai": "President Donald Trump ondertekent de Match Act. Deze wet beperkt de export van ASML-machines naar China.",
+      "samenvatting": "Donald Trump gaat de Match Act ondertekenen. De wet is eerder deze week aangenomen door het Congres.",
+      "punten": [
+        "De wet is definitief na de handtekening"
+      ],
+      "tijd": "10:42",
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/nieuws/255936/trump-gaat-match-act-die-asml-export-kan-beperken-toch-ondertekenen.html"
+        }
+      ],
+      "t": 1798191742000,
+      "uur": true
+    },
+    {
+      "id": "861wk3m3",
+      "cat": "nl",
+      "kop": "Ruben Van Gucht haalt uit naar Vandaag Inside",
+      "ai": "De Belgische sportpresentator Ruben Van Gucht (40) spreekt in de podcast 'Achter De Schermen'. Hij vindt dat de mannen van Vandaag Inside geen respect tonen.",
+      "samenvatting": "Ruben Van Gucht is boos op de mannen van Vandaag Inside. Zij maakten hem met de grond gelijk na zijn bezoek aan de talkshow. Dit vertelt hij in een podcast.",
+      "punten": [],
+      "tijd": "10:41",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672521/belgische-presentator-ruben-van-gucht-haalt-uit-naar-vi-mannen"
+        }
+      ],
+      "t": 1798191679000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/fdasf.jpg?itok=8TI9Hp8b&offsetX=0&offsetY=0&cropWidth=1200&cropHeight=675&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "bt51vhyw",
+      "cat": "nl",
+      "kop": "Wolf valt grote hond van Deborah aan",
+      "ai": "In Witteveen vocht een wolf met een grote alabai-reu van Deborah Werges. Het dier vluchtte weg toen de vrouw begon te schreeuwen.",
+      "samenvatting": "Een wolf viel dinsdagmiddag een grote hond aan in Witteveen. De eigenaresse, Deborah Werges, zag het gevecht vanuit de paardenstal. De wolf vluchtte weg door het geschreeuw.",
+      "punten": [],
+      "tijd": "10:37",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/hond-van-deborah-aangevallen-door-wolf-ik-dacht-eerst-dat-het-de-herder-van-de-buren-was/166739014.html"
+        }
+      ],
+      "t": 1798191424000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.dvhn.nl/public/incoming/fkll28-de-hond-van-deborah-raakte-gewond-aan-zijn-oog./alternates/BASE_SIXTEEN_NINE/De%20hond%20van%20Deborah%20raakte%20gewond%20aan%20zijn%20oog."
+      ]
+    },
+    {
+      "id": "dpiln78w",
+      "cat": "voetbal",
+      "kop": "FC Utrecht verlengt contract met middenvelder Alonzo Engwanda",
+      "ai": "De 23-jarige Belgische middenvelder Alonzo Engwanda tekent een nieuw contract bij FC Utrecht. Hij blijft nu tot medio 2030 bij de club.",
+      "samenvatting": "FC Utrecht heeft het contract van Alonzo Engwanda verlengd. De Belgische middenvelder is nu tot de zomer van 2030 verbonden aan de club. Het oude contract liep af in 2028.",
+      "punten": [
+        "FC Utrecht staat momenteel op de 13e plek in de Eredivisie"
+      ],
+      "tijd": "10:35",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/sport/artikel/5672528/fc-utrecht-verlengt-contract-met-middenvelder-engwanda"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/fc-utrecht-verlengt-contract-met-middenvelder-alonzo-engwanda/159231816.html"
+        }
+      ],
+      "t": 1798191300000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226057-1.jpg?itok=yKzQRaQh&width=1024&height=576&impolicy=semi_dynamic",
+        "https://prod-img.telegraaf.nl/public/sport/4zctv3-anp-578483116.jpg/alternates/BASE_SIXTEEN_NINE/ANP-578483116.jpg"
+      ]
+    },
+    {
+      "id": "bdfe38hj",
+      "cat": "nl",
+      "kop": "Dave Roelvink zingt met vader Dries in restaurant op Kerstavond",
+      "ai": "Dave Roelvink zingt met vader Dries in restaurant op Kerstavond",
+      "samenvatting": "Dave Roelvink zingt met vader Dries in restaurant op Kerstavond",
+      "punten": [],
+      "tijd": "10:31",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333555/video/dave-roelvink-zingt-met-vader-dries-in-restaurant-op-kerstavond.html"
+        }
+      ],
+      "t": 1798191095000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://images.nu.nl/m/b4cxzh0ajkz6_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "4265p39q",
+      "cat": "nl",
+      "kop": "NU.nl zoekt foto's van de zeldzame kerstsupermaan",
+      "ai": "Er was gisteravond een zeldzame supermaan die voor het eerst in een eeuw voorkomt. Door de bewolking was de maan op weinig plekken te zien.",
+      "samenvatting": "NU.nl vraagt lezers om foto's van de supermaan op kerstavond. Dit is een zeldzaam fenomeen dat voor het eerst in een eeuw voorkomt. De bewolking maakte de maan op veel plekken onzichtbaar.",
+      "punten": [],
+      "tijd": "10:31",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/nujij/6420974/zag-jij-op-kerstavond-toch-de-supermaan-stuur-ons-jouw-foto.html"
+        }
+      ],
+      "t": 1798191060000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/12hx3uraq3wo_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "5yim9gje",
+      "cat": "voetbal",
+      "kop": "Premier League speelt wedstrijden op tweede kerstdag",
+      "ai": "In Engeland draait de Premier League door op Boxing Day. Er worden ook wedstrijden gespeeld op zondag 27 december.",
+      "samenvatting": "De Premier League heeft een programma op de tweede kerstdag. Dit is een traditie in Engeland. Ook op zondag de 27e zijn er wedstrijden.",
+      "punten": [],
+      "tijd": "10:31",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/voetbal/premier-league-aantrekkelijk-menu-op-tweede-kerstdag-deze-wedstrijden-zijn-er-te-zien/166738115.html"
+        }
+      ],
+      "t": 1798191060000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/sport/u2htad-anp-579218306.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579218306.jpg"
+      ]
+    },
+    {
+      "id": "1br9k1x9",
+      "cat": "showbizz",
+      "kop": "Tips voor singles tijdens ongemakkelijke vragen aan kersttafel",
+      "ai": "Singles krijgen tijdens het kerstdiner vaak de vraag of ze al een partner hebben.",
+      "samenvatting": "Tijdens het kerstdiner kunnen singles ongemakkelijke vragen krijgen over hun relatiestatus. Het artikel geeft tips om de feestdagen toch gezellig te maken.",
+      "punten": [],
+      "tijd": "10:30",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/video/5ed5f169-b99d-4e62-930f-c2b67fbd8d36/single-met-kerst-zo-overleef-je-de"
+        }
+      ],
+      "t": 1798191048000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=5ed5f169-b99d-4e62-930f-c2b67fbd8d36"
+      ]
+    },
+    {
+      "id": "7dsm89mp",
+      "cat": "sport",
+      "kop": "Dick van Dijk niet gevraagd als analist voor WK darts",
+      "ai": "De 56-jarige Dick van Dijk krijgt geen rol bij het WK darts via Viaplay. Hij vindt het vreemd dat Wout Weghorst wel wordt gevraagd.",
+      "samenvatting": "De oud-wereldkampioen Dick van Dijk is niet gevraagd als analist voor het WK darts. Hij is bekend van het programma B&B vol liefde. Hij heeft wel de eerste ronde van De gouden kooi doorstaan.",
+      "punten": [
+        "Hij is benaderd door de makers van Wedding in a week?"
+      ],
+      "tijd": "10:30",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/media/oud-wereldkampioen-dick-van-dijk-56-uit-bb-vol-liefde-niet-gevraagd-voor-wk-darts-en-wout-weghorst-wel-dat-sloeg-echt-alles/166715749.html"
+        }
+      ],
+      "t": 1798191000000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/v4jcmi-online-darter.jpg/alternates/BASE_SIXTEEN_NINE/ONLINE%20-%20Darter.jpg"
+      ]
+    },
+    {
+      "id": "0hfjt6rk",
+      "cat": "tech",
+      "kop": "QNAP brengt nieuwe firmware-update voor nas-apparaten uit",
+      "ai": "QNAP heeft versie 5.2.11.3683 van de firmware uitgebracht. De update bevat een nieuw Security Center tegen ransomware.",
+      "samenvatting": "Er is een nieuwe update voor diverse modellen van QNAP nas-apparaten. De beveiliging is verbeterd met een nieuw Security Center. Dit helpt tegen ransomware, een schadelijk computerprogramma.",
+      "punten": [
+        "Er is ondersteuning voor TCG-Ruby Self-Encrypting Drives toegevoegd.",
+        "Een Kernel Mode SMB Daemon versnelt smb-operaties."
+      ],
+      "tijd": "10:30",
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/downloads/79550/qnap-qts-52113683.html"
+        }
+      ],
+      "t": 1798191000000,
+      "uur": true
+    },
+    {
+      "id": "cninmn75",
+      "cat": "showbizz",
+      "kop": "De nieuwe Harry Potter-serie is meer van hetzelfde, maar het blijft genieten in toverland",
+      "ai": "De nieuwe Harry Potter-serie is meer van hetzelfde, maar het blijft genieten in toverland",
+      "samenvatting": "De nieuwe Harry Potter-serie is meer van hetzelfde, maar het blijft genieten in toverland",
+      "punten": [],
+      "tijd": "10:29",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/cultuur-media/de-nieuwe-harry-potter-serie-is-vooral-meer-van-hetzelfde-maar-het-blijft-genieten-in-toverland~bdd7c546/"
+        }
+      ],
+      "t": 1798190940000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/281202409/roi/320/320/1470/574.26/vlnr-arabella-stanton-als-hermelien-griffel-dominic-mc-laughlin"
+      ]
+    },
+    {
+      "id": "cv85pyd8",
+      "cat": "tech",
+      "kop": "Trump ondertekent wet tegen Chinese aankoop van Amerikaanse chips",
+      "ai": "Trump staat op het punt een nieuwe regelgeving te ondertekenen. Hierdoor krijgt China geen toegang meer tot AI-chips uit de Verenigde Staten.",
+      "samenvatting": "China krijgt door een nieuwe wet geen Amerikaanse AI-chips meer. Beijing dreigt met tegenmaatregelen tegen de Verenigde Staten.",
+      "punten": [],
+      "tijd": "10:21",
+      "bronnen": [
+        {
+          "site": "Bright",
+          "href": "https://www.bright.nl/nieuws/2173991/donald-trump-wil-met-nieuwe-regels-zorgen-dat-china-geen-toegang-meer-heeft-tot-ai.html"
+        }
+      ],
+      "t": 1798190471000,
+      "uur": true,
+      "meer": "bright.nl/nieuws/2173991/donald-trump-wil-met-nieuwe-regels-zorgen-dat-china-geen-toegang-meer-heeft-tot-ai.html",
+      "beelden": [
+        "https://webp.br.cdn.pxr.nl/news/2026/12/25/12c80c6342040bbb6a0763b2590a480be07e1c85.jpg?width=1200"
+      ]
+    },
+    {
+      "id": "7nub82oi",
+      "cat": "tech",
+      "kop": "Nieuwe tekstmodellen proberen AI-detectoren te misleiden",
+      "ai": "Slashy Labs en EcoGPT brengen drie nieuwe modellen uit. Twee modellen herschrijven AI-teksten zodat ze menselijk lijken.",
+      "samenvatting": "Nieuwe modellen proberen AI-detectoren te foppen. De teksten moeten lijken alsof een mens ze heeft geschreven.",
+      "punten": [
+        "Eén model probeert juist AI-teksten te ontdekken",
+        "Succespercentages zijn nog niet onafhankelijk bevestigd"
+      ],
+      "tijd": "10:20",
+      "bronnen": [
+        {
+          "site": "The Decoder",
+          "href": "https://the-decoder.com/new-text-models-aim-to-fool-ai-detectors-into-thinking-a-human-wrote-the-text/"
+        }
+      ],
+      "t": 1798190441000,
+      "uur": true,
+      "meer": "the-decoder.com/new-text-models-aim-to-fool-ai-detectors-into-thinking-a-human-wrote-the-text",
+      "beelden": [
+        "https://the-decoder.com/wp-content/uploads/2026/12/slashy_ecogpt_humanizers.jpg"
+      ]
+    },
+    {
+      "id": "dt3rf1ta",
+      "cat": "buitenland",
+      "kop": "Openbaar Ministerie seponeert zaak tegen Mexicaanse romanschrijver Sergio",
+      "ai": "De 59-jarige schrijver Sergio werd gearresteerd in Mexico na een geruchtmakende moordzaak. De zaak is daarna geseponeerd door het Openbaar Ministerie.",
+      "samenvatting": "Een schrijver van een vampierroman werd opgepakt in Mexico. Een moordenaar gebruikte scènes uit zijn boek als inspiratie. Het Openbaar Ministerie besloot de zaak daarna te seponeren.",
+      "punten": [],
+      "tijd": "10:20",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/romanschrijver-sergio-59-werd-opgepakt-omdat-moordenaar-inspiratie-opdeed-in-zijn-boek-ik-barstte-in-tranen-uit-vooral-omdat-het-een-jonge-vrouw-betrof/166720976.html"
+        }
+      ],
+      "t": 1798190400000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/l5oi73-combi-roman.jpg/alternates/BASE_SIXTEEN_NINE/COMBI%20-%20Roman.jpg"
+      ]
+    },
+    {
+      "id": "48fvt1b5",
+      "cat": "nl",
+      "kop": "Honderdduizenden klanten van Zilveren Kruis en Menzis slachtoffer datalek",
+      "ai": "Criminelen kregen op 23 december toegang tot de systemen van softwarebedrijf Serrala. Hierdoor zijn gevoelige betalingsgegevens van klanten van Zilveren Kruis en Menzis buitgemaakt.",
+      "samenvatting": "Een datalek bij softwarebedrijf Serrala treft honderdduizenden klanten van zorgverzekeraars Zilveren Kruis en Menzis. Criminelen kregen op 23 december toegang tot de systemen. Gevoelige betalingsgegevens zijn gestolen.",
+      "punten": [],
+      "tijd": "10:17",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/het-blijft-maar-doorgaan-vele-nederlanders-de-dupe-na-cyberincident-zilveren-kruis-en-menzis~afa46731/"
+        }
+      ],
+      "t": 1798190220000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/ODAxY2NjZTExNGQ2OTg2OGFkNmMvZGlvLzI4MTYzMDgyNS9maXQtd2lkdGgvNDAw/hacker-in-hoodie-dark-theme-hacker-in-a-blue-hoody-standing-in-front-of-a-coding-background-with-binary-streams-and-information-security-terms-cybersecurity-concept-serie-afgekocht-adr-ar20240206-0005-08-02-2024-utrecht-universiteit-utrecht-wil-instroom-van-internationale-studenten-inperken-actuele-foto-op-de-uithof-foto-ruud-voest-dumpert-het-hoofdkantoor-van-zilveren-kruis-in-leiden-dokter"
+      ]
+    },
+    {
+      "id": "ce53q2z7",
+      "cat": "nl",
+      "kop": "Expert geeft tips tegen voedselvergiftiging bij het eten",
+      "ai": "Expert Wieke van der Vossen onderzoekt de risico's van bacteriën in voeding. Zij geeft tips om voedselvergiftiging te voorkomen.",
+      "samenvatting": "Voedsel kan bacteriën en andere ziekmakers bevatten. Hoe je eten bewaart en klaarmaakt, maakt een groot verschil.",
+      "punten": [
+        "Let goed op het gourmetpannetje van opa en oma"
+      ],
+      "tijd": "10:15",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/gezond/let-goed-op-het-gourmetpannetje-van-opa-en-oma-5-tips-om-voedselvergiftiging-te-voorkomen~a18a1073/"
+        }
+      ],
+      "t": 1798190125000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MjcwYmFhMGY5ZDYwMDlhOTNmOWIvZGlvLzI4MTYxMTkwMi9maXQtd2lkdGgvNDAw/swiss-raclette-or-the-dutch-variant-gourmetten-a-table-filled-with-ingredients-for-a-dish-that-is-usually-served-on-celebratory-evenings-like-christmas-or-new-years-eve-wieke-van-der-vossen"
+      ]
+    },
+    {
+      "id": "5ms9lktf",
+      "cat": "f1",
+      "kop": "F1 TV-gebruikers kunnen abonnementen niet wijzigen door technisch probleem",
+      "ai": "Klanten van de streamingdienst F1 TV kunnen hun abonnement niet aanpassen of opzeggen. De dienst werkt wel gewoon.",
+      "samenvatting": "Er is een technisch probleem bij de accountdiensten van F1 TV. Hierdoor kunnen klanten hun abonnement niet wijzigen of opzeggen. De automatische verlengingen worden tijdelijk gepauzeerd.",
+      "punten": [],
+      "tijd": "10:13",
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/nieuws/255934/f1-tv-gebruikers-kunnen-abonnementen-niet-wijzigen-door-technisch-probleem.html"
+        }
+      ],
+      "t": 1798190001000,
+      "uur": true
+    },
+    {
+      "id": "8se3p51i",
+      "cat": "showbizz",
+      "kop": "Kees van der Spek leert veganistisch koken",
+      "ai": "Programmamaker Kees van der Spek vertelt dit in de BOOS-podcast van BnnVara. Zijn zoon Sil eet veganistisch.",
+      "samenvatting": "Kees van der Spek heeft het afgelopen jaar geleerd om veganistisch te koken. Zijn kinderen zijn vegetariër geworden of eten veganistisch.",
+      "punten": [
+        "Vlees eten wordt voor hem een steeds groter ding"
+      ],
+      "tijd": "10:10",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/sterren/kees-van-der-spek-leerde-dit-jaar-veganistisch-koken-vlees-eten-wordt-voor-mij-een-steeds-groter-ding/166738713.html"
+        }
+      ],
+      "t": 1798189805000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/b6bpxi-eran20260415-2231-2.jpg/alternates/BASE_SIXTEEN_NINE/eran20260415_2231-2.jpg"
+      ]
+    },
+    {
+      "id": "6mchg1vf",
+      "cat": "nl",
+      "kop": "Grote kans op hooikoorts tijdens de kerst",
+      "ai": "In Leiden en Helmond zijn recordaantallen elzenpollen in de lucht gemeten. De hazelaar en de els bloeien een maand eerder.",
+      "samenvatting": "Door het zachte weer bloeien planten ruim een maand eerder dan normaal. Dit zorgt voor hooikoortsklachten tijdens de kerstperiode.",
+      "punten": [
+        "Natte ogen kunnen komen door elzenpollen"
+      ],
+      "tijd": "10:09",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672525/stille-nacht-snotterige-nacht-kans-op-hooikoorts-met-kerst"
+        }
+      ],
+      "t": 1798189746000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-487010820.jpg?itok=gc50H_zd&offsetX=0&offsetY=66&cropWidth=1023&cropHeight=575&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "4whbdabh",
+      "cat": "buitenland",
+      "kop": "Tekort aan contant geld in Canada na cyberaanval-waarschuwing",
+      "ai": "In Canada is er een tekort aan contant geld bij banken. Dit gebeurt nadat de overheid waarschuwde voor cyberaanvallen.",
+      "samenvatting": "Veel mensen in Canada kunnen niet het gewenste bedrag aan cash opnemen. De vraag naar contant geld is groot na een waarschuwing van de overheid.",
+      "punten": [],
+      "tijd": "10:08",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/economie/6420972/tekort-aan-contant-geld-in-canada-na-waarschuwing-voor-cyberaanval.html"
+        }
+      ],
+      "t": 1798189708000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/f7axtdka57s5_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "99w8qd65",
+      "cat": "nl",
+      "kop": "Van ‘Zomergasten’ tot een nieuwe Sinterklaas: dit verdween én verscheen op tv in 2026",
+      "ai": "Van ‘Zomergasten’ tot een nieuwe Sinterklaas: dit verdween én verscheen op tv in 2026",
+      "samenvatting": "Van ‘Zomergasten’ tot een nieuwe Sinterklaas: dit verdween én verscheen op tv in 2026",
+      "punten": [],
+      "tijd": "10:05",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/cultuur-media/van-zomergasten-tot-een-nieuwe-sinterklaas-dit-verdween-en-verscheen-op-tv-in-2026~bf2901e6/"
+        }
+      ],
+      "t": 1798189553000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/281603829/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "4esgjrkz",
+      "cat": "showbizz",
+      "kop": "Claudia de Breij vindt troost bij onbekende vrouw",
+      "ai": "De 51-jarige cabaretier Claudia de Breij kreeg troost in de supermarkt. Een onbekende vrouw deed een opmerking die haar dag mooier maakte.",
+      "samenvatting": "Claudia de Breij vertelt in Libelle over een bijzondere ervaring. Een onbekende vrouw gaf haar onverwacht troost in de supermarkt.",
+      "punten": [],
+      "tijd": "10:03",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672006/claudia-de-breij-troost-onbekende-vrouw"
+        }
+      ],
+      "t": 1798189417000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/07/09/claudia%20de%20breij.jpg?itok=wpENGjrQ&offsetX=0&offsetY=20&cropWidth=1498&cropHeight=842&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "c2tu1sc0",
+      "cat": "buitenland",
+      "kop": "Explosie te horen na avondmis in enige katholieke kerk Gaza-Stad",
+      "ai": "Explosie te horen na avondmis in enige katholieke kerk Gaza-Stad",
+      "samenvatting": "Explosie te horen na avondmis in enige katholieke kerk Gaza-Stad",
+      "punten": [],
+      "tijd": "10:02",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333554/video/explosie-te-horen-na-avondmis-in-enige-katholieke-kerk-gaza-stad.html"
+        }
+      ],
+      "t": 1798189364000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://images.nu.nl/m/303xypaa3xhm_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "5cnrhrjs",
+      "cat": "sport",
+      "kop": "Jutta Leerdam staat weer op het ijs",
+      "ai": "De 27-jarige Jutta Leerdam deelt beelden op TikTok. Dit is haar eerste keer op het ijs sinds de Olympische Spelen.",
+      "samenvatting": "Schaatsster Jutta Leerdam staat voor het eerst sinds de Olympische Spelen weer op het ijs. Ze deelt de beelden via TikTok.",
+      "punten": [],
+      "tijd": "10:01",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672524/jutta-leerdam-sinds-olympische-spelen-weer-op-het-ijs"
+        }
+      ],
+      "t": 1798189312000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/02/21/ANP-550811615%20%281%29.jpg?itok=BH--yHOp&offsetX=0&offsetY=33&cropWidth=1898&cropHeight=1067&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "8l1awbky",
+      "cat": "sport",
+      "kop": "Cédric Doumbé verslaat Jake Paul op kerstavond in Dubai",
+      "ai": "De Fransman Cédric Doumbé verslaat de Amerikaanse showbokser Jake Paul in Dubai. Dit gebeurde op kerstavond.",
+      "samenvatting": "De Amerikaanse bokser Jake Paul verliest van de Fransman Cédric Doumbé. De wedstrijd vond plaats op kerstavond in Dubai.",
+      "punten": [
+        "Jake Paul is een Amerikaanse showbokser",
+        "Cédric Doumbé is een Fransman"
+      ],
+      "tijd": "10:01",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/jake-paul-op-kerstavond-meer-danser-dan-bokser-in-dubai-goud-van-jutta-leerdam-blijft-sportieve-hoogtepunt-in-hun-liefdesrelatie/166736630.html"
+        }
+      ],
+      "t": 1798189260000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/sport/131em4-collage-flexible-20261225.jpg/alternates/BASE_SIXTEEN_NINE/collage-flexible-20261225.jpg"
+      ]
+    },
+    {
+      "id": "9s69ajpc",
+      "cat": "buitenland",
+      "kop": "PETA wil stopzetten gebruik rendieren Kerstman-tracker",
+      "ai": "De organisatie PETA wil dat het Amerikaanse NORAD stopt met rendieren. Er moet een elektrische slee voor in de plaats komen.",
+      "samenvatting": "Dierenrechtenorganisatie PETA wil dat de online Kerstman-tracker van NORAD stopt met het gebruik van rendieren. Zij willen een elektrische slee gebruiken.",
+      "punten": [],
+      "tijd": "10:00",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/dieren/6420967/dierenrechtenorganisatie-wil-dat-online-kerstman-tracker-stopt-met-rendieren.html"
+        }
+      ],
+      "t": 1798189246000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/e4rxwohaqaew_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "5vsmcbgp",
+      "cat": "nl",
+      "kop": "Huishoudexpert geeft tips voor gourmetten met kerst",
+      "ai": "Huishoudexpert Zamarra Kok geeft tips voor het gourmetten tijdens de kerstperiode. Gourmetten zorgt vaak voor een stinkend huis en vlekken.",
+      "samenvatting": "Veel Nederlanders gourmetten met de familie tijdens kerst. Expert Zamarra Kok heeft tips om problemen met stank en vlekken te voorkomen.",
+      "punten": [],
+      "tijd": "10:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/video/gourmetten-met-kerst-gebruik-deze-tip-absoluut-niet/118518012.html"
+        }
+      ],
+      "t": 1798189200000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/1ng6hd-z-000-349-663.png/alternates/BASE_SIXTEEN_NINE/Z_000_349_663.png"
+      ]
+    },
+    {
+      "id": "45cdzty4",
+      "cat": "tech",
+      "kop": "Zes tips voor het fotograferen van je kerstdiner",
+      "ai": "iCulture geeft zes tips voor het maken van mooie foto's van kerstgerechten.",
+      "samenvatting": "Met deze tips leg je een gourmetschotel perfect vast. Je kerstgerecht ziet er zo smakelijk mogelijk uit.",
+      "punten": [],
+      "tijd": "10:00",
+      "bronnen": [
+        {
+          "site": "iCulture",
+          "href": "https://www.iculture.nl/gids/kerstdiner-fotograferen-tips/"
+        }
+      ],
+      "t": 1798189200000,
+      "uur": true,
+      "meer": "iculture.nl/gids/kerstdiner-fotograferen-tips",
+      "beelden": [
+        "https://www.iculture.nl/wp-content/uploads/mediacloud/2020/12/kerstdiner-fotograferen.jpg"
+      ]
+    },
+    {
+      "id": "bjmdn83j",
+      "cat": "haarlem",
+      "kop": "Kerst van slager Marcel Horneman viel in de soep",
+      "ai": "Slager Marcel Horneman herinnert zich een mislukte kerstavond. Het ging toen mis met zijn voorgerecht.",
+      "samenvatting": "De kerst van Marcel Horneman mislukte. De slager herinnert zich nog steeds wat er met zijn voorgerecht gebeurde.",
+      "punten": [],
+      "tijd": "10:00",
+      "bronnen": [
+        {
+          "site": "Zandvoortse Courant",
+          "href": "https://www.zandvoortsecourant.nl/nieuws/actueel/22434/de-kerst-van-marcel-horneman-viel-in-de-soep"
+        }
+      ],
+      "t": 1798189200000,
+      "uur": true,
+      "meer": "zandvoortsecourant.nl/nieuws/actueel/22434/de-kerst-van-marcel-horneman-viel-in-de-soep",
+      "beelden": [
+        "https://images.pubble.cloud/worker/jpg/default/840/26885/03b08de6/content/2026/12/b11def47-77b3-4739-bc7b-85a211bfb939"
+      ]
+    },
+    {
+      "id": "0f0ot9tx",
+      "cat": "f1",
+      "kop": "Opa en kleinzoon uit Leeuwarden praten over Formule 1",
+      "ai": "Tjerk Westra (70) en Jorrit Augenbroe (15) komen in FORMULE 1 Magazine. De twee uit Leeuwarden delen hun passie voor de sport.",
+      "samenvatting": "In de rubriek ‘Lezer op pole’ wordt een abonnee uitgebreid aan het woord. Tjerk Westra en zijn kleinzoon Jorrit Augenbroe praten over Formule 1. Zij vinden dat Imola terug mag op de kalender.",
+      "punten": [],
+      "tijd": "10:00",
+      "bronnen": [
+        {
+          "site": "Formule1.nl",
+          "href": "https://www.formule1.nl/nieuws/tjerk-westra-jorrit-augenbroe-opa-kleinzoon-max-verstappen-f1-lezer-op-pole/"
+        }
+      ],
+      "t": 1798189200000,
+      "uur": true,
+      "beelden": [
+        "https://www.formule1.nl/app/uploads/2026/12/GettyImages-2181000842-600x400.jpg"
+      ]
+    },
+    {
+      "id": "6zcqf4p6",
+      "cat": "auto",
+      "kop": "Autovisie-medewerker ervaart wisselende kansen bij het testen van auto's",
+      "ai": "Een medewerker van Autovisie beschrijft de planning als een soort rad van fortuin. Soms krijgt de medewerker een droomauto toegewezen.",
+      "samenvatting": "De planning bij Autovisie zorgt voor wisselende ervaringen. Soms test de medewerker een gewone auto en soms een droomauto. Dit gebeurt soms omdat niemand anders beschikbaar is.",
+      "punten": [
+        "De medewerker werkt al meer dan twintig jaar bij Autovisie"
+      ],
+      "tijd": "10:00",
+      "bronnen": [
+        {
+          "site": "Autovisie",
+          "href": "https://www.autovisie.nl/reportage/mijn-euforie-sloeg-in-een-klap-om-in-zelfhaat-net-als-de-auto-was-ik-er-even-kapot-van/166687217.html"
+        }
+      ],
+      "t": 1798189200000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.autovisie.nl/public/nieuws/vd3vma-av26-keuken-01-lancia-lambda/alternates/BASE_SIXTEEN_NINE/av26-keuken-01-lancia-lambda"
+      ]
+    },
+    {
+      "id": "a5lxsfz3",
+      "cat": "auto",
+      "kop": "AutoWeek blikt terug op het jaar 2026",
+      "ai": "De rubriek Klokje Rond kijkt terug op het jaar 2026. De BMW 730d reed 1 miljoen kilometer.",
+      "samenvatting": "AutoWeek geeft een overzicht van de afgelopen twaalf maanden. Er zijn verschillende auto's getest met veel kilometers.",
+      "punten": [
+        "De Tesla Model 3 reed 7 ton kilometer"
+      ],
+      "tijd": "09:59",
+      "bronnen": [
+        {
+          "site": "AutoWeek",
+          "href": "https://www.autoweek.nl/autonieuws/artikel/klokje-rond-jaartje-rond-bmw-730d-met-1-miljoen-tesla-model-3-met-7-ton-en-nog-meer-opvallende-cijfers/?utm_source=rss&utm_medium=rssdefault&utm_campaign=rss"
+        }
+      ],
+      "t": 1798189173000,
+      "uur": true,
+      "beelden": [
+        "https://images.autoweek.nl/281544515/width/800/281544515"
+      ]
+    },
+    {
+      "id": "1et1siz1",
+      "cat": "auto",
+      "kop": "Britse specialist bouwt Ferrari Enzo met handbak",
+      "ai": "Het Britse bedrijf DK Engineering ontwikkelt een conversie voor een Ferrari Enzo. De auto krijgt hiermee een handgeschakelde versnellingsbak.",
+      "samenvatting": "Ferrari-specialist DK Engineering werkt aan een speciale aanpassing voor een Ferrari Enzo. De auto krijgt een handbak. Dit is een conversie, oftewel een ombouw van de auto.",
+      "punten": [],
+      "tijd": "09:51",
+      "bronnen": [
+        {
+          "site": "Autoblog.nl",
+          "href": "https://www.autoblog.nl/nieuws/ferrari-enzo-krijgt-handbak-van-britse-specialist-dk-engineering"
+        }
+      ],
+      "t": 1798188660000,
+      "uur": true,
+      "meer": "autoblog.nl/nieuws/ferrari-enzo-krijgt-handbak-van-britse-specialist-dk-engineering",
+      "beelden": [
+        "https://webp.ab.cdn.pxr.nl/news/2026/12/25/2c74d4c2bea2f4c954d8d4be485243c26f3582a6.jpg?width=1200"
+      ]
+    },
+    {
+      "id": "clfwu7ln",
+      "cat": "nl",
+      "kop": "Man aangehouden voor mishandeling oudere man in Vught",
+      "ai": "De politie heeft een man aangehouden in Vught. Het slachtoffer werd op vrijdag 4 december geduwd aan de Esschestraat.",
+      "samenvatting": "Een man is aangehouden voor het mishandelen van een oudere man. Het slachtoffer werd op vrijdag 4 december op de grond geduwd. Dit gebeurde aan de Esschestraat in Vught.",
+      "punten": [
+        "De politie noemt het een laffe daad"
+      ],
+      "tijd": "09:49",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672520/aanhouding-voor-neerduwen-oudere-man-vught"
+        }
+      ],
+      "t": 1798188594000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/screenshot.jpg?itok=ShAKtJXt&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "67tdonvi",
+      "cat": "showbizz",
+      "kop": "Zanger Tino Martin versiert zijn huis in Vinkeveen",
+      "ai": "Tino Martin bouwde drie weken aan de kerstversiering bij zijn woning in Vinkeveen. Hij kreeg veel hulp bij het bouwen.",
+      "samenvatting": "De zanger Tino Martin heeft veel kerstversiering rond zijn huis geplaatst. Hij vertelt dat het bouwen drie weken duurde.",
+      "punten": [],
+      "tijd": "09:47",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672516/tino-martin-bouwde-wekenlang-aan-kerstversiering-rond-zijn-huis"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/sterren/tino-martin-bouwde-wekenlang-aan-extreme-kerstversiering-rond-zijn-huis-het-kost-wel-een-drol/166738417.html"
+        }
+      ],
+      "t": 1798188429000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226048-1.jpg?itok=OTZD9jZY&width=1024&height=576&impolicy=semi_dynamic",
+        "https://prod-img.telegraaf.nl/public/incoming/6w7k0-anp-520262095.jpg/alternates/BASE_SIXTEEN_NINE/ANP-520262095.jpg"
+      ]
+    },
+    {
+      "id": "by30prta",
+      "cat": "f1",
+      "kop": "Max Verstappen geniet van kerstmis zonder streng dieet",
+      "ai": "De Nederlandse Formule 1-coureur Max Verstappen kiest voor rust na het seizoen. Hij denkt tijdens de kerstdagen niet aan trainen of diëten.",
+      "samenvatting": "Max Verstappen laat de teugels tijdens kerstmis even vieren. De coureur kiest er bewust voor om niet te trainen.",
+      "punten": [],
+      "tijd": "09:45",
+      "bronnen": [
+        {
+          "site": "RacingNews365",
+          "href": "https://racingnews365.nl/max-verstappen-omarmt-de-kerstkilos-een-beetje-genieten"
+        }
+      ],
+      "t": 1798188300000,
+      "uur": true,
+      "meer": "racingnews365.nl/max-verstappen-omarmt-de-kerstkilos-een-beetje-genieten",
+      "beelden": [
+        "https://cdn.racingnews365.com/SI202012240068_hires_jpeg_24bit_rgb.jpg?v=1798108613&width=1200&height=630&quality=75&crop=5875%2C3084%2C0%2C108"
+      ]
+    },
+    {
+      "id": "7ibf1fdu",
+      "cat": "showbizz",
+      "kop": "Bart Arens sluit Top 2000 af met muzikale mash-up",
+      "ai": "De dj startte de NPO Radio 2 Top 2000 op kerstavond. De show is opgenomen in Theater Orpheus in Apeldoorn.",
+      "samenvatting": "Bart Arens trapt de Top 2000 voor de tiende keer af. Dit is ook zijn laatste keer. Hij speelt een muzikale mash-up achter een piano.",
+      "punten": [
+        "Bekende artiesten gingen hem vooraf"
+      ],
+      "tijd": "09:31",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672499/bart-arens-trapt-top-2000-voor-het-laatst-af-met-muzikale-mash"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/show/782-000-kijkers-zien-laatste-top-2000-mash-up-bart-arens-prachtig-moment-om-dit-laatste-te-noemen~a0ed5fd7/"
+        }
+      ],
+      "t": 1798187460000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226001-1.jpg?itok=neEPR0_5&width=1024&height=576&impolicy=semi_dynamic",
+        "https://images.ad.nl/NjQ4ZDYzZTI3N2YyYTI0MzRkYWYvZGlvLzI4MTE1OTE2My9maXQtd2lkdGgvNDAw/openingsshow-top-2000-show-nederland-2026-caption-bart-arens"
+      ]
+    },
+    {
+      "id": "6utn2cru",
+      "cat": "buitenland",
+      "kop": "Vier gewonden bij Russische aanvallen in Oekraïne",
+      "ai": "Er zijn vier gewonden gevallen bij Russische aanvallen in Oekraïne. Dit gebeurt ondanks een kerstbestand.",
+      "samenvatting": "Vier mensen raken gewond door Russische aanvallen in Oekraïne. De gevechten gaan door ondanks een kerstbestand. De bevolking leeft al ruim vier jaar in onzekerheid.",
+      "punten": [],
+      "tijd": "09:30",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/live-vier-gewonden-bij-russische-aanvallen-in-oekrane-ondanks-kerstbestand/166736483.html"
+        }
+      ],
+      "t": 1798187400000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/tx9x3-gettyimages-2310587795.jpg/alternates/BASE_SIXTEEN_NINE/GettyImages-2310587795.jpg"
+      ]
+    },
+    {
+      "id": "5qx3in39",
+      "cat": "nl",
+      "kop": "Kerst-noodplan maakt huis in 60 minuten visiteklaar",
+      "ai": "Een kerst-noodplan helpt om de woonkamer snel netjes te maken. Dit kan binnen een uur voor gasten.",
+      "samenvatting": "De woonkamer is na de kerstbrunch vaak een rommel. Met een noodplan lijkt het huis binnen 60 minuten weer netjes.",
+      "punten": [],
+      "tijd": "09:30",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/lifestyle/thuis/je-huis-visiteklaar-in-60-minuten-met-deze-trucs-lijkt-het-in-ieder-geval-netjes/165656951.html"
+        }
+      ],
+      "t": 1798187400000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/2om11b-online-combi-opzet-zamarra-schoon.jpg/alternates/BASE_SIXTEEN_NINE/ONLINE%20Combi%20OPZET%20Zamarra%20schoon.jpg"
+      ]
+    },
+    {
+      "id": "6pk5q78s",
+      "cat": "haarlem",
+      "kop": "Anouk en Mariette ruimen zwerfafval op in Haarlem",
+      "ai": "Mariette (54) en Anouk (18) uit de Indischebuurt in Haarlem ruimen afval op. Ze vullen in een half uur al twee vuilniszakken.",
+      "samenvatting": "Moeder en dochter Mariette en Anouk ruimen zwerfafval op in de natuur bij Haarlem. Ze gebruiken grijpers en afvalzakken. In een half uur vullen ze al twee zakken.",
+      "punten": [
+        "Ze fietsen richting de Spaarndamseweg.",
+        "Ze stallen hun fietsen bij volkstuin Wie Zaait Zal Oogsten."
+      ],
+      "tijd": "09:30",
+      "bronnen": [
+        {
+          "site": "NH Nieuws",
+          "href": "https://www.nhnieuws.nl/nieuws/366837/zwerfafval-anouk-en-mariette-gaan-met-een-opgeruimd-gevoel-de-kerst-in"
+        }
+      ],
+      "t": 1798187400000,
+      "uur": true,
+      "meer": "nhnieuws.nl/nieuws/366837/zwerfafval-anouk-en-mariette-gaan-met-een-opgeruimd-gevoel-de-kerst-in",
+      "beelden": [
+        "https://media.nhnieuws.nl/images/593506.7a5d45f.jpg"
+      ]
+    },
+    {
+      "id": "14t3oemb",
+      "cat": "tech",
+      "kop": "Makers van Rabbit R1 brengen gadget nieuw leven in",
+      "ai": "De makers van de gadget Rabbit R1 brengen het apparaat nieuw leven in. Er komt een nieuwe OS3-software-update aan.",
+      "samenvatting": "De gadget Rabbit R1 was eerst een grote tegenvaller. De makers willen dit rechtzetten met een nieuwe software-update.",
+      "punten": [],
+      "tijd": "09:28",
+      "bronnen": [
+        {
+          "site": "Bright",
+          "href": "https://www.bright.nl/nieuws/2173975/tegenvallende-gadget-rabbit-r1-wordt-nieuw-leven-ingeblazen.html"
+        }
+      ],
+      "t": 1798187321000,
+      "uur": true,
+      "meer": "bright.nl/nieuws/2173975/tegenvallende-gadget-rabbit-r1-wordt-nieuw-leven-ingeblazen.html",
+      "beelden": [
+        "https://webp.br.cdn.pxr.nl/news/2026/12/25/8eb863c15c8b69bc6757b519236558603a82cdcc.jpg?width=1200"
+      ]
+    },
+    {
+      "id": "c5e316ib",
+      "cat": "showbizz",
+      "kop": "Jimmy Carr spreekt over naam Brownies & Downies",
+      "ai": "De Britse komiek Jimmy Carr (54) maakt uitspraken over de restaurantketen Brownies & Downies. Een fan noemde de naam onacceptabel tijdens een optreden in Nederland.",
+      "samenvatting": "Tijdens een optreden in Nederland riep een fan dat de naam van Brownies & Downies onacceptabel is. De Britse komiek Jimmy Carr reageert hierop. Het bedrijf vindt de beelden van de reactie prachtig.",
+      "punten": [],
+      "tijd": "09:17",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/show/vrouw-noemt-naam-brownies-en-downies-ongepast-tijdens-show-van-topkomiek-zijn-onverwachte-reactie-gaat-viraal~a6965fde/"
+        }
+      ],
+      "t": 1798186620000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/ZmM2ZjAwMmZlYzdkZTY2NTVhNmEvZGlvLzI4MTYyOTg5NS9maXQtd2lkdGgvNDAw/jimmy-carr-in-gesprek-met-een-vrouw-in-het-publiek-in-nederland"
+      ]
+    },
+    {
+      "id": "1u0rp2iw",
+      "cat": "nl",
+      "kop": "Mark Koster en Pepijn van den Brink bekritiseren Sing with me",
+      "ai": "Mark Koster en Pepijn van den Brink vinden de finale van Sing with me een drama. Zij bespreken dit in de podcast De Mediaweek van Talpa.",
+      "samenvatting": "De finale van het zangprogramma Sing with me was volgens critici mislukt. Het programma was eerst een onverwacht succes op televisie.",
+      "punten": [],
+      "tijd": "09:11",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/video/finale-van-sing-with-me-was-echt-een-drama/166733396.html"
+        }
+      ],
+      "t": 1798186260000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/mifvub-138.jpeg/alternates/BASE_SIXTEEN_NINE/138.jpeg"
+      ]
+    },
+    {
+      "id": "1ogoof6c",
+      "cat": "tech",
+      "kop": "Poco F9 Ultra is favoriete smartphone van 2026",
+      "ai": "De Poco F9 Ultra is de favoriete smartphone van de schrijver in 2026.",
+      "samenvatting": "In 2026 verschenen er veel toptelefoons van merken zoals Google, Motorola, Xiaomi en Samsung. De schrijver kiest echter voor het kleinere merk Poco.",
+      "punten": [],
+      "tijd": "09:11",
+      "bronnen": [
+        {
+          "site": "Androidplanet",
+          "href": "https://www.androidplanet.nl/nieuws/favoriete-smartphone-2026-jeroen-poco-f9-ultra/?utm_source=feed&utm_medium=rss&utm_campaign=all"
+        }
+      ],
+      "t": 1798186260000,
+      "uur": true,
+      "meer": "androidplanet.nl/nieuws/favoriete-smartphone-2026-jeroen-poco-f9-ultra",
+      "beelden": [
+        "https://www.androidplanet.nl/wp-content/uploads/2026/09/reviewfoto-poco-f9-ultra-4.jpg"
+      ]
+    },
+    {
+      "id": "9bykpfd8",
+      "cat": "showbizz",
+      "kop": "Wham!-leden dronken veel wijn tijdens opnames videoclip",
+      "ai": "De leden van Wham! dronken zoveel wijn dat de clip van Last Christmas bijna niet afkwam. Dit gebeurde tien jaar geleden.",
+      "samenvatting": "De opnames van de videoclip van Last Christmas verliepen niet vlekkeloos. De leden van Wham! dronken veel wijn tijdens de opnames.",
+      "punten": [
+        "George Michael overleed op Eerste Kerstdag"
+      ],
+      "tijd": "09:06",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/muziek/6420908/beschonken-wham-leden-en-naaktzwemmen-bij-opnames-video-last-christmas.html"
+        }
+      ],
+      "t": 1798185968000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/m1nx4txampqq_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "6tlh84or",
+      "cat": "sport",
+      "kop": "Sporters vieren kerst met foto's en filmpjes",
+      "ai": "Sporters en clubs delen kerstfoto's en filmpjes via sociale media. Er is onder andere een kerstbehandeling voor Erling Haaland.",
+      "samenvatting": "De sportwereld viert kerstmis met sfeervolle foto's en video's. Clubs en sporters wensen hun fans fijne dagen.",
+      "punten": [
+        "Een Excelsior-speler vraagt zijn vriendin ten huwelijk"
+      ],
+      "tijd": "09:02",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/sportwereld-viert-kerstmis-erling-haaland-krijgt-kerstbehandeling-excelsior-speler-vraagt-vriendin-ten-huwelijk/166723782.html"
+        }
+      ],
+      "t": 1798185720000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/sport/3vqcdc-schermafbeelding-2026-12-24-123907.jpg/alternates/BASE_SIXTEEN_NINE/Schermafbeelding%202026-12-24%20123907.jpg"
+      ]
+    },
+    {
+      "id": "38bz2l71",
+      "cat": "showbizz",
+      "kop": "De nieuwe Harry Potter-serie van HBO: waarom in godsnaam? Zo gedateerd zijn die films toch niet?",
+      "ai": "De nieuwe Harry Potter-serie van HBO: waarom in godsnaam? Zo gedateerd zijn die films toch niet?",
+      "samenvatting": "De nieuwe Harry Potter-serie van HBO: waarom in godsnaam? Zo gedateerd zijn die films toch niet?",
+      "punten": [],
+      "tijd": "09:01",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/nieuwe-series/de-nieuwe-harry-potter-serie-van-hbo-waarom-in-godsnaam-zo-gedateerd-zijn-die-films-toch-niet~bc8048b7/"
+        }
+      ],
+      "t": 1798185660000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281611443/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "9hdisl1l",
+      "cat": "tech",
+      "kop": "AI agents missen bijna een derde van dagelijkse taken",
+      "ai": "Google Deepmind vindt met de MultiVerse benchmark dat AI-modellen bijna 30 procent van de taken missen. GPT-6 Astra heeft een succespercentage van ongeveer 70 procent.",
+      "samenvatting": "Nieuwe tests van Google Deepmind laten zien dat AI-modellen veel taken niet goed uitvoeren. Bijna 30 procent van de pogingen mislukt.",
+      "punten": [
+        "Modellen vragen niet om ontbrekende informatie bij gebruikers"
+      ],
+      "tijd": "09:00",
+      "bronnen": [
+        {
+          "site": "The Decoder",
+          "href": "https://the-decoder.com/even-top-ai-agents-still-miss-nearly-a-third-of-everyday-tasks-new-google-deepmind-benchmark-finds/"
+        }
+      ],
+      "t": 1798185610000,
+      "uur": true,
+      "meer": "the-decoder.com/even-top-ai-agents-still-miss-nearly-a-third-of-everyday-tasks-new-google-deepmind-benchmark-finds",
+      "beelden": [
+        "https://the-decoder.com/wp-content/uploads/2026/12/multiverse-benchmark-google-deepmind-virtual-work-gpt-image.jpg"
+      ]
+    },
+    {
+      "id": "cza1po1m",
+      "cat": "nl",
+      "kop": "De koning houdt kersttoespraak bewust algemeen",
+      "ai": "Koningshuisverslaggever Anne Gordijn legt de kersttoespraak van de koning uit. De toespraak is een traditie voor veel gezinnen.",
+      "samenvatting": "De koning houdt zijn jaarlijkse kersttoespraak bewust algemeen. Veel gezinnen kijken naar de toespraak tijdens de kerst. Anne Gordijn legt uit hoe deze traditie werkt.",
+      "punten": [],
+      "tijd": "09:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/koningshuisverslaggever-anne-gordijn-over-de-kersttoespraak-de-koning-houdt-het-bewust-algemeen~aa35dd15/"
+        }
+      ],
+      "t": 1798185600000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MWU3N2IwZWI0OGY5OTJkYTBjMzEvZGlvLzI4MTU4NTE4NS9maXQtd2lkdGgvNDAw/illustratief-koning-willem-alexander-tijdens-de-jaarlijkse-kersttoespraak-afgespeeld-op-een-mobiele-telefoon-bij-de-kerstboom-traditioneel-blikt-de-koning-op-eerste-kerstdag-terug-op-het-afgelopen-jaar-serie-afgekocht-adr-opdrachtnummer-nl20250605-0231-portret-van-royalty-verslaggever-anne-godrijn-foto-joost-hoving"
+      ]
+    },
+    {
+      "id": "6jhbh2ba",
+      "cat": "nl",
+      "kop": "Nieuwe Harry Potter serie toont meer van het kostschoolleven",
+      "ai": "De nieuwe serie over Harry Potter wijkt af van de boeken of eerdere films.",
+      "samenvatting": "De serie geeft meer ruimte aan de toverwereld. Er is ook meer aandacht voor sociaal verkeer en het leven op de kostschool.",
+      "punten": [],
+      "tijd": "09:00",
+      "bronnen": [
+        {
+          "site": "NRC",
+          "href": "https://www.nrc.nl/nieuws/2026/12/25/in-de-nieuwe-harry-potter-is-er-meer-ruimte-voor-het-sociale-verkeer-en-de-merkwaardigheden-van-het-kostschoolleven-a4943610"
+        }
+      ],
+      "t": 1798185600000,
+      "uur": true,
+      "meer": "nrc.nl/nieuws/2026/12/25/in-de-nieuwe-harry-potter-is-er-meer-ruimte-voor-het-sociale-verkeer-en-de-merkwaardigheden-van-het-kostschoolleven-a4943610",
+      "beelden": [
+        "https://images.nrc.nl/jxVX_rA-BKPqyntJLYr6s0K4Ub4=/1280x/filters:no_upscale()/s3/static.nrc.nl/wp-content/uploads/2026/11/27174246/261226CUL_2039066530_HarryPotter01.jpg"
+      ]
+    },
+    {
+      "id": "6jn0443x",
+      "cat": "f1",
+      "kop": "Steiner denkt dat Christian Horner niet gelukkig wordt bij Ferrari",
+      "ai": "Günther Steiner waarschuwt oud-Red Bull-teambaas Christian Horner over een samenwerking met Ferrari.",
+      "samenvatting": "De naam van Christian Horner valt als mogelijke opvolger van Fred Vasseur bij Ferrari. De oud-teambaas van Haas, Günther Steiner, denkt dat Horner daar niet gelukkig wordt.",
+      "punten": [],
+      "tijd": "09:00",
+      "bronnen": [
+        {
+          "site": "Formule1.nl",
+          "href": "https://www.formule1.nl/nieuws/steiner-waarschuwt-christian-horner-voor-samenwerking-ferrari/"
+        }
+      ],
+      "t": 1798185600000,
+      "uur": true,
+      "beelden": [
+        "https://www.formule1.nl/app/uploads/2026/12/GettyImages-2284391420-600x400.jpg"
+      ]
+    },
+    {
+      "id": "1ih5lhkp",
+      "cat": "showbizz",
+      "kop": "Zoon Kyle Eastwood bedankt publiek voor medeleven",
+      "ai": "Kyle Eastwood is de oudste zoon van de overleden acteur Clint Eastwood. Hij plaatste een bericht op Instagram.",
+      "samenvatting": "De familie van Clint Eastwood heeft een moeilijk jaar gehad. Kyle Eastwood bedankt het publiek voor de mooie berichten en de steun.",
+      "punten": [],
+      "tijd": "08:49",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672515/kinderen-clint-eastwood-dankbaar-voor-medeleven-publiek"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/sterren/kinderen-van-clint-eastwood-bedanken-alle-fans-voor-medeleven-zoveel-oprechte-woorden-en-waardering/166737897.html"
+        }
+      ],
+      "t": 1798184964000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/23/ANP-402001797.jpg?itok=y9dLdYs_&offsetX=0&offsetY=54&cropWidth=1023&cropHeight=575&width=1024&height=576&impolicy=dynamic",
+        "https://prod-img.telegraaf.nl/public/incoming/i3u39p-anp-401418508.jpg/alternates/BASE_SIXTEEN_NINE/ANP-401418508.jpg"
+      ]
+    },
+    {
+      "id": "13znu6td",
+      "cat": "showbizz",
+      "kop": "Realityster Charlotte Fix is voor het eerst moeder geworden",
+      "ai": "Charlotte Fix (23) is op maandag 21 december bevallen van een dochter. De realityster is bekend van het programma Ex on the Beach.",
+      "samenvatting": "De realityster Charlotte Fix is moeder geworden van een dochter. Zij maakte het nieuws bekend via Instagram.",
+      "punten": [],
+      "tijd": "08:48",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672517/realityster-charlotte-fix-voor-het-eerst-moeder-geworden"
+        }
+      ],
+      "t": 1798184936000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2024/10/23/Paradise%20Charlotte%20%281%29.jpg?itok=H-LxuGtl&offsetX=0&offsetY=327&cropWidth=1600&cropHeight=900&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "1cptn9by",
+      "cat": "buitenland",
+      "kop": "Parmezaan uit de VS? Nieuwe wet zet Europese streekproducten onder druk",
+      "ai": "Parmezaan uit de VS? Nieuwe wet zet Europese streekproducten onder druk",
+      "samenvatting": "Parmezaan uit de VS? Nieuwe wet zet Europese streekproducten onder druk",
+      "punten": [],
+      "tijd": "08:38",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/duurzaamheid-economie/parmezaan-uit-de-vs-nieuwe-wet-zet-europese-streekproducten-onder-druk~bef5cb78/"
+        }
+      ],
+      "t": 1798184280000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/268637715/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "cr4fbv63",
+      "cat": "buitenland",
+      "kop": "Europa boos over Amerikaanse wet voor kaasnamen",
+      "ai": "Europese voedselproducenten reageren op een nieuwe wet in de Verenigde Staten (VS). De wet staat toe dat Amerikaanse boeren Europese namen gebruiken voor hun producten.",
+      "samenvatting": "Amerikaanse boeren mogen producten exporteren met Europese namen. Denk aan namen zoals Goudse kaas, camembert en prosciutto. Europese voedselproducenten vinden dit niet goed.",
+      "punten": [],
+      "tijd": "08:37",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/economie/6420965/europa-is-boos-omdat-boeren-vs-amerikaanse-brie-en-pecorino-mogen-verkopen.html"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/europa-boos-om-wet-vs-amerikaanse-boeren-mogen-exporteren-onder-namen-als-goudse-kaas-en-brie/166737731.html"
+        }
+      ],
+      "t": 1798184227000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/m0zx3ulaxjkr_wd1280.jpg",
+        "https://prod-img.telegraaf.nl/public/incoming/oapcjt-anp-200585380.jpg/alternates/BASE_SIXTEEN_NINE/ANP-200585380.jpg"
+      ]
+    },
+    {
+      "id": "533z2ptw",
+      "cat": "tech",
+      "kop": "Nieuwe versie DietPi 10.10 is uitgekomen",
+      "ai": "DietPi is een lichtgewicht besturingssysteem voor singleboardcomputers. Versie 10.10 bevat security fixes.",
+      "samenvatting": "Het besturingssysteem DietPi is gebaseerd op Debian. Het is geschikt voor hardware zoals Raspberry Pi, Odroid, Orange Rock en Pine.",
+      "punten": [
+        "De update bevat verbeteringen voor de veiligheid"
+      ],
+      "tijd": "08:30",
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/downloads/79548/dietpi-1010.html"
+        }
+      ],
+      "t": 1798183800000,
+      "uur": true
+    },
+    {
+      "id": "cdcv28tb",
+      "cat": "nl",
+      "kop": "Manon van den Heuvel wil maatschappij laten zien dat iedereen bijdraagt",
+      "ai": "Manon van den Heuvel liep als 5-jarig meisje hersenschade op door een ongeluk. Zij heeft een eigen stichting.",
+      "samenvatting": "Manon van den Heuvel leeft met een beperking door hersenschade. Zij wil met haar stichting laten zien dat iedereen een waardevolle bijdrage levert.",
+      "punten": [],
+      "tijd": "08:24",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5671644/zondaginterview-manon-hersenschade-werk-reizen"
+        }
+      ],
+      "t": 1798183440000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/22/c04cb14e-4424-4acf-8290-39416c708319.jpg?itok=K-Y1X3GA&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "8pjz4h3m",
+      "cat": "nl",
+      "kop": "Samsung betaalt topmanager ruim 57.000 euro na onderzoek",
+      "ai": "Samsung betaalt een vertrokken vrouwelijke topmanager op Schiphol ruim 57.000 euro. Er was een onderzoek naar een giftige werksfeer en intimidatie.",
+      "samenvatting": "Bij Samsung op Schiphol is een onderzoek gedaan naar een vrouwelijke topmanager. Het onderzoek naar intimidatie en sociale onveiligheid bevat ernstige fouten. Samsung betaalt de manager ruim 57.000 euro.",
+      "punten": [
+        "De manager is inmiddels vertrokken",
+        "Anonieme collega's deden de beschuldigingen"
+      ],
+      "tijd": "08:19",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/anonieme-collegas-nagelen-topmanager-van-samsung-aan-de-schandpaal-maar-onderzoek-rammelt~ad25150c/"
+        }
+      ],
+      "t": 1798183140000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MWI4OGI0YjJlNjRjOTlhMjI2NGUvZGlvLzI4MTQ2OTg1MS9maXQtd2lkdGgvNDAw/depressed-senior-woman-sitting-alone-with-her-head-in-her-hands-on-a-living-room-sofa-at-home"
+      ]
+    },
+    {
+      "id": "8lkwijtm",
+      "cat": "tech",
+      "kop": "Nothing introduceert nieuwe budgettelefoon op 28 december",
+      "ai": "Het Londense merk Nothing brengt de Nothing Phone (4c) uit. Dit budgetmodel komt nog dit jaar op de markt.",
+      "samenvatting": "Nothing brengt de Nothing Phone (4c) uit op 28 december. Het merk komt in 2027 met 7 nieuwe producten. Deze budgettelefoon hoort daar waarschijnlijk niet bij.",
+      "punten": [],
+      "tijd": "08:07",
+      "bronnen": [
+        {
+          "site": "Bright",
+          "href": "https://www.bright.nl/nieuws/2173958/nothing-introduceert-dit-jaar-nog-een-budgettelefoon-die-niet-voor-iedereen-is.html"
+        }
+      ],
+      "t": 1798182427000,
+      "uur": true,
+      "meer": "bright.nl/nieuws/2173958/nothing-introduceert-dit-jaar-nog-een-budgettelefoon-die-niet-voor-iedereen-is.html",
+      "beelden": [
+        "https://webp.br.cdn.pxr.nl/news/2026/12/25/78d2db8860ec2a71bc8b2efda5a9a354306b3c58.jpg?width=1200"
+      ]
+    },
+    {
+      "id": "cao0vepg",
+      "cat": "buitenland",
+      "kop": "Trump denkt dat explosies in Servië een ongeluk waren",
+      "ai": "Donald Trump zegt dat de explosies in een Servische munitiefabriek misschien een ongeluk waren. Er vielen twintig doden bij de ontploffingen.",
+      "samenvatting": "Trump gelooft niet dat Rusland achter de dodelijke explosies in Servië zit. Hiermee spreekt hij de eigen inlichtingendiensten tegen. Er zijn twintig mensen gedood.",
+      "punten": [],
+      "tijd": "08:07",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/trump-gelooft-niet-dat-rusland-achter-explosies-in-servie-zit-misschien-was-het-een-ongeluk~ae67dd9c/"
+        }
+      ],
+      "t": 1798182420000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/NWEyNzdhOGNiZjk5MjFmZGE3OGUvZGlvLzI4MTYyOTY0Ny9maXQtd2lkdGgvNDAw/de-amerikaanse-president-donald-trump-en-de-ravage-na-de-explosies-in-een-servische-munitiefabriek"
+      ]
+    },
+    {
+      "id": "0nn90j03",
+      "cat": "nl",
+      "kop": "Mila maakt kunstwerken met sneeuwspray op winkelramen",
+      "ai": "Mila gebruikt een bus sneeuwspray om tekeningen op ramen te maken. Veel bedrijven en particulieren willen een tekening van haar.",
+      "samenvatting": "Mila maakt kunstwerken op ramen met een bus sneeuwspray. Dit is inmiddels een dagtaak voor haar naast haar gewone baan. Ook andere kunstenaars gebruiken het raam als tekenvel.",
+      "punten": [],
+      "tijd": "08:06",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/editienl/video/205b9de4-5803-4a50-b6f7-dbe4aa5876df/mila-maakt-sneeuwtekeningen-dit-waarom"
+        }
+      ],
+      "t": 1798182393000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=205b9de4-5803-4a50-b6f7-dbe4aa5876df"
+      ]
+    },
+    {
+      "id": "8f0v3azz",
+      "cat": "showbizz",
+      "kop": "Veel bekende Nederlanders trouwden in het jaar 2026",
+      "ai": "RTL Boulevard zet de nieuwe echtparen van 2026 op een rij. De feesten variëren van intiem tot meerdaags in het buitenland.",
+      "samenvatting": "In 2026 stapten veel bekende Nederlanders in het huwelijksbootje. Er waren zowel geheime ceremonies als meerdaagse bruiloften. RTL Boulevard brengt een overzicht van deze echtparen.",
+      "punten": [],
+      "tijd": "08:02",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5664023/deze-bners-zeiden-afgelopen-jaar-ja-tegen-hun-grote-liefde"
+        }
+      ],
+      "t": 1798182178000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/11/09/Splitscreen%202025%20%288%29.png?itok=_Q5Ltbbn&offsetX=0&offsetY=0&cropWidth=1200&cropHeight=675&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "71ybbtec",
+      "cat": "tech",
+      "kop": "CollectWise zoekt nieuwe medewerkers",
+      "ai": "Het bedrijf CollectWise (YC F24) is op zoek naar personeel. Er is een vacature voor een Senior Software Engineer Machine Learning Infrastructure.",
+      "samenvatting": "CollectWise zoekt nieuwe mensen voor het team. De vacature gaat over een senior software engineer voor machine learning infrastructure.",
+      "punten": [],
+      "tijd": "08:01",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://www.ycombinator.com/companies/collectwise/jobs/uKvLGxS-senior-software-engineer-machine-learning-infrastructure"
+        }
+      ],
+      "t": 1798182080000,
+      "uur": true,
+      "meer": "ycombinator.com/companies/collectwise/jobs/ukvlgxs-senior-software-engineer-machine-learning-infrastructure"
+    },
+    {
+      "id": "3uov968z",
+      "cat": "voetbal",
+      "kop": "Ex-trainer Ron Jans geniet van zijn pensioen na 24 jaar",
+      "ai": "De 68-jarige Ron Jans geniet van zijn pensioen na een carrière van 24 jaar in het betaald voetbal. Hij stopte bij FC Utrecht.",
+      "samenvatting": "Ron Jans is de voormalige trainer van FC Utrecht. Hij besloot vorig jaar tijdens de kerstvakantie om te stoppen. De Zwollenaar geniet nu van zijn pensioen.",
+      "punten": [],
+      "tijd": "08:01",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/voetbal/pensionado-ron-jans-68-geniet-van-zijn-nieuwe-leven-zo-leer-je-je-kleinkinderen-ook-echt-kennen/165280616.html"
+        }
+      ],
+      "t": 1798182060000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/uct72p-file890zhz57njoe8gvbhm4/alternates/BASE_SIXTEEN_NINE/file890zhz57njoe8gvbhm4"
+      ]
+    },
+    {
+      "id": "d89d6a0r",
+      "cat": "nl",
+      "kop": "Armoede zorgt voor moeilijke kerst bij kinderen",
+      "ai": "Door armoede hebben sommige kinderen geen geld voor cadeautjes onder de kerstboom. Dit heeft impact op het kind en de latere leeftijd.",
+      "samenvatting": "Niet elk kind heeft een fijne kerst met cadeautjes. Armoede zorgt ervoor dat er niet altijd geld is voor een cadeau.",
+      "punten": [
+        "Kinderen voelen zich soms verplicht om te liegen"
+      ],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/binnenland/6419430/geen-warme-herinneringen-aan-kerst-voelde-mij-verplicht-om-te-liegen.html"
+        }
+      ],
+      "t": 1798182036000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/0m4x7k4a17m9_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "8u510f77",
+      "cat": "showbizz",
+      "kop": "Zanger Samuel Welten woont nog bij zijn moeder",
+      "ai": "De 20-jarige zanger Samuel Welten heeft een topjaar met veel hits achter de rug. Hij heeft plannen om te verhuizen, maar blijft nu nog bij zijn moeder wonen.",
+      "samenvatting": "Samuel Welten woont momenteel nog bij zijn moeder. De zanger heeft veel hits gescoord dit jaar. Hij heeft plannen om binnenkort te verhuizen.",
+      "punten": [],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/e15e458c-21ae-47cb-88c2-b5ae47a633f9/samuel-welten-blijft-ondanks-verhuisplannen"
+        }
+      ],
+      "t": 1798182029000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=e15e458c-21ae-47cb-88c2-b5ae47a633f9"
+      ]
+    },
+    {
+      "id": "9sa8icru",
+      "cat": "showbizz",
+      "kop": "Bij zeventigers winnen de Eagles van Queen, en meer opvallende cijfers over de Top 2000",
+      "ai": "Bij zeventigers winnen de Eagles van Queen, en meer opvallende cijfers over de Top 2000",
+      "samenvatting": "Bij zeventigers winnen de Eagles van Queen, en meer opvallende cijfers over de Top 2000",
+      "punten": [],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/muziek/bij-zeventigers-winnen-de-eagles-van-queen-en-meer-opvallende-cijfers-over-de-top-2000~bfb12102/"
+        }
+      ],
+      "t": 1798182023000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281339963/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "6ntl7sov",
+      "cat": "f1",
+      "kop": "Christian Horner wil mogelijk de nieuwe teambaas van Ferrari worden",
+      "ai": "Christian Horner wil zijn eis voor aandelen laten vallen voor Ferrari. De ploeg in Maranello zoekt een opvolger voor Fred Vasseur.",
+      "samenvatting": "De voormalige Red Bull Racing CEO Christian Horner is bereid om geen aandelen te eisen. Hij wil de nieuwe teambaas van Ferrari worden. Fred Vasseur stapte op 14 december op.",
+      "punten": [
+        "Benedetto Vigna neemt voorlopig de leiding bij Ferrari"
+      ],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "Motorsport.com F1",
+          "href": "https://nl.motorsport.com/f1/news/christian-horner-versoepelt-eigendomseis-nu-ferrari-opvolger-fred-vasseur-zoekt/10884845/?utm_source=RSS&utm_medium=referral&utm_campaign=RSS-F1&utm_term=News&utm_content=nl"
+        }
+      ],
+      "t": 1798182001000,
+      "uur": true,
+      "meer": "nl.motorsport.com/f1/news/christian-horner-versoepelt-eigendomseis-nu-ferrari-opvolger-fred-vasseur-zoekt/10884845",
+      "beelden": [
+        "https://cdn-1.motorsport.com/images/amp/25dL7Qk0/s6/christian-horner-3.jpg"
+      ]
+    },
+    {
+      "id": "d12zzl72",
+      "cat": "showbizz",
+      "kop": "Margôt Ros viert kerst met haar familie",
+      "ai": "Actrice en schrijver Margôt Ros viert kerst met haar gezin. Haar moeder wordt dit jaar 90 jaar.",
+      "samenvatting": "Margôt Ros brengt de kerst door met haar familie. Ze gaat onder andere langs bij haar broer. Haar moeder viert dit jaar haar 90e verjaardag.",
+      "punten": [
+        "De broer van Ros heeft acht kerstbomen in huis."
+      ],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672512/ros-viert-kerst-met-familie-en-een-stuk-acht-kerstbomen"
+        }
+      ],
+      "t": 1798182000000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-571631477%20%281%29.jpg?itok=eXj05Qmn&offsetX=0&offsetY=43&cropWidth=1997&cropHeight=1123&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "73mwzopv",
+      "cat": "nl",
+      "kop": "Verschillende mensen willen einde aan praktijken met dieren",
+      "ai": "Rutger Bregman en Johan Derksen vinden dat bepaalde praktijken niet bij Nederland horen. Het gaat om CO₂-gaskamers voor varkens en het vergassen van kuikens.",
+      "samenvatting": "Diverse bekende Nederlanders zijn het eens met Johan Derksen. Zij willen een einde aan CO₂-gaskamers voor varkens en het vergassen van kuikens. Ook plofkippen die bezwijken onder hun gewicht moeten stoppen.",
+      "punten": [
+        "PVV’er Dion Graus is het met de heren eens",
+        "Chantal Janzen en Jort Kelder steunen dit standpunt"
+      ],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/opinie/rutger-bregman-johan-derksen-heeft-groot-gelijk-deze-praktijken-horen-niet-bij-nederland/166246364.html"
+        }
+      ],
+      "t": 1798182000000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/oqhyd9-combi-rutger-bregman.jpg/alternates/BASE_SIXTEEN_NINE/Combi%20-%20Rutger%20Bregman.jpg"
+      ]
+    },
+    {
+      "id": "29sg9e96",
+      "cat": "auto",
+      "kop": "Nieuwe oldtimerregeling in Nederland start in 2027",
+      "ai": "De Belastingdienst verandert de regels voor oldtimers per 1 januari 2027. Er komt een vaste peildatum voor auto's.",
+      "samenvatting": "De huidige 40-jaarsregel voor oldtimers verdwijnt in 2027. De Belastingdienst gebruikt dan een vaste datum om te bepalen of een auto een oldtimer is. Deze auto's betalen dan geen wegenbelasting.",
+      "punten": [],
+      "tijd": "07:57",
+      "bronnen": [
+        {
+          "site": "Autoblog.nl",
+          "href": "https://www.autoblog.nl/nieuws/oldtimerregeling-2027-deze-klassiekers-worden-wegenbelastingvrij"
+        }
+      ],
+      "t": 1798181820000,
+      "uur": true,
+      "meer": "autoblog.nl/nieuws/oldtimerregeling-2027-deze-klassiekers-worden-wegenbelastingvrij",
+      "beelden": [
+        "https://webp.ab.cdn.pxr.nl/news/2026/12/21/48a088072a6ade107ec41cf630d1279dfa16e14f.jpg?width=1200"
+      ]
+    },
+    {
+      "id": "47x0dklc",
+      "cat": "nl",
+      "kop": "Meesterbakker Robèrt van Beckhoven vertelt over zijn leven",
+      "ai": "Robèrt van Beckhoven maakt een Bûche de Noël Omelet Sibérienne in de podcast De Dag. Hij spreekt met Marco en Elisabeth op eerste kerstdag.",
+      "samenvatting": "De meesterbakker vertelt over zijn ervaringen bij Heel Holland Bakt. Hij had eerder financiële problemen en problemen in zijn huwelijk. Nu gaat het weer goed met hem.",
+      "punten": [],
+      "tijd": "07:55",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645299"
+        }
+      ],
+      "t": 1798181726000,
+      "uur": true,
+      "meer": "nos.nl/l/2645299",
+      "beelden": [
+        "https://images.cdn.nos.nl/2/7/2/M/Z/1/QGs2fvbLDkfK3xPzeP8mCiE8oiHuvkAvQtTizeq/0x0x1920x1080-1024x576.webp"
+      ]
+    },
+    {
+      "id": "87wl54gk",
+      "cat": "tech",
+      "kop": "Apple lost fout in iOS op voor AirDrop",
+      "ai": "Beveiligingsbedrijf Calif meldde een fout in iOS waarbij aanvallers bestanden via AirDrop konden openen. Apple heeft dit maandag opgelost in iOS 27.3.1.",
+      "samenvatting": "Een fout in iOS liet aanvallers PDF-bestanden openen via AirDrop zonder dat de gebruiker iets aanraakt. Apple heeft de fout gerepareerd in de update iOS 27.3.1. De fout heeft de code CVE-2026-114015.",
+      "punten": [],
+      "tijd": "07:53",
+      "bronnen": [
+        {
+          "site": "The Hacker News",
+          "href": "https://thehackernews.com/2026/12/researchers-exploit-ios-certificate.html"
+        }
+      ],
+      "t": 1798181614000,
+      "uur": true,
+      "meer": "thehackernews.com/2026/12/researchers-exploit-ios-certificate.html",
+      "beelden": [
+        "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEipJvg9ggeYUo1SSVDPKswXUZ1WUXkFghf4rViix2nxDVCGORDjIODzJeDMGQEXSrekAgRXq683Ty0iEfpZ1kC4gYpmFwu4zW8cLoD_5h7ZYx2MSjaCXRnAu3QU7NEZ1PeVFWinpe6DiBMA8jC7_93Iyzjk8vLns0kVOvjP-G4Erx-wabVujz7AWXKX72g/s1600/iphone-drop.jpg"
+      ]
+    },
+    {
+      "id": "ap8mo0ql",
+      "cat": "nl",
+      "kop": "Grote brand verwoest daken van meerdere huizen in Assen",
+      "ai": "Grote brand verwoest daken van meerdere huizen in Assen",
+      "samenvatting": "Grote brand verwoest daken van meerdere huizen in Assen",
+      "punten": [],
+      "tijd": "07:53",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333553/video/grote-brand-verwoest-daken-van-meerdere-huizen-in-assen.html"
+        }
+      ],
+      "t": 1798181601000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://images.nu.nl/m/nvhxabwad1x4_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "2th0fndd",
+      "cat": "f1",
+      "kop": "Bleekemolen is onder de indruk van Laurent Mekies",
+      "ai": "Jeroen Bleekemolen prijst Laurent Mekies in Formule Paddockpraat. Mekies heeft Red Bull Racing weer op de rails gekregen.",
+      "samenvatting": "Jeroen Bleekemolen heeft eerst twijfels over Laurent Mekies. Hij vindt dat de Fransman nu echt iets heeft neergezet. Mekies is de opvolger van Christian Horner.",
+      "punten": [],
+      "tijd": "07:52",
+      "bronnen": [
+        {
+          "site": "Formule1.nl",
+          "href": "https://www.formule1.nl/nieuws/bleekemolen-lovend-over-mekies-petje-af-heeft-echt-wat-neergezet-i-formule-1-paddockpraat/"
+        }
+      ],
+      "t": 1798181530000,
+      "uur": true,
+      "beelden": [
+        "https://www.formule1.nl/app/uploads/2026/12/GettyImages-2307273253-600x400.jpg"
+      ]
+    },
+    {
+      "id": "8mz2iei3",
+      "cat": "nl",
+      "kop": "Premier Jetten trapte met open ogen in de ‘Boska-list’",
+      "ai": "Premier Jetten trapte met open ogen in de ‘Boska-list’",
+      "samenvatting": "Premier Jetten trapte met open ogen in de ‘Boska-list’",
+      "punten": [],
+      "tijd": "07:52",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/columnisten/premier-jetten-trapte-met-open-ogen-in-de-boska-list~b64f6e6c/"
+        }
+      ],
+      "t": 1798181520000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/271963572/feature-crop/320/320/site-teaser-2026-3-2-nieuws-column-irene-van-staveren"
+      ]
+    },
+    {
+      "id": "2dnjfa1g",
+      "cat": "nl",
+      "kop": "Internationaal Strafhof zoekt nieuwe bank na Amerikaanse sancties: wat zijn de opties?",
+      "ai": "Internationaal Strafhof zoekt nieuwe bank na Amerikaanse sancties: wat zijn de opties?",
+      "samenvatting": "Internationaal Strafhof zoekt nieuwe bank na Amerikaanse sancties: wat zijn de opties?",
+      "punten": [],
+      "tijd": "07:50",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/binnenland/internationaal-strafhof-zoekt-nieuwe-bank-na-amerikaanse-sancties-wat-zijn-de-opties~b7007e58/"
+        }
+      ],
+      "t": 1798181400000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/281071581/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "47x0dkxf",
+      "cat": "nl",
+      "kop": "Kerstbomen produceren geurstoffen tegen insecten",
+      "ai": "Hoogleraar Rob Schuurink legt uit waarom kerstbomen lekker ruiken. De geur is een reactie van de boom.",
+      "samenvatting": "Kerstbomen produceren geurstoffen om insecten tegen te gaan. De geur komt voort uit stress bij de boom. Hars bevat bijvoorbeeld veel van deze stoffen.",
+      "punten": [],
+      "tijd": "07:49",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645298"
+        }
+      ],
+      "t": 1798181359000,
+      "uur": true,
+      "meer": "nos.nl/l/2645298",
+      "beelden": [
+        "https://images.cdn.nos.nl/7/2/V/4/H/n/caapz4feCcHWHKMnL6iKsgEWWZQFNSEREXv5y4i/983x192x2704x1521-1024x576.webp"
+      ]
+    },
+    {
+      "id": "6ok418i4",
+      "cat": "buitenland",
+      "kop": "Vier gewonden bij Russische aanval op Zaporizja",
+      "ai": "Gouverneur Ivan Fedorov meldt dat vier mensen gewond zijn geraakt in Zaporizja. Er zijn 516 bombardementen uitgevoerd op 47 plekken.",
+      "samenvatting": "Rusland heeft met drones, artillerie en raketten aangevallen in Zaporizja. Hierbij zijn vier mensen gewond geraakt. Ook woningen en auto's zijn beschadigd.",
+      "punten": [
+        "De aanval vond plaats in de afgelopen 24 uur."
+      ],
+      "tijd": "07:46",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/geen-sprake-van-kerstbestand-gewonden-bij-russische-aanval-op-oekraiense-stad-zaporizja~adfb97be/"
+        }
+      ],
+      "t": 1798181160000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/ZDY4ZDUxMjA0MTNkMGIxNWYzYmIvZGlvLzIyMjM0NTQwOS9maXQtd2lkdGgvNDAw/gebouwen-in-zaporizja-in-puin-na-russische-raketaanval"
+      ]
+    },
+    {
+      "id": "6p4858jb",
+      "cat": "tech",
+      "kop": "Regolith is een nieuwe omgeving voor Linux",
+      "ai": "Regolith is een desktopomgeving voor Debian en Ubuntu Linux. De omgeving richt zich op productiviteit.",
+      "samenvatting": "Er is een nieuwe desktopomgeving genaamd Regolith. Deze is voor Debian en Ubuntu Linux. De focus ligt op productiviteit.",
+      "punten": [],
+      "tijd": "07:44",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://regolith-desktop.com/"
+        }
+      ],
+      "t": 1798181052000,
+      "uur": true,
+      "meer": "regolith-desktop.com"
+    },
+    {
+      "id": "20jdwx19",
+      "cat": "nl",
+      "kop": "Het Zeemanshuis geeft zeelieden tijdens de kerstdagen ‘a home away from home’",
+      "ai": "Het Zeemanshuis geeft zeelieden tijdens de kerstdagen ‘a home away from home’",
+      "samenvatting": "Het Zeemanshuis geeft zeelieden tijdens de kerstdagen ‘a home away from home’",
+      "punten": [],
+      "tijd": "07:41",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/verdieping/het-zeemanshuis-in-de-eemshaven-geeft-zeelieden-tijdens-de-kerstdagen-a-home-away-from-home~b2ff5f4a/"
+        }
+      ],
+      "t": 1798180860000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/281431816/roi/320/320/829/881/tweeluik-een-tafel-met-kerstster-onder-een-wandlamp-en-zeelieden"
+      ]
+    },
+    {
+      "id": "9iosra31",
+      "cat": "nl",
+      "kop": "Politie verwacht tegenreactie op het vuurwerkverbod",
+      "ai": "Nationaal commandant jaarwisseling Famke van Spaendonk verwacht verzet tegen het vuurwerkverbod. Mensen steken mogelijk toch veel vuurwerk af.",
+      "samenvatting": "De politie houdt rekening met een tegenreactie op het vuurwerkverbod. Volgens Famke van Spaendonk lokt het afpakken van iets vaak verzet uit.",
+      "punten": [],
+      "tijd": "07:37",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672510/vuurwerkverbod-politie-tegenreactie-jaarwisseling"
+        }
+      ],
+      "t": 1798180667000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP%20ME%20JAARWISSELiNG%202026.jpeg?itok=EYGvuWZy&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "29k9g9j8",
+      "cat": "nl",
+      "kop": "Politie zet extra agenten in bij jaarwisseling",
+      "ai": "De politie bereidt zich voor op een tegenreactie op het vuurwerkverbod. Er komen meer agenten op de benen staan.",
+      "samenvatting": "De politie verwacht een tegenreactie op het vuurwerkverbod tijdens de jaarwisseling. Agenten krijgen extra bescherming.",
+      "punten": [],
+      "tijd": "07:37",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/binnenland/6420963/politie-zet-zich-schrap-voor-tegenreactie-op-vuurwerkverbod-tijdens-jaarwisseling.html"
+        }
+      ],
+      "t": 1798180662000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/m7gx6llajl1i_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "2kry6p3n",
+      "cat": "buitenland",
+      "kop": "Myanmar bombardeert kerken aan vooravond van kort ‘kerstbestand’",
+      "ai": "Myanmar bombardeert kerken aan vooravond van kort ‘kerstbestand’",
+      "samenvatting": "Myanmar bombardeert kerken aan vooravond van kort ‘kerstbestand’",
+      "punten": [],
+      "tijd": "07:35",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/myanmar-bombardeert-kerken-aan-vooravond-van-kort-kerstbestand~bc3ce07d/"
+        }
+      ],
+      "t": 1798180541000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281333294/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "75t6thy1",
+      "cat": "auto",
+      "kop": "Hyundai Ioniq 6 N biedt veel rijplezier",
+      "ai": "De Hyundai Ioniq 6 N is een elektrische auto (EV). De auto is snel en veelzijdig.",
+      "samenvatting": "De Hyundai Ioniq 6 N is een elektrische auto. De auto is angstaanjagend snel en dagelijks bruikbaar.",
+      "punten": [],
+      "tijd": "07:30",
+      "bronnen": [
+        {
+          "site": "Autovisie",
+          "href": "https://www.autovisie.nl/test/autovisie-supertest/autovisie-supertest-2026-hyundai-ioniq-6-n/166377739.html"
+        }
+      ],
+      "t": 1798180200000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.autovisie.nl/public/nieuws/tad05a-autovisie-supertest-2026-op-het-tt-circuit-assen/alternates/BASE_SIXTEEN_NINE/Autovisie%20Supertest%202026%20-%20op%20het%20TT%20Circuit%20Assen"
+      ]
+    },
+    {
+      "id": "32stdfba",
+      "cat": "nl",
+      "kop": "Politie verwacht veel vuurwerk ondanks verbod",
+      "ai": "Nationaal commandant jaarwisseling Famke van Spaendonk verwacht veel vuurwerk. Mensen reageren volgens haar psychologisch op het verbod.",
+      "samenvatting": "De politie verwacht dat mensen toch veel vuurwerk gaan afsteken. Het verbod op vuurwerk lokt volgens de politie een tegenreactie uit. Dit komt omdat mensen het gevoel hebben dat er iets wordt afgepakt.",
+      "punten": [],
+      "tijd": "07:20",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/misdaad/politie-verwacht-veel-vuurwerk-ondanks-verbod-er-wordt-mensen-iets-afgepakt/166737328.html"
+        }
+      ],
+      "t": 1798179642000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/8w4smk-anp-579196957.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579196957.jpg"
+      ]
+    },
+    {
+      "id": "dzr3wskr",
+      "cat": "tech",
+      "kop": "Gelekte sleutel gebruikt voor verkeerde downloadlink Eclipse Temurin",
+      "ai": "Een bot-account van Eclipse Adoptium gebruikte gisteren een gelekte sleutel. De downloadlink voor Linux voor Eclipse Temurin 17 verwees vier minuten naar een andere website.",
+      "samenvatting": "Een downloadlink voor het Java development kit (een pakket voor softwareontwikkelaars) was aangepast. De link verwees vier minuten lang naar een externe webhost. De nieuwe link had geldige handtekeningen.",
+      "punten": [],
+      "tijd": "07:09",
+      "bronnen": [
+        {
+          "site": "The Hacker News",
+          "href": "https://thehackernews.com/2026/12/leaked-adoptium-key-used-to-sign.html"
+        }
+      ],
+      "t": 1798178978000,
+      "uur": true,
+      "meer": "thehackernews.com/2026/12/leaked-adoptium-key-used-to-sign.html",
+      "beelden": [
+        "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhfFRJMEArKDHv7kZ3iJjTHpVjzZYXaPnKIAAdbAuwhzlyH33YxzSnwJgUtiRdk6TYrioTI1YUG7gFx7UL7xPxfIjNaqk35FRG6XFSE_56EICY8Btx43Jn1o0ww6JTeP7AudDQBJJ0t7vvxi02RKj2TC1wlmuCJHGN3_9bAThUbeQ82d1kXYnbtopQQuD0/s1600/temurin17.jpg"
+      ]
+    },
+    {
+      "id": "47x0dpai",
+      "cat": "buitenland",
+      "kop": "Palestijnen vieren kerst in beschadigde kerk in Taybeh",
+      "ai": "In het dorp Taybeh op de Westelijke Jordaanoever vieren Palestijnen kerst. De Grieks-Katholieke Sint-Joriskerk is beschadigd door brand gesticht door kolonisten.",
+      "samenvatting": "Palestijnen in Taybeh vieren kerst met muziek, lichtjes en een mis. De Grieks-Katholieke Sint-Joriskerk is zwaar beschadigd door brand. Kolonisten staken begin deze maand twee kerken en een klooster in brand.",
+      "punten": [
+        "Het altaar en de kerkbanken zijn beschadigd.",
+        "Een kerstboom ging in vlammen op."
+      ],
+      "tijd": "07:08",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645297"
+        }
+      ],
+      "t": 1798178899000,
+      "uur": true,
+      "meer": "nos.nl/l/2645297",
+      "beelden": [
+        "https://images.cdn.nos.nl/6/5/g/T/F/M/TGGw8RYhfaPh7NMvh5V5LaQiHeKZYBDjiPAnW8w/867x641x2960x1665-1024x576.webp"
+      ]
+    },
+    {
+      "id": "b8rym2dm",
+      "cat": "buitenland",
+      "kop": "Trump: Oekraïne krijgt Patriot-raketten via de Navo",
+      "ai": "Donald Trump zegt dat de Navo Patriot-raketten naar Oekraïne stuurt. De Navo betaalt deze raketten.",
+      "samenvatting": "De Amerikaanse president Donald Trump zegt dat Oekraïne Patriot-raketten krijgt. De Navo betaalt voor deze raketten. Trump zegt niet wanneer de stuurmomenten zijn.",
+      "punten": [
+        "De Oekraïense bevolking leeft al vier jaar in onzekerheid."
+      ],
+      "tijd": "07:06",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/live-trump-zegt-dat-oekraine-patriots-krijgt-via-de-navo-maar-blijft-onduidelijk-over-wanneer-precies~bbecbf32/"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/buitenland/live-oorlog-oekraine-trump-zegt-dat-oekraine-patriots-krijgt-via-navo-wanneer-nog-onduidelijk~ba2815bb/"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/buitenland/artikel/5672508/trump-patriots-oekraine-navo"
+        }
+      ],
+      "t": 1798178780000,
+      "uur": true,
+      "beelden": [
+        "https://image.volkskrant.nl/278070890/feature-crop/320/320/de-oekraiense-president-volodymyr-zelensky-met-zijn-amerikaanse",
+        "https://image.trouw.nl/281429320/feature-crop/320/320/afbeelding",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP%20OEKRAINE%20TANK.jpeg?itok=x8IrLuBC&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "dzzesazw",
+      "cat": "sport",
+      "kop": "Media bekritiseren Jake Paul na verlies tegen Cédric Doumbé",
+      "ai": "Buitenlandse media reageren fel op de bokspartij van Jake Paul tegen Cédric Doumbé in Dubai. Zij noemen de uitslag schokkend en brutaal.",
+      "samenvatting": "Jake Paul verliest van Cédric Doumbé. Buitenlandse media geven na de wedstrijd kritiek op de uitslag. Zij noemen de knock-out in Dubai schokkend en brutaal.",
+      "punten": [
+        "De uitslag was erger dan de vorige keer"
+      ],
+      "tijd": "07:01",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/jake-paul-krijgt-ervan-langs-in-buitenlandse-media-na-nieuw-fiasco-tegen-cedric-doumbe-deze-knock-out-was-nog-erger-dan-de-vorige/166736529.html"
+        }
+      ],
+      "t": 1798178460000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/sport/1tk2my-anp-579523932.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579523932.jpg"
+      ]
+    },
+    {
+      "id": "9kyw0ayk",
+      "cat": "nl",
+      "kop": "Columnist Beau beschrijft emotionele afspraak met zijn moeder",
+      "ai": "Columnist Beau heeft een afspraak met zijn moeder in een biologische winkel. Dit staat in het weekendmagazine Mezza.",
+      "samenvatting": "Beau schrijft in het weekendmagazine Mezza over een bezoek aan zijn moeder. De afspraak vindt plaats in een biologische winkel. Hij krijgt tranen in de ogen bij het zien van haar.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/mezza/mag-ik-hier-eeuwig-zo-met-mijn-moeder-lopen~ab019d64/"
+        }
+      ],
+      "t": 1798178436000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/YTAzOWFjZmIwMWZjNTVhMmMyMDIvZGlvLzI3MjE2NDA5Ny9maXQtd2lkdGgvNDAw/serie-afgekocht-adr-beau"
+      ]
+    },
+    {
+      "id": "bumjzetr",
+      "cat": "auto",
+      "kop": "Kia EV5 is een ruime en praktische gezinsauto",
+      "ai": "Kia voegt de EV5 toe aan het aanbod naast de EV6. Deze auto is 10 centimeter korter dan de EV6.",
+      "samenvatting": "De nieuwe Kia EV5 is een ruime auto voor gezinnen. De auto is 10 centimeter korter dan de EV6. Hierdoor is de auto praktischer in het dagelijks gebruik.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/auto/test-kia-ev5-een-heerlijk-ruime-gezinsauto~a093859c/"
+        }
+      ],
+      "t": 1798178434000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MzNiYjJlNmVhOTVlNGQ1MWM4OWMvZGlvLzI2ODgyNzg0Ny9maXQtd2lkdGgvNDAw/kia-ev5"
+      ]
+    },
+    {
+      "id": "alkqvzbp",
+      "cat": "nl",
+      "kop": "Krantenverhaal verandert leven van Poolse arbeidsmigrant",
+      "ai": "De Poolse Adrian (49) verloor zijn baan en zijn woning. Journalist Willie Thijssen schrijft over zijn verhaal.",
+      "samenvatting": "De Poolse arbeidsmigrant Adrian is 49 jaar oud. Hij verloor zijn werk en zijn huis. Hij woonde daarna in een caravan langs de snelweg.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/hoe-een-krantenverhaal-het-leven-van-een-poolse-arbeidsmigrant-veranderde-het-voelt-alsof-ik-de-loterij-heb-gewonnen~a0c82861/"
+        }
+      ],
+      "t": 1798178400000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MjRhNTdlZTI0ZWRlOWIxN2RmNDEvZGlvLzI4MDk2MjI0Ni9maXQtd2lkdGgvNDAw/serie-afgekocht-adr-ed20261201-1587-eindhoven-de-poolse-arbeidsmigrant-adrian-hetmanczyk-werkt-bij-boss-machinery-in-veldhoven-oud-e-foto-staan-ook-willy-thijssen-en-janus-van-kasteren"
+      ]
+    },
+    {
+      "id": "ahx6nc4w",
+      "cat": "nl",
+      "kop": "Nieke Bunschoten is het duivenmeisje van Houten",
+      "ai": "De 25-jarige Nieke Bunschoten helpt dieren in Houten. Ze gebruikt een schepnet en een pincet.",
+      "samenvatting": "Nieke Bunschoten uit Houten wordt het duivenmeisje genoemd. Ze helpt dieren met een schepnet en pincet. Ze vindt de bijnaam leuk.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/houten/met-schepnet-pincet-en-veel-liefde-voor-dieren-werd-nieke-25-dit-jaar-het-duivenmeisje-van-houten~a9e05b13/"
+        }
+      ],
+      "t": 1798178400000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/Y2NhOTA5NDg4MWQ3YmEzODA1NzkvZGlvLzI4MTQwNTk0NS9maXQtd2lkdGgvNDAw/duivenmeisje-van-houten-foto-rias-immink"
+      ]
+    },
+    {
+      "id": "85il2vzf",
+      "cat": "nl",
+      "kop": "Theaterdirecteur Yassine Boussaid wil meer liefde uiten",
+      "ai": "Theaterdirecteur Yassine Boussaid is te gast bij een evenement. Andere gasten zijn Dolf van den Brink, Wouter de Jong en Ellen Leijser.",
+      "samenvatting": "Yassine Boussaid spreekt over het uiten van liefde. Hij is samen met drie andere gasten aanwezig.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/samenleving/1623715/theaterdirecteur-yassine-boussaid-ik-mag-meer-liefde-uiten"
+        }
+      ],
+      "t": 1798178400000,
+      "uur": true
+    },
+    {
+      "id": "4xznprp1",
+      "cat": "nl",
+      "kop": "Roelof Salomons ziet lichtpunten voor het jaar 2027",
+      "ai": "Roelof Salomons verwacht een goed beursjaar in 2027. Hij geeft aan dat geld duurder is en kapitaal schaarser.",
+      "samenvatting": "Er zijn lichtpunten voor de beurs in 2027. Toch is het behalen van rendement in een onzekere markt lastig. Geld is nu duurder.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/roelof-salomons-goed-beursjaar-lonkt-maar-geld-is-duurder-kapitaal-schaarser-en-hordes-hoger/166669180.html"
+        }
+      ],
+      "t": 1798178400000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/wzxumv-de-telegraaf/alternates/BASE_SIXTEEN_NINE/De%20Telegraaf"
+      ]
+    },
+    {
+      "id": "3u9dz6oq",
+      "cat": "nl",
+      "kop": "Marion Boerman kreeg een nier van haar man",
+      "ai": "Ondernemer Marion Boerman (58) kreeg in september een nier van haar man Cor (59). Zij hebben de kinderen Iris (29) en Stijn (27).",
+      "samenvatting": "Marion Boerman kreeg een orgaan cadeau van haar echtgenoot. Het jaar 2026 was een bewogen jaar voor haar.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/vrouw/marion-58-kreeg-een-orgaan-cadeau-van-haar-man-hij-bleek-een-match-maar-het-was-nog-best-spannend/166483085.html"
+        }
+      ],
+      "t": 1798178400000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/7os2g6--cs-0429.jpg/alternates/BASE_SIXTEEN_NINE/_CS_0429.jpg"
+      ]
+    },
+    {
+      "id": "b9efb7n2",
+      "cat": "tech",
+      "kop": "Zo zet je een fotowidget op je iPhone-beginscherm",
+      "ai": "iCulture legt uit hoe je een fotowidget op een iPhone-scherm zet. Hiermee zie je telkens andere foto's van dierbaren.",
+      "samenvatting": "Je kunt een fotowidget op je iPhone-beginscherm zetten. Zo zie je steeds andere foto's van bijvoorbeeld je partner of kinderen. iCulture legt verschillende manieren uit.",
+      "punten": [],
+      "tijd": "07:00",
+      "bronnen": [
+        {
+          "site": "iCulture",
+          "href": "https://www.iculture.nl/tips/fotowidget-iphone/"
+        }
+      ],
+      "t": 1798178400000,
+      "uur": true,
+      "meer": "iculture.nl/tips/fotowidget-iphone",
+      "beelden": [
+        "https://www.iculture.nl/wp-content/uploads/2026/12/Foto-widget-iPhone.png"
+      ]
+    },
+    {
+      "id": "27z3njp3",
+      "cat": "nl",
+      "kop": "Een miljoen Nederlanders hebben last van hooikoorts",
+      "ai": "Een miljoen Nederlanders hebben klachten door een recordvroege start van het pollenseizoen. Bioloog Arnold van Vliet legt dit uit.",
+      "samenvatting": "Hooikoorts zorgt deze kerst voor een onverwacht bijeffect. Het pollenseizoen begint dit jaar namelijk veel eerder dan normaal. Er is geen sprake van elfstedentochtkoorts door het weer.",
+      "punten": [],
+      "tijd": "06:55",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/hooikoorts-zorgt-deze-kerst-voor-opvallend-bijeffect-veel-mensen-met-deze-klachten-weten-dat-gewoon-niet/166611378.html"
+        }
+      ],
+      "t": 1798178100000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.noordhollandsdagblad.nl/public/incoming/8raowj-arnold-van-vliet-met-bloeiende-hazelaar-foto-2.jpeg/alternates/BASE_SIXTEEN_NINE/Arnold%20van%20Vliet%20met%20bloeiende%20hazelaar%20foto%202.jpeg"
+      ]
+    },
+    {
+      "id": "9r268thr",
+      "cat": "tech",
+      "kop": "Evenlab is een nieuwe kleurruimte",
+      "ai": "Evenlab is een nieuwe kleurruimte. Meer informatie staat op meetevenlab.vercel.app.",
+      "samenvatting": "Er is een nieuwe kleurruimte genaamd Evenlab. De website hiervoor is meetevenlab.vercel.app.",
+      "punten": [],
+      "tijd": "06:54",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://meetevenlab.vercel.app/"
+        }
+      ],
+      "t": 1798178070000,
+      "uur": true,
+      "meer": "meetevenlab.vercel.app"
+    },
+    {
+      "id": "6c3fhebb",
+      "cat": "buitenland",
+      "kop": "Israëlische premier zoekt toenadering tot Democraten in de VS",
+      "ai": "De Israëlische premier zoekt contact met de Democraten in de Verenigde Staten (VS). De spanning in het Midden-Oosten blijft hoog.",
+      "samenvatting": "De Israëlische premier zoekt contact met de Democraten in de VS. Donald Trump beweert dat Iran zwaar is verzwakt. Een einde aan de oorlog is nog onzeker.",
+      "punten": [],
+      "tijd": "06:53",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/live-israelische-premier-zoekt-toenadering-tot-democraten-in-vs/166736415.html"
+        }
+      ],
+      "t": 1798177983000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/1h0fd7-gettyimages-2307048468.jpg/alternates/BASE_SIXTEEN_NINE/GettyImages-2307048468.jpg"
+      ]
+    },
+    {
+      "id": "7hmdlcmw",
+      "cat": "nl",
+      "kop": "Meerdere muizen gezien tijdens pubquiz in café in Zwolle",
+      "ai": "In café Het Vliegende Paard in Zwolle zijn zondagavond meerdere muizen gezien. Eigenaar Dennis Kaatman erkent de overlast.",
+      "samenvatting": "Tijdens een pubquiz in Het Vliegende Paard in Zwolle zijn muizen gezien. Eigenaar Dennis Kaatman neemt extra maatregelen tegen de overlast. Hij noemt het een breder probleem in de binnenstad.",
+      "punten": [
+        "Dennis Kaatman neemt extra maatregelen tegen de muizen"
+      ],
+      "tijd": "06:50",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/muizen-rennen-over-de-vloer-tijdens-pubquiz-cafe-eigenaar-hoeft-niet-te-betekenen-dat-dit-een-vieze-tent-is~a2c7609d/"
+        }
+      ],
+      "t": 1798177800000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/ZTJlYmFmNTdkNTJiZjIxMWQzZjQvZGlvLzI4MTU2NzYxNC9maXQtd2lkdGgvNDAw/st-serie-afgekocht-st20261222-0021-zwolle-het-vliegende-paard-in-de-voorstraat-heeft-last-van-een-muizenplaag-het-vliegende-paard"
+      ]
+    },
+    {
+      "id": "d7hfgini",
+      "cat": "tech",
+      "kop": "Google ontdekt backdoor in Anacron pakket",
+      "ai": "Google onderzoeker Charlie Schaezlein ontdekte een backdoor in Debian's anacron. Dit treft de versies 2.3-46 tot en met 2.3-53.",
+      "samenvatting": "Er is een backdoor ontdekt in het Anacron pakket voor Ubuntu en Debian. Deze aanpassing vond plaats in december 2025. De backdoor kan taken uitvoeren met root privileges (hoge beheerdersrechten).",
+      "punten": [],
+      "tijd": "06:46",
+      "bronnen": [
+        {
+          "site": "The Hacker News",
+          "href": "https://thehackernews.com/2026/12/google-uncovers-linux-backdoor-hidden.html"
+        }
+      ],
+      "t": 1798177588000,
+      "uur": true,
+      "meer": "thehackernews.com/2026/12/google-uncovers-linux-backdoor-hidden.html",
+      "beelden": [
+        "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjVK0zyY9GSDqx0bid0-4NSPt2RghJwRvOMjOyKQDOVYkIV0TxUvc86dydg7N-4ajv0mY07FpYtom6bqPoMBZIJBHWmtka2HTD3Zryk8FkUkYhkI7qI4P_hzhqga-Dbe00-zRa8nRqo9w822VEDTu334nC9v29QrFyfen0s19VVGQ-L6iK-ZMqOPOD8VjBp/s1600/linux-backdoor.jpg"
+      ]
+    },
+    {
+      "id": "44hrulv5",
+      "cat": "nl",
+      "kop": "Vier huizen in Assen ontruimd na grote woningbrand",
+      "ai": "In de nacht van donderdag op vrijdag brak een grote brand uit aan de Mr. P.J. Troelstralaan in Assen. De Veiligheidsregio Drenthe meldt de brand.",
+      "samenvatting": "Er brak een grote brand uit in een woning in Assen. Bewoners van vier huizen moesten worden geëvacueerd. De brand vond plaats aan de Mr. P.J. Troelstralaan.",
+      "punten": [],
+      "tijd": "06:45",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/grote-woningbrand-in-assen-bewoners-van-vier-huizen-met-kerst-op-straat/166737196.html"
+        }
+      ],
+      "t": 1798177515000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/jxfkvg-noordernieuws-20261225-zeer-grote-brand-in-woning-aan-mr.-p.j.-troelstralaan-in-assen-op-kerstavond-8.jpeg/alternates/BASE_SIXTEEN_NINE/NOORDERNIEUWS_20261225_Zeer_grote_brand_in_woning_aan_Mr._P.J._Troelstralaan_in_Assen_op_kerstavond_8.jpeg"
+      ]
+    },
+    {
+      "id": "47x0doyf",
+      "cat": "nl",
+      "kop": "Koning Willem-Alexander houdt kersttoespraak op eerste kerstdag",
+      "ai": "Koning Willem-Alexander houdt een toespraak en paus Leo XIV spreekt een zegen uit. De temperatuur is vandaag maximaal 13 graden.",
+      "samenvatting": "Op de eerste kerstdag houdt Koning Willem-Alexander zijn kersttoespraak. Paus Leo XIV spreekt ook de traditionele zegen uit. Het weer is zacht met maxima van 13 graden.",
+      "punten": [
+        "Er valt regen of motregen in het oosten van het land"
+      ],
+      "tijd": "06:41",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645294"
+        }
+      ],
+      "t": 1798177262000,
+      "uur": true,
+      "meer": "nos.nl/l/2645294",
+      "beelden": [
+        "https://images.cdn.nos.nl/5/H/V/1/s/1/BJQoZD6Ai19ZdqugNimgMtceCCsDHq3YJ6wFFmh/0x0x1920x1080-1024x576.webp"
+      ]
+    },
+    {
+      "id": "4yayntd1",
+      "cat": "nl",
+      "kop": "Vrijwilligers redden kerkorgels van verval",
+      "ai": "Vrijwilligers proberen oude kerkorgels in leven te houden. Jaarlijks sluiten tientallen kerken of krijgen ze een andere functie.",
+      "samenvatting": "Kerkorgels raken in verval als niemand er meer op speelt. Dit is een groeiend probleem door het sluiten van kerken. Vrijwilligers zetten zich in om dit te voorkomen.",
+      "punten": [],
+      "tijd": "06:36",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/video/video/3c2bd937-9f2c-41ef-a263-5ec09bbc72a4/eeuwenoude-orgels-dreigen-te-verpieteren"
+        }
+      ],
+      "t": 1798177003000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=3c2bd937-9f2c-41ef-a263-5ec09bbc72a4"
+      ]
+    },
+    {
+      "id": "65m3z4kn",
+      "cat": "tech",
+      "kop": "Opus verwijderde eiwitsequenties uit mutatie SFT data",
+      "ai": "Opus heeft ongemerkt volledige eiwitsequenties verwijderd uit de mutatie SFT data. De informatie staat op Hacker News.",
+      "samenvatting": "Opus heeft volledige eiwitsequenties uit de mutatie SFT data verwijderd. Dit gebeurde zonder dat het opviel. De informatie is te vinden op Hacker News.",
+      "punten": [],
+      "tijd": "06:34",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://twitter.com/wufang40615703/status/2136311263143874671"
+        }
+      ],
+      "t": 1798176878000,
+      "uur": true
+    },
+    {
+      "id": "47x0dna0",
+      "cat": "buitenland",
+      "kop": "Syrische topmilitair krijgt doodstraf voor martelingen",
+      "ai": "Akram al-Abdullah krijgt de doodstraf in Syrië. Hij was verantwoordelijk voor de Sednaya-gevangenis bij Damascus tussen 2013 en 2016.",
+      "samenvatting": "De Syrische autoriteiten veroordelen Akram al-Abdullah ter dood voor martelingen. Hij was een hoge militair bij de Sednaya-gevangenis. Tijdens de Syrische burgeroorlog tussen 2011 en 2024 vielen er naar schatting 30.000 doden in de gevangenis.",
+      "punten": [
+        "De gevangenis staat ten noorden van Damascus.",
+        "De gevangenis staat bekend als het menselijk slachthuis."
+      ],
+      "tijd": "06:33",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645291"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/buitenland/6420962/syrische-topmilitair-krijgt-doodstraf-vanwege-martelingen-in-beruchte-gevangenis.html"
+        }
+      ],
+      "t": 1798176793000,
+      "uur": true,
+      "meer": "nos.nl/l/2645291",
+      "beelden": [
+        "https://images.cdn.nos.nl/1/A/B/Y/h/r/Smkw3bYbnKJn1QgJ6e7KTWeLjMVGp71LQ783hL2/0x17x512x288-512x288.webp",
+        "https://images.nu.nl/m/rwqxq8yase0d_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "e0ty9b1i",
+      "cat": "showbizz",
+      "kop": "Nieuwe Harry Potter-serie verschijnt dit kerstweekend",
+      "ai": "Een gloednieuwe Harry Potter-serie met een nieuwe cast verschijnt komend weekend. De serie komt uit rond de kerstperiode.",
+      "samenvatting": "Harry Potter-fans krijgen een nieuwe serie. De serie verschijnt komend weekend met een nieuwe cast.",
+      "punten": [],
+      "tijd": "06:30",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/d327b3f3-f96b-42df-8169-17771df93ff5/harry-potter-fans-kunnen-aftellen-gloednieuwe"
+        }
+      ],
+      "t": 1798176644000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=d327b3f3-f96b-42df-8169-17771df93ff5"
+      ]
+    },
+    {
+      "id": "b2f7tnqn",
+      "cat": "showbizz",
+      "kop": "Bert van Leeuwen viert kerst met volle huiskamer",
+      "ai": "Presentator Bert van Leeuwen viert kerst met zijn gezin. Hij heeft vier kinderen en zes kleinkinderen.",
+      "samenvatting": "Bert van Leeuwen heeft een volle huiskamer op eerste kerstdag. Hij viert een groot kerstdiner met zijn eigen gezin. De presentator is vader van vier kinderen.",
+      "punten": [
+        "Hij heeft ook zes kleinkinderen"
+      ],
+      "tijd": "06:30",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672504/bert-van-leeuwen-viert-kerst-bomvolle-huiskamer"
+        }
+      ],
+      "t": 1798176600000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2025/02/11/ANP-463905810.jpg?itok=csqDk5ZH&offsetX=0&offsetY=73&cropWidth=2000&cropHeight=1125&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "3qq6i338",
+      "cat": "nl",
+      "kop": "Kerstdagen zijn droog en mogelijk recordzacht",
+      "ai": "Het weer tijdens de kerstdagen is overwegend droog en grijs. Richting de jaarwisseling wordt het kouder.",
+      "samenvatting": "De kerstdagen verlopen droog en grijs. Het weer is mogelijk recordzacht. Rond de jaarwisseling daalt de temperatuur richting het vriespunt.",
+      "punten": [
+        "Nachten hebben kans op temperaturen dichtbij het vriespunt"
+      ],
+      "tijd": "06:28",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/weer/artikel/5672503/kerstdagen-recordzacht-weer-jaarwisseling-kou"
+        }
+      ],
+      "t": 1798176488000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/VivianKramer_Colijnsplaat.jpg?itok=CvhxMY46&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "5wero002",
+      "cat": "nl",
+      "kop": "Politie vindt 3,5 miljoen euro aan heroïne in Amsterdam",
+      "ai": "In Amsterdam-West vond de politie tassen met heroïne ter waarde van 3,5 miljoen euro. Een vader en zoon zijn opgepakt.",
+      "samenvatting": "De politie vond eind november heroïne voor 3,5 miljoen euro in Amsterdam-West. De politie kwam voor een melding van huiselijk geweld. Zij zagen daar een woningoverval gebeuren.",
+      "punten": [
+        "De vondst gebeurde in een woning"
+      ],
+      "tijd": "06:19",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/politie-vindt-voor-3-5-miljoen-euro-aan-heroine-bij-woningoverval-in-huis-in-amsterdam-vader-en-zoon-opgepakt~a848799d2/"
+        }
+      ],
+      "t": 1798175940000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/N2RmMTc2MTRhZGYwZWZmMjg2OWQvZGlvLzIzMzEzMjY5MS9maXQtd2lkdGgvNDAw/amsterdam-de-dsi-de-dienst-speciale-interventies-anp-remko-de-waal"
+      ]
+    },
+    {
+      "id": "7e98wsma",
+      "cat": "auto",
+      "kop": "Patricia rijdt bijna 400.000 kilometer in haar oude Fiat",
+      "ai": "Patricia rijdt in een rode Fiat Punto met 372.340 kilometer op de teller. De originele 1,2-liter motor is nog niet vervangen.",
+      "samenvatting": "Patricia kocht haar eerste nieuwe auto in 2007. Ze rijdt na bijna twintig jaar nog steeds in dezelfde rode Fiat Punto. De motor is nog steeds de originele motor.",
+      "punten": [
+        "Patricia koopt geen Fiat meer"
+      ],
+      "tijd": "06:15",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/auto/patricia-heeft-bijna-400-000-km-gereden-met-de-originele-1-2-litermotor-maar-ze-koopt-geen-fiat-meer~a7b57806/"
+        }
+      ],
+      "t": 1798175700000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MWJjODk3NzAwM2IwZGVkNTcwYWMvZGlvLzI4MTAwNzc1NS9maXQtd2lkdGgvNDAw/fiat-punto-in-klokje-rond"
+      ]
+    },
+    {
+      "id": "d0mddjq4",
+      "cat": "nl",
+      "kop": "Brand in crematorium Waerdse Landen in Heerhugowaard",
+      "ai": "Donderdagavond brak er brand uit in het crematorium Waerdse Landen in Heerhugowaard. Er was sprake van flinke rookontwikkeling.",
+      "samenvatting": "Er is donderdagavond brand uitgebroken in een crematorium in Heerhugowaard. Er ontstond veel rook. Tijdens een crematieproces ging er iets mis buiten de ovens.",
+      "punten": [],
+      "tijd": "06:13",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/brand-bij-crematorium-in-heerhugowaard-flinke-rookontwikkeling/166737149.html"
+        }
+      ],
+      "t": 1798175594000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.noordhollandsdagblad.nl/public/incoming/w74vbc-dsc-0536.jpg/alternates/BASE_SIXTEEN_NINE/DSC_0536.JPG"
+      ]
+    },
+    {
+      "id": "6z1rmaa6",
+      "cat": "buitenland",
+      "kop": "Zware stormen aan Amerikaanse oostkust schrappen vluchten",
+      "ai": "Stormen, regen en harde wind treffen de Amerikaanse oostkust tijdens de kerstdagen. Vluchten in New York en New Jersey zijn al geannuleerd.",
+      "samenvatting": "Zware stormen en hevige regenval teisteren de oostkust van Amerika. Dit zorgt voor annuleringen en vertragingen op luchthavens. Dit gebeurde donderdag al in New York en New Jersey.",
+      "punten": [],
+      "tijd": "06:09",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/zware-stormen-teisteren-amerikaanse-oostkust-tijdens-kerstdagen-vluchten-massaal-geschrapt/166737120.html"
+        }
+      ],
+      "t": 1798175343000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/wp25o4-anp-579469360.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579469360.jpg"
+      ]
+    },
+    {
+      "id": "ah46uv19",
+      "cat": "nl",
+      "kop": "Verkopers voorspellen 2027 als jaar van de thuisbatterij",
+      "ai": "Verkopers zeggen dat 2027 het jaar van de thuisbatterij wordt. Dit geldt voor mensen met zonnepanelen of een dynamisch energiecontract.",
+      "samenvatting": "De salderingsregeling stopt binnenkort. Verkopers denken dat dit het gebruik van thuisbatterijen vergroot.",
+      "punten": [
+        "De keuze voor een batterij verschilt per huishouden"
+      ],
+      "tijd": "06:01",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/economie/zonnestroom-opslaan-met-een-thuisbatterij-of-dat-slim-is-verschilt-per-huishouden-bekijk-het-hier~a795b7a5/"
+        }
+      ],
+      "t": 1798174860000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MTIyNjBiOGYwYTE3ZTZjNjhkNGYvZGlvLzI4MTM3MDI1OC9maXQtd2lkdGgvNDAw/met-zonnepanelen-kun-je-zelf-opgewekte-stroom-bewaren-voor-momenten-waarop-de-zon-niet-schijnt"
+      ]
+    },
+    {
+      "id": "09z0sonl",
+      "cat": "buitenland",
+      "kop": "Engels meisje vindt mammoettand van 700.000 jaar oud",
+      "ai": "De 12-jarige Jess vindt een 700.000 jaar oude tand van een steppemammoet in Engeland. Ze vond het fossiel tijdens een wandeling op het strand.",
+      "samenvatting": "Jess uit Engeland vindt een oude tand van een steppemammoet. De tand is 700.000 jaar oud.",
+      "punten": [
+        "Het fossiel was bijna weer verdwenen in de golven"
+      ],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/jess-12-uit-engeland-vindt-mammoettand-van-700-000-jaar-oud~a8954b4d/"
+        }
+      ],
+      "t": 1798174852000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/OGEwZjdiMTFhNzc0ZTA5ZDRkZDcvZGlvLzI4MTYyNjUwMy9maXQtd2lkdGgvNDAw/jess-vindt-mammoettand-van-700-000-jaar-oud"
+      ]
+    },
+    {
+      "id": "2idq0c4s",
+      "cat": "nl",
+      "kop": "Odido-topvrouw spreekt over persoonlijke impact groot datalek",
+      "ai": "Tisha van Lammeren geeft haar eerste interview als ceo van Odido. Zij spreekt over het datalek van februari.",
+      "samenvatting": "De topvrouw van Odido blikt terug op het grote datalek. Haar gezin en medewerkers werden door criminelen belaagd. Haar zoon kreeg ook een bericht.",
+      "punten": [
+        "Medewerkers werden belaagd in de supermarkt"
+      ],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/bedrijfsleven/1623177/odido-topvrouw-over-de-hack-het-moeilijkste-moment-toen-mijn-zoon-bericht-kreeg-van-de-criminelen"
+        }
+      ],
+      "t": 1798174801000,
+      "uur": true,
+      "meer": "fd.nl/bedrijfsleven/1623177/odido-topvrouw-over-de-hack-het-moeilijkste-moment-toen-mijn-zoon-bericht-kreeg-van-de-criminelen"
+    },
+    {
+      "id": "4ts6r9d1",
+      "cat": "auto",
+      "kop": "Italiaanse auto Totem verkoopt exclusieve design-auto's",
+      "ai": "De eerste serie van vijftig GT's van het Italiaanse Totem is uitverkocht. Dit gebeurde twee jaar geleden.",
+      "samenvatting": "Totem maakt peperdure design-auto's. De eerste vijftig auto's zijn al verkocht. Kopers moeten door een selectieprocedure.",
+      "punten": [
+        "De auto's zijn een rebellie tegen de wegwerpsamenleving"
+      ],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/samenleving/1621212/totem-peperdure-design-autos-als-rebellie-tegen-de-wegwerpmaatschappij"
+        }
+      ],
+      "t": 1798174801000,
+      "uur": true,
+      "meer": "fd.nl/samenleving/1621212/totem-peperdure-design-autos-als-rebellie-tegen-de-wegwerpmaatschappij"
+    },
+    {
+      "id": "9vitbbpw",
+      "cat": "voetbal",
+      "kop": "Promes en Romario staan op dezelfde dag terecht",
+      "ai": "Quincy Promes en Romario staan op dezelfde dag terecht aan het IJ. Promes was een grote speler in de cocaïnehandel.",
+      "samenvatting": "De voetballers Quincy Promes en Romario staan op dezelfde dag voor de rechter. De bron noemt Promes een grote speler in de cocaïnehandel.",
+      "punten": [],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/samenleving/1623548/voetbalmiljonair-quincy-promes-was-een-grote-speler-in-de-coke-romario-een-amateur-die-bolletjes-ging-slikken"
+        }
+      ],
+      "t": 1798174801000,
+      "uur": true
+    },
+    {
+      "id": "al7xp8pd",
+      "cat": "nl",
+      "kop": "Bankier Chris Vogelzang krijgt weer werk na onderzoek",
+      "ai": "De carrière van Chris Vogelzang lag 3,5 jaar stil. Dit kwam door een strafrechtelijk onderzoek door het Openbaar Ministerie (OM).",
+      "samenvatting": "Bankier Chris Vogelzang kon pas weer werken in de financiële sector. De zaak tegen hem is door het OM geseponeerd. Geseponeerd betekent dat de zaak wordt gestopt.",
+      "punten": [],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/bedrijfsleven/1623481/hoe-een-ervaren-bankman-zijn-verbanning-overleefde"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true,
+      "meer": "fd.nl/bedrijfsleven/1623481/hoe-een-ervaren-bankman-zijn-verbanning-overleefde"
+    },
+    {
+      "id": "7vjl54n2",
+      "cat": "nl",
+      "kop": "FD selecteert beste leesvoer, films en podcasts van 2026",
+      "ai": "Het Financieele Dagblad (FD) brengt aan het eind van het jaar een overzicht uit. Dit overzicht bevat de beste boeken, films en podcasts.",
+      "samenvatting": "Het FD kijkt terug op het jaar 2026. Het blad kiest de beste media uit voor de lezer.",
+      "punten": [],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/samenleving/1623201/lezen-kijken-luisteren-het-beste-van-2026"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true
+    },
+    {
+      "id": "085tmd1f",
+      "cat": "nl",
+      "kop": "Machomannetjes verstoren analyses volgens FD",
+      "ai": "Volgens het FD dwarsbomen machomannetjes elke analyse met onverwachte gebeurtenissen. Dit heeft invloed op burgers, kiezers en beleggers.",
+      "samenvatting": "De acties van machomannetjes zorgen voor onverwachte bombardementen. Hierdoor is het lastig om analyses te maken.",
+      "punten": [],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "FD",
+          "href": "https://fd.nl/opinie/1621765/weer-een-jaar-van-de-machomannetjes"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true,
+      "beelden": [
+        "https://images.fd.nl/8aaebfe279d0d7b55214201f2b760d43a00bda01.jpg?w=640&fm=jpg&cs=tinysrgb&bg=ffeadb"
+      ]
+    },
+    {
+      "id": "40t2r1rg",
+      "cat": "nl",
+      "kop": "Nederland blijft deze vrijdag grotendeels droog tijdens kerst",
+      "ai": "Het weerbericht van Weeronline laat zien dat het op de meeste plaatsen in Nederland droog blijft. Er kan hier en daar wat motregen vallen.",
+      "samenvatting": "Het weer is prima voor een kerstwandeling deze vrijdag. Op de meeste plaatsen in Nederland blijft het de hele dag droog.",
+      "punten": [
+        "Er kan op sommige plekken wat motregen vallen"
+      ],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/prima-weer-voor-een-kerstwandeling-op-de-meeste-plaatsen-in-nederland-blijft-het-de-hele-dag-droog/166735679.html"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/binnenland/ihdw3a-anp-349014215.jpg/alternates/BASE_SIXTEEN_NINE/ANP-349014215.jpg"
+      ]
+    },
+    {
+      "id": "5fecvs2k",
+      "cat": "nl",
+      "kop": "Voedingscentrum bespreekt hoeveel mensen aankomen tijdens de feestdagen",
+      "ai": "Maartje Boot van het Voedingscentrum bespreekt het aankomen tijdens de feestdagen. Mensen eten tijdens kerstbrunch en diners vaak veel en lekker.",
+      "samenvatting": "Tijdens de feestdagen eten en drinken mensen veel. Maartje Boot van het Voedingscentrum bespreekt hoeveel mensen hierdoor daadwerkelijk aankomen.",
+      "punten": [],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/vrouw/psyche/decemberkilos-zoveel-kun-je-daadwerkelijk-aankomen-tijdens-de-feestdagen/166720980.html"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true
+    },
+    {
+      "id": "d7k9n5dc",
+      "cat": "nl",
+      "kop": "Lale Gul vindt veroordeling van visboer wonderlijk",
+      "ai": "Lale Gul reageert op de veroordeling van een visboer. Zij vindt het treurig om vrouwen in een nikab te zien.",
+      "samenvatting": "Een visboer is veroordeeld. Lale Gul vindt het wonderlijk dat dit gebeurt omdat hij een vrouw wilde kunnen zien.",
+      "punten": [
+        "De nikab bedekt een vrouw van top tot teen."
+      ],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/opinie/lale-gul-wonderlijk-dat-een-visboer-wordt-veroordeeld-omdat-hij-een-vrouw-wilde-kunnen-zien/166674307.html"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/6ksviy-lale-gul-column-2026.jpg/alternates/BASE_SIXTEEN_NINE/Lale%20Gu%CC%88l%20-%20Column%202026.jpg"
+      ]
+    },
+    {
+      "id": "di7wwaie",
+      "cat": "tech",
+      "kop": "Drie nieuwe games verschijnen in de schaduw van GTA VI",
+      "ai": "Naast GTA VI verschenen er deze maand drie andere games. Het gaat om Dawn of War IV, Rayman en Wing Commander III.",
+      "samenvatting": "Er zijn drie nieuwe games verschenen naast GTA VI. Dit zijn Dawn of War IV, Rayman en Wing Commander III.",
+      "punten": [
+        "De games zijn soms wel en soms niet de moeite waard"
+      ],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/reviews/15762/in-de-schaduw-van-gta-vi-dawn-of-war-iv-rayman-en-wing-commander-iii.html"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true
+    },
+    {
+      "id": "80d4k8lv",
+      "cat": "tech",
+      "kop": "Grote adoptie van open source alternatieven blijft uit",
+      "ai": "In 2026 bleven grote alternatieven voor Microsoft en Google uit. Er is in Nederland nog geen sprake van een grote relatie met open source.",
+      "samenvatting": "Open source is software met een open broncode. In 2026 bleven grote alternatieven voor Microsoft en Google uit.",
+      "punten": [],
+      "tijd": "06:00",
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/reviews/15702/nederland-flirt-met-open-source-maar-van-een-relatie-is-het-nog-niet-gekomen.html"
+        }
+      ],
+      "t": 1798174800000,
+      "uur": true
+    },
+    {
+      "id": "bh1ampxx",
+      "cat": "buitenland",
+      "kop": "Vijf mensen overleden bij bootongeluk voor Tasmanië",
+      "ai": "Bij een bootongeluk voor de oostkust van Tasmanië zijn vijf mensen dood. Onder de slachtoffers zijn drie kinderen en twee mannen.",
+      "samenvatting": "Het ongeluk gebeurde in zwaar weer voor de kust van Tasmanië. De lichamen van de laatste twee vermisten zijn vrijdag gevonden.",
+      "punten": [
+        "De Australische openbare omroep ABC meldt dit nieuws."
+      ],
+      "tijd": "05:56",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/drie-kinderen-en-twee-mannen-om-het-leven-gekomen-bij-bootongeluk-in-zwaar-weer-voor-kust-tasmanie~a5d2ceb21/"
+        }
+      ],
+      "t": 1798174568000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/YTg5MDU1ZGJlNTZlNTY2ZDE1ODAvZGlvLzI4MTYyOTEzMy9maXQtd2lkdGgvNDAw/wild-seas-breaking-on-the-red-lichen-granite-rock-shoreline-between-jeanneret-beach-and-binalong-bay-beach-part-of-the-renowned-bay-of-fires-on-the-northeast-coast-of-tasmania-australia"
+      ]
+    },
+    {
+      "id": "6nmntzr0",
+      "cat": "buitenland",
+      "kop": "Reparatie van koelsysteem op het ISS mislukt",
+      "ai": "De Amerikaanse ruimtevaartorganisatie NASA meldt dat een reparatie mislukt. Astronauten op het International Space Station (ISS) moeten opnieuw de ruimte in.",
+      "samenvatting": "Het is niet gelukt om een defect koelsysteem te repareren. De astronauten op het ISS moeten daarom opnieuw de ruimte in.",
+      "punten": [],
+      "tijd": "05:54",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/reparatie-van-koelsysteem-iss-mislukt-astronauten-moeten-opnieuw-ruimte-in/166737093.html"
+        }
+      ],
+      "t": 1798174467000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/t47rq4-anp-579515636.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579515636.jpg"
+      ]
+    },
+    {
+      "id": "4mjuyjg4",
+      "cat": "tech",
+      "kop": "Broncode van Windows 3.1 gelekt uit OS/2",
+      "ai": "De broncode van Windows 3.1 is gelekt via OS/2. De informatie staat op archive.org.",
+      "samenvatting": "De broncode van Windows 3.1 is gelekt. De code komt uit OS/2.",
+      "punten": [],
+      "tijd": "05:43",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://archive.org/details/ibm-os2-v2.x-windows-3.1-source-code"
+        }
+      ],
+      "t": 1798173814000,
+      "uur": true
+    },
+    {
+      "id": "ahcjw9n0",
+      "cat": "nl",
+      "kop": "Eerste Kerstdag wordt een van de warmste ooit",
+      "ai": "Het wordt vrijdag maximaal 13 graden op de Eerste Kerstdag.",
+      "samenvatting": "De kerst valt in de top vijf van de warmste kerstdagen ooit. Er is geen sneeuw en mensen hebben geen dubbele kleding nodig.",
+      "punten": [],
+      "tijd": "05:42",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/weerbericht/6420961/eerste-kerstdag-wordt-met-13-graden-een-van-de-warmste-ooit.html"
+        }
+      ],
+      "t": 1798173735000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/ztvxrsbaq4h1_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "31ekobch",
+      "cat": "nl",
+      "kop": "Dakloze Dylan krijgt eigen huis in Skaeve Huse",
+      "ai": "Dylan (34) krijgt na anderhalf jaar op straat een huis in Skaeve Huse bij Harkstede. Leren wonen is voor hem moeilijker dan overleven op straat.",
+      "samenvatting": "De 34-jarige Dylan krijgt een eigen huisje in Skaeve Huse bij Harkstede. Hij sliep anderhalf jaar op straat bij het station. Dylan vindt leren wonen moeilijker dan leven op straat.",
+      "punten": [],
+      "tijd": "05:30",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/dakloze-dylan-34-sliep-bij-het-station-tot-hij-zijn-eigen-huisje-kreeg-ik-vond-het-leven-op-straat-makkelijker/166720071.html"
+        }
+      ],
+      "t": 1798173000000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.dvhn.nl/public/incoming/fwoc76-dylan-34-woont-nu-een-jaar-in-de-skaeve-huse-in-harkstede/alternates/BASE_SIXTEEN_NINE/Dylan%2034%20woont%20nu%20een%20jaar%20in%20de%20Skaeve%20Huse%20in%20Harkstede"
+      ]
+    },
+    {
+      "id": "1wwn0ktz",
+      "cat": "nl",
+      "kop": "Ahmed Aboutaleb reageert fel op plannen voor remigratie",
+      "ai": "Oud-burgemeester Ahmed Aboutaleb reageert op de partij JA21. Hij zegt dat hij zelf ook naar Nederland kwam vanuit Marokko.",
+      "samenvatting": "Ahmed Aboutaleb reageert op de roep van JA21 om remigratie. Remigratie betekent dat mensen terugkeren naar hun land van herkomst. Hij zegt dat hij zelf vijftig jaar geleden uit Marokko kwam.",
+      "punten": [],
+      "tijd": "05:30",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/ahmed-aboutaleb-fel-over-polarisatie-en-remigratie-kom-me-maar-halen/164388510.html"
+        }
+      ],
+      "t": 1798173000000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/r999ma-eran20261203-9862-5.jpg/alternates/BASE_SIXTEEN_NINE/eran20261203_9862-5.jpg"
+      ]
+    },
+    {
+      "id": "7v6a0zh1",
+      "cat": "nl",
+      "kop": "Speel elke dag Het Woord op NU.nl",
+      "ai": "Op NU.nl kun je deelnemen aan het woordspel Het Woord. Je krijgt zes pogingen om het woord te raden.",
+      "samenvatting": "NU.nl biedt elke dag een nieuw woordspel aan. Gebruikers kunnen inloggen om mee te doen.",
+      "punten": [],
+      "tijd": "05:15",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/het-woord/6420960/raad-jij-het-woord-van-de-dag.html"
+        }
+      ],
+      "t": 1798172150000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/cajxhvjahqt2_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "bp1pzp9g",
+      "cat": "haarlem",
+      "kop": "Reanimatie op Corellistraat in Heemskerk",
+      "ai": "Corellistraat, Heemskerk, 112",
+      "samenvatting": "Corellistraat, Heemskerk, 112",
+      "punten": [],
+      "tijd": "05:13",
+      "bronnen": [
+        {
+          "site": "Alarmeringen Kennemerland",
+          "href": "https://alarmeringen.nl/noord-holland/kennemerland/heemskerk/56284576/p2000-assistentie-bij-reanimatie-op-corellistraat-in-heemskerk.html"
+        }
+      ],
+      "t": 1798172011000,
+      "uur": true,
+      "ruw": true
+    },
+    {
+      "id": "a454tfxk",
+      "cat": "nl",
+      "kop": "Zoon blikt terug op overlijden clubicoon Leo van Veen",
+      "ai": "Remco van Veen (50) praat over het overlijden van zijn vader. Leo van Veen was een icoon van FC Utrecht en stierf op 80-jarige leeftijd.",
+      "samenvatting": "Leo van Veen overleed afgelopen zomer op 80-jarige leeftijd. Zijn zoon Remco vertelt dat de familie reacties krijgt uit de hele wereld. Na een zware periode voelt de zoon nu ook rust.",
+      "punten": [],
+      "tijd": "05:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/utrecht/opa-leo-was-zijn-grootste-fan-zoon-remco-van-veen-blikt-terug-op-overlijden-vader-en-clubicoon-fc-utrecht~a8b013bd/"
+        }
+      ],
+      "t": 1798171208000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/OGIxNDRiNmVkODBmNGRkYWRiMTkvZGlvLzI4MTM5OTMzMC9maXQtd2lkdGgvNDAw/remco-50-en-kees-12-van-veen-zoon-en-kleinzoon-van-fc-utrechtlegende-leo-van-veen"
+      ]
+    },
+    {
+      "id": "4vk46tru",
+      "cat": "nl",
+      "kop": "Nederlanders mijden Dubai als winterbestemming door oorlog",
+      "ai": "De Algemene Nederlandse Vereniging van Reisondernemingen (ANVR) meldt dat het Midden-Oosten minder in trek is. Nederlanders reizen deze winter liever naar Aruba, Bonaire, Curaçao of de Canarische Eilanden.",
+      "samenvatting": "Door de oorlog is het Midden-Oosten minder populair bij Nederlandse reizigers. Mensen kiezen deze winter vaker voor de Canarische Eilanden of de eilanden in het Caribisch gebied.",
+      "punten": [],
+      "tijd": "05:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/relatief-rustig-toch-laten-nederlanders-dubai-links-liggen-als-vakantiebestemming-in-de-winter~a3c732ba/"
+        }
+      ],
+      "t": 1798171200000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/OGM5YTM2ZjBkYzdmZDUyZTFiZGMvZGlvLzI4MTM3NjgyNy9maXQtd2lkdGgvNDAw/diverse-friends-celebrating-with-champagne-on-a-yacht-bow-with-dubai-marina-skyline-in-the-background-the-group-enjoys-a-social-gathering-on-the-water-during-golden-hour-surrounded-by-modern-high-rise-towers-and-calm-sea"
+      ]
+    },
+    {
+      "id": "2f403mhp",
+      "cat": "nl",
+      "kop": "Supporter Jan van Nieuwenhoven keert terug naar FC Dordrecht",
+      "ai": "De 77-jarige Jan van Nieuwenhoven viert Kerstmis bij FC Dordrecht. Hij heeft een zeldzame vorm van lymfeklierkanker.",
+      "samenvatting": "Jan van Nieuwenhoven is een supporter van FC Dordrecht. In maart moest hij naar het ziekenhuis door complicaties. Nu is hij na een half jaar weer terug.",
+      "punten": [],
+      "tijd": "05:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/dordrecht/ernstig-zieke-jan-77-knokt-zich-terug-naar-zijn-geliefde-fc-dordrecht-er-werd-al-bij-me-gewaakt~af7c3625/"
+        }
+      ],
+      "t": 1798171200000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/Y2Q1OWI4NGYyNGMwODkxYmQxYWQvZGlvLzI4MTU0ODQ3NC9maXQtd2lkdGgvNDAw/dordrecht-21-12-2026-season-2026-2027-dutch-keuken-kampioen-divisie-football-picture-shows-one-of-the-most-striking-supporters-of-fc-dordrecht-jan-van-nieuwenhoven-nicknamed-the-president-van-de-republiek-dordrecht"
+      ]
+    },
+    {
+      "id": "2be8zv9q",
+      "cat": "nl",
+      "kop": "Winterselectie laat zien hoe AI seksistischer maakt",
+      "ai": "NRC Vandaag presenteert deze week de winterselectie. De selectie bevat zes afleveringen van het afgelopen jaar over onderwerpen zoals AI en seksisme.",
+      "samenvatting": "NRC Vandaag biedt deze week een winterselectie aan. Dit zijn zes goede afleveringen van het afgelopen jaar. Een onderwerp is hoe AI (kunstmatige intelligentie) mensen seksistischer maakt.",
+      "punten": [],
+      "tijd": "05:00",
+      "bronnen": [
+        {
+          "site": "NRC",
+          "href": "https://www.nrc.nl/nieuws/2026/12/25/de-winterselectie-hoe-ai-je-seksistischer-maakt-a4944617"
+        }
+      ],
+      "t": 1798171200000,
+      "uur": true,
+      "meer": "nrc.nl/nieuws/2026/12/25/de-winterselectie-hoe-ai-je-seksistischer-maakt-a4944617",
+      "beelden": [
+        "https://images.nrc.nl/iiJAi7cl04A4-tLnlDmB7uak3aw=/1280x/filters:no_upscale()/s3/static.nrc.nl/taxonomy/93d656f-NRC%2520Vandaag_Item.jpg"
+      ]
+    },
+    {
+      "id": "2ib8la40",
+      "cat": "nl",
+      "kop": "Energierekening stijgt voor veel consumenten in 2027",
+      "ai": "Veel huishoudens betalen in 2027 meer voor energie. Een nieuw energiecontract wordt duurder als het oude contract afloopt.",
+      "samenvatting": "De kosten voor verwarming en licht gaan omhoog voor veel mensen. In 2027 wordt een nieuw energiecontract voor de meeste consumenten duurder. Dit gebeurt zodra het oude contract afloopt.",
+      "punten": [],
+      "tijd": "05:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/geld/energierekening-schiet-omhoog-voor-consument-maar-een-hulpmiddel-wordt-wel-aantrekkelijker/166667905.html"
+        }
+      ],
+      "t": 1798171200000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/1drggd-combi-verwarmen.jpg/alternates/BASE_SIXTEEN_NINE/COMBI%20-%20Verwarmen.jpg"
+      ]
+    },
+    {
+      "id": "2teg4qql",
+      "cat": "voetbal",
+      "kop": "Robin Veldman verlengt contract bij Heerenveen",
+      "ai": "Trainer Robin Veldman wijst een aanbod van Feyenoord af. Hij blijft bij Heerenveen en verlengt daar zijn contract.",
+      "samenvatting": "Trainer Robin Veldman blijft bij Heerenveen. Hij had dinsdag een gesprek bij Feyenoord, maar wijst dit af. Hij verlengt zijn contract bij Heerenveen.",
+      "punten": [],
+      "tijd": "04:34",
+      "bronnen": [
+        {
+          "site": "ESPN NL",
+          "href": "https://www.espn.nl/voetbal/artikel/_/id/17673752/robin-veldman-sprak-met-feyenoord-maar-blijft-bij-heerenveen"
+        }
+      ],
+      "t": 1798169696000,
+      "uur": true,
+      "beelden": [
+        "https://a3.espncdn.com/combiner/i?img=%2Fphoto%2F2026%2F1224%2Fr1763921_1296x729_16%2D9.jpg"
+      ]
+    },
+    {
+      "id": "442ps3sh",
+      "cat": "buitenland",
+      "kop": "Astronauten herstellen koelsysteem van ISS niet tijdens wandeling",
+      "ai": "De Amerikaanse ruimtevaartorganisatie Nasa meldt dat het koelsysteem van het internationale ruimtestation ISS niet werkt. Dit gebeurde op kerstavond.",
+      "samenvatting": "Astronauten proberen het koelsysteem van het ISS te repareren. Tijdens een ruimtewandeling lukt dit niet. Nasa maakte dit bekend.",
+      "punten": [],
+      "tijd": "04:13",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/wetenschap/astronauten-krijgen-koelsysteem-iss-niet-hersteld-tijdens-ruimtewandeling~a3ec947e/"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/wetenschap/astronauten-krijgen-koelsysteem-iss-niet-hersteld-tijdens-ruimtewandeling~b3ec947e/"
+        }
+      ],
+      "t": 1798168421000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MTMxZDMzMDU1ZmY2ZmViMzg3NDYvZGlvLzI4MTYxOTYzMi9maXQtd2lkdGgvNDAw/topshot-this-december-24-2026-frame-grab-from-a-nasa-live-video-stream-shows-nasa-astronaut-anil-menon-l-and-canadian-space-agency-csa-astronaut-joshua-kutryk-r-working-outside-the-international-space-station-iss-during-a-spacewalk-two-astronauts-aboard-the-international-space-station-iss-were-making-a-christmas-eve-spacewalk-on-thursday-to-replace-a-failed-cooling-pump-on-the-orbiting-laboratory-photo-by-handout-nasa-afp-restricted-to-editorial-use-mandatory-credit-afp-photo-nasa-handout-handout-no-marketing-no-advertising-campaigns-distributed-as-a-service-to-clients",
+        "https://image.volkskrant.nl/281619632/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "47x0dnm3",
+      "cat": "nl",
+      "kop": "Vier woningen onbewoonbaar na grote brand in Assen",
+      "ai": "Een grote brand in een bovenwoning in Assen maakt vier woningen onbewoonbaar. De brandweer was rond 03.00 uur bezig met nablussen.",
+      "samenvatting": "In Assen is na een grote brand in een woningblok een brand uitgebroken. Bewoners van vier woningen kunnen voorlopig niet terug naar huis. De brandweer ontruimde ook omliggende woningen.",
+      "punten": [
+        "Bewoners kregen warmtedekens vanwege de kou en regen.",
+        "Zes andere woningen worden momenteel nog onderzocht."
+      ],
+      "tijd": "04:07",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645290"
+        }
+      ],
+      "t": 1798168068000,
+      "uur": true,
+      "meer": "nos.nl/l/2645290",
+      "beelden": [
+        "https://images.cdn.nos.nl/3/G/G/k/Q/9/PpLbm9ubcQ4PA85X8bG9ZiBG1UZ7rZHUrJFxW1X/0x177x3408x1917-1024x576.webp"
+      ]
+    },
+    {
+      "id": "5r6tp919",
+      "cat": "tech",
+      "kop": "Discussie over gevolgen na backdoor in Anacron",
+      "ai": "Een artikel op codon.org.uk bespreekt de situatie na de backdoor in Anacron. Er zijn 9 punten en 0 reacties op de website.",
+      "samenvatting": "Er is een artikel verschenen over de gevolgen van de backdoor in Anacron. Het artikel staat op de website van Hacker News.",
+      "punten": [],
+      "tijd": "04:05",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://codon.org.uk/~mjg59/blog/p/anacron-was-backdoored-what-now/"
+        }
+      ],
+      "t": 1798167917000,
+      "uur": true,
+      "meer": "codon.org.uk/~mjg59/blog/p/anacron-was-backdoored-what-now"
+    },
+    {
+      "id": "4dfvcsbg",
+      "cat": "nl",
+      "kop": "John en Ivonne uit De Lier hebben beide kanker",
+      "ai": "John Persoon (62) en zijn vrouw Ivonne hebben dit jaar allebei kanker gekregen. Zij wonen in De Lier.",
+      "samenvatting": "John Persoon en zijn vrouw Ivonne hebben allebei kanker. John moet tijdens de kerstdagen naar het ziekenhuis.",
+      "punten": [
+        "Twintig familieleden schuiven normaal bij hen aan voor kerst"
+      ],
+      "tijd": "04:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/westland/john-62-en-zijn-vrouw-ivonne-kregen-dit-jaar-allebei-kanker-een-scenario-dat-je-niet-verzint~ab49866d/"
+        }
+      ],
+      "t": 1798167600000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/Yzg3YmZkMTkyNzA1YmM0MTExZDYvZGlvLzI4MTU0NDMxOS9maXQtd2lkdGgvNDAw/serie-afgekocht-hc-ad-johan-persoon-heeft-kanker-en-moet-met-kerst-in-haga-doorbrengen"
+      ]
+    },
+    {
+      "id": "05mmlcwp",
+      "cat": "tech",
+      "kop": "Nieuwe versie Ruby 4.1 is beschikbaar",
+      "ai": "Er is nieuwe informatie over Ruby 4.1. Het bericht heeft 57 punten.",
+      "samenvatting": "Er is een update over Ruby 4.1. Het bericht bevat 57 punten en 7 reacties.",
+      "punten": [],
+      "tijd": "03:58",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://nithinbekal.com/posts/ruby-4-1/"
+        }
+      ],
+      "t": 1798167534000,
+      "uur": true,
+      "meer": "nithinbekal.com/posts/ruby-4-1",
+      "beelden": [
+        "https://s3.amazonaws.com/nithinbekal.com/og/ruby-4-1.png"
+      ]
+    },
+    {
+      "id": "aj7j7kfn",
+      "cat": "tech",
+      "kop": "Zerotier meldt incident met gegevensbeveiliging",
+      "ai": "Er is een security incident bij Zerotier. Dit staat vermeld op de statuspagina van het bedrijf.",
+      "samenvatting": "Zerotier meldt een incident met de data security. Dit betekent dat de beveiliging van gegevens is aangetast.",
+      "punten": [],
+      "tijd": "03:49",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://status.zerotier.com/posts/details/PEAUZTB"
+        }
+      ],
+      "t": 1798166967000,
+      "uur": true
+    },
+    {
+      "id": "47x0akul",
+      "cat": "buitenland",
+      "kop": "Stormachtig weer veroorzaakt duizenden vertragingen in VS",
+      "ai": "In de Verenigde Staten liepen gisteren bijna 6500 vluchten vertraging op door stormachtig winterweer. Ongeveer 700 vliegtuigen bleven aan de grond.",
+      "samenvatting": "Slecht weer zorgt voor grote problemen voor reizigers in de Verenigde Staten. Meer dan 121 miljoen Amerikanen reizen rond kerst met vervoer.",
+      "punten": [
+        "Woensdag liepen landelijk meer dan 10.000 vluchten vertraging op.",
+        "Er werden ruim 400 vluchten geschrapt."
+      ],
+      "tijd": "03:30",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645289"
+        }
+      ],
+      "t": 1798165848000,
+      "uur": true,
+      "meer": "nos.nl/l/2645289",
+      "beelden": [
+        "https://images.cdn.nos.nl/3/B/x/U/c/B/qF2nF8M5Ltf5mfENR24dsnLzygRMhCBShUNDKMx/8x212x3984x2241-1024x576.webp"
+      ]
+    },
+    {
+      "id": "ce4tizut",
+      "cat": "buitenland",
+      "kop": "Bijna 700 vluchten geschrapt door winterstorm in VS",
+      "ai": "Een winterstorm zorgt voor bijna 700 geannuleerde vluchten in de Verenigde Staten. Meer dan 6.400 vluchten hebben vertraging op kerstavond.",
+      "samenvatting": "Een zware winterstorm verstoort het luchtverkeer in de Verenigde Staten. Op kerstavond vallen bijna 700 vluchten uit. Ook hebben meer dan 6.400 vluchten vertraging.",
+      "punten": [
+        "Het noordoosten van het land krijgt harde wind."
+      ],
+      "tijd": "03:29",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/winterstorm-raast-over-noordoosten-vs-bijna-700-vluchten-geschrapt-op-kerstavond~bd031c59/"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/nieuws/live-klimaat-bijna-700-vluchten-geschrapt-in-vs-door-winterstorm-op-kerstavond~b8cfb869/"
+        }
+      ],
+      "t": 1798165740000,
+      "uur": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281626988/feature-crop/320/320/afbeelding",
+        "https://image.trouw.nl/281626989/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "3201cgvq",
+      "cat": "buitenland",
+      "kop": "Trump neemt besluit over militaire actie tegen Cuba",
+      "ai": "De Amerikaanse president Donald Trump neemt de komende weken een besluit. Dit gaat over een militaire interventie op Cuba.",
+      "samenvatting": "Donald Trump geeft aan dat hij binnen enkele weken een besluit neemt. Het gaat om een eventuele Amerikaanse militaire actie tegen Cuba. Hij zei dit op kerstavond in een interview met NBC News.",
+      "punten": [],
+      "tijd": "02:38",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/trump-neemt-komende-weken-besluit-over-amerikaanse-militaire-actie-tegen-cuba~aa7bd5d5/"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/trump-zegt-komende-weken-besluit-te-nemen-over-militaire-interventie-op-cuba~ba7bd5d5/"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/buitenland/trump-zegt-komende-weken-besluit-te-nemen-over-militaire-interventie-op-cuba~ba7bd5d5/"
+        }
+      ],
+      "t": 1798162680000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MDBhZjRmYWIxZjQ1N2I3ZDcxMjEvZGlvLzI4MTYyNzkwMi9maXQtd2lkdGgvNDAw/palm-beach-florida-december-24-u-s-president-donald-trump-speaks-with-u-s-military-service-members-on-christmas-eve-at-mar-a-lago-on-december-24-2026-in-palm-beach-florida-trump-spoke-via-video-virtual-call-with-deployed-u-s-military-service-members-and-thanked-them-for-spending-the-holidays-away-from-family-joe-raedle-getty-images-afp-photo-by-joe-raedle-getty-images-north-america-getty-images-via-afp",
+        "https://image.volkskrant.nl/281627904/feature-crop/320/320/afbeelding",
+        "https://image.trouw.nl/281627894/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "4wzpo5so",
+      "cat": "tech",
+      "kop": "Meta krijgt te maken met juridische problemen door spam-advertenties",
+      "ai": "De juridische risico's voor Meta door spam-advertenties verdwijnen niet snel. Dit staat in een artikel van Eric Goldman.",
+      "samenvatting": "Meta heeft juridische problemen door spam-advertenties. Deze problemen gaan niet snel weg. Het artikel staat op Hacker News.",
+      "punten": [],
+      "tijd": "02:04",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://blog.ericgoldman.org/archives/2026/12/metas-legal-exposure-for-spammy-ads-isnt-going-away-quickly.htm"
+        }
+      ],
+      "t": 1798160696000,
+      "uur": true
+    },
+    {
+      "id": "47x0akii",
+      "cat": "buitenland",
+      "kop": "Europese producenten boos over nieuwe Amerikaanse wet",
+      "ai": "Europese voedselproducenten zijn woedend over de Amerikaanse Farm Bill. President Trump heeft deze wet deze week ondertekend.",
+      "samenvatting": "Een nieuwe Amerikaanse wet maakt het makkelijker om producten met Europese namen te verkopen. Het gaat om kazen zoals feta en gorgonzola, maar ook om vleeswaren en wijnen.",
+      "punten": [
+        "De wet is goedgekeurd door het Amerikaanse Congres.",
+        "Producenten vrezen voor de bescherming van Europese streekproducten."
+      ],
+      "tijd": "01:39",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645288"
+        }
+      ],
+      "t": 1798159152000,
+      "uur": true,
+      "meer": "nos.nl/l/2645288",
+      "beelden": [
+        "https://images.cdn.nos.nl/3/G/n/b/F/o/cQNiYvqncGvKCF5A58iWhRYfAuwVznDLu4kQji6/8x221x3984x2241-1024x576.webp"
+      ]
+    },
+    {
+      "id": "2vr1bcx2",
+      "cat": "buitenland",
+      "kop": "Paus Leo XIV bidt voor wereldwijde vrede",
+      "ai": "Paus Leo XIV houdt een kerstnachtmis in de Sint-Pietersbasiliek in Vaticaanstad. Hij roept mensen op om te helpen bij gewonden en vernederden.",
+      "samenvatting": "De paus bidt in de kerstnacht voor vrede in de wereld. Hij zegt dat iedereen door eigen acties kan bijdragen aan vrede. De preek vindt plaats in de Sint-Pietersbasiliek.",
+      "punten": [],
+      "tijd": "01:29",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/paus-leo-bidt-in-kerstnacht-voor-vrede-en-roept-op-mensen-te-helpen-die-gewond-of-vernederd-zijn~a7cc7d00/"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/paus-leo-bidt-in-kerstnacht-voor-vrede-en-trekt-in-preek-parallel-met-jaren-zestig~b7cc7d00/"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/religie-filosofie/paus-leo-bidt-in-kerstnacht-voor-vrede-en-roept-op-mensen-te-helpen-die-gewond-of-vernederd-zijn~b7cc7d00/"
+        }
+      ],
+      "t": 1798158594000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/YzMzMTQxMWE2MjM3YWU5MmQxYmEvZGlvLzI4MTYyNjgxNi9maXQtd2lkdGgvNDAw/pope-leo-xiv-leads-the-christmas-eve-mass-at-st-peter-s-basilica-in-the-vatican-on-december-24-2026-photo-by-alberto-pizzoli-afp",
+        "https://image.volkskrant.nl/281627486/feature-crop/320/320/afbeelding",
+        "https://image.trouw.nl/281626978/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "cg6fq1np",
+      "cat": "haarlem",
+      "kop": "Reanimatie op Zocherlaan in Bloemendaal, traumahelikopter gealarmeerd",
+      "ai": "Zocherlaan, Bloemendaal, 112",
+      "samenvatting": "Zocherlaan, Bloemendaal, 112",
+      "punten": [],
+      "tijd": "01:11",
+      "bronnen": [
+        {
+          "site": "Alarmeringen Kennemerland",
+          "href": "https://alarmeringen.nl/noord-holland/kennemerland/bloemendaal/56284227/p2000-assistentie-bij-reanimatie-op-zocherlaan-in-bloemendaal.html"
+        }
+      ],
+      "t": 1798157471000,
+      "uur": true,
+      "ruw": true
+    },
+    {
+      "id": "bkgegtxy",
+      "cat": "nl",
+      "kop": "Recordaantal elzenpollen zorgt voor meer hooikoorts",
+      "ai": "In de week voor Kerst zijn in Nederland een recordaantal elzenpollen gemeten. Dit zorgt voor een verhoogde kans op hooikoorts.",
+      "samenvatting": "Mensen met een pollenallergie kunnen nu al last krijgen van hooikoorts. Dit komt door de uitzonderlijk vroege bloei van elzen in Nederland.",
+      "punten": [],
+      "tijd": "00:50",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/binnenland/6420959/verhoogde-kans-op-hooikoorts-door-recordaantal-elzenpollen-in-week-voor-kerst.html"
+        }
+      ],
+      "t": 1798156239000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/mfgxqf5a5ua4_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "b56m2ity",
+      "cat": "sport",
+      "kop": "Rapper KSI daagt Jake Paul uit voor gevecht",
+      "ai": "De rapper en bokser KSI komt de ring in Dubai binnen. Hij daagt de verloofde van Jutta Leerdam uit voor een gevecht.",
+      "samenvatting": "Na het gevecht tussen Jake Paul en Cedric Doumbé ontstaat er ruzie in Dubai. KSI daagt Jake Paul uit voor een knokpartij.",
+      "punten": [
+        "De gemoederen lopen hoog op in de ring"
+      ],
+      "tijd": "00:22",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/ksi-daagt-jake-paul-uit-waarna-knokpartij-ontstaat-ik-ben-klaar-om-te-vechten/166736646.html"
+        }
+      ],
+      "t": 1798154537000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/xi9f3j-schermafbeelding-2026-12-25-002021.png/alternates/BASE_SIXTEEN_NINE/Schermafbeelding%202026-12-25%20002021.png"
+      ]
+    },
+    {
+      "id": "ctc8nkb5",
+      "cat": "nl",
+      "kop": "Café in Valkenswaard ontruimd na explosie in keuken",
+      "ai": "Een café in Valkenswaard is donderdagavond ontruimd door een explosie in de keuken. Niemand raakte gewond.",
+      "samenvatting": "Er was een explosie in de keuken van een druk café in Valkenswaard. De kroeg is inmiddels weer geopend.",
+      "punten": [],
+      "tijd": "00:12",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/binnenland/6420956/cafe-in-valkenswaard-op-kerstavond-ontruimd-na-explosie-in-keuken.html"
+        }
+      ],
+      "t": 1798153954000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/mo9xjksambtg_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "8tvj9ef1",
+      "cat": "auto",
+      "kop": "BLUETTI biedt noodstroom voor kerstgeschenken",
+      "ai": "BLUETTI biedt noodstroom aan voor kerst. Dit is een oplossing als de stroom uitvalt.",
+      "samenvatting": "BLUETTI biedt noodstroom aan als kerstcadeau. Dit helpt wanneer de stroom uitvalt.",
+      "punten": [],
+      "tijd": "00:00",
+      "bronnen": [
+        {
+          "site": "Electrek",
+          "href": "https://electrek.co/2026/12/24/give-your-parents-bluetti-backup-power-this-christmas-and-yourself-peace-of-mind/"
+        }
+      ],
+      "t": 1798153200000,
+      "uur": true,
+      "meer": "electrek.co/2026/12/24/give-your-parents-bluetti-backup-power-this-christmas-and-yourself-peace-of-mind",
+      "beelden": [
+        "https://electrek.co/wp-content/uploads/sites/3/2026/12/CTC1.jpg?quality=82&strip=all&resize=1200,628"
+      ]
+    }
+  ]
+}

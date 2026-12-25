@@ -3,6 +3,7 @@
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
+import { ontdubbelDag } from "./dagontdubbel";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
@@ -40,10 +41,12 @@ const kopMet = (eind: number) => {
   return { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${smax}, stale-while-revalidate=${Math.min(240, rest - smax)}` };
 };
 
-/** Voeg een afzonderlijke selectie toe zonder de volledige dagfeed te wijzigen. */
+/** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
   const items = Array.isArray(data?.items) ? data.items : [];
-  return { ...data, hoofdselectie: hoofdselectie(items, nu) };
+  const dagItems = ontdubbelDag(items);
+  const selectie = hoofdselectie(dagItems, nu);
+  return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
