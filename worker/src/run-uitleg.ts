@@ -60,7 +60,7 @@ export async function leesVerder(c: RunCtx) {
       const mis: string[] = [];
       for (const r of artRs) {
         if (!r) continue;
-        const al: string[] = Array.isArray(r.json) ? r.json : [];
+        const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         st.art[normLink(r.url)] = al;
         if (al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }
@@ -76,7 +76,7 @@ export async function leesVerder(c: RunCtx) {
     if (jLinks.length) {
       c.jinaGebruikt = (c.jinaGebruikt || 0) + jLinks.length;
       const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 60_000);
+      const timer = setTimeout(() => ac.abort(), 130_000);
       try {
         const resp = await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }), signal: ac.signal });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

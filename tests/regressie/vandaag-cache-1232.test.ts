@@ -5,7 +5,7 @@ import { artikelPad } from "../../src/artikelid";
 
 const echteNu = Date.now, oudeCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
 const bron = JSON.parse(readFileSync("tests/fixtures/live-nl-31-10.json", "utf8"))[0];
-const item = { kop: bron.kop, cat: bron.cat, bronnen: bron.hrefs.map((href: string) => ({ href })) };
+const item = { kop: bron.kop, ai: "Korte uitleg.", cat: bron.cat, bronnen: bron.hrefs.map((href: string) => ({ href })) };
 const opslag = new Map<string, Response>();
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: {
   match: async (r: Request) => opslag.get(r.url)?.clone(),

@@ -8,8 +8,8 @@ const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
   const dag = "2026-11-04";
-  const a = { kop: "Rook & <vuur>", cat: "nl", bronnen: [{ href: "https://nos.nl/a" }] };
-  const b = { kop: "Wereldnieuws", cat: "buitenland", bronnen: [{ href: "https://nos.nl/b" }] };
+  const a = { kop: "Rook & <vuur>", ai: "Korte uitleg over rook en vuur.", cat: "nl", bronnen: [{ href: "https://nos.nl/a" }] };
+  const b = { kop: "Wereldnieuws", ai: "Korte uitleg over wereldnieuws.", cat: "buitenland", bronnen: [{ href: "https://nos.nl/b" }] };
   const ruw = { kop: "Ruw", cat: "nl", ruw: true, bronnen: [{ href: "https://nos.nl/r" }] };
   const pol = { kop: "Partij", cat: "politiek", bronnen: [{ href: "https://nos.nl/p" }] };
   const html = vandaagHtml([a, b, ruw, pol], dag);

@@ -20,7 +20,7 @@ const nu = Date.now;
 try {
   Date.now = () => Date.parse("2026-11-04T12:00:00Z");
   const dag = "2026-11-04";
-  const items = [een, twee].map((href, i) => ({ kop: `Bericht ${i + 1}`, bronnen: [{ site: "Voorbeeld", href }] }));
+  const items = [een, twee].map((href, i) => ({ kop: `Bericht ${i + 1}`, ai: `Korte uitleg bij bericht ${i + 1}.`, bronnen: [{ site: "Voorbeeld", href }] }));
   const env = {
     NIEUWS: { get: async () => `${dag}\ntag\n${JSON.stringify({ gegenereerd: `${dag}T09:00:00Z`, items })}` },
     ASSETS: { fetch: async () => new Response(readFileSync("index.html", "utf8"), { headers: { "Content-Type": "text/html" } }) },
@@ -43,13 +43,13 @@ try {
   r = await bezoek(artikelPad(items[1], dag));
   assert.equal(r.status, 200);
   assert.ok((await r.text()).includes(items[1].kop));
-  items[0] = { kop: bestaand.kop, bronnen: bestaand.bronnen };
+  items[0] = { kop: bestaand.kop, ai: "Korte uitleg.", bronnen: bestaand.bronnen };
   items.pop();
   r = await bezoek(oud);
   assert.equal(r.status, 301);
   assert.equal(r.headers.get("location"), artikelPad(items[0], dag));
-  const routine = { kop: "Eerste onderwerp", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=1" }] };
-  const uur = { kop: "Volledig ander nieuws", tijd: "10:00", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=2" }] };
+  const routine = { kop: "Eerste onderwerp", ai: "Korte uitleg eerste.", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=1" }] };
+  const uur = { kop: "Volledig ander nieuws", ai: "Korte uitleg ander.", tijd: "10:00", bronnen: [{ href: "https://voorbeeld.nl/artikel?ref=2" }] };
   const tijd = `${dag}T09:00:00Z`;
   assert.equal(merge({ gegenereerd: tijd, items: [routine] }, { gegenereerd: tijd, items: [uur] }).items.length, 2);
 } finally { Date.now = nu; }

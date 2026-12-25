@@ -373,3 +373,28 @@ await t("bevatMetaZin r2: staat stil bij, Liveblog: en verzorgt een livestream (
   assert.equal(bevatMetaZin("Liveblog: de verkiezingen in Nederland"), true);
   assert.equal(bevatMetaZin("NOS verzorgt een livestream van de toespraak."), true);
 });
+
+// Regressietests #2512 (ronde 4: randgevallen uit codex-2 ronde 3)
+await t("inconsistenteRichting r3: verschillende gebeurtenissen met lidwoord 'Het' niet afgekeurd (#2512)", () => {
+  assert.equal(inconsistenteRichting("Museum opent maandag in Haarlem", "Het festival stopt na tegenvallende bezoekersaantallen."), false);
+});
+
+await t("controleerSom r3: gedeeld kolomwoord 'reizigers' maskeert verkeerde entiteit niet; generieke Engelse vertaling wel ok (#2512)", () => {
+  const lijstBron = "De ranglijst van drukste stations van Nederland:\n1. Utrecht Centraal — 207.000 reizigers\n2. Amsterdam Centraal — 195.000 reizigers\n9. Haarlem — 41.000 reizigers";
+  const metReizigers: SomIn = {
+    kop: "Station Haarlem verwerkt reizigers op tweede plaats",
+    ai: "Station Haarlem staat op de tweede plaats met duizenden reizigers per dag in Nederland.",
+    samenvatting: "Volgens de ranglijst verwerkt station Haarlem dagelijks veel reizigers in Nederland.",
+    punten: [],
+  };
+  assert.equal(controleerSom(metReizigers, lijstBron).ok, false, "gedeeld woord 'reizigers' maskeert verkeerde entiteit Haarlem (plek 9) niet");
+
+  const engGeneriek = "Heavy rain caused severe flooding across several coastal towns and local residents were evacuated overnight to emergency shelters.";
+  const nlGeneriek: SomIn = {
+    kop: "Hevige neerslag leidt tot overstromingen en evacuaties",
+    ai: "Door hevige neerslag zijn straten ondergelopen en moesten bewoners vannacht naar noodopvang uitwijken.",
+    samenvatting: "Meerdere kustplaatsen kampen met wateroverlast na langdurige buien. Hulpverleners vangen bewoners op.",
+    punten: [],
+  };
+  assert.equal(controleerSom(nlGeneriek, engGeneriek).ok, true, "correcte Nederlandse vertaling zonder gedeelde Engelse woorden blijft goedgekeurd");
+});

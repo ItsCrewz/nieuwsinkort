@@ -119,10 +119,10 @@ export function inconsistenteRichting(a: string, b: string): boolean {
     const sluitZin = aSluit ? zinMetMatch(a, SLUIT_RE) : zinMetMatch(b, SLUIT_RE);
     // Historisch begin ("begon/startte twintig jaar geleden", "opende in 2006") of andere tijd is geen tegenspraak
     if (!HIST_RE.test(openZin) && !HIST_RE.test(sluitZin) && !verschillendeTijd(openZin, sluitZin)) {
-      // Controleer of beide zinnen over dezelfde gebeurtenis/entiteit gaan (minstens één gedeelde stam, tenzij verwijswoord of korte kop)
+      // Controleer of beide zinnen over dezelfde gebeurtenis/entiteit gaan (minstens één gedeelde inhoudsstam)
       const wO = inhoudsWoorden(openZin.replace(OPEN_RE, " "));
       const wS = inhoudsWoorden(sluitZin.replace(SLUIT_RE, " "));
-      if (!wO.length || !wS.length || heeftOverlap(wO, wS) > 0 || /\b(?:het|deze|dit|zijn|haar|de\s+zaak|het\s+evenement)\b/i.test(sluitZin)) return true;
+      if (!wO.length || !wS.length || heeftOverlap(wO, wS) > 0) return true;
     }
   }
   const aStijgt = STIJGT_RE.test(a), aDaalt = DAALT_RE.test(a);
@@ -270,27 +270,30 @@ export function rangordeWijktAf(som: SomIn, brontekst: string): boolean {
     if (!bronSet.has(rang)) return true;
     // Als de bron een genummerde lijst heeft met o.a. deze rang: controleer of een entiteit uit de zin niet bij een ANDERE rang hoort
     if (lijst.size >= 2 && lijst.has(rang)) {
+      // Filter gemeenschappelijke kolomwoorden weg die in >= 2 lijstregels staan (bv. "reizigers", "centraal", "euro")
+      const freq = new Map<string, number>();
+      for (const ws of lijst.values()) for (const w of new Set(ws)) freq.set(w, (freq.get(w) || 0) + 1);
+      const onderscheidend = (ws: string[]) => ws.filter((w) => (freq.get(w) || 0) === 1);
       const zinW = inhoudsWoorden(zin);
-      const bijDezeRang = lijst.get(rang)!;
+      const uniekDeze = onderscheidend(lijst.get(rang)!);
       for (const [andereRang, andereW] of lijst) {
         if (andereRang === rang) continue;
-        // Onderscheidende woorden die wél bij andereRang horen maar NIET bij deze rang
-        const uniekAnder = andereW.filter((w) => !heeftOverlap([w], bijDezeRang));
-        if (uniekAnder.length && heeftOverlap(zinW, uniekAnder) > 0 && heeftOverlap(zinW, bijDezeRang) === 0) return true;
+        const uniekAnder = onderscheidend(andereW);
+        if (uniekAnder.length && heeftOverlap(zinW, uniekAnder) > 0 && (!uniekDeze.length || heeftOverlap(zinW, uniekDeze) === 0)) return true;
       }
     }
   }
   return false;
 }
 
-const ENG_STOP = new Set("the and with from that this have has was were are for will their about into after over more than".split(" "));
+const ENG_STOP = new Set("the and with from that this have has was were are for will their about into after over more than across several through during before under between while".split(" "));
 const NL_STOP = new Set("het een van voor met bij naar door over uit aan ook dat die dit deze zijn was waren wordt worden heeft hebben".split(" "));
 
 function isEngelseBron(tekst: string): boolean {
   const w = woorden(tekst);
   let en = 0, nl = 0;
   for (const x of w) { if (ENG_STOP.has(x)) en++; if (NL_STOP.has(x)) nl++; }
-  return en >= 3 && en > nl * 1.5;
+  return en >= 2 && en > nl * 1.5;
 }
 
 function inhoudsWoorden(tekst: string): string[] {
@@ -315,8 +318,13 @@ export function onderwerpWijktAf(som: SomIn, brontekst: string): boolean {
   if (kernW.length < 4) return false;
   const allesW = inhoudsWoorden(`${som.kop || ""} ${som.ai || ""} ${som.samenvatting || ""}`);
   if (isEngelseBron(brontekst)) {
-    // Bij vertaalde Engelse bronnen moeten minstens één eigennaam, merk, plaats, getal of cognaat overlappen
-    return heeftOverlap(allesW, bronW) === 0;
+    // Bij Engelse bronnen met eigennamen/merken/getallen moet minstens één daarvan (of een cognaat) terugkomen in de vertaling;
+    // generieke teksten zonder eigennamen (bv. "heavy rain, flooding" -> "hevige neerslag, overstromingen") niet vals-positief afkeuren.
+    const entiteiten = [...new Set((brontekst.match(/\b(?:[A-Z][a-zA-Z0-9-]{2,}|[A-Z]{2,}|\d{2,})\b/g) || [])
+      .map((w) => w.toLowerCase())
+      .filter((w) => !ENG_STOP.has(w) && !/^(?:the|this|that|there|these|those|when|where|while|after|before|since|heavy|local|officials|people|police|government|report|new|more|many|some|most|first|last|today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/.test(w)))];
+    if (!entiteiten.length) return false;
+    return heeftOverlap(allesW, entiteiten) === 0 && heeftOverlap(allesW, bronW) === 0;
   }
   if (heeftOverlap(kernW, bronW) === 0) return true;
   return allesW.length >= 8 && heeftOverlap(allesW, bronW) < 2;

@@ -1,6 +1,6 @@
 // Eén strikte publicatievoorwaarde voor alle routes (#2512):
 // Worker (items/fotos/routine/data-vooraf) én Pages Function (/data.json, merge, statische fallback).
-// Sluit onsamengevatte kaarten (ruw: true, lege samenvatting/ai), weigeringen, meta-zinnen en ai ≈ kop uit.
+// Sluit onsamengevatte kaarten (ruw: true, ontbrekende of lege samenvatting/ai), weigeringen, meta-zinnen en ai ≈ kop uit.
 import { bevatMetaZin, bijnaGelijk } from "../worker/src/somcheck";
 import { isWeigering } from "../worker/src/weigering";
 
@@ -18,12 +18,10 @@ export function magPubliceren(item: PubItem | null | undefined): boolean {
   if (item.ruw) return false;
   if (isWeigering(item)) return false;
   const kop = typeof item.kop === "string" ? item.kop.trim() : "";
-  const heeftAiVeld = typeof item.ai === "string" || item.ai === null;
-  const heeftSamVeld = typeof item.samenvatting === "string" || item.samenvatting === null;
   const ai = typeof item.ai === "string" ? item.ai.trim() : "";
   const sam = typeof item.samenvatting === "string" ? item.samenvatting.trim() : "";
-  // Kaarten met lege samenvattingsvelden (bv. { kop: "...", ai: "", samenvatting: "" }) nooit publiceren (#2512).
-  if ((heeftAiVeld || heeftSamVeld) && !ai && !sam) return false;
+  // Vereis altijd daadwerkelijke samenvattingstekst (ook bij oudere of statische kaarten zonder ruw-vlag) (#2512).
+  if (!ai && !sam) return false;
   if (ai && kop && bijnaGelijk(ai, kop, false)) return false;
   if (sam && kop && !ai && bijnaGelijk(sam, kop, false)) return false;
   if (kop && bevatMetaZin(kop)) return false;

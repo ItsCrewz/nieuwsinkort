@@ -19,6 +19,7 @@ const goedItem = {
 assert.equal(magPubliceren(goedItem), true);
 assert.equal(magPubliceren({ ...goedItem, ruw: true }), false, "ruw:true altijd geweigerd");
 assert.equal(magPubliceren({ kop: "Nieuwsbericht zonder samenvatting", ai: "", samenvatting: "" }), false, "lege ai + lege samenvatting ook zonder ruw geweigerd");
+assert.equal(magPubliceren({ kop: "Nieuwsbericht zonder samenvatting" }), false, "ontbrekende ai + samenvatting geweigerd");
 assert.equal(magPubliceren({ ...goedItem, ai: goedItem.kop }), false, "ai == kop altijd geweigerd");
 assert.equal(magPubliceren({ ...goedItem, ai: "Het artikel beschrijft de gevolgen van de begroting." }), false, "meta-zin geweigerd");
 assert.equal(magPubliceren({ ...goedItem, ai: "Volg het liveblog over de begroting via onze website." }), false, "liveblog-melding geweigerd");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { onRequestGet as sitemap } from "../functions/sitemap-nieuws.xml";
 import { onRequestGet as vandaag } from "../functions/vandaag";
 
-const geldig = { gegenereerd: "2026-11-04T10:00:00Z", items: [{ kop: "Testbericht", cat: "nl", t: Date.parse("2026-11-04T09:00:00Z"), bronnen: [{ href: "https://nos.nl/bericht" }] }] };
+const geldig = { gegenereerd: "2026-11-04T10:00:00Z", items: [{ kop: "Testbericht", ai: "Korte uitleg testbericht.", cat: "nl", t: Date.parse("2026-11-04T09:00:00Z"), bronnen: [{ href: "https://nos.nl/bericht" }] }] };
 const ongeldig = ["{", "null", JSON.stringify({ items: [] }), JSON.stringify({ gegenereerd: "ongeldig", items: [] }), JSON.stringify({ gegenereerd: 123, items: [] }), JSON.stringify({ gegenereerd: geldig.gegenereerd }), JSON.stringify({ gegenereerd: geldig.gegenereerd, items: {} })];
 const echteNu = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");

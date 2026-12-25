@@ -11,7 +11,7 @@ try {
   const andereFoto = "https://voorbeeld.nl/andere.jpg";
   const enkel = { ...a, t: nu - 60000, beeld: foto, beelden: undefined, bronnen: [{ site: "NOS", href: "https://nos.nl/een" }] };
   const lijst = { ...b, t: nu - 120000, beeld: undefined, beelden: [andereFoto, "https://voorbeeld.nl/logo.png"], bronnen: [{ site: "RTL", href: "https://rtl.nl/twee" }] };
-  const los = { kop: "Een afzonderlijk bericht", t: nu - 180000, beeld: "https://voorbeeld.nl/los.jpg", bronnen: [{ site: "AD", href: "https://ad.nl/drie" }] };
+  const los = { kop: "Een afzonderlijk bericht", ai: "Korte uitleg bij het afzonderlijke bericht.", t: nu - 180000, beeld: "https://voorbeeld.nl/los.jpg", bronnen: [{ site: "AD", href: "https://ad.nl/drie" }] };
   for (const hoofdEnkel of [true, false]) {
     const extra = { site: "AD", href: "https://ad.nl/vier" };
     const een = { ...enkel, bronnen: hoofdEnkel ? [...enkel.bronnen, extra] : enkel.bronnen };
