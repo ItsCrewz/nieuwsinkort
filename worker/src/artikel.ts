@@ -124,6 +124,7 @@ export function kortBronTekstAf(alineas: string[], maxLen = 1500): string {
   if (!alineas.length) return "";
   const marker = "[lijst ingekort: niet alle rangnummers in brontekst]";
   const heeftLijst = alineas.some((p) => LIJST_ITEM_RE.test(p));
+  const grens = heeftLijst ? Math.max(0, maxLen - marker.length - 1) : maxLen;
   const uit: string[] = [];
   let n = 0;
   let afgekapt = false;
@@ -131,15 +132,19 @@ export function kortBronTekstAf(alineas: string[], maxLen = 1500): string {
     const p = alineas[i];
     if (p === marker) { afgekapt = true; continue; }
     const sep = uit.length ? (LIJST_ITEM_RE.test(p) ? "\n" : " ") : "";
-    const grens = heeftLijst ? maxLen - marker.length - 1 : maxLen;
-    if (n + sep.length + p.length > grens && uit.length) {
-      if (heeftLijst && alineas.slice(i).some((x) => LIJST_ITEM_RE.test(x))) afgekapt = true;
+    if (n + sep.length + p.length > grens) {
+      if (!uit.length && grens > 0) {
+        uit.push(p.slice(0, grens).replace(/\s+\S*$/, "").trim() || p.slice(0, grens));
+        if (heeftLijst && alineas.slice(i + 1).some((x) => LIJST_ITEM_RE.test(x))) afgekapt = true;
+      } else if (heeftLijst && alineas.slice(i).some((x) => LIJST_ITEM_RE.test(x))) {
+        afgekapt = true;
+      }
       break;
     }
     uit.push(sep + p);
     n += sep.length + p.length;
   }
   const tekst = uit.join("");
-  if (afgekapt) return `${tekst}\n${marker}`.slice(0, maxLen);
+  if (afgekapt) return `${tekst}\n${marker}`;
   return tekst.length <= maxLen ? tekst : tekst.slice(0, maxLen).replace(/\s+\S*$/, "");
 }

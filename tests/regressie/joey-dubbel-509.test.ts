@@ -21,8 +21,8 @@ console.log("ok - #509 gepubliceerde kaarten, feedclustering en verschillende ve
 const comeback = { ...fx.borsato[3], samenvatting: "De advocaatkosten uit zijn eerdere zaak waren hoog." };
 assert.equal(samen([fx.borsato[0], comeback]).length, 2, "Borsato: achtergrondkosten zijn geen claim");
 const varianten = [
-  [fx.feyenoord[0], { ...fx.feyenoord[1], kop: "Feyenoord verliest speler aan Internazionale na transfer", ai: "", samenvatting: "" }],
-  [fx.feyenoord[0], { ...fx.feyenoord[1], kop: "Feyenoord verliest trainer aan Internazionale na ontslag", ai: "", samenvatting: "" }],
+  [fx.feyenoord[0], { ...fx.feyenoord[1], kop: "Feyenoord verliest speler aan Internazionale na transfer", ai: "De speler vertrekt na de transfer naar Italië.", samenvatting: "" }],
+  [fx.feyenoord[0], { ...fx.feyenoord[1], kop: "Feyenoord verliest trainer aan Internazionale na ontslag", ai: "De trainer vertrekt na het ontslag naar Italië.", samenvatting: "" }],
   [{ ...fx.feyenoord[0], kop: "Donald Trump verliest rechtszaak van Amerika" }, { ...fx.feyenoord[1], kop: "Donald Trump verliest verkiezing van Amerika" }],
   [fx.borsato[0], { ...fx.borsato[1], kop: "Marco Borsato voor rechter in andere rechtszaak", ai: "De advocaatkosten waren hoog.", samenvatting: "" }],
 ];

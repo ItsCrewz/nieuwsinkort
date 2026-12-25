@@ -108,7 +108,7 @@ export async function voorafArtikels(c: RunCtx) {
   const urls = [...new Set(teHalen.map((k) => k.c[0].href))];
   c.jinaGebruikt = urls.length;
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 30_000);
+  const timer = setTimeout(() => ac.abort(), 60_000);
   try {
     const resp = await env.FETCHER.get(env.FETCHER.idFromName("jvooraf"))
       .fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: urls.map((url) => ({ url, kind: "artj" })), since }), signal: ac.signal });
@@ -116,7 +116,7 @@ export async function voorafArtikels(c: RunCtx) {
     const rj = (await resp.json()) as Res[];
     if (!Array.isArray(rj)) throw new Error("ongeldige Jina-respons");
     for (const r of rj) {
-      if (!r || typeof r.url !== "string") continue;
+      if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
       const l = normLink(r.url);
       st.artJ![l] = 1;
       const al: string[] = Array.isArray(r.json) ? r.json : [];

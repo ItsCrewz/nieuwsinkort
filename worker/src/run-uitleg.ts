@@ -76,14 +76,14 @@ export async function leesVerder(c: RunCtx) {
     if (jLinks.length) {
       c.jinaGebruikt = (c.jinaGebruikt || 0) + jLinks.length;
       const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 30_000);
+      const timer = setTimeout(() => ac.abort(), 60_000);
       try {
         const resp = await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }), signal: ac.signal });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const rj = (await resp.json()) as Res[];
         if (!Array.isArray(rj)) throw new Error("ongeldige Jina-respons");
         for (const r of rj) {
-          if (!r) continue;
+          if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
           const l = normLink(r.url);
           st.artJ[l] = 1;
           const al: string[] = Array.isArray(r.json) ? r.json : [];

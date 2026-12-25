@@ -37,4 +37,11 @@ const volledig = kortBronTekstAf(alineas, 1500);
 assert.ok(!volledig.includes("[lijst ingekort"), "volledige lijst krijgt geen inkortingsmarker");
 assert.ok(volledig.includes("9. Haarlem") && volledig.includes("10. Zwolle"), "alle rangnummers aanwezig");
 
+// Lange eerste alinea (> 1500 tekens) vóór een genummerde lijst: marker blijft altijd volledig behouden (#2512 r2)
+const langeInleiding = "ProRail onderzoekt al jaren de drukte op Nederlandse spoorwegstations en publiceert jaarlijks een uitgebreid overzicht. ".repeat(15);
+assert.ok(langeInleiding.length > 1600);
+const metLangeInleiding = kortBronTekstAf([langeInleiding, "1. Utrecht Centraal — 207.000 reizigers", "2. Amsterdam Centraal — 195.000 reizigers"], 1500);
+assert.ok(metLangeInleiding.endsWith("[lijst ingekort: niet alle rangnummers in brontekst]"), "inkortingsmarker blijft ook bij lange eerste alinea behouden");
+assert.ok(metLangeInleiding.length <= 1500, "totale lengte blijft <= 1500");
+
 console.log("✓ 2512 lijstjes-rangnummers (behoud + expliciete inkorting)");

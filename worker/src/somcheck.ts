@@ -41,12 +41,13 @@ const META_RE = [
   /\b(?:is|zijn)\s+live\s+te\s+(?:volgen|bekijken|zien)\b/i,
   /\bvolg\s+(?:het|de|alles|hier)\b[^.!?]{0,40}\b(?:liveblog|livestream|live)\b/i,
   /\bin\s+(?:dit|ons|het)\s+liveblog\b/i,
-  /\bliveblog\s+(?:over|van|bij)\b/i,
-  /\blivestream\b[^.!?]{0,40}\b(?:volgen|bekijken|kijken|via|op)\b/i,
+  /\bliveblog\s*(?::|\b(?:over|van|bij)\b)/i,
+  /\b(?:verzorgt|biedt|toont|zendt|heeft)\b[^.!?]{0,25}\blivestream\b/i,
+  /\blivestream\b[^.!?]{0,40}\b(?:volgen|bekijken|kijken|via|op|van|over|bij)\b/i,
   /\b\d+\s+punt(?:en)?\s+en\s+\d+\s+reacties?\b/i,
   /\btoespraak\s+is\s+live\b/i,
-  /\b(?:het|dit)\s+(?:artikel|bericht|stuk)\s+(?:staat|is)\s+(?:te\b|op\b|in\b)/i,
-  /\b(?:het|dit)\s+(?:artikel|bericht|stuk)\s+(?:beschrijft|bespreekt|gaat\s+over|behandelt|vertelt\s+over|geeft\s+een\s+overzicht)\b/i,
+  /\b(?:het|dit)\s+(?:artikel|bericht|stuk)\s+(?:staat|is)\s+(?:te\b|op\b|in\b|stil\s+bij\b)/i,
+  /\b(?:het|dit)\s+(?:artikel|bericht|stuk)\s+(?:beschrijft|bespreekt|gaat\s+(?:over|in\s+op)|behandelt|vertelt\s+over|geeft\s+een\s+overzicht|richt\s+zich\s+op|kijkt\s+naar|belicht|somt\s+op|zet\s+op\s+een\s+rij)\b/i,
   /\bde\s+(?:vernieuwingen|aanbevelingen|bevindingen|details|kenmerken)\s+staan?\s+beschreven\b/i,
   /\bmeer\s+(?:informatie|details|nieuws)\s+(?:is|zijn)\s+te\s+(?:vinden|lezen|bekijken)\b/i,
   /\blees\s+(?:meer|het\s+hele\s+artikel|verder)\s+(?:op|via|in)\b/i,
@@ -67,8 +68,20 @@ const DAALT_RE = /\b(daalt?|dalen|neemt?\s+af|nam\s+af|omlaag|verlies|afname)\b/
 // Generiek metriek-verwijswoord: "het cijfer/percentage/niveau..." verwijst naar de eerder genoemde grootheid.
 const PROXY_RE = /^(?:cijfer|getal|percentage|aantal|niveau|waarde|koers|stand|score|bedrag)s?$/i;
 
-// Historische context bij een open/start-werkwoord ("opende in 2006", "startte 20 jaar geleden") is geen tegensignaal.
-const HIST_RE = /\b(?:in|sinds|vanaf)\s+(?:19|20)\d{2}\b|\b\d+\s+jaar\s+geleden\b|\b(?:vroeger|destijds|oorspronkelijk|ooit)\b/i;
+// Historische context bij een open/start-werkwoord ("opende in 2006", "startte twintig jaar geleden") is geen tegensignaal.
+const HIST_RE = /\b(?:in|sinds|vanaf)\s+(?:19|20)\d{2}\b|\b(?:\d+|een|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf|dertien|veertien|vijftien|zestien|zeventien|achttien|negentien|twintig|dertig|veertig|vijftig)\s+(?:jaar|jaren|maanden|decennia)\s+geleden\b|\b(?:vroeger|destijds|oorspronkelijk|ooit)\b/i;
+
+// Relatieve en absolute tijdmarkeringen om te voorkomen dat verschillende tijdstippen ("vandaag" vs "morgen") als tegenspraak tellen.
+const TIJD_RE = /\b(?:(?:19|20)\d{2}|vandaag|gisteren|eergisteren|morgen|overmorgen|vorige\s+week|volgende\s+week|vorig\s+jaar|volgend\s+jaar|dit\s+jaar|eerder|later|binnenkort|straks)\b/gi;
+
+function tijdMarkers(zin: string): Set<string> {
+  return new Set((zin.toLowerCase().match(TIJD_RE) || []).map((t) => t.replace(/\s+/g, " ").trim()));
+}
+
+function verschillendeTijd(zinA: string, zinB: string): boolean {
+  const tA = tijdMarkers(zinA), tB = tijdMarkers(zinB);
+  return tA.size > 0 && tB.size > 0 && ![...tA].some((t) => tB.has(t));
+}
 
 /** Laatste inhoudswoord vóór de eerste match van `re` in `tekst` (voor subject-matching stijgt/daalt). */
 function subjectVoor(tekst: string, re: RegExp): string {
@@ -97,9 +110,6 @@ function zelfdeGrootheid(a: string, b: string): boolean {
   return a.length >= 4 && b.length >= 4 && (a.startsWith(b.slice(0, 4)) || b.startsWith(a.slice(0, 4)));
 }
 
-/** Extractie van 4-cijferige jaartallen uit een tekst voor tijdsvergelijking. */
-const jaartallen = (s: string) => new Set((s.match(/\b(?:19|20)\d{2}\b/g) || []));
-
 /** Tegengestelde richting (#274 #2512): kop/bron en kern spreken elkaar tegen op dezelfde grootheid/gebeurtenis en tijd. */
 export function inconsistenteRichting(a: string, b: string): boolean {
   const aOpen = OPEN_RE.test(a), aSluit = SLUIT_RE.test(a);
@@ -107,33 +117,38 @@ export function inconsistenteRichting(a: string, b: string): boolean {
   if ((aOpen && bSluit && !aSluit) || (aSluit && bOpen && !aOpen)) {
     const openZin = aOpen ? zinMetMatch(a, OPEN_RE) : zinMetMatch(b, OPEN_RE);
     const sluitZin = aSluit ? zinMetMatch(a, SLUIT_RE) : zinMetMatch(b, SLUIT_RE);
-    // Historisch begin ("begon/opende in 2006") is geen tegenspraak met een actuele sluiting
-    if (!HIST_RE.test(openZin) && !HIST_RE.test(sluitZin)) return true;
+    // Historisch begin ("begon/startte twintig jaar geleden", "opende in 2006") of andere tijd is geen tegenspraak
+    if (!HIST_RE.test(openZin) && !HIST_RE.test(sluitZin) && !verschillendeTijd(openZin, sluitZin)) {
+      // Controleer of beide zinnen over dezelfde gebeurtenis/entiteit gaan (minstens één gedeelde stam, tenzij verwijswoord of korte kop)
+      const wO = inhoudsWoorden(openZin.replace(OPEN_RE, " "));
+      const wS = inhoudsWoorden(sluitZin.replace(SLUIT_RE, " "));
+      if (!wO.length || !wS.length || heeftOverlap(wO, wS) > 0 || /\b(?:het|deze|dit|zijn|haar|de\s+zaak|het\s+evenement)\b/i.test(sluitZin)) return true;
+    }
   }
   const aStijgt = STIJGT_RE.test(a), aDaalt = DAALT_RE.test(a);
   const bStijgt = STIJGT_RE.test(b), bDaalt = DAALT_RE.test(b);
   if ((aStijgt && bDaalt && !aDaalt) || (aDaalt && bStijgt && !aStijgt)) {
     const reA = aStijgt ? STIJGT_RE : DAALT_RE;
     const reB = bStijgt ? STIJGT_RE : DAALT_RE;
+    const zinA = zinMetMatch(a, reA), zinB = zinMetMatch(b, reB);
     const subjA = subjectVoor(a, reA);
     const subjB = subjectVoor(b, reB);
     // Verschillende concrete grootheden (bv. "omzet stijgt" vs "winst daalt") zijn niet tegenstrijdig
     if (subjA && subjB && !zelfdeGrootheid(subjA, subjB)) return false;
     // Als de grootheid uit A niet terugkomt in B (en B geen proxy gebruikt), geen tegenspraak
     if (subjA && !PROXY_RE.test(subjA) && !new RegExp(`\\b${subjA.slice(0, Math.max(4, subjA.length))}`, "i").test(b) && !(subjB && PROXY_RE.test(subjB))) return false;
-    // Verschillende jaartallen = andere tijdsperiode
-    const jA = jaartallen(zinMetMatch(a, reA)), jB = jaartallen(zinMetMatch(b, reB));
-    if (jA.size && jB.size && ![...jA].some((j) => jB.has(j))) return false;
+    // Verschillende tijdstippen ("vandaag" vs "morgen", "2026" vs "2024") zijn niet tegenstrijdig
+    if (verschillendeTijd(zinA, zinB)) return false;
     return true;
   }
   return false;
 }
 
 // Nederlandse telwoorden en rangtelwoorden voor brongebonden cijfer- en rangordecontrole (#2512).
-const TELWOORDEN: Record<string, string> = {
-  nul: "0", een: "1", twee: "2", drie: "3", vier: "4", vijf: "5", zes: "6", zeven: "7", acht: "8", negen: "9", tien: "10",
-  elf: "11", twaalf: "12", dertien: "13", veertien: "14", vijftien: "15", zestien: "16", zeventien: "17", achttien: "18", negentien: "19",
-  twintig: "20", dertig: "30", veertig: "40", vijftig: "50", zestig: "60", zeventig: "70", tachtig: "80", negentig: "90", honderd: "100", duizend: "1000",
+const TELWOORDEN: Record<string, number> = {
+  nul: 0, een: 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10,
+  elf: 11, twaalf: 12, dertien: 13, veertien: 14, vijftien: 15, zestien: 16, zeventien: 17, achttien: 18, negentien: 19,
+  twintig: 20, dertig: 30, veertig: 40, vijftig: 50, zestig: 60, zeventig: 70, tachtig: 80, negentig: 90, honderd: 100, duizend: 1000,
 };
 const RANGWOORDEN: Record<string, string> = {
   eerste: "1", tweede: "2", derde: "3", vierde: "4", vijfde: "5", zesde: "6", zevende: "7", achtste: "8", negende: "9", tiende: "10",
@@ -142,58 +157,129 @@ const RANGWOORDEN: Record<string, string> = {
 
 const normGetal = (raw: string) => raw.replace(/[.,](?=\d{3}(?:\D|$))/g, "").replace(",", ".");
 
+/** Ontleedt uitgeschreven Nederlandse samengestelde telwoorden (bv. "negenhonderdduizend" -> 900000, "veertigduizend" -> 40000, "tweehonderd" -> 200). */
+function parseNlTelwoord(w: string): number | null {
+  if (w in TELWOORDEN) return TELWOORDEN[w];
+  const mDuizend = w.match(/^(.+?)duizend(.*)$/);
+  if (mDuizend) {
+    const voor = mDuizend[1] ? parseNlTelwoord(mDuizend[1]) : 1;
+    const na = mDuizend[2] ? parseNlTelwoord(mDuizend[2]) : 0;
+    if (voor !== null && na !== null) return voor * 1000 + na;
+  }
+  const mHonderd = w.match(/^(.+?)honderd(.*)$/);
+  if (mHonderd) {
+    const voor = mHonderd[1] ? parseNlTelwoord(mHonderd[1]) : 1;
+    const na = mHonderd[2] ? parseNlTelwoord(mHonderd[2]) : 0;
+    if (voor !== null && na !== null) return voor * 100 + na;
+  }
+  const mEn = w.match(/^(een|twee|drie|vier|vijf|zes|zeven|acht|negen)en(twintig|dertig|veertig|vijftig|zestig|zeventig|tachtig|negentig)$/);
+  if (mEn) return TELWOORDEN[mEn[1]] + TELWOORDEN[mEn[2]];
+  return null;
+}
+
 function bronGetallen(brontekst: string): Set<string> {
   const set = new Set<string>();
   const s = (brontekst || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  for (const m of s.matchAll(/\b\d+(?:[.,]\d+)*\b/g)) {
-    const raw = m[0];
-    set.add(raw);
-    set.add(normGetal(raw));
-    set.add(raw.replace(/[.,]/g, ""));
+  for (const m of s.matchAll(/\b(\d+(?:[.,]\d+)*)(?:\s+(duizend|miljoen|miljard))?\b/g)) {
+    const raw = m[1], norm = normGetal(raw), kaal = raw.replace(/[.,]/g, "");
+    set.add(raw); set.add(norm); set.add(kaal);
+    const num = Number(norm);
+    if (Number.isFinite(num) && m[2]) {
+      const mul = m[2] === "duizend" ? 1e3 : m[2] === "miljoen" ? 1e6 : 1e9;
+      set.add(String(Math.round(num * mul)));
+    }
   }
-  for (const w of woorden(s)) {
-    if (TELWOORDEN[w]) set.add(TELWOORDEN[w]);
+  const ws = woorden(s);
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i];
     if (RANGWOORDEN[w]) set.add(RANGWOORDEN[w]);
+    const val = parseNlTelwoord(w);
+    if (val !== null) {
+      set.add(String(val));
+      const next = ws[i + 1];
+      if (next === "duizend") set.add(String(val * 1000));
+      else if (next === "miljoen") set.add(String(val * 1e6));
+      else if (next === "miljard") set.add(String(val * 1e9));
+    }
   }
   return set;
 }
 
-/** Cijfercontrole tegen de bron (#2512): elk getal in kop/ai/samenvatting/punten moet in de bron voorkomen (als cijfer of telwoord). */
+/** Cijfercontrole tegen de bron (#2512): elk getal (cijfer of groot uitgeschreven telwoord) in de som moet in de bron voorkomen. */
 export function verzonnenCijfer(som: SomIn, brontekst: string): boolean {
   if (!brontekst || inhoudsWoorden(brontekst).length < 6) return false;
   const bronSet = bronGetallen(brontekst);
   const somTekst = [som.kop, som.ai, som.samenvatting, ...(som.punten || [])].filter(Boolean).join(" ");
-  for (const m of somTekst.matchAll(/\b\d+(?:[.,]\d+)*\b/g)) {
-    const raw = m[0], norm = normGetal(raw), kaal = raw.replace(/[.,]/g, "");
-    if (bronSet.has(raw) || bronSet.has(norm) || bronSet.has(kaal)) continue;
+  const s = somTekst.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  for (const m of s.matchAll(/\b(\d+(?:[.,]\d+)*)(?:\s+(duizend|miljoen|miljard))?\b/g)) {
+    const raw = m[1], norm = normGetal(raw), kaal = raw.replace(/[.,]/g, "");
+    const num = Number(norm);
+    const geschaald = Number.isFinite(num) && m[2] ? String(Math.round(num * (m[2] === "duizend" ? 1e3 : m[2] === "miljoen" ? 1e6 : 1e9))) : "";
+    if (bronSet.has(raw) || bronSet.has(norm) || bronSet.has(kaal) || (geschaald && bronSet.has(geschaald))) continue;
     return true;
+  }
+  // Controleer ook uitgeschreven samengestelde/grote telwoorden (bv. "negenhonderdduizend", "driehonderd", "vijftigduizend")
+  const ws = woorden(s);
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i];
+    if (w === "een" || w === "honderden" || w === "duizenden") continue;
+    const val = parseNlTelwoord(w);
+    if (val === null) continue;
+    const next = ws[i + 1];
+    const geschaald = next === "duizend" ? val * 1000 : next === "miljoen" ? val * 1e6 : next === "miljard" ? val * 1e9 : val;
+    if (geschaald >= 100 && !bronSet.has(String(geschaald)) && !bronSet.has(String(val))) return true;
   }
   return false;
 }
 
-function extractRangen(tekst: string): Set<string> {
-  const out = new Set<string>();
-  const s = (tekst || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  // Expliciete positie-aanduidingen: "plek 9", "plaats 2", "nummer 3", "nr. 4", "2e plek", "tweede plaats", "op de tweede plek"
-  for (const m of s.matchAll(/\b(?:plek|plaats|positie|nummer|nr\.?)\s*(\d{1,3})\b/g)) out.add(m[1]);
-  for (const m of s.matchAll(/\b(\d{1,3})(?:e|ste|de)\s+(?:plek|plaats|positie|rang)\b/g)) out.add(m[1]);
-  for (const m of s.matchAll(/\b(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende|elfde|twaalfde|dertiende|veertiende|vijftiende|zestiende|zeventiende|achttiende|negentiende|twintigste)\s+(?:plek|plaats|positie|rang)\b/g)) {
-    if (RANGWOORDEN[m[1]]) out.add(RANGWOORDEN[m[1]]);
+function parseLijstEntries(brontekst: string): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const m of brontekst.matchAll(/(?:^|\n)\s*(\d{1,3})\.\s+([^\n]+)/g)) {
+    const ws = inhoudsWoorden(m[2]);
+    if (ws.length) map.set(m[1], ws);
   }
-  for (const m of s.matchAll(/\b(?:op|naar|staat|eindigt|eindigde|komt|kwam|wordt|werd)\s+(?:de\s+)?(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende)\b/g)) {
-    if (RANGWOORDEN[m[1]]) out.add(RANGWOORDEN[m[1]]);
+  return map;
+}
+
+function extractRangZinnen(tekst: string): { rang: string; zin: string }[] {
+  const out: { rang: string; zin: string }[] = [];
+  const zinnen = (tekst || "").split(/(?<=[.!?])\s+|\n+/);
+  for (const zin of zinnen) {
+    const s = zin.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    for (const m of s.matchAll(/\b(?:plek|plaats|positie|nummer|nr\.?)\s*(\d{1,3})\b/g)) out.push({ rang: m[1], zin });
+    for (const m of s.matchAll(/\b(\d{1,3})(?:e|ste|de)\s+(?:plek|plaats|positie|rang)\b/g)) out.push({ rang: m[1], zin });
+    for (const m of s.matchAll(/\b(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende|elfde|twaalfde|dertiende|veertiende|vijftiende|zestiende|zeventiende|achttiende|negentiende|twintigste)\s+(?:plek|plaats|positie|rang)\b/g)) {
+      if (RANGWOORDEN[m[1]]) out.push({ rang: RANGWOORDEN[m[1]], zin });
+    }
+    for (const m of s.matchAll(/\b(?:op|naar|staat|eindigt|eindigde|komt|kwam|wordt|werd)\s+(?:de\s+)?(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende)\b/g)) {
+      if (RANGWOORDEN[m[1]]) out.push({ rang: RANGWOORDEN[m[1]], zin });
+    }
   }
   return out;
 }
 
-/** Rangordecontrole tegen de bron (#2512): een genoemde positie/rangorde in de som moet in de bron staan. */
+/** Rangordecontrole tegen de bron (#2512): zowel rangnummer zelf als koppeling tussen entiteit en rangnummer uit lijstjes. */
 export function rangordeWijktAf(som: SomIn, brontekst: string): boolean {
   if (!brontekst || inhoudsWoorden(brontekst).length < 6) return false;
-  const somTekst = [som.kop, som.ai, som.samenvatting, ...(som.punten || [])].filter(Boolean).join(" ");
-  const somRangen = extractRangen(somTekst);
-  if (!somRangen.size) return false;
+  const somTekst = [som.kop, som.ai, som.samenvatting, ...(som.punten || [])].filter(Boolean).join(". ");
+  const somRangen = extractRangZinnen(somTekst);
+  if (!somRangen.length) return false;
   const bronSet = bronGetallen(brontekst);
-  for (const r of somRangen) if (!bronSet.has(r)) return true;
+  const lijst = parseLijstEntries(brontekst);
+  for (const { rang, zin } of somRangen) {
+    if (!bronSet.has(rang)) return true;
+    // Als de bron een genummerde lijst heeft met o.a. deze rang: controleer of een entiteit uit de zin niet bij een ANDERE rang hoort
+    if (lijst.size >= 2 && lijst.has(rang)) {
+      const zinW = inhoudsWoorden(zin);
+      const bijDezeRang = lijst.get(rang)!;
+      for (const [andereRang, andereW] of lijst) {
+        if (andereRang === rang) continue;
+        // Onderscheidende woorden die wél bij andereRang horen maar NIET bij deze rang
+        const uniekAnder = andereW.filter((w) => !heeftOverlap([w], bijDezeRang));
+        if (uniekAnder.length && heeftOverlap(zinW, uniekAnder) > 0 && heeftOverlap(zinW, bijDezeRang) === 0) return true;
+      }
+    }
+  }
   return false;
 }
 
@@ -220,15 +306,19 @@ function heeftOverlap(somWoorden: string[], bronWoorden: string[]): number {
   return n;
 }
 
-/** Onderwerpcontrole tegen de bron (#2512): keurt hallucinaties af waarbij de samenvatting over een totaal ander onderwerp gaat. */
+/** Onderwerpcontrole tegen de bron (#2512): keurt hallucinaties af waarbij de samenvatting over een totaal ander onderwerp gaat (ook bij Engelse bronnen). */
 export function onderwerpWijktAf(som: SomIn, brontekst: string): boolean {
-  if (!brontekst || isEngelseBron(brontekst)) return false;
+  if (!brontekst) return false;
   const bronW = inhoudsWoorden(brontekst);
   if (bronW.length < 6) return false;
   const kernW = inhoudsWoorden(`${som.kop || ""} ${som.ai || ""}`);
   if (kernW.length < 4) return false;
-  if (heeftOverlap(kernW, bronW) === 0) return true;
   const allesW = inhoudsWoorden(`${som.kop || ""} ${som.ai || ""} ${som.samenvatting || ""}`);
+  if (isEngelseBron(brontekst)) {
+    // Bij vertaalde Engelse bronnen moeten minstens één eigennaam, merk, plaats, getal of cognaat overlappen
+    return heeftOverlap(allesW, bronW) === 0;
+  }
+  if (heeftOverlap(kernW, bronW) === 0) return true;
   return allesW.length >= 8 && heeftOverlap(allesW, bronW) < 2;
 }
 

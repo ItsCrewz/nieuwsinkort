@@ -162,7 +162,7 @@ await t("controleerSom keurt meta-zin in ai of samenvatting af (#40 #41 #78)", (
 // Regressietest voor tegengestelde richting (#274): "sluit Top 2000 af" in kop vs "startte... Top 2000" in ai.
 await t("inconsistenteRichting: opener vs sluit en stijgt vs daalt detecteren (#274)", () => {
   // Positief: tegengesteld — SLUIT_RE vs OPEN_RE
-  assert.equal(inconsistenteRichting("Top 2000 sluit af na recordjaar", "De Top 2000 startte veertig jaar geleden."), true);
+  assert.equal(inconsistenteRichting("Top 2000 sluit af na recordjaar", "De Top 2000 start vanavond met de eerste uitzending."), true);
   assert.equal(inconsistenteRichting("Festival stopt na twintig jaar", "Festival opent zijn deuren dit weekend."), true);
   assert.equal(inconsistenteRichting("Rente stijgt naar recordhoogte", "De rente daalt verder."), true);
   assert.equal(inconsistenteRichting("Werkloosheid daalt verder", "Het cijfer stijgt onverwacht."), true);
@@ -176,7 +176,7 @@ await t("inconsistenteRichting: opener vs sluit en stijgt vs daalt detecteren (#
 
 await t("controleerSom keurt tegengestelde richting kop/kern af (#274)", () => {
   // Regressie #274: kop heeft "sluit af", ai heeft "startte"
-  assert.equal(controleerSom({ ...goed, kop: "Top 2000 sluit af na recordjaar en zestig jaar radio", ai: "De Top 2000 startte veertig jaar geleden op Radio 2 en groeide uit tot een traditie." }).ok, false);
+  assert.equal(controleerSom({ ...goed, kop: "Top 2000 sluit af na recordjaar", ai: "De Top 2000 start vanavond op Radio 2 met de eerste uitzending van het jaar." }).ok, false);
   // Geen afkeuring als richting consistent (beide SLUIT_RE)
   assert.equal(controleerSom({ ...goed, kop: "Top 2000 sluit af", ai: "De Top 2000 stopt na twee weken, negen miljoen luisteraars woonden het bij." }).ok, true);
 });
@@ -331,4 +331,45 @@ await t("summarize: herpoging valideert óók tegen de brontekst (#2512)", async
     assert.equal(res.size, 0, "ook de herpoging met verzonnen cijfer 999 wordt afgekeurd");
     assert.equal(afgekeurd.has(1), true);
   } finally { globalThis.fetch = origFetch; }
+});
+
+// Regressietests #2512 (ronde 3: alle 5 reproduceerbare randgevallen uit codex-2 ronde 2)
+await t("inconsistenteRichting negatief r2: uitgeschreven historische tijd en relatieve tijd (#2512)", () => {
+  assert.equal(inconsistenteRichting("Festival stopt na twintig jaar", "Het festival startte twintig jaar geleden."), false);
+  assert.equal(inconsistenteRichting("Rente stijgt vandaag sterk", "De rente daalt morgen weer."), false);
+});
+
+await t("controleerSom r2: entiteit-rangorde, uitgeschreven verzonnen bedrag en Engelse bron hallucinatie (#2512)", () => {
+  const lijstBron = "De ranglijst van drukste stations van Nederland:\n1. Utrecht Centraal — 207.000 reizigers\n2. Amsterdam Centraal — 195.000 reizigers\n9. Haarlem — 41.000 reizigers";
+  const foutEntiteitRang: SomIn = {
+    kop: "Haarlem op tweede plaats drukste stations",
+    ai: "Station Haarlem staat op de tweede plaats in de ranglijst van drukste stations van Nederland.",
+    samenvatting: "Volgens de ranglijst verwerkt station Haarlem dagelijks tienduizenden reizigers in Nederland.",
+    punten: [],
+  };
+  assert.equal(controleerSom(foutEntiteitRang, lijstBron).ok, false, "Haarlem (plek 9) op tweede plaats (Amsterdam) afgekeurd");
+
+  const schadeBron = "Bij de brand in het magazijn in Rotterdam raakten geen mensen gewond. De schade bedraagt naar schatting 120 duizend euro en de brandweer bluste het vuur.";
+  const uitgeschrevenFout: SomIn = {
+    kop: "Brand in magazijn Rotterdam veroorzaakt grote schade",
+    ai: "De brand in het magazijn in Rotterdam veroorzaakte negenhonderdduizend euro schade aan het gebouw.",
+    samenvatting: "Niemand raakte gewond bij de brand in het magazijn in Rotterdam. De brandweer had het vuur snel onder controle.",
+    punten: [],
+  };
+  assert.equal(controleerSom(uitgeschrevenFout, schadeBron).ok, false, "uitgeschreven negenhonderdduizend euro tegenover 120 duizend afgekeurd");
+
+  const engBron = "Apple announced a new laptop model with faster processors and longer battery life for professional users starting next month.";
+  const engHallucinatie: SomIn = {
+    kop: "Studenten in Utrecht protesteren tegen hogere collegegelden",
+    ai: "Honderden studenten verzamelen zich op het plein in Utrecht om te demonstreren tegen de verhoging van het collegegeld.",
+    samenvatting: "De onderwijsbonden steunen de actie van de studenten tegen de plannen van het ministerie.",
+    punten: [],
+  };
+  assert.equal(controleerSom(engHallucinatie, engBron).ok, false, "hallucinatie bij Engelse bron afgekeurd");
+});
+
+await t("bevatMetaZin r2: staat stil bij, Liveblog: en verzorgt een livestream (#2512)", () => {
+  assert.equal(bevatMetaZin("Het artikel staat stil bij de gevolgen van het besluit."), true);
+  assert.equal(bevatMetaZin("Liveblog: de verkiezingen in Nederland"), true);
+  assert.equal(bevatMetaZin("NOS verzorgt een livestream van de toespraak."), true);
 });
