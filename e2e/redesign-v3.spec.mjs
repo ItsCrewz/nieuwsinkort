@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import "../tests/regressie/1561-rubriekpillen.mjs";
 
 const basis = { beeld: "https://images.cdn.nos.nl/image/2512/1200x800.jpg", cat: "nl", ai: "Treinen rijden weer, maar reizigers moeten rekening houden met vertraging.", samenvatting: "Het herstel duurt nog enkele dagen. Bekijk voor vertrek de reisplanner.", punten: ["Het treinverkeer wordt stap voor stap hervat.", "Reizigers kunnen de actuele vertrektijden in de reisplanner bekijken."], tijd: "12:30", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "RTL Nieuws", href: "https://rtl.nl/nieuws/1" }] };
 test.beforeEach(async ({ page }) => {

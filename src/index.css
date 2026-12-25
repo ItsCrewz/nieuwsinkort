@@ -64,7 +64,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 
 /* ---------- Header ---------- */
 /* Glas houdt de inhoud onder de navigatie herkenbaar. */
-.topbar{position:sticky;top:0;z-index:20;background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:none}
+.topbar{position:sticky;top:0;z-index:22;background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:none}
 .bar{max-width:1120px;margin:0 auto;padding:0 max(32px,env(safe-area-inset-left)) 0 max(32px,env(safe-area-inset-right));height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden}
 .brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:0.96875rem;font-weight:600;letter-spacing:-.015em;line-height:1;white-space:nowrap}
 .mark{display:inline-flex;flex-direction:column;justify-content:center;gap:2.5px;width:24px;height:24px;padding:0 5px;border-radius:7px;background:var(--a);flex:none}
@@ -675,8 +675,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 .bar{overflow:visible}
 @media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}body:has(.redactie) .zoek-knop{right:104px}}
 @media (min-width:1200px){
-  body:has(.redactie) .tabs.horizontaal{position:fixed;top:-60px;left:calc(50% - 280px);width:calc(100vw - 830px);max-width:520px;z-index:22}
-  body:has(.redactie) .nf-tabs{border-bottom:0}
+  /* Een eigen rij houdt alle rubrieken vrij van de kopknoppen, ook zonder glasfilter. */
   body:has(.redactie) .tab{height:44px;background:transparent}
   body:has(.redactie) .tab[aria-selected="true"]{background:var(--on)}
   body:has(.redactie) .redactie{padding-top:16px}
@@ -691,7 +690,6 @@ body:has(.redactie) .nf-tabs .fbar{display:none}
 .d-cat{background:#E11D48;color:#fff;padding:4px 11px;border-radius:8px;font-size:13px;font-weight:600}
 .d-head .meta > :first-child::before{display:none}
 .nf-main:has(.redactie) > h1{display:none}
-@media (max-width:1020px){.topbar{z-index:22}}
 body:has(.bronnen-balk) .deel-knop{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 78px)}
 body:has(.bronnen-balk) .deel-melding{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 136px)}
 .app.zweef,.app.bronnen-balk{background:var(--bar)}

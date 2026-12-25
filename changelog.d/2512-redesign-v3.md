@@ -1,2 +1,3 @@
 - Nieuws in Kort v3: redactionele voorpagina met bento-hero, bronchips, Snel bijgepraat, briefing en een responsief nieuwsraster in licht en donker thema. Plus Jakarta Sans en Instrument Serif staan lokaal; navigatie en artikelweergave krijgen zachte kaarten en glas.
 - Berichten lokaal bewaren en later teruglezen, inclusief tekst en nieuwsdag. Zoeken, rubriek- en bronfilters, focus-lezen, weer, videofeeds en de optionele kaartfeed blijven beschikbaar. De hoofdbundel is kleiner door uitgestelde weergaven; de bestaande gzip-budgetten blijven gelijk.
+- Desktoprubrieken staan in een eigen rij onder de kopbalk, zodat ook Haarlem, Showbizz en de videorubrieken bereikbaar blijven met muis en toetsenbord, onafhankelijk van het glasfilter.
