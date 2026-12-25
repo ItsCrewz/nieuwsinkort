@@ -18,7 +18,7 @@ createRoot(document.getElementById("root")!).render(
 
 requestAnimationFrame(() => requestAnimationFrame(() => startAnalytics()));
 
-// Beweging-CSS (transities, animaties, View Transitions) pas na de eerste paint: houdt de kritieke CSS onder budget. Layout blijft in index.css.
+// Niet-kritieke CSS (beweging en later geopende panelen) na de eerste paint: houdt de eerste weergave onder budget.
 // Het toepassen van de sheet start animaties op elementen die al staan (bijv. .nf-start.off, een open videofeed): die zouden opnieuw infaden/flitsen.
 // Daarom houden we de sheet uitgeschakeld (media="not all") tot hij geladen is, nemen dan in dezelfde taak een momentopname, schakelen hem in en annuleren alleen
 // de eindige animaties op echte elementen die daardoor ontstaan (View-Transition-pseudo's laten we met rust). Animaties van gebruikersinteractie (artikelovergang, kaartentree) staan in de momentopname of starten later: die lopen door.

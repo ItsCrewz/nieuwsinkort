@@ -81,9 +81,9 @@ const gevallen: Record<string, (el: any) => void> = {
 
 let eerste = true;
 for (const [naam, zet] of Object.entries(gevallen)) {
-  // Terug naar de beginrubriek (Home), daarna met het te testen gedrag naar Sport.
-  const home = tabMet(/Home|Alles/);
-  if (!eerste) { assert.ok(home, "tab Home bestaat"); await klik(home); }
+  // Terug naar de beginrubriek (Voor jou), daarna met het te testen gedrag naar Sport.
+  const home = tabMet(/Voor jou/);
+  if (!eerste) { assert.ok(home, "tab Voor jou bestaat"); await klik(home); }
   eerste = false;
   const p0 = paneel();
   assert.ok(p0, `${naam}: paneel bestaat voor de wissel`);

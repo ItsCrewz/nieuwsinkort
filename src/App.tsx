@@ -33,8 +33,6 @@ import { maakFeedNavigatie } from "./feedsluiten";
 import { amsterdamTime, itemKey } from "./nieuws-hulp";
 import { Briefing, Tabs } from "./app-tabs";
 import { ArtikelDetail, DetailView } from "./app-detail";
-import { NewsList } from "./app-nieuwslijst";
-import { NewsFeed } from "./app-nieuwsfeed";
 import { appStatus, Frame, Front } from "./app-frame";
 
 export { useData } from "./app-data";
@@ -43,6 +41,9 @@ export { NewsCard, KaartInhoud } from "./app-kaart";
 
 
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
+const Redactie = lazyHerstel(() => import("./redactie"));
+const NewsFeed = lazyHerstel(() => import("./app-nieuwsfeed").then((m) => ({ default: m.NewsFeed })));
+const NewsList = lazyHerstel(() => import("./app-nieuwslijst").then((m) => ({ default: m.NewsList })));
 const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
 const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.VideoGrid })));
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
@@ -119,7 +120,7 @@ export default function App() {
     if (was === route.selected) return;
     if (route.selected) window.scrollTo(0, 0);
     else if (was) {
-      const n = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(was)}"]`);
+      const n = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].find((el) => el.getClientRects().length > 0);
       if (n) {
         if (!n.closest(".nf")) n.scrollIntoView({ block: "center" });
         // Focus terug op de link/kaart waarmee het artikel opende (toetsenbord en schermlezer)
@@ -212,7 +213,7 @@ export default function App() {
   const top = (
     <>
       <TopBar theme={theme} onTheme={toggle} bionic={bionic} onBionic={setBionicPersist} onHome={goHome} onSources={() => setSheet(true)} filtered={off.size} zoeken={isFeedView ? <Zoekbalk alleenKoppen={alleenKoppen} onAlleenKoppen={setAlleenKoppen} heleWoorden={heleWoorden} onHeleWoorden={setHeleWoorden} modus={zoekmodus} onModus={setZoekmodus} query={zoekterm} onChange={wijzigZoekterm} aantal={zoekUitkomst.length} invoer={zoekInvoer} scope={zoekScope} /> : undefined} />
-      {isFeedView ? null : dateline}
+      {isFeedView || selectedItem ? null : dateline}
       {sheet ? (
         <Foutgrens code="CLIENT_SHEET" herstel={SourcesSheet.herstel}><Suspense fallback={null}>
           <SourcesSheet catalogStatus={catalogStatus} onOpnieuw={catalogOpnieuw} groups={groups} weer={raw?.weer?.bronnen ?? []} off={off} setMany={setMany} reset={reset} onClose={() => setSheet(false)} />
@@ -279,6 +280,7 @@ export default function App() {
       <FilterBlad f={flt.f} set={flt.set} reset={flt.reset} u={uitkomst} bron={basisItems} catBron={data.items} vorig={flt.vorig} alles={alles} video={isVideo} onClose={sluitFilters} />
     </Suspense></Foutgrens>
   ) : null;
+  const zoekLeeg = heeftZoekinvoer(zoekterm) ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} onWisBron={() => kiesZoekBron("")} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); if (zoekAlles) setZoekAllesSelectie({ ...zoekselectie, term }); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} verborgen={zoekVerborgen} onWisFilters={zoekAlles ? undefined : wisZoekFilters} onZoekAlles={!zoekAlles ? () => { setZoekAllesSelectie(zoekselectie); zoekInvoer.current?.focus(); } : undefined} /> : filterLeeg;
   if (!isVideo) {
     return (
       <Frame top={top} feed>
@@ -286,14 +288,14 @@ export default function App() {
           <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>
           <div className="nf-tabs">
             <div className="wrap">
-              <Tabs data={data} view={view} onChange={setView} />
+              <Tabs data={data} view={view} onChange={setView} horizontaal />
               {filterBalk}
               {filterNote}
             </div>
           </div>
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}
@@ -304,7 +306,7 @@ export default function App() {
             heleWoorden={heleWoorden}
             nieuwsdata={raw}
             keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()}
-            empty={heeftZoekinvoer(zoekterm) ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} onWisBron={() => kiesZoekBron("")} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); if (zoekAlles) setZoekAllesSelectie({ ...zoekselectie, term }); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} verborgen={zoekVerborgen} onWisFilters={zoekAlles ? undefined : wisZoekFilters} onZoekAlles={!zoekAlles ? () => { setZoekAllesSelectie(zoekselectie); zoekInvoer.current?.focus(); } : undefined} /> : filterLeeg}
+            empty={zoekLeeg}
             bionic={bionic}
             focusKey={focusKey}
             onOpen={open}
@@ -319,7 +321,7 @@ export default function App() {
                 </Front>
               </div>
             }
-          /></Foutgrens>
+          /></Redactie></Suspense></Foutgrens>
           </div>
         </main>
       </Frame>
@@ -332,7 +334,7 @@ export default function App() {
         <Front>
           <Briefing text={raw.dag_samenvatting} bionic={bionic} sources={kortSources} time={amsterdamTime(raw.gegenereerd)} note={briefNote} />
         </Front>
-        <Tabs data={data} view={view} onChange={setView} />
+        <Tabs data={data} view={view} onChange={setView} horizontaal />
         {filterBalk}
         {filterBlad}
         {off.size ? (
