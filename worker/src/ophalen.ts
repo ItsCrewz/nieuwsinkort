@@ -1,5 +1,6 @@
 import { ogImage } from "../../src/beeld";
-import { instagramToegestaan, rechtVoorHost } from "../../src/bronrechten";
+import { instagramToegestaan } from "../../src/bronrechten";
+import { jinaHostToegestaan } from "./jina-hosts";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
 import { artikelTekst, jinaTekst } from "./artikel";
 import { Env, hhmm } from "./basis";
@@ -187,7 +188,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
     if (j.kind === "art") return await runArt(j, t0);
-    if (j.kind === "artj") return rechtVoorHost(j.url, "jina") ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
+    if (j.kind === "artj") return jinaHostToegestaan(j.url) ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;

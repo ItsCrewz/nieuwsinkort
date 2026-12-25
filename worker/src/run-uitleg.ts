@@ -1,5 +1,5 @@
 import type { RunCtx } from "./run-ctx";
-import { rechtVoorHost } from "../../src/bronrechten";
+import { jinaHostToegestaan } from "./jina-hosts";
 import { dedupVideos } from "../../src/dedup";
 import { verzamelUrl } from "../../src/puntenrelevantie";
 import { herindeel } from "../../src/regio";
@@ -70,7 +70,7 @@ export async function leesVerder(c: RunCtx) {
     // tweede poging via r.jina.ai voor links zonder tekst (geweigerd/betaalmuur), elk maar één keer;
     // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
-    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return rechtVoorHost(h, "jina") && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
+    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
     c.jLinks = jLinks;
     if (jLinks.length) {
       try {

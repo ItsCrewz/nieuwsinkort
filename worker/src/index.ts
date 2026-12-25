@@ -18,7 +18,7 @@ import { MAX_ALARMS_PER_UUR, vooraf } from "./vooraf";
 import { isWeigering } from "./weigering";
 import { DurableObject } from "cloudflare:workers";
 import { voorbereiden, jobs, bronstats } from "./run-voorbereiden";
-import { kandidaten, routine, samenvattingen, budget, items } from "./run-samenvatten";
+import { kandidaten, routine, samenvattingen, voorafArtikels, budget, items } from "./run-samenvatten";
 import { filmpjes, fotos } from "./run-media";
 import { leesVerder, kort, weer } from "./run-uitleg";
 import { wegschrijven, kvOpslaan } from "./run-opslaan";
@@ -193,6 +193,7 @@ export class Runner extends DurableObject<Env> {
     await kandidaten(c);
     await routine(c);
     await samenvattingen(c);
+    await voorafArtikels(c);
     await budget(c);
     await items(c);
     await filmpjes(c);

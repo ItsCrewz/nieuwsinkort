@@ -1,5 +1,6 @@
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
+import { jinaHostToegestaan } from "./jina-hosts";
 import { isNL } from "../../src/bronlink";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
 import { invoerBijKop } from "../../src/puntenrelevantie";
@@ -13,9 +14,10 @@ import { extractief } from "./extractief";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
 import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
+import { type Res } from "./ophalen";
 import { runPlafonds, runsOver } from "./runslot";
 import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
-import { zuiverSom } from "./somcheck";
+import { bijnaGelijk, zuiverSom } from "./somcheck";
 import { herindeelSport, sportCatItem } from "./sportcat";
 import { BEKENDMAKING_HINTS, NEWS_CATS, NIET_ALS_NIEUWS } from "./state";
 import { bruikbareInvoer, isWeigering } from "./weigering";
@@ -77,8 +79,49 @@ export async function routine(c: RunCtx) {
     c.clusters = c.clusters.filter((k) => !covered(k));
 }
 
+/** Jina-artikeltekst vooraf ophalen voor todo-clusters zonder RSS-tekst (#2512).
+ *  Resultaat in c.artVooraf (href → tekst) en gedeeld via st.art met de leesVerder-fase.
+ *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
+ */
+export async function voorafArtikels(c: RunCtx) {
+  const { env, since, st, todo } = c;
+  st.art ||= {}; st.artJ ||= {};
+  const artVooraf = new Map<string, string>();
+  c.artVooraf = artVooraf;
+  // Clusters die Jina-tekst nodig hebben: korte of lege RSS-tekst, Jina-host, nog niet geprobeerd
+  const teHalen = todo
+    .filter((k) => {
+      const url = k.c[0].href, s = k.c[0].s || "";
+      if (s.length >= 150) return false;
+      const l = normLink(url);
+      if (l in st.art! && st.art![l].join(" ").length >= 300) return false;
+      return jinaHostToegestaan(url) && !st.artJ![l];
+    })
+    .slice(0, 20);
+  // Vul artVooraf vanuit bestaande cache (vorige runs)
+  for (const k of todo) {
+    const l = normLink(k.c[0].href);
+    if (l in st.art! && st.art![l].join(" ").length >= 300) artVooraf.set(l, st.art![l].join(" ").slice(0, 1500));
+  }
+  if (!teHalen.length) return;
+  const urls = [...new Set(teHalen.map((k) => k.c[0].href))];
+  try {
+    const rj = (await (await env.FETCHER.get(env.FETCHER.idFromName("jvooraf"))
+      .fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: urls.map((url) => ({ url, kind: "artj" })), since }) }))
+      .json()) as Res[];
+    for (const r of rj) {
+      if (!r) continue;
+      const l = normLink(r.url);
+      st.artJ![l] = 1;
+      const al: string[] = Array.isArray(r.json) ? r.json : [];
+      if (al.join(" ").length >= 300) { st.art![l] = al; artVooraf.set(l, al.join(" ").slice(0, 1500)); }
+    }
+  } catch (e: any) { console.error("vooraf-artikels: Jina-fetch mislukt:", String(e?.message || e).slice(0, 80)); }
+}
+
 export async function samenvattingen(c: RunCtx) {
     const { U, env, now, st, tel } = c;
+    c.artVooraf ||= new Map<string, string>();
     // ---- samenvattingen: eerst per link, daarna per titel en rubriek
     // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
     const zuiver = (som: (Sum & { at: number }) | null | undefined) => som && !isWeigering(som) ? zuiverSom(som) : null;
@@ -167,7 +210,13 @@ export async function budget(c: RunCtx) {
     c.modelNu = modelNu;
     const toIn = (k: Cluster, id: number): In => {
       const cs = k.c.slice(0, 4);
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst: cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ").slice(0, 900) };
+      const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
+      // Verrijking met artikeltekst (Jina) als de RSS-beschrijving te kort is (#2512)
+      const jinaT = c.artVooraf.get(normLink(k.c[0].href)) || "";
+      const tekst = basis.trim().length < 150 && jinaT
+        ? (jinaT + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
+        : basis.slice(0, 900);
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};
@@ -213,6 +262,11 @@ export async function items(c: RunCtx) {
     const noAI = c.quotaOut || c.runCapped || bundel.uitgesteld || c.tijdelijk > 0 || !env.AI; // uitgesteld = zelfde terugval als een volle run
     const politiekLos = c.clusters.filter((k) => k.cat === "politiek").sort((a, b) => Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d))).slice(0, 40);
     // afgekeurde AI-som (#476): dezelfde extractieve route (ruw: true) als zonder AI
-    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (sumOf(k) || (k.cat === "politiek" ? politiekLos.includes(k) : (noAI || opgegeven(k) || slechtGecachet(k) || !bruikbareInvoer(k.c.slice(0, 4))) && extractief(k.c[0], isNL(k)))));
+    // Extractieve terugval alleen tonen als er echt inhoud is: ai ≠ kop (#2512 Volkskrant/Trouw zonder RSS-tekst).
+    const extractiefBruikbaar = (k: Cluster) => {
+      const extr = extractief(k.c[0], isNL(k));
+      return !!extr && !bijnaGelijk(extr.ai, extr.kop, false);
+    };
+    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (sumOf(k) || (k.cat === "politiek" ? politiekLos.includes(k) : (noAI || opgegeven(k) || slechtGecachet(k) || !bruikbareInvoer(k.c.slice(0, 4))) && extractiefBruikbaar(k))));
     c.shown = shown;
 }

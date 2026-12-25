@@ -32,6 +32,39 @@ const STOP = new Set("een het van voor met bij naar door over uit aan ook dat di
 /** Aantal inhoudswoorden van `a` dat niet in `b` staat: een kern die bijna niets aan de kop toevoegt is geen kern. */
 const nieuweWoorden = (a: string, b: string) => { const y = new Set(woorden(b)); return new Set(woorden(a).filter((w) => (w.length >= 3 || /\d/.test(w)) && !STOP.has(w) && !y.has(w))).size; };
 
+// Meta-zinnen: de AI beschrijft het artikel/de bron in plaats van nieuws te brengen (#40 #41 #78).
+// Patronen: "staat beschreven op", "is te vinden op", "houdt een liveblog", "X punten en Y reacties", enz.
+const META_RE = [
+  /\bstaa[nt]\s+beschreven\s+(in|op)\b/i,
+  /\bis\s+te\s+(vinden|lezen|bekijken)\s+op\b/i,
+  /\bhoudt\s+een\s+liveblog\b/i,
+  /\bis\s+live\s+te\s+volgen\b/i,
+  /\b\d+\s+punt(?:en)?\s+en\s+\d+\s+reacties?\b/i,
+  /\btoespraak\s+is\s+live\b/i,
+  /\bhet\s+artikel\s+(staat|is)\s+(te\b|op\b)/i,
+  /\bde\s+(?:vernieuwingen|aanbevelingen|bevindingen|details|kenmerken)\s+staan?\s+beschreven\b/i,
+  /\bliveblog\s+over\s+de\b/i,
+];
+
+/** Meta-zin detectie (#40 #41 #78): de AI beschrijft de bron i.p.v. nieuws te brengen. */
+export function bevatMetaZin(tekst: string): boolean {
+  return META_RE.some((re) => re.test(tekst));
+}
+
+// Tegengestelde richting-werkwoorden (#274): kop en kern spreken elkaar tegen (opent vs sluit, stijgt vs daalt).
+// Conservatief: alleen duidelijk tegengestelde paren; subject-matching ontbreekt, dus alleen sterke aanwijzingen.
+const OPEN_RE = /\b(opent|opende|openden|start(?:te[n]?)?|begint|begon|trapt\s+af\s+voor\s+het\s+eerst|gaat\s+van\s+start|gelanceerd)\b/i;
+const SLUIT_RE = /\b(sluit\s+af|sloot\s+af|stopt|stopte|eindigde?|beëindigde?|is\s+afgelopen|gestopt|gesloten)\b/i;
+const STIJGT_RE = /\b(stijgt?|stijgen|groeit|groeien|neemt?\s+toe|nam\s+toe|omhoog|winst|toename)\b/i;
+const DAALT_RE = /\b(daalt?|dalen|neemt?\s+af|nam\s+af|omlaag|verlies|afname)\b/i;
+
+/** Tegengestelde richting: kop heeft 'open' maar ai heeft 'sluit' (of omgekeerd) → waarschijnlijk verkeerd (#274). */
+export function inconsistenteRichting(kop: string, ai: string): boolean {
+  if ((OPEN_RE.test(kop) && SLUIT_RE.test(ai)) || (SLUIT_RE.test(kop) && OPEN_RE.test(ai))) return true;
+  if ((STIJGT_RE.test(kop) && DAALT_RE.test(ai)) || (DAALT_RE.test(kop) && STIJGT_RE.test(ai))) return true;
+  return false;
+}
+
 export function controleerSom(som: SomIn): SomUitslag {
   const kop = som.kop || "", ai = som.ai || "", sam = som.samenvatting || "";
   if (!woorden(kop).length) return { ok: false, reden: "kop leeg" };
@@ -43,6 +76,9 @@ export function controleerSom(som: SomIn): SomUitslag {
   const nSam = woorden(sam).length;
   if (nSam < MIN_WOORDEN_SAMENVATTING && !(nSam === 0 && woorden(ai).length >= MIN_WOORDEN_SAMENVATTING)) return { ok: false, reden: "samenvatting leeg of te kort" };
   if (nSam && (bijnaGelijk(sam, kop) || bijnaGelijk(sam, ai))) return { ok: false, reden: "samenvatting gelijk aan kop of kern" };
+  // Meta-zinnen: AI beschrijft de bron i.p.v. nieuws (#40 #41 #78); tegengestelde richting kop/kern (#274).
+  if (bevatMetaZin(ai) || bevatMetaZin(sam)) return { ok: false, reden: "meta-zin in samenvatting" };
+  if (inconsistenteRichting(kop, ai)) return { ok: false, reden: "tegengestelde richting kop/kern" };
   const gezien: string[] = [], punten: string[] = [];
   for (const p of som.punten || []) {
     if (woorden(p).length < MIN_WOORDEN_PUNT) continue;

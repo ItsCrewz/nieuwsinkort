@@ -66,6 +66,7 @@ export interface RunCtx {
   llmKlaar: { stAt: number; llm: string } | null;
   geweigerd: Set<string>;
   todo: Cluster[];
+  artVooraf: Map<string, string>;
   leesVid: () => Promise<number>;
   vidN: number;
   used: () => number;

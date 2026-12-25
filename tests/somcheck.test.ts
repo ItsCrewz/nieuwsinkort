@@ -1,7 +1,7 @@
 // Controle van AI-samenvattingen (#476): worker/src/somcheck.ts, herpoging in summarize en hergebruik van gecachete sommen.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { controleerSom, samenvattingOk, zuiverSom } from "../worker/src/somcheck";
+import { controleerSom, samenvattingOk, zuiverSom, bevatMetaZin, inconsistenteRichting } from "../worker/src/somcheck";
 import { summarize, type Usage } from "../worker/src/ai";
 import { splitState } from "../worker/src/opslag";
 
@@ -129,6 +129,57 @@ try {
     assert.equal(u.somAfgekeurd || 0, 0);
   });
 } finally { globalThis.fetch = origineel; }
+
+// Regressietests voor meta-zinnen (#40 #41 #78): AI beschrijft de bron i.p.v. nieuws.
+await t("bevatMetaZin: patronen die de bron beschrijven worden herkend (#40 #41 #78)", () => {
+  // Positief: meta-zinnen
+  assert.equal(bevatMetaZin("De resultaten staan beschreven op de website."), true); // staa[nt] variant
+  assert.equal(bevatMetaZin("Het rapport staat beschreven in de bijlage."), true); // staat variant
+  assert.equal(bevatMetaZin("Het rapport is te vinden op de site van het RIVM."), true);
+  assert.equal(bevatMetaZin("De toespraak is te lezen op nu.nl."), true);
+  assert.equal(bevatMetaZin("RTL houdt een liveblog bij over het incident."), true);
+  assert.equal(bevatMetaZin("De wedstrijd is live te volgen via Ziggo Sport."), true);
+  assert.equal(bevatMetaZin("Inmiddels 42 punten en 7 reacties op het Hacker News-bericht."), true);
+  assert.equal(bevatMetaZin("De kenmerken staan beschreven in het rapport."), true);
+  assert.equal(bevatMetaZin("NOS houdt een liveblog over de aardbeving."), true);
+  // Negatief: gewoon nieuws
+  assert.equal(bevatMetaZin("De brand brak uit in een appartementencomplex in Amsterdam."), false);
+  assert.equal(bevatMetaZin("Het kabinet besloot het minimumloon te verhogen met twee procent."), false);
+  assert.equal(bevatMetaZin("Ajax won met 3-1 van Feyenoord in de Klassieker."), false);
+  assert.equal(bevatMetaZin("De beschreven schade bedraagt miljoenen euro's."), false);
+  assert.equal(bevatMetaZin(""), false);
+});
+
+await t("controleerSom keurt meta-zin in ai of samenvatting af (#40 #41 #78)", () => {
+  // Regressie #40: artikel-URL in kern
+  assert.equal(controleerSom({ ...goed, ai: "Het volledige rapport is te vinden op de site van het RIVM." }).ok, false);
+  // Regressie #41: liveblog-verwijzing
+  assert.equal(controleerSom({ ...goed, ai: "NOS houdt een liveblog bij over de ramp in Spanje." }).ok, false);
+  // Regressie #78: meta in samenvatting (kern goed)
+  assert.equal(controleerSom({ ...goed, samenvatting: "Meer details staan beschreven op de website van de gemeente." }).ok, false);
+});
+
+// Regressietest voor tegengestelde richting (#274): "sluit Top 2000 af" in kop vs "startte... Top 2000" in ai.
+await t("inconsistenteRichting: opener vs sluit en stijgt vs daalt detecteren (#274)", () => {
+  // Positief: tegengesteld — SLUIT_RE vs OPEN_RE
+  assert.equal(inconsistenteRichting("Top 2000 sluit af na recordjaar", "De Top 2000 startte veertig jaar geleden."), true);
+  assert.equal(inconsistenteRichting("Festival stopt na twintig jaar", "Festival opent zijn deuren dit weekend."), true);
+  assert.equal(inconsistenteRichting("Rente stijgt naar recordhoogte", "De rente daalt verder."), true);
+  assert.equal(inconsistenteRichting("Werkloosheid daalt verder", "Het cijfer stijgt onverwacht."), true);
+  assert.equal(inconsistenteRichting("Kabinet gelanceerd na weken formeren", "Kabinet stopt voortijdig na crisis."), true);
+  // Negatief: gelijk of neutraal
+  assert.equal(inconsistenteRichting("Top 2000 sluit af", "De Top 2000 stopt vanavond."), false); // beide SLUIT
+  assert.equal(inconsistenteRichting("Ajax wint van PSV", "Ajax speelt morgen."), false);
+  assert.equal(inconsistenteRichting("", ""), false);
+  assert.equal(inconsistenteRichting("Rente stijgt", "Rente stijgt verder."), false);
+});
+
+await t("controleerSom keurt tegengestelde richting kop/kern af (#274)", () => {
+  // Regressie #274: kop heeft "sluit af", ai heeft "startte"
+  assert.equal(controleerSom({ ...goed, kop: "Top 2000 sluit af na recordjaar en zestig jaar radio", ai: "De Top 2000 startte veertig jaar geleden op Radio 2 en groeide uit tot een traditie." }).ok, false);
+  // Geen afkeuring als richting consistent (beide SLUIT_RE)
+  assert.equal(controleerSom({ ...goed, kop: "Top 2000 sluit af", ai: "De Top 2000 stopt na twee weken, negen miljoen luisteraars woonden het bij." }).ok, true);
+});
 
 await t("afkeurmarkering staat in DO-opslag (st:rest), geen eigen KV-sleutel", () => {
   const delen = splitState({ somAfgekeurd: { "cluster-1": 123 }, sums: {}, links: {}, hashes: {} });
