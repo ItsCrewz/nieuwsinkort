@@ -1,0 +1,1 @@
+- Uitgeversbeelden weer aan: bronrechten.beeld gevuld, beelden zonder bruikbare feedafbeelding vallen terug op og:image en news-sitemaps leveren <image:loc> (#1471 teruggedraaid voor beeld).

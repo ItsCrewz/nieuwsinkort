@@ -131,6 +131,10 @@ export function uniekeBeelden(urls: (string | null | undefined)[], max = 12): st
   return out;
 }
 
+/** Feedbeeld dat na dezelfde regels als de weergave (goedBeeld, https, vergroten) bruikbaar blijft; anders telt het als "geen beeld"
+ *  en moet de og:image-fallback draaien (FD 140x140-enclosure, Telegraaf .gif). */
+export const heeftBruikbaarBeeld = (u?: string | null): boolean => uniekeBeelden([u]).length > 0;
+
 /** og:image / twitter:image uit (het begin van) een HTML-pagina. Open Graph gaat voor Twitter, ongeacht de attribuutvolgorde. */
 export function ogImage(html: string, base: string): string {
   const tags = html.match(/<meta\b[^>]*>/gi) || [];
