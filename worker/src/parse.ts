@@ -46,14 +46,16 @@ export function igTime(link: string): number | null {
   return t > 1.3e12 && t < Date.now() + 864e5 ? t : null;
 }
 
-// Google-news-sitemap (<urlset>): titel en tijd uit <news:...>, anders <lastmod>; `pad` houdt alleen links met dat padstuk over (ook voor RSS/Atom in parseFeed)
+// Google-news-sitemap (<urlset>): titel en tijd uit <news:...>, anders <lastmod>, beeld uit <image:loc>; `pad` houdt alleen links met dat padstuk over (ook voor RSS/Atom in parseFeed)
 function parseSitemap(body: string, url: string, pad?: string): Entry[] {
   const out: Entry[] = [];
   for (const b of body.match(/<url(?:\s[^>]*)?>[\s\S]*?<\/url>/gi) || []) {
     const l = absUrl(decode(tag(b, ["loc"])), url);
     const t = stripHtml(tag(b, ["news:title"]));
     if (!l || !t || (pad && !new URL(l).pathname.includes(pad))) continue;
-    out.push({ t, l, d: date(tag(b, ["news:publication_date", "lastmod"])), s: stripHtml(tag(b, ["news:keywords"])).slice(0, 600) });
+    // <image:image><image:loc>: eerste afbeelding van de URL (o.a. Alarmeringen Kennemerland); goedBeeld keurt later af wat niet deugt
+    const im = absUrl(decode(tag(b, ["image:loc"])), url);
+    out.push({ t, l, d: date(tag(b, ["news:publication_date", "lastmod"])), s: stripHtml(tag(b, ["news:keywords"])).slice(0, 600), ...(im ? { img: im } : {}) });
   }
   return out;
 }

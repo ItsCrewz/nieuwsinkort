@@ -1,6 +1,6 @@
 import type { RunCtx } from "./run-ctx";
 import { linkId } from "../../src/artikelid";
-import { uniekeBeelden } from "../../src/beeld";
+import { heeftBruikbaarBeeld, uniekeBeelden } from "../../src/beeld";
 import { isNL } from "../../src/bronlink";
 import { begrensOg } from "../../src/kv";
 import { relevantePunten, verzamelUrl } from "../../src/puntenrelevantie";
@@ -73,7 +73,7 @@ export async function filmpjes(c: RunCtx) {
 export async function fotos(c: RunCtx) {
     const { buitenL, env, firstSentence, now, opslag, shown, since, st, sumOf, verwerkYt, voegYtToe } = c;
     // ---- foto's: uit de feeds; ontbreekt die bij een bron, dan og:image van het artikel (gecachet 3 dagen in DO-opslag, niet in KV)
-    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !c.img && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
+    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !heeftBruikbaarBeeld(c.img) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
     c.ogLinks = ogLinks;
     const ogSl = (u: string) => normLink(u).slice(0, 500);
     let ogCache: OgCache = {};
