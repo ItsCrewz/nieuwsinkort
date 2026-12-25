@@ -8,12 +8,13 @@ import { heeftBruikbaarBeeld } from "../src/beeld";
 import { onRequest, upstreamUrl } from "../functions/media/beeld/[[path]]";
 import { fotos as runFotos } from "../worker/src/run-media";
 import { parseFeed } from "../worker/src/parse";
+import { readFileSync } from "node:fs";
 
 let n = 0;
 const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", naam); };
 
 // Alle hosts uit /workspace/do3-onderzoek/data.json (de ontbrekende beelden) plus de al bekende proxyhosts.
-const HOSTS = ["prod-img.telegraaf.nl", "images.ad.nl", "redactie.rtl.nl", "images.nu.nl", "image.trouw.nl", "images.cdn.nos.nl", "image.volkskrant.nl", "screenshots.rtl.nl", "webp.ab.cdn.pxr.nl", "webp.br.cdn.pxr.nl", "webp.vi.cdn.pxr.nl", "www.formule1.nl", "blogger.googleusercontent.com", "images.pubble.cloud", "images.fd.nl", "cdn.racingnews365.com", "prod-img.dvhn.nl", "the-decoder.com", "www.iculture.nl", "prod-img.autovisie.nl", "images.nrc.nl", "prod-img.noordhollandsdagblad.nl", "a.espncdn.com", "a1.espncdn.com", "a3.espncdn.com", "images.autoweek.nl", "media.nhnieuws.nl", "www.androidplanet.nl", "cdn-1.motorsport.com", "s3.amazonaws.com", "electrek.co", "cdn-7.motorsport.com", "www.linda.nl"];
+const HOSTS = ["prod-img.telegraaf.nl", "images.ad.nl", "redactie.rtl.nl", "images.nu.nl", "image.trouw.nl", "images.cdn.nos.nl", "image.volkskrant.nl", "screenshots.rtl.nl", "webp.ab.cdn.pxr.nl", "webp.br.cdn.pxr.nl", "webp.vi.cdn.pxr.nl", "www.formule1.nl", "images.pubble.cloud", "images.fd.nl", "cdn.racingnews365.com", "prod-img.dvhn.nl", "the-decoder.com", "www.iculture.nl", "prod-img.autovisie.nl", "images.nrc.nl", "prod-img.noordhollandsdagblad.nl", "a.espncdn.com", "a1.espncdn.com", "a3.espncdn.com", "images.autoweek.nl", "media.nhnieuws.nl", "www.androidplanet.nl", "cdn-1.motorsport.com", "electrek.co", "alarmeringen.nl", "cdn-7.motorsport.com", "www.linda.nl"];
 
 await t("bronrechten.beeld bevat standaard alle actieve beeldhosts; jina en instagram blijven leeg", () => {
   for (const h of HOSTS) assert.equal(rechtVoorHost(`https://${h}/x/foto-1200x675.jpg`, "beeld"), true, h);
@@ -42,7 +43,7 @@ await t("proxy: hosts op de veiligheidsallowlist worden doorgelaten (ook rechten
     }
   } finally { globalThis.fetch = origineel; }
   // hosts met recht maar zonder proxyallowlist: client laat de URL ongewijzigd (rechtstreeks laden), proxy weigert (SSRF-grens)
-  for (const h of ["images.fd.nl", "a.espncdn.com", "electrek.co", "s3.amazonaws.com"]) {
+  for (const h of ["images.fd.nl", "a.espncdn.com", "electrek.co"]) {
     assert.equal(rechtVoorHost(`https://${h}/x.jpg`, "beeld"), true);
     assert.equal(beeldProxyPad(`https://${h}/x.jpg`), null, h);
     assert.equal((await onRequest({ request: new Request(`https://nieuwsinkort.nl/media/beeld/${h}/x.jpg`) })).status, 404, h);
@@ -105,6 +106,23 @@ await t("parseSitemap leest <image:loc> (Alarmeringen Kennemerland); zonder imag
   assert.equal(e.length, 2);
   assert.equal(e[0].img, "https://alarmeringen.nl/img/brand-1200x675.jpg?a=1&b=2");
   assert.equal("img" in e[1], false);
+});
+
+await t("gedeelde hosts s3.amazonaws.com en blogger.googleusercontent.com hebben geen beeldrecht (andere bucket/account ook niet)", () => {
+  for (const u of ["https://s3.amazonaws.com/nithinbekal.com/og/ruby-4-1.png", "https://s3.amazonaws.com/onbekende-bucket/foto.jpg", "https://blogger.googleusercontent.com/img/a/onbekend-account/foto.jpg"]) {
+    assert.equal(rechtVoorHost(u, "beeld"), false, u);
+    assert.deepEqual(fotos({ beelden: [u] } as any), [], u);
+  }
+});
+
+await t("keten sitemap -> parseFeed -> heeftBruikbaarBeeld -> fotos() met de echte Alarmeringen-fixture", () => {
+  const xml = readFileSync("tests/fixtures/alarmeringen-sitemap-news.xml", "utf8");
+  const e = parseFeed(xml, "https://alarmeringen.nl/sitemap-news.xml").filter((x: any) => x.img);
+  assert.ok(e.length >= 4);
+  for (const x of e as any[]) {
+    assert.equal(heeftBruikbaarBeeld(x.img), true, x.img);
+    assert.deepEqual(fotos({ beelden: [x.img] } as any), [x.img], x.img);
+  }
 });
 
 console.log(`bronrechten-beelden-2512: ${n} tests geslaagd`);

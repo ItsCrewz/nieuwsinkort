@@ -1,12 +1,13 @@
 // Alleen bronnen waarvoor rechten aantoonbaar zijn vastgelegd hier toevoegen.
 // Uitgeversbeelden (`beeld`) staan weer aan op uitdrukkelijk besluit van Joey (25-12-2026); jina en instagram blijven uit.
+// Gedeelde hosts (s3.amazonaws.com, blogger.googleusercontent.com) staan er bewust niet in: eerst bucket/account/pad vastleggen.
 // Sleutels: beeldhost, artikelhost en Instagram-account; exacte kleine letters.
 export const bronrechten: { beeld: string[]; jina: string[]; instagram: string[] } = {
   beeld: [
+    "alarmeringen.nl",
     "a.espncdn.com",
     "a1.espncdn.com",
     "a3.espncdn.com",
-    "blogger.googleusercontent.com",
     "cdn-1.motorsport.com",
     "cdn-7.motorsport.com",
     "cdn.racingnews365.com",
@@ -26,7 +27,6 @@ export const bronrechten: { beeld: string[]; jina: string[]; instagram: string[]
     "prod-img.noordhollandsdagblad.nl",
     "prod-img.telegraaf.nl",
     "redactie.rtl.nl",
-    "s3.amazonaws.com",
     "screenshots.rtl.nl",
     "the-decoder.com",
     "webp.ab.cdn.pxr.nl",
