@@ -93,7 +93,7 @@ function feit(i: Kaart): Feit | undefined {
   // Reparatie mislukt, niet een succesvolle reparatie of een ander ISS-onderdeel.
   if (/\biss\b/.test(kop) && /\bkoelsysteem\b/.test(kop) &&
       /\b(?:reparatie|repareren|herstellen|hersteld)\b/.test(kop) &&
-      /\b(?:mislukt|niet gelukt|lukt dit niet|niet hersteld|herstellen koelsysteem van iss niet)\b/.test(tekst)) voeg("reparatie-mislukt|iss|koelsysteem");
+      /\b(?:mislukt|niet gelukt|lukt dit niet|niet hersteld|herstellen koelsysteem van iss niet)\b/.test(kop)) voeg("reparatie-mislukt|iss|koelsysteem");
   // Een benoemde wet + handeling; alleen 'Trump + China + wet' is géén bewijs
   // voor dezelfde wet (AI-chips en ASML-machines zijn verschillende objecten).
   if (/\b(?:onderteken\w*|tekent)\b/.test(kop) && /\bwet\b/.test(kop)) {
@@ -108,6 +108,12 @@ function feit(i: Kaart): Feit | undefined {
 }
 const past = (a: Feit, b: Feit) => a.dag === b.dag && a.sleutel === b.sleutel &&
   (!a.context.length || !b.context.length || a.context.join("|") === b.context.join("|"));
+
+/** Een expliciet dagveto geldt ook voor de oudere verhaalherkenning. */
+export function dagFeitenBotsen(a: Kaart, b: Kaart): boolean {
+  const fa = feit(a), fb = feit(b);
+  return !!fa && !!fb && !past(fa, fb);
+}
 
 /** Pure dagpass, O(n + kandidaatparen per feitenprofiel), zonder netwerk/AI/mutaties.
  * Vergelijk met alle oorspronkelijke leden (#1027), nooit met hun tokenunie.

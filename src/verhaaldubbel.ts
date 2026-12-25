@@ -1,4 +1,4 @@
-import { ontdubbelDag } from "./dagontdubbel";
+import { dagFeitenBotsen, ontdubbelDag } from "./dagontdubbel";
 import { eenPerUitgever } from "./uitgever";
 
 // Strenge herkenning van dezelfde rechtszaak of wedstrijduitslag, zonder AI.
@@ -83,7 +83,7 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
   const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
     a.kop === b.kop && a.ai === b.ai && a.samenvatting === b.samenvatting;
   for (const i of items) {
-    const g = groepen.find((groep) => groep.every((x) => identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))));
+    const g = groepen.find((groep) => groep.every((x) => !dagFeitenBotsen(x, i) && (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i)))));
     if (g) g.push(i); else groepen.push([i]);
   }
   const routineNaSamenvoegen = new Set(routineItems);

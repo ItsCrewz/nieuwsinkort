@@ -100,10 +100,14 @@ export function merge(S: any, H: any) {
         const link = typeof bron?.href === "string" ? norm(bron.href) : "";
         if (link && !gezien.has(link)) { bronnen.push(bron); gezien.add(link); }
       }
-      const samen = { ...bestaand, bronnen };
+      // Een Worker-bundel kan extra beelden en veto-context bevatten, ook als
+      // zijn behouden hoofdkop afwijkt van die van de routine.
+      const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
+      const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
+      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
       const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
-      if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer", "beeld", "beelden"]) {
+      if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer"]) {
         const waarde = i[veld];
         const bruikbaar = Array.isArray(waarde) ? waarde.length > 0 : typeof waarde === "string" && !!waarde.trim();
         const oud = bestaand[veld];
