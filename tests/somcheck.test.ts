@@ -398,3 +398,45 @@ await t("controleerSom r3: gedeeld kolomwoord 'reizigers' maskeert verkeerde ent
   };
   assert.equal(controleerSom(nlGeneriek, engGeneriek).ok, true, "correcte Nederlandse vertaling zonder gedeelde Engelse woorden blijft goedgekeurd");
 });
+
+await t("somcheck: 'blijft open' tegenover 'gaat dicht' wordt afgekeurd (#2512)", () => {
+  const bron = "Het museum gaat dicht na tegenvallende bezoekersaantallen en stijgende kosten in Haarlem.";
+  const som = {
+    punten: [],
+    kop: "Museum blijft open in Haarlem",
+    ai: "Het museum blijft open ondanks tegenvallende bezoekersaantallen en hogere kosten.",
+    samenvatting: "Het museum in Haarlem blijft voorlopig geopend voor bezoekers ondanks de tegenvallende cijfers.",
+  };
+  for (const vorm of ["blijft open", "blijven open", "blijft geopend"]) {
+    const variant = { ...som, kop: `Museum ${vorm} in Haarlem`, ai: som.ai.replace("blijft open", vorm) };
+    assert.equal(controleerSom(variant, bron).ok, false, vorm);
+    assert.equal(controleerSom(variant, bron.replace("gaat dicht", vorm)).ok, true, `terecht ${vorm}`);
+  }
+  assert.equal(inconsistenteRichting("Museum blijft open vandaag", "Museum gaat dicht morgen"), false);
+});
+
+await t("somcheck: 'nr. 1' met punt wordt niet gebroken bij zinsplitsing (#2512)", () => {
+  const bron = "Drukte op stations volgens NS:\n1. Utrecht Centraal met 210.000 reizigers\n2. Amsterdam Centraal met 190.000 reizigers\n9. Station Haarlem met 42.000 reizigers";
+  const som = {
+    punten: [],
+    kop: "Haarlem drukste station",
+    ai: "Station Haarlem staat op nr. 1 volgens de nieuwste telling van NS.",
+    samenvatting: "Uit cijfers van NS blijkt dat Station Haarlem op nr. 1 staat qua aantal reizigers.",
+  };
+  for (const afkorting of ["nr.", "no."]) {
+    const variant = { ...som, ai: som.ai.replace("nr.", afkorting), samenvatting: som.samenvatting.replace("nr.", afkorting) };
+    assert.equal(controleerSom(variant, bron).ok, false, afkorting);
+    assert.equal(controleerSom({ ...variant, ai: variant.ai.replace("1", "9"), samenvatting: variant.samenvatting.replace("1", "9") }, bron).ok, true, `juiste rang ${afkorting}`);
+  }
+});
+
+await t("somcheck: generieke Engelse bron blokkeert ongerelateerde samenvatting met verzonnen eigennamen (#2512)", () => {
+  const bron = "Heavy rain caused flooding across several towns and disrupted local transport, officials said.";
+  const hallucinatie = {
+    punten: [],
+    kop: "Ajax wint topper van PSV",
+    ai: "Brian Brobbey maakte twee doelpunten voor Ajax tegen PSV in de eredivisie.",
+    samenvatting: "Ajax heeft de thuiswedstrijd tegen PSV gewonnen door twee treffers van Brian Brobbey.",
+  };
+  assert.equal(controleerSom(hallucinatie, bron).ok, false);
+});

@@ -86,7 +86,7 @@ export async function leesVerder(c: RunCtx) {
           if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
           const l = normLink(r.url);
           st.artJ[l] = 1;
-          const al: string[] = Array.isArray(r.json) ? r.json : [];
+          const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
           if (al.join(" ").length >= 300) { st.art[l] = al; c.artJina++; }
           else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
         }

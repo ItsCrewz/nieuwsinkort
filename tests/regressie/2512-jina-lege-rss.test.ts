@@ -94,3 +94,40 @@ assert.ok(st.sums["k-trouw"], "gecachet Trouw-cluster heeft nu een geverifieerde
 assert.equal(st.sums["k-ander"], undefined, "cluster zonder bruikbare invoer krijgt geen samenvatting");
 
 console.log("✓ 2512 jina-lege-rss (integratie: Jina + cache + AI-selectie)");
+
+// Echte leesVerder-fase, gevolgd door voorafArtikels met nieuwe én vervuilde oude cache.
+{
+  const { leesVerder } = await import("../../worker/src/run-uitleg");
+  const url = "https://www.volkskrant.nl/nieuws/test-null-element";
+  const sleutel = "volkskrant.nl/nieuws/test-null-element";
+  const langeTekst = jinaAlineas.join(" ");
+  const st: any = { art: { [sleutel]: [] }, artJ: {}, diep: {} };
+  let fetches = 0;
+  const ctx: any = {
+    A: { iso: "2026-12-25" }, BUDGET: 9000, now, since: 0, st,
+    items: [{ kop: "Klimaatplan", ai: "Nieuwe plannen", bronnen: [{ site: "Volkskrant", href: url }] }],
+    statItems: [], ytControles: true, verwerkYt: () => {},
+    env: { FETCHER: {
+      idFromName: () => "id",
+      get: () => ({ fetch: async () => {
+        fetches++;
+        return Response.json([{ url, ok: true, status: 200, json: [null, 42, false, {}, "", langeTekst] }]);
+      } }),
+    } },
+    usage: { neurons: 0, llm: {} }, tier: () => 2, used: () => 0,
+    runsLeft: 1, interval: 15, leesVid: async () => 0,
+    todo: [{ c: [{ href: url, s: "" }] }],
+  };
+  await leesVerder(ctx);
+  assert.equal(fetches, 1, "leesVerder heeft de Jina-fetch echt uitgevoerd");
+  assert.equal(ctx.artJina, 1);
+  assert.deepEqual(st.art[sleutel], [langeTekst], "Jina-cache bevat uitsluitend tekst");
+  await voorafArtikels(ctx);
+  assert.equal(ctx.artVooraf.get(sleutel), langeTekst);
+  st.art[sleutel] = [null, 42, false, {}, "", langeTekst];
+  await voorafArtikels(ctx);
+  assert.deepEqual(st.art[sleutel], [langeTekst], "oude cache wordt vóór lezen gezuiverd");
+  assert.equal(ctx.artVooraf.get(sleutel), langeTekst);
+  assert.equal(fetches, 1, "beide cache-leespaden hergebruiken de tekst zonder fetch");
+}
+console.log("✓ 2512 leesVerder en voorafArtikels filteren ongeldige alinea's");

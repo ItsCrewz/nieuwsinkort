@@ -60,7 +60,7 @@ export function bevatMetaZin(tekst: string): boolean {
 
 // Tegengestelde richting-werkwoorden (#274 #2512): kop/bron en kern spreken elkaar tegen (opent vs sluit, stijgt vs daalt).
 // Alleen afkeuren bij aantoonbaar dezelfde grootheid/gebeurtenis en tijd.
-const OPEN_RE = /\b(?:opent|opende|openden|gaat\b[^.!?]{0,25}\bopen|open\s+gaat|start(?:te[n]?)?|begint|trapt\s+af\s+voor\s+het\s+eerst|gaat\s+van\s+start|gelanceerd)\b/i;
+const OPEN_RE = /\b(?:opent|opende|openden|gaat\b[^.!?]{0,25}\bopen|open\s+gaat|(?:blijft|blijven)\b[^.!?]{0,25}\b(?:open|geopend)|(?:open|geopend)\s+(?:blijft|blijven)|start(?:te[n]?)?|begint|trapt\s+af\s+voor\s+het\s+eerst|gaat\s+van\s+start|gelanceerd)\b/i;
 const SLUIT_RE = /\b(?:sluit\b[^.!?]{0,25}\b(?:af|definitief|deuren)|sloot\b[^.!?]{0,25}\b(?:af|definitief|deuren)|gaat\b[^.!?]{0,25}\bdicht|stopt|stopte|eindigde?|beëindigde?|is\s+afgelopen|gestopt|gesloten)\b/i;
 const STIJGT_RE = /\b(stijgt?|stijgen|groeit|groeien|neemt?\s+toe|nam\s+toe|omhoog|winst|toename)\b/i;
 const DAALT_RE = /\b(daalt?|dalen|neemt?\s+af|nam\s+af|omlaag|verlies|afname)\b/i;
@@ -243,10 +243,10 @@ function parseLijstEntries(brontekst: string): Map<string, string[]> {
 
 function extractRangZinnen(tekst: string): { rang: string; zin: string }[] {
   const out: { rang: string; zin: string }[] = [];
-  const zinnen = (tekst || "").split(/(?<=[.!?])\s+|\n+/);
+  const zinnen = (tekst || "").replace(/\b(nr|no)\.\s*(\d)/gi, "$1 $2").split(/(?<=[.!?])\s+|\n+/);
   for (const zin of zinnen) {
     const s = zin.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-    for (const m of s.matchAll(/\b(?:plek|plaats|positie|nummer|nr\.?)\s*(\d{1,3})\b/g)) out.push({ rang: m[1], zin });
+    for (const m of s.matchAll(/\b(?:plek|plaats|positie|nummer|nr\.?|no\.?)\s*(\d{1,3})\b/g)) out.push({ rang: m[1], zin });
     for (const m of s.matchAll(/\b(\d{1,3})(?:e|ste|de)\s+(?:plek|plaats|positie|rang)\b/g)) out.push({ rang: m[1], zin });
     for (const m of s.matchAll(/\b(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende|elfde|twaalfde|dertiende|veertiende|vijftiende|zestiende|zeventiende|achttiende|negentiende|twintigste)\s+(?:plek|plaats|positie|rang)\b/g)) {
       if (RANGWOORDEN[m[1]]) out.push({ rang: RANGWOORDEN[m[1]], zin });
@@ -323,7 +323,15 @@ export function onderwerpWijktAf(som: SomIn, brontekst: string): boolean {
     const entiteiten = [...new Set((brontekst.match(/\b(?:[A-Z][a-zA-Z0-9-]{2,}|[A-Z]{2,}|\d{2,})\b/g) || [])
       .map((w) => w.toLowerCase())
       .filter((w) => !ENG_STOP.has(w) && !/^(?:the|this|that|there|these|those|when|where|while|after|before|since|heavy|local|officials|people|police|government|report|new|more|many|some|most|first|last|today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/.test(w)))];
-    if (!entiteiten.length) return false;
+    if (!entiteiten.length) {
+      // Zinsbegin is geen bewijs voor een eigennaam; namen midden in een zin en acroniemen wel.
+      const zinnen = [som.kop, som.ai, som.samenvatting].join(". ").split(/[.!?]\s+/);
+      const somEntiteiten = zinnen.flatMap((zin) => [
+        ...(zin.replace(/^\s*\S+/, "").match(/\b[A-Z][a-zA-Z-]{2,}\b/g) || []),
+        ...(zin.match(/\b[A-Z]{2,}\b/g) || []),
+      ]).map((w) => w.toLowerCase()).filter((w) => !STOP.has(w));
+      return somEntiteiten.length > 0 && heeftOverlap(somEntiteiten, bronW) === 0;
+    }
     return heeftOverlap(allesW, entiteiten) === 0 && heeftOverlap(allesW, bronW) === 0;
   }
   if (heeftOverlap(kernW, bronW) === 0) return true;

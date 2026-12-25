@@ -89,6 +89,11 @@ export async function voorafArtikels(c: RunCtx) {
   const artVooraf = new Map<string, string>();
   c.artVooraf = artVooraf;
   c.jinaGebruikt = 0;
+  // Oude cache kan nog ongeldige alinea's bevatten; zuiver vóór alle cache-leespaden.
+  for (const k of todo) {
+    const l = normLink(k.c[0].href), al = st.art[l];
+    if (l in st.art) st.art[l] = Array.isArray(al) ? al.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+  }
   // Clusters die Jina-tekst nodig hebben: korte of lege RSS-tekst, Jina-host, nog niet geprobeerd
   const teHalen = todo
     .filter((k) => {
