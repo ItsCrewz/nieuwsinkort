@@ -117,7 +117,7 @@ try {
   });
 
   await t("runs om de 5 minuten: zelfde inhoud = 0 KV-writes, nieuw bericht = uur + data-vooraf, hartslag na 50+ minuten", async () => {
-    const h = harnas();
+    const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], at: T0 - MIN } } }) } });
     h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];
     const r1 = await h.run(0);
     assert.equal(r1.res.status, 200);
@@ -238,9 +238,7 @@ try {
     hS.feed.entries = [{ ...e("een", titel, -20), l: link, s: "Het kabinet praat vandaag over de begroting. Er komt een besluit." }];
     await hS.run(0);
     const uurS = JSON.parse(hS.kv.m.get("uur")!);
-    assert.equal(uurS.items[0].ruw, true, "slechte cache telt als afwezig: extractief");
-    assert.match(uurS.items[0].ai, /Het kabinet praat vandaag over de begroting/, "extractief: de feedtekst, niet de kapotte cache");
-    assert.deepEqual(uurS.items[0].punten, [], "extractief: geen punten uit de slechte som");
+    assert.equal(uurS.items.length, 0, "slechte cache zonder AI publiceert geen ruw-kaart (#2512)");
     const goed = { kop: "Kabinet bespreekt de begroting", ai: "Ministers overleggen vandaag over geld voor scholen en zorg.", samenvatting: "Het kabinet praat vandaag over de begroting. Er komt een besluit voor volgend jaar.", punten: ["Besluit volgt later", "Besluit volgt later"], at: T0 - MIN };
     const hG = harnas({ kvStart: { state: JSON.stringify(kvState(goed)) } });
     hG.feed.entries = hS.feed.entries;
@@ -263,8 +261,7 @@ try {
     const uur = JSON.parse(h.kv.m.get("uur")!);
     const na1 = aiCalls;
     assert.ok(na1 >= 1, "AI is gebruikt");
-    assert.equal(uur.items[0].ruw, true, "geen kapotte som getoond: extractief");
-    assert.equal(uur.items[0].cat, "buitenland", "Florida in kop/omschrijving: Buitenland");
+    assert.equal(uur.items.length, 0, "afgekeurde AI-som publiceert geen ruw-kaart (#2512)");
     assert.deepEqual(JSON.parse(h.opslag.m.get("st:sums") as string), {}, "geen som bewaard");
     assert.equal(Object.keys(JSON.parse(h.opslag.m.get("st:rest") as string).somAfgekeurd).length, 1);
     assert.equal(uur.meta.somOpgegeven, 1);
@@ -298,8 +295,7 @@ try {
     h.feed.extra["https://sb.test/rss"] = [{ t: titel, l: "https://sb.test/nieuws/loiza", s: "De sterren delen hun Halloween-looks op sociale media. Loiza kiest voor een dierenpak.", d: T0 - 20 * MIN }];
     await h.run(0);
     const items = JSON.parse(h.kv.m.get("uur")!).items;
-    assert.equal(items.length, 1, "item verdwijnt niet");
-    assert.equal(items[0].ruw, true);
+    assert.equal(items.length, 0, "afgekeurde cache buiten tier 3 publiceert geen ruw-kaart (#2512)");
     assert.equal(aiCalls, 0, "tier 3 kiest geen showbizz voor AI");
   });
 
@@ -515,7 +511,7 @@ try {
     const fouten: string[] = [], echt = console.error;
     console.error = (...a: unknown[]) => { fouten.push(a.join(" ")); };
     try {
-      const h = harnas();
+      const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], at: T0 - MIN } } }) } });
       h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];
       await h.run(0);
       await h.opslag.put("st:art", JSON.stringify({ "nu.test/binnenland/een": ["x".repeat(DEEL_MAX + 100)] }, null, 1)); // andere opmaak: de run ziet het als gewijzigd
@@ -591,11 +587,11 @@ try {
       const kv2 = JSON.parse(h.kv.m.get("state")!);
       assert.equal(kv2.stAt, T0 + 5 * MIN);
       assert.equal(await h.opslag.get("st:at"), String(T0), "commit-markering niet vernieuwd");
-      kv2.llm = { ...kv2.llm, ...llm }; kv2.sums = { ...kv2.sums, ...sumsVan("Samenvatting van run 2", T0) }; kv2.links = { "nu.test/binnenland/een": "x1" };
+      kv2.llm = { ...kv2.llm, ...llm }; kv2.sums = { ...kv2.sums, ...sumsVan("Samenvatting van de volgende run", T0) }; kv2.links = { "nu.test/binnenland/een": "x1" };
       h.kv.m.set("state", JSON.stringify(kv2));
       const uur = await h.run(10);
       assert.equal(uur.body.ok, true);
-      assert.equal(JSON.parse(h.kv.m.get("uur")!).items[0].kop, "Samenvatting van run 2", "sums uit KV behouden");
+      assert.equal(JSON.parse(h.kv.m.get("uur")!).items[0].kop, "Samenvatting van de volgende run", "sums uit KV behouden");
       assert.equal(JSON.parse(h.opslag.m.get("st:llm") as string)["groq:m"].calls, 2, "llm-verbruik behouden");
       assert.equal(JSON.parse(h.opslag.m.get("st:rest") as string).runs, 3);
       assert.equal(h.opslag.m.get("st:at"), String(T0 + 10 * MIN), "DO weer compleet");
@@ -716,7 +712,7 @@ try {
   });
 
   await t("og-cache: tweede run stuurt geen og-jobs, 0 og-KV-writes; regel ouder dan 3 dagen verloopt", async () => {
-    const h = harnas();
+    const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], at: T0 - MIN } } }) } });
     h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20), e("twee", "Brand in havengebied verwoest loods", -15)];
     const r1 = await h.run(0);
     assert.equal(h.ogJobs.length, 2);

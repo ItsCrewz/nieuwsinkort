@@ -73,7 +73,7 @@ const draai = async (img: string | undefined) => {
     buitenL: new Set(), env, firstSentence: (x: string) => x, now: Date.now(), since: 0,
     opslag: { get: async (k: string) => opgeslagen[k], put: async (k: string, v: unknown) => { opgeslagen[k] = v; } },
     shown: [{ key: "k1", cat: "nl", c: [{ site: "FD", href, t: "Titel van het bericht over de economie", s: "Omschrijving van het bericht", d: Date.now(), cat: "nl", ...(img ? { img } : {}) }] }],
-    st: { links: {}, sums: {} }, sumOf: () => undefined, verwerkYt: () => {}, voegYtToe: () => {},
+    st: { links: {}, sums: {} }, sumOf: () => ({ kop: "Aandeel daalt sterk op de beurs", ai: "De koers zakte vanochtend flink na de nieuwe kwartaalcijfers van het concern.", samenvatting: "Beleggers reageren bezorgd op de kwartaalcijfers. Het bedrijf verwacht lagere omzet.", punten: [] }), verwerkYt: () => {}, voegYtToe: () => {},
   };
   await runFotos(c);
   return { jobs, items: c.items as any[] };

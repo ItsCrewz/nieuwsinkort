@@ -66,13 +66,13 @@ function harnas(opties: { budget?: string; vidNeuronen?: number; aiUsage?: Recor
 async function opwarmen(h: ReturnType<typeof harnas>) { await h.run(-10); await h.run(-5); }
 
 try {
-  await t("korte feedtekst blijft extractief zonder AI-samenvatting", async () => {
+  await t("korte feedtekst zonder Jina krijgt geen AI en geen ruw-kaart (#2512)", async () => {
     const h = harnas();
     h.feed.entries = [{ ...h.nieuw(0, -20), s: "" }];
     const r = await h.run(0);
     assert.equal(h.calls.samen, 0);
-    assert.equal(r.ruw, 1);
-    assert.equal(r.uur.items[0].kop, ONDERWERPEN[0]);
+    assert.equal(r.ruw, 0);
+    assert.equal(r.uur.items.length, 0);
   });
 
   await t("bundelBeslis: wacht tot batch, 10-minutengrens of force; interval 60 direct", async () => {
@@ -126,7 +126,7 @@ try {
     assert.equal(r1.body.runInterval, 5);
     assert.equal(r1.body.aiGebundeld, true); assert.equal(r1.body.aiWachtend, 1);
     assert.equal(h.calls.samen, 0);
-    assert.equal(r1.ruw, 1, "zelfde terugval als een run zonder AI: feedtekst met ruw");
+    assert.equal(r1.ruw, 0, "geen ruw-terugval tijdens wachten (#2512)");
     const r2 = await h.run(5);
     assert.equal(r2.body.aiGebundeld, true); assert.equal(h.calls.samen, 0);
     const r3 = await h.run(10);
@@ -208,7 +208,7 @@ try {
     assert.equal(r.body.aiGebundeld, false);
     assert.equal(h.calls.samen, 1, "tweede groep valt onder het run-budget");
     assert.equal(r.body.runVol, true);
-    assert.ok(r.ruw >= 5);
+    assert.equal(r.ruw, 0);
   });
 
   await t("bundeling omzeilt de dagbudgetgrenzen niet: boven het dagbudget geen AI, ook niet bij een volle batch of force", async () => {

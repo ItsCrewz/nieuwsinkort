@@ -29,4 +29,10 @@ assert.deepEqual(jinaTekst(`${eerste}\n\n${tweede}`, eerste.length + tweede.leng
 assert.deepEqual(jinaTekst(lang, 100), [lang]);
 assert.deepEqual(jinaTekst(metEntiteiten), [metEntiteiten]);
 
-console.log("✓ artikel-randgevallen");
+// Genummerde lijstmarkeringen bewaren (#2512): jinaTekst() mag '1.' en '2.' niet verwijderen
+const lijstMd = `Titel\nMarkdown Content:\n\n1. Eerste punt in de genummerde lijst met voldoende tekst om te tellen als alinea hier ok.\n2. Tweede punt in de genummerde lijst met voldoende tekst om te tellen als alinea hier ok.\n\nAfsluitende alinea met gewone tekst die lang genoeg is voor de zinnig-filter en correct eindigt.`;
+const lijstUit = jinaTekst(lijstMd);
+assert.ok(lijstUit.some((p) => p.startsWith("1.")), "genummerde marker '1.' bewaard");
+assert.ok(lijstUit.some((p) => p.startsWith("2.")), "genummerde marker '2.' bewaard");
+
+console.log("✓ artikel-randgevallen (incl. genummerde lijsten #2512)");

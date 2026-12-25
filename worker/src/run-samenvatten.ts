@@ -1,7 +1,7 @@
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
-import { isNL } from "../../src/bronlink";
+import { magPubliceren } from "../../src/publicatie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
 import { invoerBijKop } from "../../src/puntenrelevantie";
 import { ams } from "../../src/tijd";
@@ -10,14 +10,14 @@ import { aiFout, quotaSleutel } from "./budget";
 import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterSum } from "./clusterhash";
-import { extractief } from "./extractief";
+import { kortBronTekstAf } from "./artikel";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
 import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
 import { type Res } from "./ophalen";
 import { runPlafonds, runsOver } from "./runslot";
 import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
-import { bijnaGelijk, zuiverSom } from "./somcheck";
+import { zuiverSom } from "./somcheck";
 import { herindeelSport, sportCatItem } from "./sportcat";
 import { BEKENDMAKING_HINTS, NEWS_CATS, NIET_ALS_NIEUWS } from "./state";
 import { bruikbareInvoer, isWeigering } from "./weigering";
@@ -65,7 +65,7 @@ export async function routine(c: RunCtx) {
         const host = new URL(b.href).hostname.toLowerCase();
         return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
       } catch { return false; } // bron zonder geldige href: niet uitsluiten
-    })) : [];
+    }) && magPubliceren(i)) : [];
     c.statItems = statItems;
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;
@@ -88,6 +88,7 @@ export async function voorafArtikels(c: RunCtx) {
   st.art ||= {}; st.artJ ||= {};
   const artVooraf = new Map<string, string>();
   c.artVooraf = artVooraf;
+  c.jinaGebruikt = 0;
   // Clusters die Jina-tekst nodig hebben: korte of lege RSS-tekst, Jina-host, nog niet geprobeerd
   const teHalen = todo
     .filter((k) => {
@@ -101,22 +102,28 @@ export async function voorafArtikels(c: RunCtx) {
   // Vul artVooraf vanuit bestaande cache (vorige runs)
   for (const k of todo) {
     const l = normLink(k.c[0].href);
-    if (l in st.art! && st.art![l].join(" ").length >= 300) artVooraf.set(l, st.art![l].join(" ").slice(0, 1500));
+    if (l in st.art! && st.art![l].join(" ").length >= 300) artVooraf.set(l, kortBronTekstAf(st.art![l], 1500));
   }
   if (!teHalen.length) return;
   const urls = [...new Set(teHalen.map((k) => k.c[0].href))];
+  c.jinaGebruikt = urls.length;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 30_000);
   try {
-    const rj = (await (await env.FETCHER.get(env.FETCHER.idFromName("jvooraf"))
-      .fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: urls.map((url) => ({ url, kind: "artj" })), since }) }))
-      .json()) as Res[];
+    const resp = await env.FETCHER.get(env.FETCHER.idFromName("jvooraf"))
+      .fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: urls.map((url) => ({ url, kind: "artj" })), since }), signal: ac.signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const rj = (await resp.json()) as Res[];
+    if (!Array.isArray(rj)) throw new Error("ongeldige Jina-respons");
     for (const r of rj) {
-      if (!r) continue;
+      if (!r || typeof r.url !== "string") continue;
       const l = normLink(r.url);
       st.artJ![l] = 1;
       const al: string[] = Array.isArray(r.json) ? r.json : [];
-      if (al.join(" ").length >= 300) { st.art![l] = al; artVooraf.set(l, al.join(" ").slice(0, 1500)); }
+      if (al.join(" ").length >= 300) { st.art![l] = al; artVooraf.set(l, kortBronTekstAf(al, 1500)); }
     }
   } catch (e: any) { console.error("vooraf-artikels: Jina-fetch mislukt:", String(e?.message || e).slice(0, 80)); }
+  finally { clearTimeout(timer); }
 }
 
 export async function samenvattingen(c: RunCtx) {
@@ -124,7 +131,12 @@ export async function samenvattingen(c: RunCtx) {
     c.artVooraf ||= new Map<string, string>();
     // ---- samenvattingen: eerst per link, daarna per titel en rubriek
     // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
-    const zuiver = (som: (Sum & { at: number }) | null | undefined) => som && !isWeigering(som) ? zuiverSom(som) : null;
+    const bronTekstVan = (k: Cluster) => {
+      const l = normLink(k.c[0].href);
+      const art = st.art?.[l]?.join(" ") || c.artVooraf.get(l) || "";
+      return [k.c.slice(0, 4).map((b) => `${b.t || ""} ${b.s || ""}`).join(" "), art].filter(Boolean).join(" ");
+    };
+    const zuiver = (som: (Sum & { at: number }) | null | undefined, bron?: string) => som && !isWeigering(som) ? zuiverSom(som, bron) : null;
     st.somAfgekeurd ||= {};
     const opgegeven = (k: Cluster) => !!st.somAfgekeurd![k.key];
     c.opgegeven = opgegeven;
@@ -132,7 +144,7 @@ export async function samenvattingen(c: RunCtx) {
       for (const c of k.c) { const id = st.links[normLink(c.href)]; if (id && st.sums[id]) return st.sums[id]; }
       return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);
     };
-    const sumOf = (k: Cluster) => zuiver(ruweSumOf(k));
+    const sumOf = (k: Cluster) => zuiver(ruweSumOf(k), bronTekstVan(k));
     c.sumOf = sumOf;
     // Afgekeurde gecachete som die deze run niet opnieuw gemaakt wordt: niet verdwijnen maar extractief tonen
     const slechtGecachet = (k: Cluster) => !sumOf(k) && !!ruweSumOf(k);
@@ -151,7 +163,8 @@ export async function samenvattingen(c: RunCtx) {
     // Alleen-politiek (losse partijposts) nooit door de AI: die tonen we zoals de partij ze schrijft.
     const geweigerd = new Set(c.clusters.filter((k) => { const s = ruweSumOf(k); return s && isWeigering(s); }).map((k) => k.key));
     c.geweigerd = geweigerd;
-    const todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && !opgegeven(k) && bruikbareInvoer(k.c.slice(0, 4)));
+    // bruikbareInvoer-check verschoven naar budget() zodat lege-RSS-clusters eerst Jina-tekst kunnen ophalen (#2512)
+    const todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && !opgegeven(k));
     c.todo = todo;
 }
 
@@ -182,8 +195,17 @@ export async function budget(c: RunCtx) {
     const modelsUsed = new Set<string>();
     c.modelsUsed = modelsUsed;
     // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
+    // Na Jina-verrijking: kandidaten beoordelen op de verrijkte invoer (RSS + Jina/cache) (#2512)
+    const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).map((b, idx) => {
+      if (idx !== 0) return b;
+      const l = normLink(b.href);
+      const art = st.art?.[l];
+      const vooraf = c.artVooraf.get(l);
+      return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : b;
+    });
+    const todoAI = todo.filter((k) => bruikbareInvoer(invoerMetArt(k)));
     const byCat: Record<string, Cluster[]> = {};
-    for (const k of todo.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
+    for (const k of todoAI.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
     const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
     const pick = kiesVoorAI(byCat, tier0, capN);
     // budget op (>=100%): geen AI-aanroep, wel één eenduidige logregel per run (alleen als er werk lag)
@@ -220,7 +242,7 @@ export async function budget(c: RunCtx) {
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};
-    bijwerkGezien(st.aiGezien, todo.map((k) => k.key), now);
+    bijwerkGezien(st.aiGezien, todoAI.map((k) => k.key), now);
     const bundel = bundelBeslis(st.aiGezien, pick.map((k) => k.key), now, interval, force);
     c.bundel = bundel;
     const groups: Cluster[][] = [];
@@ -251,22 +273,14 @@ export async function budget(c: RunCtx) {
       await cfStand();
     };
     for (const groep of groups) await doGroup(groep);
-    bijwerkGezien(st.aiGezien, todo.filter((k) => !sumOf(k)).map((k) => k.key), now);
+    bijwerkGezien(st.aiGezien, todoAI.filter((k) => !sumOf(k)).map((k) => k.key), now);
 }
 
 export async function items(c: RunCtx) {
-    const { bundel, env, geweigerd, opgegeven, slechtGecachet, sumOf } = c;
-    // ---- items opbouwen
+    const { geweigerd, sumOf } = c;
+    // ---- items opbouwen: alleen kaarten met een geverifieerde samenvatting; nooit ruw:true / extractieve noodtekst (#2512).
     const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
     c.firstSentence = firstSentence;
-    const noAI = c.quotaOut || c.runCapped || bundel.uitgesteld || c.tijdelijk > 0 || !env.AI; // uitgesteld = zelfde terugval als een volle run
-    const politiekLos = c.clusters.filter((k) => k.cat === "politiek").sort((a, b) => Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d))).slice(0, 40);
-    // afgekeurde AI-som (#476): dezelfde extractieve route (ruw: true) als zonder AI
-    // Extractieve terugval alleen tonen als er echt inhoud is: ai ≠ kop (#2512 Volkskrant/Trouw zonder RSS-tekst).
-    const extractiefBruikbaar = (k: Cluster) => {
-      const extr = extractief(k.c[0], isNL(k));
-      return !!extr && !bijnaGelijk(extr.ai, extr.kop, false);
-    };
-    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (sumOf(k) || (k.cat === "politiek" ? politiekLos.includes(k) : (noAI || opgegeven(k) || slechtGecachet(k) || !bruikbareInvoer(k.c.slice(0, 4))) && extractiefBruikbaar(k))));
+    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && !!sumOf(k));
     c.shown = shown;
 }

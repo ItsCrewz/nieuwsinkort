@@ -12,8 +12,14 @@ try {
     const kv = new Map<string, string>(), opslag = new Map<string, unknown>(), fouten: string[] = [], batches: string[] = [];
     console.error = (...args: unknown[]) => { fouten.push(args.join(" ")); };
     const storage = { get: async (k: string) => opslag.get(k), put: async (k: string, v: unknown) => { opslag.set(k, v); }, delete: async (k: string) => { opslag.delete(k); }, getAlarm: async () => null, setAlarm: async () => {} };
-    const entries = Array.from({ length: 40 }, (_, i) => ({ t: `Nieuwsbericht onderwerp${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + i % 26)} ontwikkeling${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + i % 26)}`, l: `https://voorbeeld.nl/artikel/${i}`, s: "Een bericht met aanvullende informatie over de gebeurtenissen.", d: nu - i * 1000 }));
-    const env: any = { SITE: "https://lokaal", NIEUWS: { get: async (k: string, type?: string) => { const v = kv.get(k); return type === "json" ? (v ? JSON.parse(v) : null) : v ?? null; }, put: async (k: string, v: string) => { kv.set(k, v); } }, FETCHER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (_u: string, init: RequestInit) => {
+    const entries = Array.from({ length: 40 }, (_, i) => ({ t: `Nieuwsbericht onderwerp${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + i % 26)} ontwikkeling${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + i % 26)}`, l: `https://voorbeeld.nl/artikel/${i}`, s: "Een uitgebreid bericht met aanvullende informatie over de gebeurtenissen van vandaag in Nederland en de betrokken organisaties.", d: nu - i * 1000 }));
+    const env: any = { SITE: "https://lokaal", MODEL: "m", CAP: "40", AI: { run: async (_m: string, o: any) => {
+      const user = String(o?.messages?.[1]?.content || "");
+      const m = user.match(/Berichten:\n(\[[\s\S]*\])/);
+      if (!m) return { response: "Kort overzicht van het belangrijkste nieuws van vandaag uit het hele land." };
+      const arr = JSON.parse(m[1]) as { id: number; titel: string; tekst: string }[];
+      return { response: JSON.stringify({ items: arr.map((x) => ({ id: x.id, kop: x.titel.slice(0, 80), ai: `${x.titel.split(" ").slice(0, 3).join(" ")}: betrokkenen geven vandaag uitgebreide uitleg over de ontwikkelingen.`, samenvatting: `${x.titel}. De betrokkenen geven vandaag meer uitleg over het onderwerp en verwachten binnenkort verdere ontwikkelingen.`, punten: [] })) }) };
+    } }, NIEUWS: { get: async (k: string, type?: string) => { const v = kv.get(k); return type === "json" ? (v ? JSON.parse(v) : null) : v ?? null; }, put: async (k: string, v: string) => { kv.set(k, v); } }, FETCHER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (_u: string, init: RequestInit) => {
       const jobs = JSON.parse(init.body as string).jobs;
       if (id.startsWith(fase)) { batches.push(id); if ((fase === "art" || alles) && (alles || id === `${fase}0`)) { if (id.endsWith("0")) throw new Error("afgebroken"); return new Response("ongeldige json"); } }
       return Response.json(jobs.map((j: any) => j.kind === "feed" ? { url: j.url, ok: true, status: 200, ms: 1, entries, videos: [] } : { url: j.url, ok: true, status: 200, ms: 1, text: "https://voorbeeld.nl/foto.jpg", json: ["Artikeltekst ".repeat(40)] }));

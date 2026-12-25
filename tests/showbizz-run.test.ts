@@ -29,7 +29,13 @@ await t("showbizz: RTL Boulevard-site telt als nieuws, YouTube niet; algemene fe
   ] };
   const kv = new Map<string, string>();
   const runEnv: any = {
-    SITE: "https://lokaal", MODEL: "m", NIEUWS: { get: async (k: string, tp?: string) => { const v = kv.get(k); return v == null ? null : tp === "json" ? JSON.parse(v) : v; }, put: async (k: string, v: string) => { kv.set(k, v); } },
+    SITE: "https://lokaal", MODEL: "m", AI: { run: async (_m: string, o: any) => {
+      const user = String(o?.messages?.[1]?.content || "");
+      const m = user.match(/Berichten:\n(\[[\s\S]*\])/);
+      if (!m) return { response: "Kort overzicht van het belangrijkste nieuws van vandaag uit het hele land." };
+      const arr = JSON.parse(m[1]) as { id: number; titel: string; tekst: string }[];
+      return { response: JSON.stringify({ items: arr.map((x) => ({ id: x.id, kop: x.titel.slice(0, 80), ai: `${x.titel.split(" ").slice(0, 3).join(" ")}: betrokkenen geven vandaag uitgebreide uitleg over de ontwikkelingen.`, samenvatting: `${x.titel}. De betrokkenen geven vandaag meer uitleg over het onderwerp en verwachten binnenkort verdere ontwikkelingen.`, punten: [] })) }) };
+    } }, NIEUWS: { get: async (k: string, tp?: string) => { const v = kv.get(k); return v == null ? null : tp === "json" ? JSON.parse(v) : v; }, put: async (k: string, v: string) => { kv.set(k, v); } },
     FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: any) => Response.json(JSON.parse(init.body).jobs.map((j: any) => feeds[j.url] || { url: j.url, ok: true, entries: [], videos: [] })) }) },
     BUDGET_DO: undefined,
   };

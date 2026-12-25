@@ -2,14 +2,12 @@ import { dagLlm, verifieerDag } from "./dagverificatie";
 import type { RunCtx } from "./run-ctx";
 import { linkId } from "../../src/artikelid";
 import { heeftBruikbaarBeeld, uniekeBeelden } from "../../src/beeld";
-import { isNL } from "../../src/bronlink";
 import { begrensOg } from "../../src/kv";
 import { relevantePunten, verzamelUrl } from "../../src/puntenrelevantie";
 import { isBuitenland } from "../../src/regio";
 import { nieuwsteTijd, publicatieTijd, vanVandaag } from "../../src/vandaag";
 import { hhmm } from "./basis";
 import { eenPerUitgever, normLink } from "./cluster";
-import { extractief } from "./extractief";
 import { Job, Res, haalArtikelBatches } from "./ophalen";
 import { ogVers, ruimOg, type OgCache } from "./opslag";
 import { sportCatItem } from "./sportcat";
@@ -17,7 +15,7 @@ import { ontdubbelSport } from "./sportdubbel";
 import { ytControleMag } from "./tier";
 import { externeUrl } from "./url";
 import { DUMPERT_URL, YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
-import { isWeigering } from "./weigering";
+import { magPubliceren } from "../../src/publicatie";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -72,7 +70,7 @@ export async function filmpjes(c: RunCtx) {
 }
 
 export async function fotos(c: RunCtx) {
-    const { buitenL, env, firstSentence, now, opslag, shown, since, st, sumOf, verwerkYt, voegYtToe } = c;
+    const { buitenL, env, now, opslag, shown, since, st, sumOf, verwerkYt, voegYtToe } = c;
     // ---- foto's: uit de feeds; ontbreekt die bij een bron, dan og:image van het artikel (gecachet 3 dagen in DO-opslag, niet in KV)
     const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !heeftBruikbaarBeeld(c.img) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
     c.ogLinks = ogLinks;
@@ -108,19 +106,8 @@ export async function fotos(c: RunCtx) {
       const beelden = uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)]));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, tijd: hhmm(laatst), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else {
-        const desc = (k.c[0].s || k.c[0].t.replace(/\s*(…|\.\.\.)$/, "")).replace(/\s+/g, " ").trim();
-        // kop = eerste zin van de post (partijposts hebben geen aparte titel); korte tekst = wat daarna komt, nooit twee keer hetzelfde
-        const zin = desc.match(/^.{15,120}?[.!?](\s|$)/)?.[0]?.trim();
-        const knip = desc.length > 120 ? desc.slice(0, 117).replace(/\s+\S*$/, "") : desc;
-        const kop = zin || (knip.length < desc.length ? knip + "…" : knip);
-        const rest = desc.slice((zin || knip).length).replace(/^[\s.!?,:;…-]+/, "");
-        const ai = rest ? firstSentence(rest) : "";
-        if (k.cat === "politiek") items.push({ id, cat: k.cat, kop, ai, samenvatting: rest.slice(0, 700), punten: [], tijd: hhmm(laatst), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true, ruw: true });
-        else items.push({ id, cat: k.cat, ...extractief(k.c[0], isNL(k), bron.some((b: { site: string; href: string }) => /offici[eë]le bekendmakingen/iu.test(b.site) || /officielebekendmakingen\.nl/iu.test(b.href)))!, punten: [], tijd: hhmm(laatst), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true, ruw: true }); // extractief, alle rubrieken; Engels met "(Engels)"
-      }
     }
-    for (let i = items.length - 1; i >= 0; i--) if (isWeigering(items[i])) items.splice(i, 1);
+    for (let i = items.length - 1; i >= 0; i--) if (!magPubliceren(items[i])) items.splice(i, 1);
     items.sort((a, b) => b._t - a._t);
     for (const i of items) delete i._t;
     // Na de AI-stap staat de AI-kop er (bijv. "voetballer"): sport opnieuw bepalen, ook voor items uit eerdere runs; buitenland pas daarna

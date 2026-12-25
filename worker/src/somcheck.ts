@@ -32,40 +32,208 @@ const STOP = new Set("een het van voor met bij naar door over uit aan ook dat di
 /** Aantal inhoudswoorden van `a` dat niet in `b` staat: een kern die bijna niets aan de kop toevoegt is geen kern. */
 const nieuweWoorden = (a: string, b: string) => { const y = new Set(woorden(b)); return new Set(woorden(a).filter((w) => (w.length >= 3 || /\d/.test(w)) && !STOP.has(w) && !y.has(w))).size; };
 
-// Meta-zinnen: de AI beschrijft het artikel/de bron in plaats van nieuws te brengen (#40 #41 #78).
-// Patronen: "staat beschreven op", "is te vinden op", "houdt een liveblog", "X punten en Y reacties", enz.
+// Meta-zinnen: de AI beschrijft het artikel/de bron of een inhoudsloze liveblog/livestream in plaats van nieuws te brengen (#40 #41 #78 #2512).
+// Gelijkgetrokken met de VERBODEN-lijst in worker/src/ai.ts.
 const META_RE = [
-  /\bstaa[nt]\s+beschreven\s+(in|op)\b/i,
-  /\bis\s+te\s+(vinden|lezen|bekijken)\s+op\b/i,
+  /\bstaa[nt]\s+beschreven\s+(?:in|op)\b/i,
+  /\b(?:is|zijn)\s+te\s+(?:vinden|lezen|bekijken|volgen)\s+(?:op|in|via)\b/i,
   /\bhoudt\s+een\s+liveblog\b/i,
-  /\bis\s+live\s+te\s+volgen\b/i,
+  /\b(?:is|zijn)\s+live\s+te\s+(?:volgen|bekijken|zien)\b/i,
+  /\bvolg\s+(?:het|de|alles|hier)\b[^.!?]{0,40}\b(?:liveblog|livestream|live)\b/i,
+  /\bin\s+(?:dit|ons|het)\s+liveblog\b/i,
+  /\bliveblog\s+(?:over|van|bij)\b/i,
+  /\blivestream\b[^.!?]{0,40}\b(?:volgen|bekijken|kijken|via|op)\b/i,
   /\b\d+\s+punt(?:en)?\s+en\s+\d+\s+reacties?\b/i,
   /\btoespraak\s+is\s+live\b/i,
-  /\bhet\s+artikel\s+(staat|is)\s+(te\b|op\b)/i,
+  /\b(?:het|dit)\s+(?:artikel|bericht|stuk)\s+(?:staat|is)\s+(?:te\b|op\b|in\b)/i,
+  /\b(?:het|dit)\s+(?:artikel|bericht|stuk)\s+(?:beschrijft|bespreekt|gaat\s+over|behandelt|vertelt\s+over|geeft\s+een\s+overzicht)\b/i,
   /\bde\s+(?:vernieuwingen|aanbevelingen|bevindingen|details|kenmerken)\s+staan?\s+beschreven\b/i,
-  /\bliveblog\s+over\s+de\b/i,
+  /\bmeer\s+(?:informatie|details|nieuws)\s+(?:is|zijn)\s+te\s+(?:vinden|lezen|bekijken)\b/i,
+  /\blees\s+(?:meer|het\s+hele\s+artikel|verder)\s+(?:op|via|in)\b/i,
 ];
 
-/** Meta-zin detectie (#40 #41 #78): de AI beschrijft de bron i.p.v. nieuws te brengen. */
+/** Meta-zin detectie (#40 #41 #78 #2512): de tekst beschrijft de bron/liveblog i.p.v. nieuws te brengen. */
 export function bevatMetaZin(tekst: string): boolean {
-  return META_RE.some((re) => re.test(tekst));
+  return META_RE.some((re) => re.test(tekst || ""));
 }
 
-// Tegengestelde richting-werkwoorden (#274): kop en kern spreken elkaar tegen (opent vs sluit, stijgt vs daalt).
-// Conservatief: alleen duidelijk tegengestelde paren; subject-matching ontbreekt, dus alleen sterke aanwijzingen.
-const OPEN_RE = /\b(opent|opende|openden|start(?:te[n]?)?|begint|begon|trapt\s+af\s+voor\s+het\s+eerst|gaat\s+van\s+start|gelanceerd)\b/i;
-const SLUIT_RE = /\b(sluit\s+af|sloot\s+af|stopt|stopte|eindigde?|beëindigde?|is\s+afgelopen|gestopt|gesloten)\b/i;
+// Tegengestelde richting-werkwoorden (#274 #2512): kop/bron en kern spreken elkaar tegen (opent vs sluit, stijgt vs daalt).
+// Alleen afkeuren bij aantoonbaar dezelfde grootheid/gebeurtenis en tijd.
+const OPEN_RE = /\b(?:opent|opende|openden|gaat\b[^.!?]{0,25}\bopen|open\s+gaat|start(?:te[n]?)?|begint|trapt\s+af\s+voor\s+het\s+eerst|gaat\s+van\s+start|gelanceerd)\b/i;
+const SLUIT_RE = /\b(?:sluit\b[^.!?]{0,25}\b(?:af|definitief|deuren)|sloot\b[^.!?]{0,25}\b(?:af|definitief|deuren)|gaat\b[^.!?]{0,25}\bdicht|stopt|stopte|eindigde?|beëindigde?|is\s+afgelopen|gestopt|gesloten)\b/i;
 const STIJGT_RE = /\b(stijgt?|stijgen|groeit|groeien|neemt?\s+toe|nam\s+toe|omhoog|winst|toename)\b/i;
 const DAALT_RE = /\b(daalt?|dalen|neemt?\s+af|nam\s+af|omlaag|verlies|afname)\b/i;
 
-/** Tegengestelde richting: kop heeft 'open' maar ai heeft 'sluit' (of omgekeerd) → waarschijnlijk verkeerd (#274). */
-export function inconsistenteRichting(kop: string, ai: string): boolean {
-  if ((OPEN_RE.test(kop) && SLUIT_RE.test(ai)) || (SLUIT_RE.test(kop) && OPEN_RE.test(ai))) return true;
-  if ((STIJGT_RE.test(kop) && DAALT_RE.test(ai)) || (DAALT_RE.test(kop) && STIJGT_RE.test(ai))) return true;
+// Generiek metriek-verwijswoord: "het cijfer/percentage/niveau..." verwijst naar de eerder genoemde grootheid.
+const PROXY_RE = /^(?:cijfer|getal|percentage|aantal|niveau|waarde|koers|stand|score|bedrag)s?$/i;
+
+// Historische context bij een open/start-werkwoord ("opende in 2006", "startte 20 jaar geleden") is geen tegensignaal.
+const HIST_RE = /\b(?:in|sinds|vanaf)\s+(?:19|20)\d{2}\b|\b\d+\s+jaar\s+geleden\b|\b(?:vroeger|destijds|oorspronkelijk|ooit)\b/i;
+
+/** Laatste inhoudswoord vóór de eerste match van `re` in `tekst` (voor subject-matching stijgt/daalt). */
+function subjectVoor(tekst: string, re: RegExp): string {
+  const m = re.exec(tekst);
+  if (!m) return "";
+  const voor = tekst.slice(0, m.index).replace(/[\W_]+/gu, " ").trim().split(" ");
+  return (voor.reverse().find((w) => w.length >= 3 && !STOP.has(w.toLowerCase())) || "").toLowerCase();
+}
+
+/** De zin waarin `re` voorkomt (voor tijdscontext zoals "opende in 2006"). */
+function zinMetMatch(tekst: string, re: RegExp): string {
+  const m = re.exec(tekst);
+  if (!m) return "";
+  const voor = tekst.slice(0, m.index);
+  const na = tekst.slice(m.index);
+  const start = Math.max(voor.lastIndexOf("."), voor.lastIndexOf("!"), voor.lastIndexOf("?")) + 1;
+  const eindeRel = na.search(/[.!?]/);
+  return tekst.slice(start, eindeRel < 0 ? tekst.length : m.index + eindeRel + 1).trim();
+}
+
+/** Twee inhoudswoorden verwijzen naar dezelfde grootheid (exact of 4-teken-stam). */
+function zelfdeGrootheid(a: string, b: string): boolean {
+  if (!a || !b) return true;
+  if (a === b) return true;
+  if (PROXY_RE.test(a) || PROXY_RE.test(b)) return true;
+  return a.length >= 4 && b.length >= 4 && (a.startsWith(b.slice(0, 4)) || b.startsWith(a.slice(0, 4)));
+}
+
+/** Extractie van 4-cijferige jaartallen uit een tekst voor tijdsvergelijking. */
+const jaartallen = (s: string) => new Set((s.match(/\b(?:19|20)\d{2}\b/g) || []));
+
+/** Tegengestelde richting (#274 #2512): kop/bron en kern spreken elkaar tegen op dezelfde grootheid/gebeurtenis en tijd. */
+export function inconsistenteRichting(a: string, b: string): boolean {
+  const aOpen = OPEN_RE.test(a), aSluit = SLUIT_RE.test(a);
+  const bOpen = OPEN_RE.test(b), bSluit = SLUIT_RE.test(b);
+  if ((aOpen && bSluit && !aSluit) || (aSluit && bOpen && !aOpen)) {
+    const openZin = aOpen ? zinMetMatch(a, OPEN_RE) : zinMetMatch(b, OPEN_RE);
+    const sluitZin = aSluit ? zinMetMatch(a, SLUIT_RE) : zinMetMatch(b, SLUIT_RE);
+    // Historisch begin ("begon/opende in 2006") is geen tegenspraak met een actuele sluiting
+    if (!HIST_RE.test(openZin) && !HIST_RE.test(sluitZin)) return true;
+  }
+  const aStijgt = STIJGT_RE.test(a), aDaalt = DAALT_RE.test(a);
+  const bStijgt = STIJGT_RE.test(b), bDaalt = DAALT_RE.test(b);
+  if ((aStijgt && bDaalt && !aDaalt) || (aDaalt && bStijgt && !aStijgt)) {
+    const reA = aStijgt ? STIJGT_RE : DAALT_RE;
+    const reB = bStijgt ? STIJGT_RE : DAALT_RE;
+    const subjA = subjectVoor(a, reA);
+    const subjB = subjectVoor(b, reB);
+    // Verschillende concrete grootheden (bv. "omzet stijgt" vs "winst daalt") zijn niet tegenstrijdig
+    if (subjA && subjB && !zelfdeGrootheid(subjA, subjB)) return false;
+    // Als de grootheid uit A niet terugkomt in B (en B geen proxy gebruikt), geen tegenspraak
+    if (subjA && !PROXY_RE.test(subjA) && !new RegExp(`\\b${subjA.slice(0, Math.max(4, subjA.length))}`, "i").test(b) && !(subjB && PROXY_RE.test(subjB))) return false;
+    // Verschillende jaartallen = andere tijdsperiode
+    const jA = jaartallen(zinMetMatch(a, reA)), jB = jaartallen(zinMetMatch(b, reB));
+    if (jA.size && jB.size && ![...jA].some((j) => jB.has(j))) return false;
+    return true;
+  }
   return false;
 }
 
-export function controleerSom(som: SomIn): SomUitslag {
+// Nederlandse telwoorden en rangtelwoorden voor brongebonden cijfer- en rangordecontrole (#2512).
+const TELWOORDEN: Record<string, string> = {
+  nul: "0", een: "1", twee: "2", drie: "3", vier: "4", vijf: "5", zes: "6", zeven: "7", acht: "8", negen: "9", tien: "10",
+  elf: "11", twaalf: "12", dertien: "13", veertien: "14", vijftien: "15", zestien: "16", zeventien: "17", achttien: "18", negentien: "19",
+  twintig: "20", dertig: "30", veertig: "40", vijftig: "50", zestig: "60", zeventig: "70", tachtig: "80", negentig: "90", honderd: "100", duizend: "1000",
+};
+const RANGWOORDEN: Record<string, string> = {
+  eerste: "1", tweede: "2", derde: "3", vierde: "4", vijfde: "5", zesde: "6", zevende: "7", achtste: "8", negende: "9", tiende: "10",
+  elfde: "11", twaalfde: "12", dertiende: "13", veertiende: "14", vijftiende: "15", zestiende: "16", zeventiende: "17", achttiende: "18", negentiende: "19", twintigste: "20",
+};
+
+const normGetal = (raw: string) => raw.replace(/[.,](?=\d{3}(?:\D|$))/g, "").replace(",", ".");
+
+function bronGetallen(brontekst: string): Set<string> {
+  const set = new Set<string>();
+  const s = (brontekst || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  for (const m of s.matchAll(/\b\d+(?:[.,]\d+)*\b/g)) {
+    const raw = m[0];
+    set.add(raw);
+    set.add(normGetal(raw));
+    set.add(raw.replace(/[.,]/g, ""));
+  }
+  for (const w of woorden(s)) {
+    if (TELWOORDEN[w]) set.add(TELWOORDEN[w]);
+    if (RANGWOORDEN[w]) set.add(RANGWOORDEN[w]);
+  }
+  return set;
+}
+
+/** Cijfercontrole tegen de bron (#2512): elk getal in kop/ai/samenvatting/punten moet in de bron voorkomen (als cijfer of telwoord). */
+export function verzonnenCijfer(som: SomIn, brontekst: string): boolean {
+  if (!brontekst || inhoudsWoorden(brontekst).length < 6) return false;
+  const bronSet = bronGetallen(brontekst);
+  const somTekst = [som.kop, som.ai, som.samenvatting, ...(som.punten || [])].filter(Boolean).join(" ");
+  for (const m of somTekst.matchAll(/\b\d+(?:[.,]\d+)*\b/g)) {
+    const raw = m[0], norm = normGetal(raw), kaal = raw.replace(/[.,]/g, "");
+    if (bronSet.has(raw) || bronSet.has(norm) || bronSet.has(kaal)) continue;
+    return true;
+  }
+  return false;
+}
+
+function extractRangen(tekst: string): Set<string> {
+  const out = new Set<string>();
+  const s = (tekst || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  // Expliciete positie-aanduidingen: "plek 9", "plaats 2", "nummer 3", "nr. 4", "2e plek", "tweede plaats", "op de tweede plek"
+  for (const m of s.matchAll(/\b(?:plek|plaats|positie|nummer|nr\.?)\s*(\d{1,3})\b/g)) out.add(m[1]);
+  for (const m of s.matchAll(/\b(\d{1,3})(?:e|ste|de)\s+(?:plek|plaats|positie|rang)\b/g)) out.add(m[1]);
+  for (const m of s.matchAll(/\b(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende|elfde|twaalfde|dertiende|veertiende|vijftiende|zestiende|zeventiende|achttiende|negentiende|twintigste)\s+(?:plek|plaats|positie|rang)\b/g)) {
+    if (RANGWOORDEN[m[1]]) out.add(RANGWOORDEN[m[1]]);
+  }
+  for (const m of s.matchAll(/\b(?:op|naar|staat|eindigt|eindigde|komt|kwam|wordt|werd)\s+(?:de\s+)?(eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende)\b/g)) {
+    if (RANGWOORDEN[m[1]]) out.add(RANGWOORDEN[m[1]]);
+  }
+  return out;
+}
+
+/** Rangordecontrole tegen de bron (#2512): een genoemde positie/rangorde in de som moet in de bron staan. */
+export function rangordeWijktAf(som: SomIn, brontekst: string): boolean {
+  if (!brontekst || inhoudsWoorden(brontekst).length < 6) return false;
+  const somTekst = [som.kop, som.ai, som.samenvatting, ...(som.punten || [])].filter(Boolean).join(" ");
+  const somRangen = extractRangen(somTekst);
+  if (!somRangen.size) return false;
+  const bronSet = bronGetallen(brontekst);
+  for (const r of somRangen) if (!bronSet.has(r)) return true;
+  return false;
+}
+
+const ENG_STOP = new Set("the and with from that this have has was were are for will their about into after over more than".split(" "));
+const NL_STOP = new Set("het een van voor met bij naar door over uit aan ook dat die dit deze zijn was waren wordt worden heeft hebben".split(" "));
+
+function isEngelseBron(tekst: string): boolean {
+  const w = woorden(tekst);
+  let en = 0, nl = 0;
+  for (const x of w) { if (ENG_STOP.has(x)) en++; if (NL_STOP.has(x)) nl++; }
+  return en >= 3 && en > nl * 1.5;
+}
+
+function inhoudsWoorden(tekst: string): string[] {
+  return [...new Set(woorden(tekst).filter((w) => w.length >= 4 && !STOP.has(w) && !ENG_STOP.has(w)))];
+}
+
+function heeftOverlap(somWoorden: string[], bronWoorden: string[]): number {
+  let n = 0;
+  for (const sw of somWoorden) {
+    const stam = sw.slice(0, Math.min(5, sw.length));
+    if (bronWoorden.some((bw) => bw === sw || bw.startsWith(stam) || sw.startsWith(bw.slice(0, Math.min(5, bw.length))))) n++;
+  }
+  return n;
+}
+
+/** Onderwerpcontrole tegen de bron (#2512): keurt hallucinaties af waarbij de samenvatting over een totaal ander onderwerp gaat. */
+export function onderwerpWijktAf(som: SomIn, brontekst: string): boolean {
+  if (!brontekst || isEngelseBron(brontekst)) return false;
+  const bronW = inhoudsWoorden(brontekst);
+  if (bronW.length < 6) return false;
+  const kernW = inhoudsWoorden(`${som.kop || ""} ${som.ai || ""}`);
+  if (kernW.length < 4) return false;
+  if (heeftOverlap(kernW, bronW) === 0) return true;
+  const allesW = inhoudsWoorden(`${som.kop || ""} ${som.ai || ""} ${som.samenvatting || ""}`);
+  return allesW.length >= 8 && heeftOverlap(allesW, bronW) < 2;
+}
+
+/** `brontekst` is optioneel: als opgegeven, worden ook richting, cijfers, rangorde en onderwerp tegen de bron gecontroleerd (#2512). */
+export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
   const kop = som.kop || "", ai = som.ai || "", sam = som.samenvatting || "";
   if (!woorden(kop).length) return { ok: false, reden: "kop leeg" };
   if (!woorden(ai).length) return { ok: false, reden: "kern leeg" };
@@ -76,24 +244,32 @@ export function controleerSom(som: SomIn): SomUitslag {
   const nSam = woorden(sam).length;
   if (nSam < MIN_WOORDEN_SAMENVATTING && !(nSam === 0 && woorden(ai).length >= MIN_WOORDEN_SAMENVATTING)) return { ok: false, reden: "samenvatting leeg of te kort" };
   if (nSam && (bijnaGelijk(sam, kop) || bijnaGelijk(sam, ai))) return { ok: false, reden: "samenvatting gelijk aan kop of kern" };
-  // Meta-zinnen: AI beschrijft de bron i.p.v. nieuws (#40 #41 #78); tegengestelde richting kop/kern (#274).
-  if (bevatMetaZin(ai) || bevatMetaZin(sam)) return { ok: false, reden: "meta-zin in samenvatting" };
+  // Meta-zinnen: AI beschrijft de bron/liveblog i.p.v. nieuws (#40 #41 #78 #2512); tegengestelde richting kop/kern (#274).
+  if (bevatMetaZin(kop) || bevatMetaZin(ai) || bevatMetaZin(sam)) return { ok: false, reden: "meta-zin in samenvatting" };
   if (inconsistenteRichting(kop, ai)) return { ok: false, reden: "tegengestelde richting kop/kern" };
   const gezien: string[] = [], punten: string[] = [];
   for (const p of som.punten || []) {
     if (woorden(p).length < MIN_WOORDEN_PUNT) continue;
+    if (bevatMetaZin(p)) continue; // meta-punt weglaten (#2512)
     if ([kop, ai].some((t) => bijnaGelijk(p, t)) || bijnaGelijk(p, sam, false) || gezien.some((g) => bijnaGelijk(p, g) || bijnaGelijk(g, p))) continue;
     gezien.push(p); punten.push(p);
   }
-  return { ok: true, som: { ...som, punten } };
+  const opgeschoond: SomIn = { ...som, punten };
+  if (brontekst && woorden(brontekst).length >= 4) {
+    if (inconsistenteRichting(brontekst, `${kop}. ${ai}`)) return { ok: false, reden: "tegengestelde richting vs bron" };
+    if (onderwerpWijktAf(opgeschoond, brontekst)) return { ok: false, reden: "verkeerd onderwerp vs bron" };
+    if (rangordeWijktAf(opgeschoond, brontekst)) return { ok: false, reden: "rangorde wijkt af van bron" };
+    if (verzonnenCijfer(opgeschoond, brontekst)) return { ok: false, reden: "verzonnen cijfer vs bron" };
+  }
+  return { ok: true, som: opgeschoond };
 }
 
-export const samenvattingOk = (som: SomIn) => controleerSom(som).ok;
+export const samenvattingOk = (som: SomIn, brontekst?: string) => controleerSom(som, brontekst).ok;
 
-/** Gecachete som hergebruiken (#476): slecht = null (wordt opnieuw gemaakt), anders de som met opgeschoonde punten. */
-export function zuiverSom<T extends SomIn>(som: T | null | undefined): T | null {
+/** Gecachete som hergebruiken (#476 #2512): slecht = null (wordt opnieuw gemaakt), anders de som met opgeschoonde punten. */
+export function zuiverSom<T extends SomIn>(som: T | null | undefined, brontekst?: string): T | null {
   if (!som || isWeigering(som)) return null;
-  const c = controleerSom(som);
+  const c = controleerSom(som, brontekst);
   return c.ok ? { ...som, punten: c.som.punten } : null;
 }
 
