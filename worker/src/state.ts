@@ -11,6 +11,8 @@ export const BEKENDMAKING_HINTS = /raadsbesluit|collegebesluit|verordening|verke
 export const NEWS_CATS = ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"];
 
 export type State ={ llm?: LlmState; okAt?: Record<string, string>; kortAt?: number; /** eerst gezien (ms) per cluster zonder samenvatting, voor het bundelen van AI (#453) */ aiGezien?: Record<string, number>; /** clusters waarvan de AI-som na de herpoging nog afgekeurd werd (#476): sleutel → tijdstip (ms); die gaan extractief en kosten geen AI meer, tot ze na 24 uur vervallen */ somAfgekeurd?: Record<string, number>; datum: string; /** UTC-dag van de neuronenteller (Cloudflare reset 00:00 UTC) */ neuronDag?: string; /** tijdstip (ms) van deze state; KV-kopie met nieuwer stAt wint van DO-opslag */ stAt?: number; neurons: number; calls: number; inTok?: number; outTok?: number; geschat?: number; foutN?: number; sums: Record<string, Sum & { at: number }>; links: Record<string, string>; hashes?: Record<string, string>; kortHash?: string; kort?: string; weerHash?: string; weerTxt?: string; runs: number;
+  /** Semantische dagparen: DO-state met bestaande KV-hartslag, geen losse writes. */
+  dagOordelen?: import("./dagverificatie").DagCache;
   ytEmbed?: YtCache;
   /** artikeltekst per link (normLink); [] = niets bruikbaars/geweigerd */ art?: Record<string, string[]>;
   /** al via r.jina.ai geprobeerd */ artJ?: Record<string, 1>;
