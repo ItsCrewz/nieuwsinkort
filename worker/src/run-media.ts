@@ -1,3 +1,4 @@
+import { ontdubbelDag } from "../../src/dagontdubbel";
 import type { RunCtx } from "./run-ctx";
 import { linkId } from "../../src/artikelid";
 import { heeftBruikbaarBeeld, uniekeBeelden } from "../../src/beeld";
@@ -126,5 +127,6 @@ export async function fotos(c: RunCtx) {
     for (const i of items) i.cat = sportCatItem(i) || i.cat;
     for (const i of items) if (i.cat === "nl" && isBuitenland({ kop: i.kop, ai: i.ai, omschrijving: i.bronnen.map((b: any) => b.fd || "").join(" "), bronnen: i.bronnen.map((b: any) => ({ ...b, buitenFeed: buitenL.has(normLink(b.href)) })) })) i.cat = "buitenland";
     // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
+    { const dagItems = ontdubbelDag(items); if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
     { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
 }

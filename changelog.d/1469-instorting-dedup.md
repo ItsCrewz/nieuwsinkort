@@ -1,1 +1,2 @@
 - Voeg berichten over dezelfde instorting van een met name genoemd bouwwerk samen in het dagoverzicht.
+- Bewaar beelden en feitcontext van Worker-bundels bij routine/uur-integratie; respecteer straatveto's in de verhaalpass zonder bronlinks te verliezen en onderscheid geslaagde ISS-reparaties van eerdere mislukte pogingen (#1558).

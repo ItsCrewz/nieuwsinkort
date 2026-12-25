@@ -1,0 +1,23 @@
+# Conservatieve dagontdubbeling (#1469)
+
+`src/dagontdubbel.ts` bundelt gepubliceerde kaarten na het samenvatten, zonder extra AI of netwerk. De feedclustering en de bestaande regels voor kostenclaims/wedstrijden veranderen niet. De pass draait op de Worker-kaarten en via `ontdubbelVerhalen` op routine + uurdata. `metHoofdselectie` past hem ook op de volledige uitgaande dagfeed toe: de vooraf-cache en statische terugval lopen anders buiten de dagmerge om.
+
+Een kaart krijgt hoogstens één feitenprofiel. De regels eisen een specifieke combinatie van handeling, object en context: een nieuwe serie met een benoemd werk, brand in meerdere woningen met plaats, uitzonderlijk vroege hooikoorts met kerst, geldtekort bij banken met land en overheidsadvies, de politie-inschatting over verzet tegen het vuurwerkverbod, een bokspartij met beide volledige deelnemers en plaats, een storm met vliegverkeer/kerst/land, de Amerikaanse wet over Europese voedselnamen, de mislukte ISS-koelreparatie of ondertekening van een benoemde wet. Onbekende feiten blijven apart. Dit is bewust een beperkte set verklarende schemas; geen algemene semantische classifier of drempel op twee gedeelde namen. Eigennamen worden accentongevoelig vergeleken, onder meer Cédric Doumbé/Cedric Doumbe; landaanduidingen zoals VS/Verenigde Staten/Amerikaanse krijgen een gemeenschappelijke vorm.
+
+Beide kaarten moeten een geldige tijd op dezelfde Amsterdamse kalenderdag hebben. Alle oorspronkelijke leden moeten onderling passen: nooit transitive closure of vergelijken met een tokenunie. Straatnamen bij woningbranden, verschillende stormkusten en tegengestelde boksuitslagen zijn een veto; de optionele `feitContext` bewaart die beperkingen in JSON tussen runs. Deze context kan alleen een match verhinderen, nooit veroorzaken. Een kaart met meerdere herkenbare feiten blijft apart. Expliciete ontkenningen, andere/tweede branden en nieuwe seizoenen/castgebeurtenissen worden uitgesloten.
+
+De hoofdkaart is een routinekaart wanneer aanwezig, anders de eerste samengevatte kaart (daarna de eerste ruwe kaart). Id, inhoud, tijd en positie blijven stabiel. Alle unieke bronlinks blijven behouden, ook verschillende links van dezelfde uitgever en meer dan zes bronnen: dat is expliciet nodig voor #1469. Alleen genormaliseerde identieke links verdwijnen (trackingparameters tellen niet mee, artikelparameters wel). De bestaande feed-/sportregels met één link per uitgever (#443) blijven gelden voor hun eigen gevallen. Herkende dagfeiten worden ook bij identieke teksten vóór de oude uitgeverlimiet gebundeld. Alle beelden, ook uit het oude enkelvoudige `beeld`-veld, worden gebundeld. Er komen geen periodieke writes of AI-aanroepen bij.
+
+## Eerdere foutieve koppelingen
+
+- #443 / commit `bcf199b`: 500 m en 1500 m mogen niet via een liveblog worden verbonden; afstandsregels alleen bij echte wedstrijdcontext. Uitgevers normaliseren zonder bijvoorbeeld The Verge en The Decoder gelijk te stellen.
+- #509 / `7396997`, `019f896`, `6dd4f75`: rechtszaak versus comeback/column, hoofdclaim versus achtergrondkosten, andere zaak of onverenigbare bedragen blijven gescheiden. Geen brug via een tussenliggend bedrag, geen wedstrijd versus transfer/trainer/andere tegenstander. Routine-inhoud behouden.
+- #1027 / `be3e7bf`: een brug kan via titel bij brand en via namen bij wolf passen. Alle invoervolgordes moeten de twee feiten gescheiden houden; geen groei via de unie van namen.
+
+Dit waren gerichte herstelcommits en reviewrondes; de geschiedenis toont geen volledige revert van deze drie fixes. De nieuwe pass versoepelt hun bestaande regels niet.
+
+## Replay van 25 december
+
+`node scripts/meet-dagontdubbel.mjs /workspace/do3-onderzoek/data.json` vergelijkt de uitvoer met negen handmatig beoordeelde groepen uit de volledige fixture (`tests/fixtures/joey/dagontdubbel-2512.json`, 179 kaarten). Alle overige kaarten gelden als singleton. De replay controleert de volledige verdeling, behoud van links/beelden en idempotentie na JSON-serialisatie. Resultaat: **179 → 160**, **19 kaarten minder**, **9 groepen**, **0 valse merges binnen deze beoordeelde snapshot**. Geen garantie voor alle toekomstige nieuwsfeiten.
+
+Bewust los blijven onder meer Trump/ASML/Match Act versus een generieke wet over AI-chips: zonder gedeelde wetnaam bewijst deze snapshot niet dat dit hetzelfde besluit is. Ook de KSI-uitdaging, Steiner versus Horner, algemene Oekraïne-aanvallen zonder gedeelde plaats, weerberichten en een artikel over gevolgen van Anacron blijven los. Deze conservatieve keuze ruimt niet elke vermoedelijke dubbele groep op; zij voorkomt een onbetrouwbare claim dat alle circa vijftien genoemde groepen automatisch hetzelfde feit zijn.

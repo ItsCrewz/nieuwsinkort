@@ -1,0 +1,1 @@
+- Bundel gepubliceerde dagkaarten over bronnen en runs met strenge, deterministische feitenprofielen. Bewaar alle bronlinks en beelden; brede namen, andere gebeurtenissen en brugberichten blijven los. De snapshot van 25 december gaat van 179 naar 160 kaarten zonder valse merges in de beoordeelde fixture (#1469).

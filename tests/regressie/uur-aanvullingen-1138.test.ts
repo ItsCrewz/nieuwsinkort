@@ -24,7 +24,8 @@ try {
   assert.equal(gedeeld.items[0].samenvatting, item.samenvatting);
   assert.deepEqual(gedeeld.items[0].punten, item.punten);
   assert.equal(gedeeld.items[0].beeld, undefined);
-  assert.equal(gedeeld.items[0].beelden, undefined);
+  // Gedeelde bronlinks dragen sinds #1558 ook beelden van een Worker-bundel over.
+  assert.deepEqual(gedeeld.items[0].beelden, [ander.beelden[0], ander.beeld]);
   assert.deepEqual(gedeeld.items[0].bronnen, [bron, extra]);
   const tweedeBron = { site: "AD", href: "https://ad.nl/artikel/789" };
   const tweede = { ...item, kop: "Tweede routinebericht", bronnen: [tweedeBron] };

@@ -3,6 +3,7 @@
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
+import { ontdubbelDag } from "./dagontdubbel";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
@@ -40,10 +41,12 @@ const kopMet = (eind: number) => {
   return { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${smax}, stale-while-revalidate=${Math.min(240, rest - smax)}` };
 };
 
-/** Voeg een afzonderlijke selectie toe zonder de volledige dagfeed te wijzigen. */
+/** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
   const items = Array.isArray(data?.items) ? data.items : [];
-  return { ...data, hoofdselectie: hoofdselectie(items, nu) };
+  const dagItems = ontdubbelDag(items);
+  const selectie = hoofdselectie(dagItems, nu);
+  return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
@@ -97,10 +100,14 @@ export function merge(S: any, H: any) {
         const link = typeof bron?.href === "string" ? norm(bron.href) : "";
         if (link && !gezien.has(link)) { bronnen.push(bron); gezien.add(link); }
       }
-      const samen = { ...bestaand, bronnen };
+      // Een Worker-bundel kan extra beelden en veto-context bevatten, ook als
+      // zijn behouden hoofdkop afwijkt van die van de routine.
+      const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
+      const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
+      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
       const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
-      if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer", "beeld", "beelden"]) {
+      if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer"]) {
         const waarde = i[veld];
         const bruikbaar = Array.isArray(waarde) ? waarde.length > 0 : typeof waarde === "string" && !!waarde.trim();
         const oud = bestaand[veld];

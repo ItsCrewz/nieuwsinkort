@@ -16,6 +16,8 @@ export type Item = {
   beelden?: string[];
   /** Sleutel voor /meer?k=… : er staat extra tekst klaar achter "Lees verder" (uur-Worker). */
   meer?: string;
+  /** Opgeslagen veto-context van een samengevoegd dagfeit (bijv. straat); nooit matchbewijs. */
+  feitContext?: string[];
   /** Nog niet door AI samengevat: extractieve tekst uit de feed (uur-Worker). */
   ruw?: boolean;
 };

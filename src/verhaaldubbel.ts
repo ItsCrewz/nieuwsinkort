@@ -1,3 +1,4 @@
+import { dagFeitenBotsen, ontdubbelDag } from "./dagontdubbel";
 import { eenPerUitgever } from "./uitgever";
 
 // Strenge herkenning van dezelfde rechtszaak of wedstrijduitslag, zonder AI.
@@ -82,17 +83,29 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
   const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
     a.kop === b.kop && a.ai === b.ai && a.samenvatting === b.samenvatting;
   for (const i of items) {
-    const g = groepen.find((groep) => groep.every((x) => identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))));
+    const g = groepen.find((groep) => groep.every((x) => !dagFeitenBotsen(x, i) && (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i)))));
     if (g) g.push(i); else groepen.push([i]);
   }
-  return groepen.map((g) => {
+  const routineNaSamenvoegen = new Set(routineItems);
+  const samengevoegd = groepen.map((g) => {
     if (g.length === 1) return g[0];
+    // Ook identieke kop/AI/tekst kunnen een nieuw dagfeit zijn: laat dan de
+    // dagpass de bronnen bundelen vóór de oude uitgeverlimiet ze afkapt.
+    const dagGroep = ontdubbelDag(g, routineItems);
+    if (dagGroep.length === 1) {
+      const kaart = dagGroep[0];
+      if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
+      return kaart;
+    }
     const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     const bronnen = eenPerUitgever([hoofd, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6);
     const routine = g.find((x) => routineItems.has(x));
     const inhoud = routine ? { samenvatting: routine.samenvatting || hoofd.samenvatting, punten: routine.punten?.length ? routine.punten : hoofd.punten, meer: routine.meer || hoofd.meer } : {};
     const beelden = [...new Set(g.flatMap((x) => [...(Array.isArray(x.beelden) ? x.beelden : []), ...(x.beeld ? [x.beeld] : [])]))];
     const nieuwste = g.reduce((a, b) => (b.t || 0) > (a.t || 0) ? b : a);
-    return { ...hoofd, ...inhoud, bronnen, ...(beelden.length ? { beelden } : {}), t: nieuwste.t, tijd: nieuwste.tijd };
+    const kaart = { ...hoofd, ...inhoud, bronnen, ...(beelden.length ? { beelden } : {}), t: nieuwste.t, tijd: nieuwste.tijd };
+    if (routine) routineNaSamenvoegen.add(kaart);
+    return kaart;
   });
+  return ontdubbelDag(samengevoegd, routineNaSamenvoegen);
 }
