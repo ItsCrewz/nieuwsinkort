@@ -1,3 +1,4 @@
+import { BewaarKnop } from "./bewaar-knop";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -195,14 +196,14 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
   const deelBlok = <DeelBlok key={url} item={item} url={url} />;
   return (
     <article className={`detail cat-${item.cat}`} ref={artRef}>
-      {typeof document === "undefined" ? deelBlok : createPortal(deelBlok, document.body)}
+      {typeof document === "undefined" ? deelBlok : createPortal(<>{deelBlok}{bronnen.length > 0 && <nav className="bronnen-balk app modal-root" aria-label="Bronnen vergelijken"><span>{bronnen.slice(0, 3).map((b) => b.site).join(" · ")}</span><button type="button" className="btn" onClick={() => { const el = document.getElementById("artikel-bronnen"); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }}>Vergelijk</button></nav>}</>, document.body)}
       <button type="button" className="back" onClick={() => onBack()}>
         <Icon name="back" className="sm" />
         Terug naar het nieuws
       </button>
       <header className="d-head">
         <div className="meta">
-          {CAT_LABEL[item.cat] ?? item.cat}
+          <span className="d-cat">{CAT_LABEL[item.cat] ?? item.cat}</span>
           {item.tijd ? <time className="tnum" dateTime={publicatieIso(item.t)}>{item.tijd}</time> : null}
           {item.ruw ? <span>nog niet samengevat</span> : null}
           {bronnen.length ? <span>{bronnenTekst(bronnen.length)}</span> : null}
@@ -210,36 +211,17 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
         <h1 className="d-title" ref={kopRef} tabIndex={-1}>{item.kop}</h1>
         {fotos(item).length ? <Beelden urls={fotos(item)} eager className="d-img" /> : null}
         {videobron ? <a className="btn ghost d-more" href={veiligeUrl(videobron.href)} target="_blank" rel="noopener noreferrer">Bekijk video bij {videobron.site}<span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
-        {intro ? (
-          <p className="d-lead bn">
-            <BionicText text={intro} on={bionic} />
-          </p>
-        ) : null}
       </header>
-      {paragraphs.length ? (
-        <div className="d-body bn">
-          {paragraphs.map((p, n) => (
-            <p key={n}>
-              <BionicText text={p} on={bionic} />
-            </p>
-          ))}
-        </div>
-      ) : null}
-      {punten.length ? (
-        <section className="d-sec" aria-label="Belangrijkste punten">
-          <h2 className="d-h">Belangrijkste punten</h2>
-          <ol className="points bn">
-            {punten.map((p, i) => (
-              <li key={i}>
-                <BionicText text={p} on={bionic} />
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
+      <BewaarKnop item={item} dag={dag} />
+      {intro || punten.length ? <section className="d-kort" aria-label={punten.length ? "Belangrijkste punten" : "In het kort"}>
+        <h2 className="d-h">In het kort</h2>
+        {intro ? <p className="d-lead bn"><BionicText text={intro} on={bionic} /></p> : null}
+        {punten.length ? <ol className="points bn">{punten.map((p, i) => <li key={i}><BionicText text={p} on={bionic} /></li>)}</ol> : null}
+      </section> : null}
+      {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
       <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} /></Foutgrens>
-      <section className="d-sec" aria-label="Bronnen">
-        <h2 className="d-h">Bronnen</h2>
+      <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
+        <h2 className="d-h">Bronnen vergelijken</h2>
         {bronnen.length ? (
           <ul className="srclist">
             {bronnen.map((b, i) => (

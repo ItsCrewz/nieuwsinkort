@@ -1,0 +1,103 @@
+// Redactioneel overzicht; de bestaande kaartfeed blijft als leeskeuze beschikbaar.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Data, Item, View } from "./types";
+import { Beelden, Thumb } from "./beelden";
+import { BionicText } from "./ui";
+import { Icon, type IconName } from "./icons";
+import { CAT_LABEL, tabOpties } from "./tabs";
+import { pickLead, sortItems } from "./nieuws-hulp";
+import { fotos } from "./leesverder";
+import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
+import { laadDetail, ArtikelDetail } from "./app-detail";
+import { bewaarId } from "./bewaard";
+import { BewaarKnop, useBewaard } from "./bewaar-knop";
+import { WeerKaart } from "./weer-kaart";
+import { ams } from "./tijd";
+import { viewHash } from "./route";
+import { resultatenId } from "./zoekbalk";
+import { Suspense } from "react";
+import { createPortal } from "react-dom";
+
+function BronChips({ item }: { item: Item }) {
+  return <span className="bronchips">{item.bronnen.slice(0, 3).map((b, i) => <span className="bron" key={b.site + i}>{b.site}</span>)}{item.bronnen.length > 3 && <span className="bron">+{item.bronnen.length - 3}</span>}</span>;
+}
+function Verhaal({ item, hero, compact, bionic, dag, onOpen, query = "", heleWoorden = false, herhaal = false }: { item: Item; hero?: boolean; compact?: boolean; bionic: boolean; dag: string; onOpen: OpenFn; query?: string; heleWoorden?: boolean; herhaal?: boolean }) {
+  const id = bewaarId(item);
+  const click = useOpen(id, onOpen);
+  return <article className={`verhaal nc ${hero ? "held" : "kaart"} ${compact ? "kort" : ""} ${herhaal ? "besproken-herhaal" : ""}`} data-id={id}>
+    <a className="verhaal-link" href={`#/bericht/${id}`} onClick={click} onPointerDown={laadDetail} onFocus={() => { void laadDetail(); }}>
+      {fotos(item).length ? hero ? <Beelden urls={fotos(item).slice(0, 1)} eager className="held-beeld" /> : <Thumb urls={fotos(item)} /> : null}
+      <div className="verhaal-tekst">
+        <div className="verhaal-meta"><span>{CAT_LABEL[item.cat] ?? item.cat}</span>{item.tijd && <time>{item.tijd}</time>}{item.ruw && <span>nog niet samengevat</span>}</div>
+        <h2 className="kop"><ZoekTekst tekst={item.kop} query={query} heleWoorden={heleWoorden} /></h2>
+        {!compact && (item.ai || item.samenvatting) && <p className="verhaal-som"><ZoekTekst tekst={item.ai || item.samenvatting} query={query} heleWoorden={heleWoorden} bionic={bionic} /></p>}
+        <BronChips item={item} />
+      </div>
+    </a>
+    <BewaarKnop item={item} dag={dag} />
+  </article>;
+}
+
+function Minuut({ items, bionic, onOpen }: { items: Item[]; bionic: boolean; onOpen: OpenFn }) {
+  const [stap, setStap] = useState(0);
+  const kort = items.slice(0, 5);
+  const item = kort[stap % kort.length];
+  if (!item) return null;
+  return <section className="minuut kaart" id="ochtendbriefing" aria-label="In 60 seconden bij">
+    <h2 className="kop">In 60 seconden bij</h2>
+    <div className="minuut-stappen" aria-hidden="true">{kort.map((it, i) => <span className={i === stap % kort.length ? "aan" : ""} key={bewaarId(it)} />)}</div>
+    <div className="minuut-inhoud" aria-live="polite" aria-atomic="true"><h3>{item.kop}</h3><p><BionicText text={item.ai || item.samenvatting} on={bionic} /></p></div>
+    <button className="textbtn" type="button" onClick={() => onOpen(bewaarId(item))}>Lees het bericht <Icon name="next" /></button>
+    <div className="minuut-voet"><span>{stap % kort.length + 1} van {kort.length}</span><button type="button" className="btn" onClick={() => setStap(stap + 1)}>Volgende <Icon name="next" /></button></div>
+  </section>;
+}
+
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false }: { items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean }) {
+  const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">("vandaag");
+  const [openBewaard, setOpenBewaard] = useState<string | null>(null);
+  const [limiet, setLimiet] = useState(24);
+  const { lijst } = useBewaard();
+  const kop = useRef<HTMLHeadingElement>(null);
+  const sorted = useMemo(() => {
+    const s = keepOrder ? items : sortItems(items);
+    const i = keepOrder ? 0 : pickLead(s);
+    return i > 0 ? [s[i], ...s.filter((_, n) => n !== i)] : s;
+  }, [items, keepOrder]);
+  useEffect(() => { setModus("vandaag"); setLimiet(24); setOpenBewaard(null); }, [view, zoekterm]);
+  const kies = (m: typeof modus) => { setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); };
+  const bewaard = lijst.find((b) => bewaarId(b.item) === openBewaard);
+  const zoek = () => document.querySelector<HTMLButtonElement>(".zoek-knop")?.click();
+  useEffect(() => {
+    const briefing = () => { setModus("vandaag"); requestAnimationFrame(() => { const el = document.getElementById("ochtendbriefing"); el?.scrollIntoView({ block: "center" }); el?.querySelector("button")?.focus({ preventScroll: true }); }); };
+    window.addEventListener("nk-briefing", briefing);
+    return () => window.removeEventListener("nk-briefing", briefing);
+  }, []);
+  const [lead, ...rest] = sorted;
+  const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
+  const verder = rest.filter((i) => !besproken.includes(i));
+  const dag = ams(data.gegenereerd ? Date.parse(data.gegenereerd) : Date.now()).iso;
+  const lijstItems = modus === "bewaard" ? lijst.map((b) => b.item) : sorted;
+  const open = modus === "bewaard" ? setOpenBewaard : onOpen;
+  const tab = (m: typeof modus, label: string, icon: IconName) => <button type="button" aria-current={modus === m ? "page" : undefined} onClick={() => { if (m === "vandaag" && view !== "alles") window.location.hash = "#/"; kies(m); }}><Icon name={icon} /><span>{label}</span></button>;
+  return <>
+    {modus === "feed" ? <><div className="redactie-terug"><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Terug naar overzicht</button></div>{children}</> : <div className="redactie">
+      {bewaard ? <Suspense fallback={<p role="status">Bericht laden…</p>}><ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} onBack={() => { setOpenBewaard(null); requestAnimationFrame(() => kop.current?.focus()); }} /></Suspense> : <>
+      <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{modus === "bewaard" ? "Bewaard voor later" : modus === "rubrieken" ? "Jouw rubrieken" : view === "alles" ? "Vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL]}</h1>
+      {note && <p className="redactie-melding" role="status">{note}</p>}
+      {modus === "rubrieken" ? <div className="rubriek-raster">{tabOpties(data.items, view).map((opt) => <a className="kaart" key={opt.id} href={viewHash(opt.value)} onClick={() => kies("vandaag")}>{opt.label}<Icon name="next" /></a>)}</div> : <>
+      {modus === "vandaag" && !zoekterm.trim() && lead ? <>
+        <div className="bento"><Verhaal item={lead} hero bionic={bionic} dag={dag} onOpen={onOpen} /><section className="besproken" aria-label="Meest besproken"><h2>Meest besproken</h2>{besproken.map((it) => <Verhaal key={bewaarId(it)} item={it} compact bionic={bionic} dag={dag} onOpen={onOpen} />)}</section></div>
+        <section className="snel kaart" aria-label="Snel bijgepraat"><header><h2>Snel bijgepraat</h2><span>Stand {data.gegenereerd ? new Date(data.gegenereerd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }) : "vandaag"}</span></header><ul>{[...sorted].sort((a, b) => (b.t ?? 0) - (a.t ?? 0)).slice(0, 3).map((it) => <li key={bewaarId(it)}><time>{it.tijd}</time><button type="button" onClick={() => onOpen(bewaarId(it))}>{it.kop}</button></li>)}</ul></section>
+        <h2 className="kop sectiekop">Verder vandaag</h2>
+        <div className="redactie-raster">{verder.slice(0, 2).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}<Minuut items={sorted} bionic={bionic} onOpen={onOpen} />{[...besproken, ...verder.slice(2)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
+        {rest.length > limiet + 2 && <button className="btn redactie-meer" type="button" onClick={() => setLimiet(limiet + 24)}>Meer berichten tonen</button>}
+        <details className="dagbrief kaart"><summary>De dag in het kort</summary><p><BionicText text={data.dag_samenvatting} on={bionic} /></p><WeerKaart W={data.weer} bionic={bionic} /></details>
+      </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} />) : modus === "bewaard" ? <p className="empty">Nog niets bewaard. Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p> : empty}</div>}
+      </>}
+      <div className="redactie-keuze"><button className="textbtn" type="button" onClick={() => kies("feed")}>Lees kaart voor kaart <Icon name="next" /></button><button type="button" className="textbtn" onClick={() => kies(modus === "bewaard" ? "vandaag" : "bewaard")}>{modus === "bewaard" ? "Vandaag" : "Bewaarde berichten"}</button></div>
+      </>}
+      {footer}
+    </div>}
+    {!bewaard && typeof document !== "undefined" && createPortal(<nav className="zweef app modal-root" aria-label="Hoofdnavigatie">{tab("vandaag", "Vandaag", "news")}{tab("rubrieken", "Rubrieken", "grid")}{tab("bewaard", "Bewaard", "bookmark")}<button type="button" onClick={zoek}><Icon name="search" /><span>Zoek</span></button></nav>, document.body)}
+  </>;
+}

@@ -37,16 +37,12 @@ export function TopBar({
             onHome();
           }}
         >
-          <span className="mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          Nieuws in het kort
+          Nieuws in Kort<span className="brand-punt" aria-hidden="true">.</span>
         </a>
         <div className="ctrls">
+          <button type="button" className="briefing-knop" onClick={() => window.dispatchEvent(new Event("nk-briefing"))}>Ochtendbriefing</button>
+          <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
           <FocusSwitch value={bionic} onChange={onBionic} />
-          {zoeken}
           <button
             type="button"
             className={`srcbtn ${filtered ? "has" : ""}`}
@@ -59,6 +55,9 @@ export function TopBar({
             <span className="srcbtn-l">Bronnen</span>
             {filtered ? <span key={filtered} className={`badge tnum${pop ? " pop" : ""}`}>{filtered}</span> : null}
           </button>
+          {zoeken && <button type="button" className="srcbtn" onClick={() => document.querySelector<HTMLButtonElement>(".fpill")?.click()}><Icon name="sliders" />Filters</button>}
+          </div></details>
+          {zoeken}
           <button type="button" className="iconbtn tema" data-actief={theme} aria-label={theme === "dark" ? "Schakel naar lichte modus" : "Schakel naar donkere modus"} onClick={onTheme}>
             <Icon name="sun" className="tm-zon" />
             <Icon name="moon" className="tm-maan" />

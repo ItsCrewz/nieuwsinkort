@@ -153,7 +153,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
   );
 }
 
-function ZoekTekst({ tekst, query, bionic = false, heleWoorden = false }: { tekst: string; query: string; bionic?: boolean; heleWoorden?: boolean }) {
+export function ZoekTekst({ tekst, query, bionic = false, heleWoorden = false }: { tekst: string; query: string; bionic?: boolean; heleWoorden?: boolean }) {
   return <>{markeerDelen(tekst, query, heleWoorden).map((deel, i) => deel.markeer ? <mark key={i}><BionicText text={deel.tekst} on={bionic} /></mark> : <BionicText key={i} text={deel.tekst} on={bionic} />)}</>;
 }
 

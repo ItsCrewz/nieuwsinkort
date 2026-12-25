@@ -69,7 +69,7 @@ export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen 
         e.preventDefault();
         e.stopPropagation();
         sluit();
-      } else if (e.key === "/" && !open && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing &&
+      } else if (((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !e.ctrlKey && !e.metaKey)) && !open && !e.altKey && !e.isComposing &&
         window.matchMedia("(hover: hover) and (pointer: fine)").matches && !staatFocusInInvoer(document.activeElement as HTMLElement | null)) {
         e.preventDefault();
         focusBijOpenen.current = true;

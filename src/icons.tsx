@@ -1,12 +1,15 @@
 // SVG-sprite uit het design (lucide-achtige iconen). Eén keer renderen, gebruiken met <Icon name="…" />.
 export type IconName =
-  | "sun" | "cloud" | "rain" | "partly" | "moon" | "back" | "next" | "ext" | "play" | "x" | "pin"
+  | "bookmark" | "grid" | "news" | "sun" | "cloud" | "rain" | "partly" | "moon" | "back" | "next" | "ext" | "play" | "x" | "pin"
   | "alert" | "spark" | "up" | "eye" | "layers" | "clock" | "film" | "sliders" | "volume" | "mute" | "chevup" | "chevdown" | "share" | "search" | "check";
 
 export function IconSprite() {
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
       <defs>
+        <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z" /></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></symbol>
+        <symbol id="i-news" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="10" rx="2" /><path d="M3 17h18M3 21h12" /></symbol>
         <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></symbol>
         <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></symbol>
         <symbol id="i-rain" viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.2" /><path d="M16 14v6M8 14v6M12 16v6" /></symbol>

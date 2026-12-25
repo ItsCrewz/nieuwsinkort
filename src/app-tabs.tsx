@@ -31,7 +31,7 @@ export function Briefing({ text, bionic, sources, time, note }: { text: string; 
 export // ---------------------------------------------------------------- tabs
 // Gesegmenteerde rubriekkeuze. Past alles niet op één regel, dan gaan de laatste rubrieken in "Meer"
 // (er scrollt dus niets zijwaarts in de header). De actieve rubriek staat altijd zichtbaar.
-function Tabs({ data, view, onChange }: { data: Data; view: View; onChange: (v: View) => void }) {
+function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view: View; onChange: (v: View) => void; horizontaal?: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -85,7 +85,7 @@ function Tabs({ data, view, onChange }: { data: Data; view: View; onChange: (v: 
     return () => ro.disconnect();
   }, [compute]);
 
-  const shown = options.filter((_, i) => i < fit.count || i === activeIdx);
+  const shown = horizontaal ? options : options.filter((_, i) => i < fit.count || i === activeIdx);
   const rest = options.filter((o) => !shown.includes(o));
 
   // Pil-indicator: breedte staat stil op de eindmaat; de beweging is een FLIP met alleen transform.
@@ -139,9 +139,9 @@ function Tabs({ data, view, onChange }: { data: Data; view: View; onChange: (v: 
     };
   }, [open]);
 
-  const label = (o: TabOpt) => (fit.short ? o.short : o.label);
+  const label = (o: TabOpt) => horizontaal ? (o.value === "alles" ? "Voor jou" : o.label) : (fit.short ? o.short : o.label);
   return (
-    <nav className="tabs" aria-label="Rubrieken">
+    <nav className={`tabs${horizontaal ? " horizontaal" : ""}`} aria-label="Rubrieken">
       <div className="tabs-in" ref={wrapRef}>
         <div className="seg" ref={listRef}>
           <span className="seg-ind" ref={indRef} aria-hidden="true" />
@@ -159,6 +159,7 @@ function Tabs({ data, view, onChange }: { data: Data; view: View; onChange: (v: 
               tabIndex={view === o.value ? 0 : -1}
               onKeyDown={tabToets}
               onClick={(e) => {
+                if (horizontaal) e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                 place(e.currentTarget, true); // meteen bewegen, de inhoud volgt
                 onChange(o.value);
               }}
