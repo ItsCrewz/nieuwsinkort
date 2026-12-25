@@ -1,0 +1,1738 @@
+{
+  "herkomst": "Live dagfeed 25-12-2026 20:45 CET; selectie publieke nieuwskaarten, zonder volledige snapshot. Labels handmatig beoordeeld, geen productie-matchregels.",
+  "groepen": [
+    {
+      "naam": "koning",
+      "ids": [
+        "2h5kzp0o",
+        "0ktd1ok9",
+        "c1dtxpjk",
+        "39um09d7",
+        "awq9ucnj",
+        "cmjyrar2",
+        "47yho3x3",
+        "00eafcpo",
+        "47x0doyf"
+      ]
+    },
+    {
+      "naam": "serrala",
+      "ids": [
+        "47yi104c",
+        "0qs1ept0",
+        "1938a0ph",
+        "91h6gr4t",
+        "0pkivgei"
+      ]
+    },
+    {
+      "naam": "finland",
+      "ids": [
+        "47yhnzw3",
+        "296kkyeh",
+        "6zi8hnr9",
+        "3n6di0xy"
+      ]
+    },
+    {
+      "naam": "prorail",
+      "ids": [
+        "b364awgs",
+        "djao4p4f",
+        "0jhc4dq4",
+        "49l9scvh"
+      ]
+    },
+    {
+      "naam": "paus",
+      "ids": [
+        "c4wackb5",
+        "3vphqvuk",
+        "at7d7rq1",
+        "47yho086"
+      ]
+    },
+    {
+      "naam": "museum",
+      "ids": [
+        "47yhcfor",
+        "86beakek",
+        "cjrxvn83"
+      ]
+    },
+    {
+      "naam": "armin",
+      "ids": [
+        "5zpca7h4",
+        "3iab05na"
+      ]
+    },
+    {
+      "naam": "brama",
+      "ids": [
+        "b94wxyi9",
+        "65ywhkmu"
+      ]
+    },
+    {
+      "naam": "jansen",
+      "ids": [
+        "07odbiyj",
+        "7n7isg4z"
+      ]
+    },
+    {
+      "naam": "sligro",
+      "ids": [
+        "awwddukp",
+        "7d77wbv9"
+      ]
+    },
+    {
+      "naam": "papegaaien",
+      "ids": [
+        "e0wyotjx",
+        "47yho0k9"
+      ]
+    },
+    {
+      "naam": "beren",
+      "ids": [
+        "37z06d83",
+        "bb9jx28q"
+      ]
+    },
+    {
+      "naam": "syrie",
+      "ids": [
+        "a76phwjv",
+        "47x0dna0"
+      ]
+    },
+    {
+      "naam": "kaas",
+      "ids": [
+        "dbjpoldx",
+        "cr4fbv63"
+      ]
+    },
+    {
+      "naam": "iss",
+      "ids": [
+        "8p5cps87",
+        "442ps3sh"
+      ]
+    },
+    {
+      "naam": "coinbase",
+      "ids": [
+        "0m5hpurw",
+        "5n0uz0hr"
+      ]
+    },
+    {
+      "naam": "nvidia",
+      "ids": [
+        "cqoq4nvq",
+        "1ozjpdk3"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "b94wxyi9",
+      "cat": "voetbal",
+      "kop": "Vandalen vernielen standbeeld van FC Twente-icoon Wout Brama",
+      "ai": "Vandalen hebben het standbeeld van Wout Brama onherstelbaar vernield. Het beeld van het FC Twente-icoon overleefde de kerstnacht niet.",
+      "samenvatting": "Het standbeeld van Wout Brama is onherstelbaar beschadigd. Vandalen hebben het beeld tijdens de kerstnacht vernield.",
+      "punten": [],
+      "tijd": "20:11",
+      "bronnen": [
+        {
+          "site": "ESPN NL",
+          "href": "https://www.espn.nl/voetbal/artikel/_/id/17675282/standbeeld-wout-brama-onherstelbaar-vernield-vandalen-twente"
+        }
+      ],
+      "t": 1798225907000,
+      "uur": true
+    },
+    {
+      "id": "5zpca7h4",
+      "cat": "showbizz",
+      "kop": "Dj Armin van Buuren viert vijftigste verjaardag",
+      "ai": "De 50-jarige dj Armin van Buuren viert vrijdag zijn verjaardag in SnowWorld. Hij vertelt daar openhartig over zijn carrière.",
+      "samenvatting": "De wereldberoemde dj Armin van Buuren wordt vrijdag 50 jaar. Hij viert zijn verjaardag in SnowWorld. Daar vertelt hij over zijn carrière.",
+      "punten": [],
+      "tijd": "20:05",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/video/2d1129c0-1396-43c9-8d48-a66b3ffff65a/armin-van-buuren-mag-met-kerst-50"
+        }
+      ],
+      "t": 1798225530000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=2d1129c0-1396-43c9-8d48-a66b3ffff65a"
+      ]
+    },
+    {
+      "id": "4opzv39i",
+      "cat": "showbizz",
+      "kop": "Volkszanger Samuel Welten sluit succesvol jaar 2026 af",
+      "ai": "De 20-jarige Samuel Welten heeft een zeer succesvol jaar achter de rug in 2026. Hij vindt het een geweldig jaar.",
+      "samenvatting": "Samuel Welten heeft een ongekend succesvol jaar afgesloten. De volkszanger deed in 2026 nog meer dan het jaar daarvoor.",
+      "punten": [],
+      "tijd": "19:50",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/video/c0f664d4-7136-4bb3-b8c9-a8b28f4334bb/samuel-welten-sluit-een-ongekend"
+        }
+      ],
+      "t": 1798224628000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=c0f664d4-7136-4bb3-b8c9-a8b28f4334bb"
+      ]
+    },
+    {
+      "id": "37z06d83",
+      "cat": "buitenland",
+      "kop": "35 doden door beren in Rusland sinds het voorjaar",
+      "ai": "In Rusland zijn 35 mensen gedood door beren. Volgens een gouverneur speelt de oorlog in Oekraïne een rol.",
+      "samenvatting": "Sinds het voorjaar zijn 35 mensen omgekomen bij aanvallen van beren in Rusland. Dit is volgens The Guardian minstens twee keer zoveel als normaal.",
+      "punten": [
+        "Aantal doden is minstens twee keer zo hoog als normaal."
+      ],
+      "tijd": "19:49",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/buitenland/artikel/5672576/tientallen-doden-beren-siberie-rusland-scholieren-online-les"
+        }
+      ],
+      "t": 1798224579000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/GettyImages-2289433812%20%281%29.jpg?itok=ubVT2P6i&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "8p5cps87",
+      "cat": "tech",
+      "kop": "Astronauten voeren ruimtewandeling uit op het ISS",
+      "ai": "Astronauten doen op kerstavond een ruimtewandeling bij het International Space Station (ISS). Zij voeren reparaties uit aan het station.",
+      "samenvatting": "Astronauten werken op kerstavond buiten het ruimtestation. Zij voeren een ruimtewandeling uit om het ISS te repareren.",
+      "punten": [],
+      "tijd": "19:32",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://www.washingtonpost.com/world/2026/12/24/astronauts-conduct-christmas-eve-spacewalk-repair-iss/"
+        }
+      ],
+      "t": 1798223539000,
+      "uur": true
+    },
+    {
+      "id": "07odbiyj",
+      "cat": "voetbal",
+      "kop": "Pascal Jansen is de nieuwe hoofdtrainer van Feyenoord",
+      "ai": "De 53-jarige Pascal Jansen is vrijdag aangesteld door Feyenoord. Hij vervangt Giovanni van Bronckhorst die in december opstapte.",
+      "samenvatting": "Feyenoord heeft een nieuwe trainer gevonden. Pascal Jansen volgt Giovanni van Bronckhorst op. Jansen was eerder de coach van AZ.",
+      "punten": [],
+      "tijd": "19:21",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/voetbal/feyenoord-vindt-in-trainer-pascal-jansen-opvolger-van-giovanni-van-bronckhorst/166746424.html"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/voetbal/feyenoord-strikt-voormalig-az-coach-pascal-jansen-als-opvolger-van-giovanni-van-bronckhorst~a491daf5/"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/voetbal/6421000/feyenoord-stelt-pascal-jansen-aan-als-opvolger-van-giovanni-van-bronckhorst.html"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/sport/artikel/5672567/trainer-jansen-volgt-van-bronckhorst-op-bij-feyenoord"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/sport/trainer-jansen-volgt-van-bronckhorst-op-bij-feyenoord~b8069699/"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/sport/feyenoord-stelt-pascal-jansen-aan-als-opvolger-van-van-bronckhorst~b4d1b191/"
+        }
+      ],
+      "t": 1798222884000,
+      "uur": true,
+      "meer": "telegraaf.nl/sport/voetbal/feyenoord-vindt-in-trainer-pascal-jansen-opvolger-van-giovanni-van-bronckhorst/166746424.html",
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/3ysqy6-jansen.jpg/alternates/BASE_SIXTEEN_NINE/Jansen.jpg",
+        "https://images.ad.nl/ZTM2YzY0M2M2YmY1ZjMzODY4ZTIvZGlvLzI3OTc0Njg2OS9maXQtd2lkdGgvNDAw/new-york-new-york-october-31-new-york-city-football-club-head-coach-pascal-jansen-reacts-after-the-match-against-the-cf-montreal-at-citi-field-on-october-31-2026-in-the-flushing-neighborhood-of-the-queens-borough-of-new-york-city-the-new-york-city-football-club-and-the-cf-montreal-ended-at-1-1-elsa-getty-images-afp-photo-by-elsa-getty-images-north-america-getty-images-via-afp",
+        "https://images.nu.nl/m/zs0xmmta1crw_wd1280.jpg",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-523394108.jpg?itok=uWhgEEXw&offsetX=0&offsetY=0&cropWidth=1277&cropHeight=718&width=1024&height=576&impolicy=dynamic",
+        "https://image.trouw.nl/279746869/feature-crop/320/320/afbeelding",
+        "https://image.volkskrant.nl/273534137/feature-crop/320/320/afbeelding",
+        "https://images.cdn.nos.nl/6/G/y/d/Y/D/vgJjQA3LEpdEMRQELLmxCaFdMqF7e7mZnex7c4Z/1x425x3904x2196-1024x576.webp",
+        "https://images.nrc.nl/RJGXbT3joSu-DUJHiDJmoOXy3Fo=/1280x/filters:no_upscale()/s3/static.nrc.nl/wp-content/uploads/2026/12/25191914/Voetbal-Eredivisie-Feyenoord-FC-Twente_78611075.jpg"
+      ]
+    },
+    {
+      "id": "d8ec027a",
+      "cat": "voetbal",
+      "kop": "Pascal Jansen voert gesprek met Sipke Hulshoff over Feyenoord",
+      "ai": "Nieuwe Feyenoord-trainer Pascal Jansen spreekt met Sipke Hulshoff. Hulshoff is de droomkandidaat voor de rol van assistent-coach.",
+      "samenvatting": "Pascal Jansen is de nieuwe hoofdtrainer van Feyenoord. Hij voert gesprekken over zijn technische staf. Sipke Hulshoff is de belangrijkste kandidaat voor assistent-coach.",
+      "punten": [],
+      "tijd": "19:20",
+      "bronnen": [
+        {
+          "site": "Voetbalzone",
+          "href": "https://www.voetbalzone.nl/nieuws/pascal-jansen-voert-direct-belangrijk-gesprek-met-droomkandidaat-bij-feyenoord/blt0e5b4f81e464cb55?utm_medium=feed&utm_id=ce3iomiqfw9iej21&utm_source_platform=none&utm_source=none_nl"
+        }
+      ],
+      "t": 1798222828000,
+      "uur": true,
+      "meer": "voetbalzone.nl/nieuws/pascal-jansen-voert-direct-belangrijk-gesprek-met-droomkandidaat-bij-feyenoord/blt0e5b4f81e464cb55"
+    },
+    {
+      "id": "47yhnzw3",
+      "cat": "buitenland",
+      "kop": "Finse president: neergehaald object is waarschijnlijk Russische raket",
+      "ai": "President Alexander Stubb zegt dat een neergehaald object een Russische raket is. Het gebeurde afgelopen woensdag boven Centraal-Finland.",
+      "samenvatting": "Straaljagers haalden een object met explosieven neer boven Centraal-Finland. President Alexander Stubb heeft contact gehad met NAVO-secretaris-generaal Mark Rutte. Er is geen bewijs dat de actie tegen Finland was.",
+      "punten": [
+        "Het object kwam uit het oosten",
+        "De Finse luchtmacht volgde het object"
+      ],
+      "tijd": "19:18",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645315"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/buitenland/artikel/5672539/neergehaald-object-boven-fins-grondgebied-waarschijnlijk-een"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/spanningen-oekraine/6420983/neergehaald-object-boven-finland-was-waarschijnlijk-russische-kruisraket.html"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/neergehaald-object-boven-finland-was-waarschijnlijk-russische-raket-jetten-spreekt-van-roekeloze-actie~ab371bdd/"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/buitenland/president-finland-neergehaald-object-waarschijnlijk-een-russische-raket~b139dd75/"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/live-grenswacht-finland-toont-foto-van-neergehaalde-russische-raket/166736483.html"
+        }
+      ],
+      "t": 1798222715000,
+      "uur": true,
+      "meer": "nos.nl/l/2645315",
+      "beelden": [
+        "https://images.cdn.nos.nl/3/2/G/Y/2/s/mQLGbRF3MpiF2ZDbmjz2DWbft5ftpJEe8JauFWE/6x62x624x351-624x351.webp",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-579545935.jpg?itok=0iyEfruw&offsetX=0&offsetY=99&cropWidth=1198&cropHeight=674&width=1024&height=576&impolicy=dynamic",
+        "https://images.nu.nl/m/3jvxz4laghsf_wd1280.jpg",
+        "https://images.ad.nl/ZTI4NjU4NGM3OWE3MzRlMTM4MDkvZGlvLzI4MTYzMTQ1Mi9maXQtd2lkdGgvNDAw/finland-s-president-alexander-stubb-arrives-to-hold-a-press-conference-with-finland-s-prime-minister-at-the-president-s-official-residence-mantyniemi-in-helsinki-finland-on-december-25-2026-the-finnish-air-force-shot-down-an-unidentified-object-over-pyhajarvi-central-finland-on-december-23-2026-with-an-official-investigation-indicating-it-was-highly-likely-a-russian-kh-101-air-launched-cruise-missile-that-had-entered-finnish-airspace-from-the-southeast-photo-by-heikki-saukkomaa-lehtikuva-afp-finland-out",
+        "https://image.trouw.nl/281632233/feature-crop/320/320/afbeelding",
+        "https://prod-img.telegraaf.nl/public/incoming/drsatg-hazozq-xgaaxkkf.jfif/alternates/BASE_SIXTEEN_NINE/HaZOzQ_XgAAxkkF.jfif",
+        "https://images.nu.nl/m/sw2x5yuah4o5_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "b364awgs",
+      "cat": "nl",
+      "kop": "Brand bij verkeersleidingspost zorgt voor treinstoring op kerstdag",
+      "ai": "Een brand in een transformatorhuisje bij Den Haag veroorzaakt treinstoringen op eerste kerstdag. De brand ontstond op een afgesloten terrein van ProRail.",
+      "samenvatting": "Reizigers hebben op eerste kerstdag last van treinstoringen. Er is brand uitgebroken bij een verkeersleidingspost van ProRail in Den Haag. De brand ontstond in een transformatorhuisje.",
+      "punten": [],
+      "tijd": "18:56",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/video/video/69a5f029-fa59-416a-84f4-936071f0f6a5/ik-wil-naar-gouda-treinstoring-raakt"
+        }
+      ],
+      "t": 1798221398000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=69a5f029-fa59-416a-84f4-936071f0f6a5"
+      ]
+    },
+    {
+      "id": "7n7isg4z",
+      "cat": "voetbal",
+      "kop": "Pascal Jansen wordt nieuwe trainer van Feyenoord",
+      "ai": "De clubloze Pascal Jansen start komende week in De Kuip. De selectie gaat vanaf zaterdag 2 januari naar Portugal.",
+      "samenvatting": "Pascal Jansen is de nieuwe trainer van Feyenoord. Hij bereidt de selectie in Portugal voor op de herstart van 2027. De trainer start volgende week in De Kuip.",
+      "punten": [
+        "Feyenoord probeerde eerder Robin Veldman en Dick Schreuder"
+      ],
+      "tijd": "18:43",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/voetbal/aanvallende-identiteit-bewaken-en-uitvoeren-feyenoord-kiest-na-pogingen-bij-veldman-en-schreuder-voor-jansen~ae36c063/"
+        }
+      ],
+      "t": 1798220580000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MGIwOTgwODRmMTRhODU4N2Y2YTgvZGlvLzIzOTMyNzU0OS9maXQtd2lkdGgvNDAw/enschede-stadium-grolsch-veste-13-01-2024-season-2023-2024-dutch-eredivisie-football-az-coach-pascal-jansen-before-the-match-twente-az"
+      ]
+    },
+    {
+      "id": "0m5hpurw",
+      "cat": "tech",
+      "kop": "Hackers stelen geld bij cryptobeurs Coinbase via fout",
+      "ai": "Aanvallers gebruikten een fout in de verwerking van stortingen bij Coinbase. Het bedrijf verliest een klein bedrag aan eigen geld.",
+      "samenvatting": "Hackers hebben een fout in het systeem van Coinbase gebruikt. Hierdoor is een klein bedrag aan eigen geld van het bedrijf gestolen. Het geld van klanten is niet geraakt.",
+      "punten": [
+        "De fout in het systeem is inmiddels gerepareerd",
+        "Systeem en accounts van klanten zijn niet binnengekomen"
+      ],
+      "tijd": "18:19",
+      "bronnen": [
+        {
+          "site": "The Hacker News",
+          "href": "https://thehackernews.com/2026/12/hackers-exploit-coinbase-deposit.html"
+        }
+      ],
+      "t": 1798219161000,
+      "uur": true,
+      "meer": "thehackernews.com/2026/12/hackers-exploit-coinbase-deposit.html",
+      "beelden": [
+        "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEinwm3y8LfpqK5yBdVrADlCuclNW6CMaQg_ThVBlHm4eMBPbGTuIcS7RPZGAVA3dGkWgGnYVsfC-u8YnBgorEJaY8enRkAuddQ88W0bdneXefLTA_bXqtevEIM2ira0MwjSK89ksAFxOWJpRSzKWQ2fTJAWuVm7Tav0n2HTSNuX7eW0ZMyoREYJhjqZ8Wk/s1600/COINBASE.jpg"
+      ]
+    },
+    {
+      "id": "4zazwjww",
+      "cat": "sport",
+      "kop": "Cédric Doumbé slaat Jake Paul knock-out in Dubai",
+      "ai": "De 29-jarige Amerikaanse influencer Jake Paul verliest op kerstavond van de Fransman Cédric Doumbé. Het boksgevecht vindt plaats in Dubai.",
+      "samenvatting": "Cédric Doumbé slaat Jake Paul knock-out met een linkerhoek. Doumbé is een voormalig kickbokskampioen. De wedstrijd vindt plaats op kerstavond in Dubai.",
+      "punten": [
+        "Paul maakt zijn debuut in de boksring"
+      ],
+      "tijd": "18:11",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672500/influencer-jake-paul-knock-out-boksgevecht-met-doumbe-dubai"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/video/jake-paul-geeft-update-na-knock-out-dit-is-pijnlijk/166743668.html"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333564/video/jake-paul-geeft-een-update-na-zijn-verloren-wedstrijd-het-is-beschamend.html"
+        }
+      ],
+      "t": 1798218715000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226002-1.jpg?itok=cGMqByvV&width=1024&height=576&impolicy=semi_dynamic",
+        "https://redactie.rtl.nl/sites/default/files/ANP251226050-1.jpg?itok=iguUgDMF&width=1024&height=576&impolicy=semi_dynamic",
+        "https://prod-img.telegraaf.nl/public/incoming/rezfa1-571.jpeg/alternates/BASE_SIXTEEN_NINE/571.jpeg",
+        "https://images.nu.nl/m/jzzxgl8axz97_wd1280.jpg",
+        "https://images.nu.nl/m/6bexdq6amt12_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "djao4p4f",
+      "cat": "nl",
+      "kop": "Brand bij ProRail-onderstation legt treinverkeer Den Haag plat",
+      "ai": "Een brand bij een transformatorhuis aan de Von Geusaustraat brak vrijdag rond 09.00 uur uit. Treinen rijden door de stroomuitval tot 13.00 uur niet naar Den Haag Centraal, Den Haag HS en Leiden Centraal.",
+      "samenvatting": "Er is brand uitgebroken in een onderstation van ProRail in Den Haag. De brand veroorzaakt stroomuitval in het gebied rond de stations Den Haag Centraal en Den Haag HS. Hierdoor rijden er tot 13.00 uur geen treinen naar Den Haag en Leiden.",
+      "punten": [
+        "De brand is uitgebroken bij de verkeersleiding van ProRail.",
+        "Het onderstation ligt langs het spoor tussen Den Haag en Voorburg."
+      ],
+      "tijd": "17:51",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/binnenland/geen-treinen-van-en-naar-den-haag-en-leiden-na-brand-bij-verkeersleidingspost~bcd866bd/"
+        },
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645305"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672527/brand-bij-verkeersleidingspost-prorail-den-haag"
+        },
+        {
+          "site": "NRC",
+          "href": "https://www.nrc.nl/nieuws/2026/12/25/treinverkeer-rond-den-haag-weer-opgestart-na-brand-bij-spoor-nog-geen-treinen-naar-stad-zelf-a4944625"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/binnenland/6420973/brand-bij-onderstation-prorail-legt-treinverkeer-in-regio-den-haag-plat.html"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/brand-in-transformatorhuisje-den-haag-ontregelt-treinverkeer-in-randstad-op-eerste-kerstdag/166738590.html"
+        }
+      ],
+      "t": 1798217483000,
+      "uur": true,
+      "meer": "trouw.nl/binnenland/geen-treinen-van-en-naar-den-haag-en-leiden-na-brand-bij-verkeersleidingspost~bcd866bd",
+      "beelden": [
+        "https://image.trouw.nl/280909293/feature-crop/320/320/afbeelding",
+        "https://images.cdn.nos.nl/8/7/z/K/C/h/YatDLeywKww4d94MvkEQXomizGLZ6jX8Mgzkt5G/8x305x3456x1944-1024x576.webp",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-579533219.jpg?itok=yWeBtqhE&offsetX=0&offsetY=28&cropWidth=1024&cropHeight=576&width=1024&height=576&impolicy=dynamic",
+        "https://images.cdn.nos.nl/1/A/B/R/k/T/r7aoNJPx7hFK3GiTosdu1XqZz2hGFiaLKM8gmEA/0x418x4000x2250-1024x576.webp",
+        "https://images.nrc.nl/5gRmBc4HgzVBZKJUyljaAuINPmc=/1280x/filters:no_upscale()/s3/static.nrc.nl/wp-content/uploads/2026/12/25164509/251226VER_2040251546_prorail2.jpg",
+        "https://images.nu.nl/m/655xnb4ahbj8_wd1280.jpg",
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=3f9142ee-56de-40ce-9222-aa4837053016",
+        "https://prod-img.telegraaf.nl/public/incoming/ulkkm6-anp-579533219.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579533219.jpg",
+        "https://prod-img.telegraaf.nl/public/incoming/7qf5ec-anp-579533720.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579533720.jpg",
+        "https://images.nu.nl/m/4u3xtpmagn5a_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "3iab05na",
+      "cat": "showbizz",
+      "kop": "Dj Armin van Buuren viert vijftigste verjaardag",
+      "ai": "De wereldberoemde Nederlandse dj Armin van Buuren is vrijdag 50 jaar geworden. Hij deelt dit op Instagram.",
+      "samenvatting": "Armin van Buuren viert zijn vijftigste verjaardag op vrijdag. Hij werkt al 30 jaar achter de draaitafels. Hij deelt een bericht met een knipoog op Instagram.",
+      "punten": [],
+      "tijd": "17:37",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672568/armin-van-buuren-viert-vijftigste-verjaardag"
+        }
+      ],
+      "t": 1798216625000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/ANP251226096-1.jpg?itok=BsGxVP8R&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "2h5kzp0o",
+      "cat": "buitenland",
+      "kop": "Koning Willem-Alexander houdt kersttoespraak op Eerste Kerstdag",
+      "ai": "Nienke Groenewoud houdt een liveblog over de kersttoespraak van koning Willem-Alexander.",
+      "samenvatting": "Koning Willem-Alexander houdt een kersttoespraak. De uitzending vindt plaats op Eerste Kerstdag. De toespraak is live te volgen.",
+      "punten": [],
+      "tijd": "17:35",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333559/video/livestream-bekijk-hier-de-kersttoespraak-van-koning-willem-alexander.html"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/royals/koning-willem-alexander-gaat-in-kersttoespraak-in-op-ongemak-rond-ai-we-zitten-niet-gevangen-in-een-doemscenario/166739574.html"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/politiek/koning-willem-alexander-roept-op-tot-optimisme-we-zitten-niet-gevangen-in-een-doemscenario~b717b874/"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/video/video/26c36e2c-c01a-4f78-ac64-b31a716304a5/bekijk-hier-de-volledige-kersttoespraak-van"
+        }
+      ],
+      "t": 1798216544000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/ylpxliwa1cho_wd1280.jpg",
+        "https://prod-img.telegraaf.nl/public/incoming/nh2azm-wimlex-kersttoespraak-comni.jpeg/alternates/BASE_SIXTEEN_NINE/wimlex%20kersttoespraak%20comni.jpeg",
+        "https://image.volkskrant.nl/281632074/feature-crop/320/320/afbeelding",
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=26c36e2c-c01a-4f78-ac64-b31a716304a5",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/2026-kersttoespraak-koning-willem-alexander-2.jpeg?itok=peQViXyk&offsetX=0&offsetY=184&cropWidth=1998&cropHeight=1124&width=1024&height=576&impolicy=dynamic",
+        "https://images.nu.nl/m/5cbxs3gatvk0_wd1280.jpg",
+        "https://prod-img.telegraaf.nl/public/incoming/tgz1fi-478.jpeg/alternates/BASE_SIXTEEN_NINE/478.jpeg",
+        "https://image.volkskrant.nl/281633170/feature-crop/320/320/afbeelding",
+        "https://images.nu.nl/m/w6wxl6gafvqb_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "47yhcfor",
+      "cat": "nl",
+      "kop": "Openluchtmuseum annuleert bijeenkomst van lokale FVD",
+      "ai": "Het Nederlands Openluchtmuseum in Arnhem annuleert een receptie van Forum voor Democratie (FVD). De bijeenkomst zou op 16 januari plaatsvinden.",
+      "samenvatting": "Het museum in Arnhem gaat de nieuwjaarsreceptie van de lokale FVD niet door laten gaan. Het museum wil politiek onafhankelijk blijven. Ook de belangen van medewerkers en bezoekers spelen een rol.",
+      "punten": [],
+      "tijd": "17:14",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645342"
+        }
+      ],
+      "t": 1798215264000,
+      "uur": true,
+      "meer": "nos.nl/l/2645342",
+      "beelden": [
+        "https://images.cdn.nos.nl/2/3/m/U/T/r/cEgW5JwoD8Bv3Y5rTyyj49PizPD97S2HUtK4Lk6/4x370x2992x1683-1024x576.webp"
+      ]
+    },
+    {
+      "id": "dbjpoldx",
+      "cat": "buitenland",
+      "kop": "Amerikaanse kaas mag best ‘feta’ of ‘parmesan’ heten, maar niet in Europa",
+      "ai": "Amerikaanse kaas mag best ‘feta’ of ‘parmesan’ heten, maar niet in Europa",
+      "samenvatting": "Amerikaanse kaas mag best ‘feta’ of ‘parmesan’ heten, maar niet in Europa",
+      "punten": [],
+      "tijd": "17:06",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/economie/amerikaanse-kaas-mag-best-feta-of-parmesan-heten-maar-niet-in-europa~bc07c103/"
+        }
+      ],
+      "t": 1798214814000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281199587/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "0jhc4dq4",
+      "cat": "nl",
+      "kop": "Herstel onderstation ProRail in Den Haag gaat dagen duren, eerste treinen rondom stad kunnen weer rijden",
+      "ai": "Herstel onderstation ProRail in Den Haag gaat dagen duren, eerste treinen rondom stad kunnen weer rijden",
+      "samenvatting": "Herstel onderstation ProRail in Den Haag gaat dagen duren, eerste treinen rondom stad kunnen weer rijden",
+      "punten": [],
+      "tijd": "16:55",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/binnenland/herstel-onderstation-prorail-in-den-haag-gaat-dagen-duren-eerste-treinen-rondom-stad-kunnen-weer-rijden~bbad018c/"
+        }
+      ],
+      "t": 1798214100000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281631076/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "5as2e5m4",
+      "cat": "sport",
+      "kop": "Jake Paul deelt grappige video vanuit het ziekenhuis",
+      "ai": "Jake Paul werd op kerstavond in de zesde ronde knock-out geslagen door de Fransman Cédric Doumbé. Hij deelt een video met Jutta Leerdam op Instagram.",
+      "samenvatting": "Jake Paul verloor zijn bokspartij door een knock-out in de zesde ronde. Hij maakt vanuit het ziekenhuis een grappige video met zijn verloofde Jutta Leerdam.",
+      "punten": [
+        "Het is onduidelijk of dit zijn laatste partij was"
+      ],
+      "tijd": "16:50",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/vechtsport/jake-paul-grapt-vanuit-ziekenhuis-met-jutta-leerdam-en-reageert-op-knock-out-het-is-beschamend~a7a9fb7a/"
+        }
+      ],
+      "t": 1798213800000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MmEzOWU0YjZhNzkwZWNkMjAxZjAvZGlvLzI4MTYyOTY0NC9maXQtd2lkdGgvNDAw/jutta-leerdam-jake-paul"
+      ]
+    },
+    {
+      "id": "65ywhkmu",
+      "cat": "voetbal",
+      "kop": "Standbeeld van Wout Brama is onherstelbaar beschadigd",
+      "ai": "Vandalen beschadigden het standbeeld van oud-middenvelder Wout Brama voor De Grolsch Veste. De club FC Twente doet aangifte in Enschede.",
+      "samenvatting": "Het standbeeld van Wout Brama is onherstelbaar beschadigd door meerdere vandalen. Dit gebeurde in de nacht van donderdag op vrijdag. FC Twente heeft de camerabeelden gedeeld met de politie.",
+      "punten": [
+        "De club heeft aangifte gedaan bij de politie"
+      ],
+      "tijd": "16:15",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/sport/voetbal/standbeeld-fc-twente-icoon-wout-brama-onherstelbaar-beschadigd-door-vandalen-club-doet-aangifte/166741344.html"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/sport/artikel/5672546/fc-twente-doet-aangifte-na-onherstelbaar-beschadigen-beeld-brama"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/voetbal/standbeeld-van-wout-brama-bij-fc-twente-stadion-onherstelbaar-beschadigd-club-doet-aangifte~a315cb0f/"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/voetbal/6420989/standbeeld-fc-twente-icoon-brama-afgelopen-nacht-onherstelbaar-beschadigd.html"
+        },
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645338"
+        }
+      ],
+      "t": 1798211713000,
+      "uur": true,
+      "meer": "telegraaf.nl/sport/voetbal/standbeeld-fc-twente-icoon-wout-brama-onherstelbaar-beschadigd-door-vandalen-club-doet-aangifte/166741344.html",
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/sport/sweh45-nlb-122265259.jpg/alternates/BASE_SIXTEEN_NINE/NLB-122265259.jpg",
+        "https://redactie.rtl.nl/sites/default/files/ANP251226071-1.jpg?itok=__xIbwGr&width=1024&height=576&impolicy=semi_dynamic",
+        "https://images.ad.nl/NzU2NWFmNGY1NWMxZDgzNGU0M2QvZGlvLzI4MTYzMjUyMi9maXQtd2lkdGgvNDAw/het-vernielde-standbeeld-van-wout-brama-voor-de-grolsch-veste-vandalen-braken-de-kampioensschaal-van-de-keuken-kampioen-divisie-met-handen-en-al-van-het-beeld-af-serie-afgekocht-adr-tt20241114-29387-enschede-ter-plekke-kijkt-bij-het-onlangs-onthulde-standbeeld-van-wout-brama-voor-de-grolsch-veste-editie-alle-fotografie-cees-elzenga-hetoog-nl-ce20241114",
+        "https://images.nu.nl/m/audxn7da6d3r_wd1280.jpg",
+        "https://images.cdn.nos.nl/3/F/h/e/Q/f/DJE1J7YSieVwGsxAgJXo3S4mU78q1xo6jmF81n4/7x3x1088x612-1024x576.webp"
+      ]
+    },
+    {
+      "id": "8ugltw26",
+      "cat": "buitenland",
+      "kop": "Finland eist uitleg van Rusland over schending luchtruim",
+      "ai": "De Finse minister van Buitenlandse Zaken ontbood de Russische ambassadeur. Het gaat om een schending van het luchtruim op 23 december.",
+      "samenvatting": "Finland wil een uitleg van Rusland over een incident in het luchtruim. Dit gebeurde op 23 december.",
+      "punten": [],
+      "tijd": "16:15",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/finland-eist-nu-uitleg-van-rusland-na-neerschieten-van-mogelijke-russische-raket~a192aa0d/"
+        }
+      ],
+      "t": 1798211700000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MzBlYjI0Mjc1OTQ4ODYyOWJmNTYvZGlvLzI4MTYzMzY3Ni9maXQtd2lkdGgvNDAw/file-photo-picture-from-the-scene-taken-by-the-pilot-of-the-fighter-jet-near-the-interception-place-where-the-finnish-air-force-intercepted-a-suspected-unmanned-aircraft-in-the-havukkamaki-area-about-20-kilometres-northeast-of-pihtipudas-in-central-finland-december-23-2026-f-a-18-hornet-fighter-jets-followed-an-unmanned-aerial-vehicle-uav-before-it-was-intercepted-near-the-town-of-pihtipudas-ilmavoimat-the-finnish-air-force-handout-via-reuters-this-image-has-been-supplied-by-a-third-party-mandatory-credit-finland-out-no-commercial-or-editorial-sales-in-finland-file-photo-finalnd-s-foreign-minister-elina-valtonen-speaks-to-the-press-upon-arrival-for-a-foreign-affairs-council-at-the-eu-council-headquarters-in-brussels-on-december-14-2026-photo-by-nicolas-tucat-afp"
+      ]
+    },
+    {
+      "id": "cqoq4nvq",
+      "cat": "nl",
+      "kop": "Jensen Huang vertrekt en keert terug bij Nvidia",
+      "ai": "De topman van chipmaker Nvidia, Jensen Huang, vertrok en keerde terug in 2026.",
+      "samenvatting": "De topman van Nvidia, Jensen Huang, vertrok en keerde weer terug. Dit gebeurde na een affaire met een vermeende spion. Dit is een van de top-10 ontslagzaken van 2026.",
+      "punten": [],
+      "tijd": "15:51",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/economie/artikel/5668026/de-ontslagzaken-top-10-van-2026-van-rtl-nieuws"
+        }
+      ],
+      "t": 1798210261000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/01/Ontslagzaken2026.jpg?itok=z8XSgzS5&offsetX=0&offsetY=0&cropWidth=1997&cropHeight=1123&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "0ktd1ok9",
+      "cat": "nl",
+      "kop": "Koning roept op tot zelfstandig denken",
+      "ai": "De koning spreekt in een kerstboodschap over kunstmatige intelligentie.",
+      "samenvatting": "De koning doet een oproep tot autonomie en zelfstandig denken. Hij zegt dat mensen geen biologische computers zijn. De kerstboodschap klinkt religieuzer dan in eerdere jaren.",
+      "punten": [],
+      "tijd": "15:47",
+      "bronnen": [
+        {
+          "site": "NRC",
+          "href": "https://www.nrc.nl/nieuws/2026/12/25/de-koning-moedigde-de-kijkers-aan-en-sprak-hen-moed-in-wij-zijn-geen-biologische-computers-a4944517"
+        }
+      ],
+      "t": 1798210066000,
+      "uur": true,
+      "meer": "nrc.nl/nieuws/2026/12/25/de-koning-moedigde-de-kijkers-aan-en-sprak-hen-moed-in-wij-zijn-geen-biologische-computers-a4944517",
+      "beelden": [
+        "https://images.nrc.nl/8Y9g88NfIHBipxNlgevU06ufOEA=/1280x/filters:no_upscale()/s3/static.nrc.nl/wp-content/uploads/2026/12/25132033/251226BIN_2039991021_koning2.jpg"
+      ]
+    },
+    {
+      "id": "47yi104c",
+      "cat": "nl",
+      "kop": "Hack bij Serrala lekt gegevens van 350.000 verzekerden",
+      "ai": "Onbevoegden hebben betalingsgegevens ingezien bij verzekeraars zoals Achmea en Menzis. Dit gebeurde door een hack bij betalingsverwerker Serrala.",
+      "samenvatting": "Ongeveer 350.000 verzekerden zijn slachtoffer van een hack bij Serrala. Kwaadwillenden kunnen met de gegevens nepmails met facturen sturen. Er zijn geen aanwijzingen dat bankrekeningnummers of creditcardgegevens zijn ingezien.",
+      "punten": [
+        "Serrala heeft de verzekeraars woensdag geïnformeerd",
+        "Het lek is kort na het incident gedicht"
+      ],
+      "tijd": "15:47",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645329"
+        }
+      ],
+      "t": 1798210060000,
+      "uur": true,
+      "meer": "nos.nl/l/2645329",
+      "beelden": [
+        "https://images.cdn.nos.nl/7/x/U/A/c/y/p9bSAE18a9GyNnXLwpnJyUdRazsg3d9FTYYZEz/1052x592x2944x1656-1024x576.webp"
+      ]
+    },
+    {
+      "id": "c1dtxpjk",
+      "cat": "nl",
+      "kop": "Experts zijn kritisch op kersttoespraak koning Willem-Alexander",
+      "ai": "De kersttoespraak van koning Willem-Alexander had persoonlijker gekund. Experts gebruikten de oneliner: 'Eén uitgestoken hand doet meer dan duizend digitale duimpjes'.",
+      "samenvatting": "Experts vinden de kersttoespraak van de koning inhoudelijk sterk. Toch vinden zij dat de toespraak persoonlijker had gekund. De ogen van de koning sprankelden volgens hen niet.",
+      "punten": [],
+      "tijd": "15:27",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/binnenland/experts-roemen-inhoudelijk-sterke-toespraak-koning-maar-zijn-ook-kritisch-zijn-ogen-sprankelen-niet/166738890.html"
+        }
+      ],
+      "t": 1798208844000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/ll1h2k-willem-alexander-kersttoespraak.jpeg/alternates/BASE_SIXTEEN_NINE/willem%20alexander%20kersttoespraak.jpeg"
+      ]
+    },
+    {
+      "id": "5n0uz0hr",
+      "cat": "tech",
+      "kop": "Meer dan 80 miljoen dollar gestolen bij Coinbase hack",
+      "ai": "Er is meer dan 80 miljoen dollar gestolen bij een hack bij Coinbase. Coinbase bevestigt de diefstal van bedrijfsfondsen.",
+      "samenvatting": "Bij een hack bij Coinbase is meer dan 80 miljoen dollar gestolen. Het bedrijf bevestigt dat er bedrijfsfondsen zijn weggehaald.",
+      "punten": [],
+      "tijd": "15:24",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://crypto.news/coinbase-confirms-corporate-funds-theft/"
+        }
+      ],
+      "t": 1798208683000,
+      "uur": true,
+      "meer": "crypto.news/coinbase-confirms-corporate-funds-theft"
+    },
+    {
+      "id": "296kkyeh",
+      "cat": "buitenland",
+      "kop": "Russische kruisraket vloog op Fins wapendepot af",
+      "ai": "De Finse luchtmacht schoot woensdag een Russische kruisraket uit de lucht. De raket vloog honderden kilometers recht op een wapendepot af.",
+      "samenvatting": "Finse autoriteiten maken op eerste kerstdag bekend dat een Russische kruisraket op een wapendepot afvloog. President Alexander Stubb ziet nog geen bewijs voor een bewuste actie van Moskou. Militaire analisten sluiten een opzet echter niet uit.",
+      "punten": [],
+      "tijd": "15:15",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/russische-kruisraket-vloog-honderden-kilometers-recht-op-fins-wapendepot-af-roekeloze-provocaties-van-moskou/166741562.html"
+        }
+      ],
+      "t": 1798208103000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/9ye2x7-file891ym980bup1hccoglxh/alternates/BASE_SIXTEEN_NINE/file891ym980bup1hccoglxh"
+      ]
+    },
+    {
+      "id": "86beakek",
+      "cat": "nl",
+      "kop": "Openluchtmuseum annuleert bijeenkomst Forum voor Democratie",
+      "ai": "Openluchtmuseum annuleert bijeenkomst Forum voor Democratie",
+      "samenvatting": "Openluchtmuseum annuleert bijeenkomst Forum voor Democratie",
+      "punten": [],
+      "tijd": "15:15",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/politiek/openluchtmuseum-annuleert-bijeenkomst-forum-voor-democratie~b80f6858/"
+        }
+      ],
+      "t": 1798208100000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/280972543/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "6zi8hnr9",
+      "cat": "buitenland",
+      "kop": "Russische raket boven Finland zorgt voor spanning",
+      "ai": "Een neergehaald object boven Finland is vermoedelijk een Russische raket met explosieven. Correspondent Olaf Koens noemt de situatie precair.",
+      "samenvatting": "Een neergehaald object boven Finland is waarschijnlijk een Russische raket met explosieven. Er zijn geen aanwijzingen voor een gerichte aanval op het land. De situatie is volgens correspondent Olaf Koens zeer ernstig.",
+      "punten": [],
+      "tijd": "15:07",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/buitenland/artikel/5672556/correspondent-olaf-koens-reactie-neergehaald-object-finland"
+        }
+      ],
+      "t": 1798207640000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-579545935.jpg?itok=0iyEfruw&offsetX=0&offsetY=99&cropWidth=1198&cropHeight=674&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "awwddukp",
+      "cat": "nl",
+      "kop": "Sligro roept rundercarpaccio terug vanwege E. coli-bacterie",
+      "ai": "Groothandelsbedrijf Sligro waarschuwt voor rundercarpaccio. Er kan mogelijk STEC in zitten, een variant van de E. coli-bacterie.",
+      "samenvatting": "Sligro haalt rundercarpaccio uit de verkoop. Er is mogelijk een ziekmakende variant van de E. coli-bacterie gevonden.",
+      "punten": [],
+      "tijd": "15:06",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672557/sligro-roept-rundercarpaccio-terug-om-e-coli-bacterie"
+        }
+      ],
+      "t": 1798207578000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/recall-runder-carpaccio%20%281%29.jpeg?itok=2-PpnOEC&width=1024&height=576&impolicy=semi_dynamic"
+      ]
+    },
+    {
+      "id": "7d77wbv9",
+      "cat": "nl",
+      "kop": "Sligro waarschuwt voor ziekmakende bacteriën in rundercarpaccio",
+      "ai": "De groothandel Sligro waarschuwt voor rundercarpaccio van huisslagerij Kaldenberg. Er kunnen ziekmakende poepbacteriën in het product zitten.",
+      "samenvatting": "Sligro adviseert om rundercarpaccio van Kaldenberg niet te eten. Er kunnen bacteriën in het vlees zitten die mensen ziek maken. Klanten moeten het product terugbrengen naar de winkel.",
+      "punten": [],
+      "tijd": "14:44",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/economie/6420994/sligro-roept-op-rundercarpaccio-niet-te-eten-vanwege-ziekmakende-poepbacterie.html"
+        }
+      ],
+      "t": 1798206250000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/y50x3hraexj6_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "39um09d7",
+      "cat": "nl",
+      "kop": "Willem-Alexander en andere vorsten manen Europa om in actie te komen. ‘Blijf niet hangen in de cloud’",
+      "ai": "Willem-Alexander en andere vorsten manen Europa om in actie te komen. ‘Blijf niet hangen in de cloud’",
+      "samenvatting": "Willem-Alexander en andere vorsten manen Europa om in actie te komen. ‘Blijf niet hangen in de cloud’",
+      "punten": [],
+      "tijd": "14:39",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/binnenland/willem-alexander-en-andere-vorsten-manen-europa-om-in-actie-te-komen-blijf-niet-hangen-in-de-cloud~b8cbb79c/"
+        }
+      ],
+      "t": 1798205940000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/281632093/feature-crop/320/320/koning-willem-alexander-in-pak-spreekt-in-een-vooraf-opgenomen"
+      ]
+    },
+    {
+      "id": "0qs1ept0",
+      "cat": "nl",
+      "kop": "Hackers verkrijgen toegang tot gegevens van tienduizenden verzekerden",
+      "ai": "Hackers verkrijgen toegang tot gegevens van tienduizenden verzekerden",
+      "samenvatting": "Hackers verkrijgen toegang tot gegevens van tienduizenden verzekerden",
+      "punten": [],
+      "tijd": "14:34",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/economie/hackers-verkrijgen-toegang-tot-gegevens-van-tienduizenden-verzekerden~b470a47a/"
+        }
+      ],
+      "t": 1798205640000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281632778/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "3zws9bg6",
+      "cat": "nl",
+      "kop": "Paus zegent beeld van kindje Jezus en spreekt wereld toe",
+      "ai": "Paus zegent beeld van kindje Jezus en spreekt wereld toe",
+      "samenvatting": "Paus zegent beeld van kindje Jezus en spreekt wereld toe",
+      "punten": [],
+      "tijd": "14:33",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333563/video/paus-zegent-beeld-van-kindje-jezus-en-spreekt-wereld-toe.html"
+        }
+      ],
+      "t": 1798205635000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://images.nu.nl/m/hcnxkymarcf9_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "1938a0ph",
+      "cat": "nl",
+      "kop": "Hackers zien betaalgegevens van 200.000 verzekerden in",
+      "ai": "Onbevoegden zien de betaalgegevens van ongeveer 200.000 verzekerden bij Achmea, Zilveren Kruis, Centraal Beheer of FBTO. Dit gebeurt door een incident bij IT-leverancier Serrala.",
+      "samenvatting": "Bij de IT-toeleverancier Serrala is een beveiligingsincident geweest. Hierdoor hebben hackers de betaalgegevens van zo'n 200.000 verzekerden ingezien. Dit geldt voor Achmea en dochterbedrijven zoals Zilveren Kruis, Centraal Beheer en FBTO.",
+      "punten": [
+        "Serrala maakt betaalverzoeken en bevestigingen na onlinebetalingen"
+      ],
+      "tijd": "14:11",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/tech/6420992/hackers-zien-betaalgegevens-in-van-honderdduizenden-verzekerden.html"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/binnenland/hackers-zien-betaalgegevens-in-van-honderdduizenden-verzekerden~be3b56d15/"
+        }
+      ],
+      "t": 1798204317000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/md2xxx9awb6k_wd1280.jpg",
+        "https://image.trouw.nl/281553826/feature-crop/320/320/vlaggen-van-achmea-en-interpolis-wapperen-aan-hoge-masten-tegen"
+      ]
+    },
+    {
+      "id": "c4wackb5",
+      "cat": "buitenland",
+      "kop": "Paus roept op tot einde duisternis van de mensheid",
+      "ai": "Paus Leo XIV deed een oproep tijdens zijn kerstzegen. Hij sprak over burgerslachtoffers in Gaza, Soedan en Oekraïne.",
+      "samenvatting": "Paus Leo XIV heeft gebeden voor slachtoffers in verschillende conflictgebieden. Hij wil een einde aan de duisternis van de mensheid.",
+      "punten": [],
+      "tijd": "13:59",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672545/paus-bidt-voor-gaza-soedan-en-oekraine-tijdens-kerstzegening"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/buitenland/paus-bidt-tijdens-jaarlijkse-kerstzegen-voor-slachtoffers-in-gaza-soedan-en-oekrane/166741686.html"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/paus-vraagt-in-kersttoespraak-aandacht-voor-kinderleed-in-gaza-soedan-en-oekraine~b6289837d/"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/buitenland/paus-bidt-voor-gaza-soedan-en-oekraine-tijdens-kerstzegening~a9ab2632/"
+        }
+      ],
+      "t": 1798203540000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/ANP-579537212.jpg?itok=bUb5QdM1&offsetX=0&offsetY=107&cropWidth=1023&cropHeight=575&width=1024&height=576&impolicy=dynamic",
+        "https://prod-img.telegraaf.nl/public/incoming/ctyjs4-anp-579537212.jpg/alternates/BASE_SIXTEEN_NINE/ANP-579537212.jpg",
+        "https://image.volkskrant.nl/281631730/feature-crop/320/320/afbeelding",
+        "https://images.ad.nl/NTdjMWFjMjUxODc0N2Q5YzQ5YzEvZGlvLzI4MTYzMjMxOS9maXQtd2lkdGgvNDAw/pope-leo-xiv-bestows-the-urbi-et-orbi-blessing-from-the-central-balcony-of-st-peter-s-basilica-during-his-first-christmas-mass-at-the-central-altar-in-vatican-city-italy-on-december-25-2026-marking-the-beginning-of-christmas-for-the-catholic-church-and-calling-on-the-faithful-to-reflect-on-the-message-of-peace-hope-and-the-birth-of-jesus-photo-by-marco-iacobucci-ipa-abacapress-com"
+      ]
+    },
+    {
+      "id": "3vphqvuk",
+      "cat": "nl",
+      "kop": "Paus Leo in zijn kerstboodschap: ‘Mensheid, word wakker!’",
+      "ai": "Paus Leo in zijn kerstboodschap: ‘Mensheid, word wakker!’",
+      "samenvatting": "Paus Leo in zijn kerstboodschap: ‘Mensheid, word wakker!’",
+      "punten": [],
+      "tijd": "13:48",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/religie-filosofie/paus-leo-in-zijn-kerstboodschap-mensheid-word-wakker~b351ffcd/"
+        }
+      ],
+      "t": 1798202880000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.trouw.nl/281631507/feature-crop/320/320/paus-leo-zwaait-vanaf-het-pauselijke-balkon-met-geestelijken"
+      ]
+    },
+    {
+      "id": "49l9scvh",
+      "cat": "nl",
+      "kop": "Lege perrons op station Leiden door stroomstoring",
+      "ai": "Lege perrons op station Leiden door stroomstoring",
+      "samenvatting": "Lege perrons op station Leiden door stroomstoring",
+      "punten": [],
+      "tijd": "13:36",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/333560/video/lege-perrons-op-station-leiden-door-stroomstoring.html"
+        }
+      ],
+      "t": 1798202202000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://images.nu.nl/m/5phxi3sapuun_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "at7d7rq1",
+      "cat": "buitenland",
+      "kop": "Paus roept op tot ontwaken door AI en oorlogen",
+      "ai": "Paus Leo geeft vrijdag een kerstboodschap over de risico's van kunstmatige intelligentie (AI). Hij vraagt ook om aandacht voor Soedan, Gaza en Oekraïne.",
+      "samenvatting": "Paus Leo roept de wereld op om wakker te worden. Hij noemt de risico's van kunstmatige intelligentie (AI). Ook vraagt hij om aandacht voor het lijden in Soedan, Gaza en Oekraïne.",
+      "punten": [],
+      "tijd": "13:35",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/buitenland/6420990/paus-roept-tijdens-kerstzegening-op-tot-ontwaken-met-oog-op-ai-en-oorlogen.html"
+        }
+      ],
+      "t": 1798202114000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/stzx3daajs6g_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "awq9ucnj",
+      "cat": "nl",
+      "kop": "Koning Willem-Alexander kritisch op AI in kersttoespraak",
+      "ai": "Koning Willem-Alexander sprak over artificiële intelligentie (AI) in zijn kersttoespraak. Hij benadrukte menselijke creativiteit.",
+      "samenvatting": "De koning zegt dat de wereld snel verandert door AI. Hij roept mensen op om zelf te blijven denken en creatief te zijn.",
+      "punten": [],
+      "tijd": "13:17",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672542/koning-willem-alexander-kersttoespraak"
+        }
+      ],
+      "t": 1798201028000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/25/2026-kersttoespraak-koning-willem-alexander-2.jpeg?itok=peQViXyk&offsetX=0&offsetY=184&cropWidth=1998&cropHeight=1124&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "e0wyotjx",
+      "cat": "nl",
+      "kop": "Groot deel van gesmokkelde papegaaieneieren is uitgekomen",
+      "ai": "De meeste van de 261 papegaaieneieren op Schiphol zijn uitgekomen. De eieren werden in maart in handbagage gevonden.",
+      "samenvatting": "De eieren werden in maart ontdekt in handbagage op Schiphol. Er wordt nu gekeken of de vogels terug kunnen naar de natuur.",
+      "punten": [],
+      "tijd": "13:16",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/dieren/6420987/zeldzame-papegaaieneieren-hebben-smokkel-overleefd-en-zijn-uitgekomen.html"
+        }
+      ],
+      "t": 1798200965000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/0a3xtmmazm3a_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "cjrxvn83",
+      "cat": "nl",
+      "kop": "Openluchtmuseum weigert boeking van Forum voor Democratie",
+      "ai": "Het Nederlands Openluchtmuseum in Arnhem annuleert een boeking van Forum voor Democratie (FVD). De directie wil geen podium bieden voor onverdraagzaamheid.",
+      "samenvatting": "De partij wilde een nieuwsjaarsfeest houden in een gehuurde zaal. De directie besloot de boeking te annuleren na kritiek van een antifascistische organisatie.",
+      "punten": [
+        "Eerder dit jaar werd een FVD-lezing geannuleerd in een kerk in Dordrecht"
+      ],
+      "tijd": "13:12",
+      "bronnen": [
+        {
+          "site": "NRC",
+          "href": "https://www.nrc.nl/nieuws/2026/12/25/openluchtmuseum-wil-geen-podium-bieden-voor-onverdraagzaamheid-en-weigert-receptie-forum-voor-democratie-a4944621"
+        }
+      ],
+      "t": 1798200774000,
+      "uur": true,
+      "meer": "nrc.nl/nieuws/2026/12/25/openluchtmuseum-wil-geen-podium-bieden-voor-onverdraagzaamheid-en-weigert-receptie-forum-voor-democratie-a4944621",
+      "beelden": [
+        "https://images.nrc.nl/Hau-LEan5sv4ePNfIXMOFhUkqgs=/1280x/filters:no_upscale()/s3/static.nrc.nl/wp-content/uploads/2026/12/25111712/251226VER_2040247158_openlucht2.jpg"
+      ]
+    },
+    {
+      "id": "91h6gr4t",
+      "cat": "nl",
+      "kop": "Datalek bij verzekeraars Menzis, Zilveren Kruis en Dela",
+      "ai": "Criminelen zien betalingsgegevens en e-mailadressen van honderdduizenden klanten bij drie verzekeraars.",
+      "samenvatting": "Er is een datalek bij een softwareleverancier. Hierdoor hebben criminelen gegevens van klanten van Menzis, Zilveren Kruis en Dela ingezien. Het gaat om e-mailadressen en betalingen.",
+      "punten": [
+        "Het lek komt door een softwareleverancier"
+      ],
+      "tijd": "13:11",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/datalek-bij-verzekeraars-menzis-zilveren-kruis-en-dela-betalingsgegevens-en-e-mailadressen-van-honderdduizenden-klanten-ingezien/166740785.html"
+        },
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/nieuws/255942/datalek-bij-leverancier-raakt-198000-achmea-en-115000-menzis-klanten.html"
+        }
+      ],
+      "t": 1798200694000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/w5xvue-anp-466553271.jpg/alternates/BASE_SIXTEEN_NINE/ANP-466553271.jpg"
+      ]
+    },
+    {
+      "id": "cmjyrar2",
+      "cat": "nl",
+      "kop": "Koning Willem-Alexander spreekt over veranderende wereld",
+      "ai": "Koning Willem-Alexander houdt een kersttoespraak op Eerste Kerstdag. Nienke Groenewoud volgt de uitzending live.",
+      "samenvatting": "De koning geeft een kersttoespraak. Hij zegt dat de wereld die we kennen omver wordt geblazen.",
+      "punten": [],
+      "tijd": "13:10",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/koningshuis/6420980/koning-het-lijkt-alsof-wereld-die-we-kennen-omver-wordt-geblazen.html"
+        }
+      ],
+      "t": 1798200615000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/e7vxu2masosl_wd1280.jpg",
+        "https://images.nu.nl/m/e8nxiesalaqq_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "47yho3x3",
+      "cat": "nl",
+      "kop": "Koning roept op tot positiviteit in kersttoespraak",
+      "ai": "Koning Willem-Alexander sprak vanuit Paleis Huis ten Bosch. Hij noemde oorlogsdreiging, polarisatie en klimaatverandering als bronnen van onzekerheid.",
+      "samenvatting": "De koning vraagt mensen om moed te vatten in een verwarrende tijd. Hij noemt de opkomst van AI en klimaatverandering als grote veranderingen. De koning wil dat mensen kracht putten uit wat mensen bijzonder maakt.",
+      "punten": [
+        "De wereld verandert snel door krachten zoals AI"
+      ],
+      "tijd": "13:06",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645319"
+        }
+      ],
+      "t": 1798200378000,
+      "uur": true,
+      "meer": "nos.nl/l/2645319",
+      "beelden": [
+        "https://images.cdn.nos.nl/8/7/x/U/6/e/CFCJoKejRpjMH1v8SGsLM2LUpoghMNdWmBV6kBv/0x97x4000x2250-1024x576.webp"
+      ]
+    },
+    {
+      "id": "00eafcpo",
+      "cat": "nl",
+      "kop": "Koning: jeugd verdient verantwoordelijke voorouders",
+      "ai": "Koning Willem-Alexander gaf advies aan de toekomstige generatie tijdens zijn kersttoespraak. Hij noemde ook de angst voor AI.",
+      "samenvatting": "De koning vindt dat de jeugd verantwoordelijke voorouders verdient. Hij adviseert jongeren om fouten te leren en rebels te zijn. Ook benoemde hij de opkomst van AI.",
+      "punten": [
+        "De koning adviseert om het gebaande pad te verlaten"
+      ],
+      "tijd": "13:02",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/koning-neemt-het-in-toespraak-op-voor-jeugd-ze-verdienen-verantwoordelijke-voorouders~a9d34862/"
+        }
+      ],
+      "t": 1798200120000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/YzcwNWQxZDY5OWE3ZGJjNDE5MmUvZGlvLzI4MTYzMTk3MS9maXQtd2lkdGgvNDAw/de-koning-tijdens-zijn-toespraak"
+      ]
+    },
+    {
+      "id": "1ozjpdk3",
+      "cat": "tech",
+      "kop": "Jensen Huang keert terug als leider bij Nvidia",
+      "ai": "Jensen Huang is weer de leider van Nvidia. Hij wilde zelf terugkeren na zijn eerdere vertrek.",
+      "samenvatting": "Het bestuur van Nvidia heeft Jensen Huang weer de leiding gegeven. Huang gaf zelf aan dat hij wilde terugkeren.",
+      "punten": [
+        "De beslissing van het bestuur was verrassend."
+      ],
+      "tijd": "13:00",
+      "bronnen": [
+        {
+          "site": "The Verge",
+          "href": "https://www.theverge.com/ai-artificial-intelligence/1057707/jensen-huang-founder-myth"
+        }
+      ],
+      "t": 1798200000000,
+      "uur": true,
+      "meer": "theverge.com/ai-artificial-intelligence/1057707/jensen-huang-founder-myth"
+    },
+    {
+      "id": "3n6di0xy",
+      "cat": "tech",
+      "kop": "Finland vermoedt Russische kruisvluchtwapen bij neergehaald object",
+      "ai": "Finland zegt dat een neergehaald object zeer waarschijnlijk een Russische cruise missile is. De bron is Yle.fi.",
+      "samenvatting": "Finland heeft een object neergehaald. Volgens Finland is dit zeer waarschijnlijk een Russische cruise missile.",
+      "punten": [],
+      "tijd": "12:44",
+      "bronnen": [
+        {
+          "site": "Hacker News",
+          "href": "https://yle.fi/a/74-20264001"
+        }
+      ],
+      "t": 1798199044000,
+      "uur": true,
+      "meer": "yle.fi/a/74-20264001",
+      "beelden": [
+        "https://img.img-cdn.yle.fi/crop_extract,w_5357,h_3013,x_9,y_0/crop_fill,w_1200,h_628/f_auto/39-17579676b2e4cef26cc6/1798196676"
+      ]
+    },
+    {
+      "id": "47yho0k9",
+      "cat": "nl",
+      "kop": "De meeste eieren van gesmokkelde papegaaien zijn uitgekomen",
+      "ai": "De Nederlandse Voedsel- en Warenautoriteit (NVWA) meldt dat 232 van de 257 eieren zijn uitgekomen. De eieren kwamen in maart op Schiphol aan uit Nicaragua.",
+      "samenvatting": "De zeldzame papegaaien die in maart op Schiphol werden gevonden, gaan goed. Van de 257 eieren zijn er 232 uitgekomen. De kuikens zijn inmiddels flink gegroeid.",
+      "punten": [
+        "Eieren zaten verpakt in papier en T-shirts",
+        "De vondst was in twee sporttassen verborgen"
+      ],
+      "tijd": "12:31",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645317"
+        }
+      ],
+      "t": 1798198287000,
+      "uur": true,
+      "meer": "nos.nl/l/2645317",
+      "beelden": [
+        "https://images.cdn.nos.nl/7/D/J/o/8/g/bgJTsfzKDFGvvTnV7dcUKur9BppiKoebgdDtUD5/7x20x592x333-592x333.webp"
+      ]
+    },
+    {
+      "id": "47yho086",
+      "cat": "buitenland",
+      "kop": "Paus Leo XIV roept op tot menselijk handelen",
+      "ai": "Paus Leo XIV hield een kersttoespraak vanaf de Sint-Pietersbasiliek in Vaticaanstad. Tienduizenden mensen kwamen samen op het Sint-Pietersplein in Rome.",
+      "samenvatting": "Paus Leo XIV wil dat de mens zijn geweten weer laat spreken. Hij spreekt de wereldleiders aan via de jaarlijkse kersttoespraak. De Sint-Pietersbasiliek viert dit jaar 400 jaar bestaan.",
+      "punten": [
+        "De paus spreekt over een hardnekkige duisternis"
+      ],
+      "tijd": "12:28",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645316"
+        }
+      ],
+      "t": 1798198136000,
+      "uur": true,
+      "meer": "nos.nl/l/2645316",
+      "beelden": [
+        "https://images.cdn.nos.nl/7/D/H/G/Q/k/pN454rudDVHdU6mCQC9kNXUifdDayQfZqgTCjpn/283x349x3376x1899-1024x576.webp"
+      ]
+    },
+    {
+      "id": "3uknaern",
+      "cat": "showbizz",
+      "kop": "Bekende Nederlanders delen kerstberichten op sociale media",
+      "ai": "Katja, André, Bibi en Waylon plaatsen berichten over kerst op sociale media. De rubriek Showbytes van AD verzamelt deze posts.",
+      "samenvatting": "Bekende Nederlanders delen berichten over de kerst op sociale media. De rubriek Showbytes van AD verzamelt de opvallendste posts.",
+      "punten": [],
+      "tijd": "12:25",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/show/katja-en-andre-delen-met-kerst-laatste-waarschuwing-uit-bibi-en-waylon-hebben-kerstbrigade~abe3eb90/"
+        }
+      ],
+      "t": 1798197900000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/YmZhZDk1NmFlNDAwMGFlNzcwMGEvZGlvLzI4MTYzMTcxMC9maXQtd2lkdGgvNDAw/katja-schuurman-en-andre-hazes"
+      ]
+    },
+    {
+      "id": "169y5gmx",
+      "cat": "showbizz",
+      "kop": "Bekende Nederlanders wensen volgers een vrolijk kerstfeest toe",
+      "ai": "Roxeanne Hazes en Enzo Knol delen kerstwensen op sociale media op eerste kerstdag. Andere bekende namen zijn Orgel Joke, Richard Groenendijk, Froukje de Both en Rob Kemps.",
+      "samenvatting": "Bekende Nederlanders zijn op eerste kerstdag erg actief op sociale media. Zij delen familiefoto's, kerstwensen en vrolijke filmpjes met hun volgers.",
+      "punten": [],
+      "tijd": "12:15",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/entertainment/sterren/van-roxeanne-hazes-tot-enzo-knol-deze-bekende-nederlanders-wensen-jou-een-vrolijk-kerstfeest-toe/166739790.html"
+        }
+      ],
+      "t": 1798197335000,
+      "uur": true
+    },
+    {
+      "id": "62wdw5do",
+      "cat": "showbizz",
+      "kop": "Michella Kox is bang om alleen oud te worden",
+      "ai": "De 46-jarige realityster Michella Kox spreekt met Heleen van Royen (61) in de podcast Hartelust van RTL Boulevard. Ze twijfelt of er nog een man in haar leven komt.",
+      "samenvatting": "Michella Kox vindt het fijn dat haar vier huisdieren haar thuis opwachten. Toch zou ze graag een man naast zich op de bank willen hebben. Ze is bang dat ze alleen oud wordt.",
+      "punten": [],
+      "tijd": "12:07",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672037/michella-kox-angst-alleen-oud-worden"
+        }
+      ],
+      "t": 1798196821000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/22/Scherm%C2%ADafbeelding%202026-12-22%20om%2016.47.50.png?itok=y-50Hlm9&offsetX=5&offsetY=104&cropWidth=1997&cropHeight=1123&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "0vmoaxon",
+      "cat": "showbizz",
+      "kop": "Michella Kox stopt met therapiesessies over de liefde",
+      "ai": "De 46-jarige realityster Michella Kox vertelt in Hartelust aan Heleen van Royen (61) over haar ervaringen. Ze ziet geen heil meer in nieuwe sessies bij een psycholoog.",
+      "samenvatting": "Michella Kox heeft de afgelopen jaren veel mannen ontmoet. Ze zocht eerder hulp bij een psycholoog voor de liefde. Die sessies hielpen haar niet.",
+      "punten": [],
+      "tijd": "12:00",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/c9f91e04-d26c-4a2a-890c-8da39a69141a/michella-kox-helemaal-klaar-met"
+        }
+      ],
+      "t": 1798196430000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=c9f91e04-d26c-4a2a-890c-8da39a69141a"
+      ]
+    },
+    {
+      "id": "5m5u67zd",
+      "cat": "nl",
+      "kop": "Claudia de Breij is nog steeds de enige vrouw",
+      "ai": "Cabaretier Claudia de Breij verzorgt haar vierde oudejaarsconference. In 2016 was zij de eerste vrouw in deze rol.",
+      "samenvatting": "Claudia de Breij is inmiddels bezig met haar vierde oudejaarsconference. Zij was in 2016 de eerste vrouw die dit deed. Tien jaar later is zij nog steeds de enige vrouw.",
+      "punten": [],
+      "tijd": "12:00",
+      "bronnen": [
+        {
+          "site": "NRC",
+          "href": "https://www.nrc.nl/nieuws/2026/12/25/claudia-de-breij-ik-womansplain-the-night-away-cabaretier-oudejaarsconference-xl-a4944622"
+        }
+      ],
+      "t": 1798196400000,
+      "uur": true,
+      "meer": "nrc.nl/nieuws/2026/12/25/claudia-de-breij-ik-womansplain-the-night-away-cabaretier-oudejaarsconference-xl-a4944622",
+      "beelden": [
+        "https://images.nrc.nl/fthguV9ikyIIPSrB0BKj4Be-rOE=/1280x/filters:no_upscale()/s3/static.nrc.nl/taxonomy/4efb61f-Het%2520Uur_Item.jpg"
+      ]
+    },
+    {
+      "id": "0pkivgei",
+      "cat": "nl",
+      "kop": "Honderdduizenden klanten slachtoffer van groot datalek bij verzekeraars",
+      "ai": "Een datalek vlak voor kerst treft honderdduizenden klanten van onder andere Zilveren Kruis, Menzis, Centraal Beheer en Dela. Ook De Friesland en FBTO zijn betrokken.",
+      "samenvatting": "Veel Nederlanders zijn de dupe van een cyberincident. Het gaat om een datalek bij verschillende verzekeraars. Honderdduizenden klanten zijn hiermee getroffen.",
+      "punten": [],
+      "tijd": "11:48",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/het-gaat-maar-door-veel-nederlanders-de-dupe-na-cyberincident-zilveren-kruis-menzis-centraal-beheer-en-dela~afa46731/"
+        }
+      ],
+      "t": 1798195680000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/ZmJhNmQ2N2Y1Njc0NjJhNGVhMzMvZGlvLzI4MDc4NjExMi9maXQtd2lkdGgvNDAw/"
+      ]
+    },
+    {
+      "id": "a76phwjv",
+      "cat": "buitenland",
+      "kop": "Hoofd van beruchte foltergevangenis in Syrië krijgt doodstraf",
+      "ai": "Hoofd van beruchte foltergevangenis in Syrië krijgt doodstraf",
+      "samenvatting": "Hoofd van beruchte foltergevangenis in Syrië krijgt doodstraf",
+      "punten": [],
+      "tijd": "11:40",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/hoofd-van-beruchte-foltergevangenis-in-syrie-krijgt-doodstraf~b0fc5f6d/"
+        }
+      ],
+      "t": 1798195200000,
+      "uur": true,
+      "ruw": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281130582/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "aqxsutg4",
+      "cat": "tech",
+      "kop": "AI-agenten maken fouten bij aanpassen van bestanden",
+      "ai": "Onderzoekers van Alibaba gebruiken Omni-CoWork voor een test. De beste modellen falen bijna elke keer.",
+      "samenvatting": "AI-agenten kunnen vergadervideo's nog niet goed omzetten in aangepaste bestanden. Mensen voltooien de meeste taken wel. De AI is nog niet betrouwbaar genoeg voor dagelijks kantoorwerk.",
+      "punten": [],
+      "tijd": "11:15",
+      "bronnen": [
+        {
+          "site": "The Decoder",
+          "href": "https://the-decoder.com/ai-agents-still-struggle-to-turn-meeting-videos-into-finished-file-edits-study-shows/"
+        }
+      ],
+      "t": 1798193753000,
+      "uur": true,
+      "meer": "the-decoder.com/ai-agents-still-struggle-to-turn-meeting-videos-into-finished-file-edits-study-shows",
+      "beelden": [
+        "https://the-decoder.com/wp-content/uploads/2026/12/cowork-benchmark-cluttered-desk-generated-image-nano-banana-pro.jpg"
+      ]
+    },
+    {
+      "id": "bb9jx28q",
+      "cat": "buitenland",
+      "kop": "Aantal dodelijke berenaanvallen in Rusland neemt toe",
+      "ai": "In Rusland zijn sinds de lente 35 mensen gedood door berenaanvallen. Dit is twee keer zoveel als normaal in een jaar.",
+      "samenvatting": "Rusland heeft te maken met een golf van dodelijke berenaanvallen. Er zijn al 35 mensen omgekomen.",
+      "punten": [
+        "Het aantal aanvallen stijgt door jagers in Oekraïne"
+      ],
+      "tijd": "10:55",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/dieren/6420966/aantal-berenaanvallen-in-rusland-neemt-toe-nu-veel-jagers-in-oekraine-vechten.html"
+        }
+      ],
+      "t": 1798192557000,
+      "uur": true,
+      "beelden": [
+        "https://images.nu.nl/m/wbyxk83ampky_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "4esgjrkz",
+      "cat": "showbizz",
+      "kop": "Claudia de Breij vindt troost bij onbekende vrouw",
+      "ai": "De 51-jarige cabaretier Claudia de Breij kreeg troost in de supermarkt. Een onbekende vrouw deed een opmerking die haar dag mooier maakte.",
+      "samenvatting": "Claudia de Breij vertelt in Libelle over een bijzondere ervaring. Een onbekende vrouw gaf haar onverwacht troost in de supermarkt.",
+      "punten": [],
+      "tijd": "10:03",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/artikel/5672006/claudia-de-breij-troost-onbekende-vrouw"
+        }
+      ],
+      "t": 1798189417000,
+      "uur": true,
+      "beelden": [
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/07/09/claudia%20de%20breij.jpg?itok=wpENGjrQ&offsetX=0&offsetY=20&cropWidth=1498&cropHeight=842&width=1024&height=576&impolicy=dynamic"
+      ]
+    },
+    {
+      "id": "9hdisl1l",
+      "cat": "tech",
+      "kop": "AI agents missen bijna een derde van dagelijkse taken",
+      "ai": "Google Deepmind vindt met de MultiVerse benchmark dat AI-modellen bijna 30 procent van de taken missen. GPT-6 Astra heeft een succespercentage van ongeveer 70 procent.",
+      "samenvatting": "Nieuwe tests van Google Deepmind laten zien dat AI-modellen veel taken niet goed uitvoeren. Bijna 30 procent van de pogingen mislukt.",
+      "punten": [
+        "Modellen vragen niet om ontbrekende informatie bij gebruikers"
+      ],
+      "tijd": "09:00",
+      "bronnen": [
+        {
+          "site": "The Decoder",
+          "href": "https://the-decoder.com/even-top-ai-agents-still-miss-nearly-a-third-of-everyday-tasks-new-google-deepmind-benchmark-finds/"
+        }
+      ],
+      "t": 1798185610000,
+      "uur": true,
+      "meer": "the-decoder.com/even-top-ai-agents-still-miss-nearly-a-third-of-everyday-tasks-new-google-deepmind-benchmark-finds",
+      "beelden": [
+        "https://the-decoder.com/wp-content/uploads/2026/12/multiverse-benchmark-google-deepmind-virtual-work-gpt-image.jpg"
+      ]
+    },
+    {
+      "id": "cza1po1m",
+      "cat": "nl",
+      "kop": "De koning houdt kersttoespraak bewust algemeen",
+      "ai": "Koningshuisverslaggever Anne Gordijn legt de kersttoespraak van de koning uit. De toespraak is een traditie voor veel gezinnen.",
+      "samenvatting": "De koning houdt zijn jaarlijkse kersttoespraak bewust algemeen. Veel gezinnen kijken naar de toespraak tijdens de kerst. Anne Gordijn legt uit hoe deze traditie werkt.",
+      "punten": [],
+      "tijd": "09:00",
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/binnenland/koningshuisverslaggever-anne-gordijn-over-de-kersttoespraak-de-koning-houdt-het-bewust-algemeen~aa35dd15/"
+        }
+      ],
+      "t": 1798185600000,
+      "uur": true,
+      "beelden": [
+        "https://images.ad.nl/MWU3N2IwZWI0OGY5OTJkYTBjMzEvZGlvLzI4MTU4NTE4NS9maXQtd2lkdGgvNDAw/illustratief-koning-willem-alexander-tijdens-de-jaarlijkse-kersttoespraak-afgespeeld-op-een-mobiele-telefoon-bij-de-kerstboom-traditioneel-blikt-de-koning-op-eerste-kerstdag-terug-op-het-afgelopen-jaar-serie-afgekocht-adr-opdrachtnummer-nl20250605-0231-portret-van-royalty-verslaggever-anne-godrijn-foto-joost-hoving"
+      ]
+    },
+    {
+      "id": "cr4fbv63",
+      "cat": "buitenland",
+      "kop": "Europa boos over Amerikaanse wet voor kaasnamen",
+      "ai": "Europese voedselproducenten reageren op een nieuwe wet in de Verenigde Staten (VS). De wet staat toe dat Amerikaanse boeren Europese namen gebruiken voor hun producten.",
+      "samenvatting": "Amerikaanse boeren mogen producten exporteren met Europese namen. Denk aan namen zoals Goudse kaas, camembert en prosciutto. Europese voedselproducenten vinden dit niet goed.",
+      "punten": [],
+      "tijd": "08:11",
+      "bronnen": [
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/economie/6420965/europa-is-boos-omdat-boeren-vs-amerikaanse-brie-en-pecorino-mogen-verkopen.html"
+        },
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/duurzaamheid-economie/parmezaan-uit-de-vs-nieuwe-wet-zet-europese-streekproducten-onder-druk~bef5cb78/"
+        },
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645288"
+        }
+      ],
+      "t": 1798182703000,
+      "uur": true,
+      "meer": "nu.nl/economie/6420965/europa-is-boos-omdat-boeren-vs-amerikaanse-brie-en-pecorino-mogen-verkopen.html",
+      "beelden": [
+        "https://images.nu.nl/m/m0zx3ulaxjkr_wd1280.jpg",
+        "https://image.trouw.nl/268637715/feature-crop/320/320/afbeelding",
+        "https://images.cdn.nos.nl/3/G/n/b/F/o/cQNiYvqncGvKCF5A58iWhRYfAuwVznDLu4kQji6/8x221x3984x2241-1024x576.webp"
+      ]
+    },
+    {
+      "id": "8u510f77",
+      "cat": "showbizz",
+      "kop": "Zanger Samuel Welten woont nog bij zijn moeder",
+      "ai": "De 20-jarige zanger Samuel Welten heeft een topjaar met veel hits achter de rug. Hij heeft plannen om te verhuizen, maar blijft nu nog bij zijn moeder wonen.",
+      "samenvatting": "Samuel Welten woont momenteel nog bij zijn moeder. De zanger heeft veel hits gescoord dit jaar. Hij heeft plannen om binnenkort te verhuizen.",
+      "punten": [],
+      "tijd": "08:00",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/boulevard/video/e15e458c-21ae-47cb-88c2-b5ae47a633f9/samuel-welten-blijft-ondanks-verhuisplannen"
+        }
+      ],
+      "t": 1798182029000,
+      "uur": true,
+      "beelden": [
+        "https://screenshots.rtl.nl/system/thumb/sz=1600x900/uuid=e15e458c-21ae-47cb-88c2-b5ae47a633f9"
+      ]
+    },
+    {
+      "id": "47x0doyf",
+      "cat": "nl",
+      "kop": "Koning Willem-Alexander houdt kersttoespraak op eerste kerstdag",
+      "ai": "Koning Willem-Alexander houdt een toespraak en paus Leo XIV spreekt een zegen uit. De temperatuur is vandaag maximaal 13 graden.",
+      "samenvatting": "Op de eerste kerstdag houdt Koning Willem-Alexander zijn kersttoespraak. Paus Leo XIV spreekt ook de traditionele zegen uit. Het weer is zacht met maxima van 13 graden.",
+      "punten": [
+        "Er valt regen of motregen in het oosten van het land"
+      ],
+      "tijd": "06:41",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645294"
+        }
+      ],
+      "t": 1798177262000,
+      "uur": true,
+      "meer": "nos.nl/l/2645294",
+      "beelden": [
+        "https://images.cdn.nos.nl/5/H/V/1/s/1/BJQoZD6Ai19ZdqugNimgMtceCCsDHq3YJ6wFFmh/0x0x1920x1080-1024x576.webp"
+      ]
+    },
+    {
+      "id": "47x0dna0",
+      "cat": "buitenland",
+      "kop": "Syrische topmilitair krijgt doodstraf voor martelingen",
+      "ai": "Akram al-Abdullah krijgt de doodstraf in Syrië. Hij was verantwoordelijk voor de Sednaya-gevangenis bij Damascus tussen 2013 en 2016.",
+      "samenvatting": "De Syrische autoriteiten veroordelen Akram al-Abdullah ter dood voor martelingen. Hij was een hoge militair bij de Sednaya-gevangenis. Tijdens de Syrische burgeroorlog tussen 2011 en 2024 vielen er naar schatting 30.000 doden in de gevangenis.",
+      "punten": [
+        "De gevangenis staat ten noorden van Damascus.",
+        "De gevangenis staat bekend als het menselijk slachthuis."
+      ],
+      "tijd": "06:33",
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645291"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/buitenland/6420962/syrische-topmilitair-krijgt-doodstraf-vanwege-martelingen-in-beruchte-gevangenis.html"
+        }
+      ],
+      "t": 1798176793000,
+      "uur": true,
+      "meer": "nos.nl/l/2645291",
+      "beelden": [
+        "https://images.cdn.nos.nl/1/A/B/Y/h/r/Smkw3bYbnKJn1QgJ6e7KTWeLjMVGp71LQ783hL2/0x17x512x288-512x288.webp",
+        "https://images.nu.nl/m/rwqxq8yase0d_wd1280.jpg"
+      ]
+    },
+    {
+      "id": "442ps3sh",
+      "cat": "buitenland",
+      "kop": "Astronauten herstellen koelsysteem van ISS niet tijdens wandeling",
+      "ai": "De Amerikaanse ruimtevaartorganisatie Nasa meldt dat het koelsysteem van het internationale ruimtestation ISS niet werkt. Dit gebeurde op kerstavond.",
+      "samenvatting": "Astronauten proberen het koelsysteem van het ISS te repareren. Tijdens een ruimtewandeling lukt dit niet. Nasa maakte dit bekend.",
+      "punten": [],
+      "tijd": "04:13",
+      "bronnen": [
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/wetenschap/astronauten-krijgen-koelsysteem-iss-niet-hersteld-tijdens-ruimtewandeling~b3ec947e/"
+        }
+      ],
+      "t": 1798168421000,
+      "uur": true,
+      "beelden": [
+        "https://image.volkskrant.nl/281619632/feature-crop/320/320/afbeelding"
+      ]
+    },
+    {
+      "id": "2vr1bcx2",
+      "cat": "nl",
+      "kop": "Paus Leo XIV bidt voor wereldwijde vrede",
+      "ai": "Paus Leo XIV houdt een kerstnachtmis in de Sint-Pietersbasiliek in Vaticaanstad. Hij roept mensen op om te helpen bij gewonden en vernederden.",
+      "samenvatting": "De paus bidt in de kerstnacht voor vrede in de wereld. Hij zegt dat iedereen door eigen acties kan bijdragen aan vrede. De preek vindt plaats in de Sint-Pietersbasiliek.",
+      "punten": [],
+      "tijd": "01:29",
+      "bronnen": [
+        {
+          "site": "Trouw",
+          "href": "https://www.trouw.nl/religie-filosofie/paus-leo-bidt-in-kerstnacht-voor-vrede-en-roept-op-mensen-te-helpen-die-gewond-of-vernederd-zijn~b7cc7d00/"
+        }
+      ],
+      "t": 1798158594000,
+      "uur": true,
+      "beelden": [
+        "https://image.trouw.nl/281626978/feature-crop/320/320/afbeelding"
+      ]
+    }
+  ]
+}
