@@ -5,8 +5,8 @@ import { dagdata } from "../src/dagdata";
 const echteTijd = Date.now;
 try {
   Date.now = () => Date.parse("2026-11-04T10:00:00Z");
-  const S = { gegenereerd: "2026-11-04T08:00:00Z", items: [{ titel: "Routine", t: Date.parse("2026-11-04T07:30:00Z"), bronnen: [{ href: "https://nos.nl/r" }] }], filmpjes: [], dumpert: [] };
-  const H = { gegenereerd: "2026-11-04T09:00:00Z", items: [{ titel: "Uur", t: Date.parse("2026-11-04T08:50:00Z"), bronnen: [{ href: "https://nos.nl/u" }] }], filmpjes: [], dumpert: [], meta: {} };
+  const S = { gegenereerd: "2026-11-04T08:00:00Z", items: [{ titel: "Routine", ai: "Korte uitleg bij routine.", t: Date.parse("2026-11-04T07:30:00Z"), bronnen: [{ href: "https://nos.nl/r" }] }], filmpjes: [], dumpert: [] };
+  const H = { gegenereerd: "2026-11-04T09:00:00Z", items: [{ titel: "Uur", ai: "Korte uitleg bij uur.", t: Date.parse("2026-11-04T08:50:00Z"), bronnen: [{ href: "https://nos.nl/u" }] }], filmpjes: [], dumpert: [], meta: {} };
   const draai = async (stat: Response, uur: unknown) => {
     const gelezen: string[] = [];
     const env = {

@@ -13,7 +13,7 @@ Date.now = () => NU;
 const statisch = {
   gegenereerd: "2026-10-30T07:00:00Z",
   datum: "vrijdag 30 oktober",
-  items: [{ titel: "Ochtendbericht", t: Date.parse("2026-10-30T06:30:00Z"), bronnen: [{ href: "https://nos.nl/a" }] }],
+  items: [{ titel: "Ochtendbericht", ai: "Korte uitleg bij ochtendbericht.", t: Date.parse("2026-10-30T06:30:00Z"), bronnen: [{ href: "https://nos.nl/a" }] }],
   filmpjes: [],
   dumpert: [],
   ontdubbeld: 3,
@@ -146,7 +146,7 @@ try {
   await t("?statisch=1 geeft oude statische data ongefilterd terug (geen vandaag-filter, vaste klok)", async () => {
     const oud = {
       gegenereerd: "2026-10-28T07:00:00Z",
-      items: [{ titel: "Oud bericht", t: Date.parse("2026-10-28T06:30:00Z"), bronnen: [{ href: "https://nos.nl/oud" }] }],
+      items: [{ titel: "Oud bericht", ai: "Korte uitleg bij oud bericht.", t: Date.parse("2026-10-28T06:30:00Z"), bronnen: [{ href: "https://nos.nl/oud" }] }],
       filmpjes: [{ href: "https://example.com/v", titel: "Oud filmpje" }],
       dumpert: [],
       ontdubbeld: 2,

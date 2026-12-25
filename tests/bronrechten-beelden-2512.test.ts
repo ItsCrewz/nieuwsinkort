@@ -16,7 +16,7 @@ const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); 
 // Alle hosts uit /workspace/do3-onderzoek/data.json (de ontbrekende beelden) plus de al bekende proxyhosts.
 const HOSTS = ["prod-img.telegraaf.nl", "images.ad.nl", "redactie.rtl.nl", "images.nu.nl", "image.trouw.nl", "images.cdn.nos.nl", "image.volkskrant.nl", "screenshots.rtl.nl", "webp.ab.cdn.pxr.nl", "webp.br.cdn.pxr.nl", "webp.vi.cdn.pxr.nl", "www.formule1.nl", "images.pubble.cloud", "images.fd.nl", "cdn.racingnews365.com", "prod-img.dvhn.nl", "the-decoder.com", "www.iculture.nl", "prod-img.autovisie.nl", "images.nrc.nl", "prod-img.noordhollandsdagblad.nl", "a.espncdn.com", "a1.espncdn.com", "a3.espncdn.com", "images.autoweek.nl", "media.nhnieuws.nl", "www.androidplanet.nl", "cdn-1.motorsport.com", "electrek.co", "alarmeringen.nl", "cdn-7.motorsport.com", "www.linda.nl"];
 
-await t("bronrechten.beeld bevat standaard alle actieve beeldhosts; jina en instagram blijven leeg", () => {
+await t("bronrechten.beeld bevat standaard alle actieve beeldhosts; jina en instagram blijven leeg (jina-hosts staan in worker/src/jina-hosts.ts)", () => {
   for (const h of HOSTS) assert.equal(rechtVoorHost(`https://${h}/x/foto-1200x675.jpg`, "beeld"), true, h);
   assert.equal(rechtVoorHost("https://onbekend.example/foto.jpg", "beeld"), false);
   assert.equal(rechtVoorHost("https://images.nu.nl.evil.com/foto.jpg", "beeld"), false, "exacte host, geen suffix");
@@ -73,7 +73,7 @@ const draai = async (img: string | undefined) => {
     buitenL: new Set(), env, firstSentence: (x: string) => x, now: Date.now(), since: 0,
     opslag: { get: async (k: string) => opgeslagen[k], put: async (k: string, v: unknown) => { opgeslagen[k] = v; } },
     shown: [{ key: "k1", cat: "nl", c: [{ site: "FD", href, t: "Titel van het bericht over de economie", s: "Omschrijving van het bericht", d: Date.now(), cat: "nl", ...(img ? { img } : {}) }] }],
-    st: { links: {}, sums: {} }, sumOf: () => undefined, verwerkYt: () => {}, voegYtToe: () => {},
+    st: { links: {}, sums: {} }, sumOf: () => ({ kop: "Aandeel daalt sterk op de beurs", ai: "De koers zakte vanochtend flink na de nieuwe kwartaalcijfers van het concern.", samenvatting: "Beleggers reageren bezorgd op de kwartaalcijfers. Het bedrijf verwacht lagere omzet.", punten: [] }), verwerkYt: () => {}, voegYtToe: () => {},
   };
   await runFotos(c);
   return { jobs, items: c.items as any[] };

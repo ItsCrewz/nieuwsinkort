@@ -20,7 +20,7 @@ const t = (name: string, fn: () => void | Promise<void>, nu = MIDDAG) => {
 
 t("schoon: NU-miniatuur met toegangsparameters blijft op het oorspronkelijke adres (#1084)", () => {
   const b = "https://images.nu.nl/m/abc123_sqr256/foto.jpg";
-  const r: any = schoon({ gegenereerd: new Date(Date.now()).toISOString(), items: [{ cat: "nl", kop: "A", bronnen: [{ site: "NU.nl", href: "https://nu.nl/1" }], beeld: `${b}?token=a&sig=z`, beelden: [`${b}?token=a&sig=z`] }] } as any);
+  const r: any = schoon({ gegenereerd: new Date(Date.now()).toISOString(), items: [{ cat: "nl", kop: "A", ai: "Korte uitleg bij bericht A.", bronnen: [{ site: "NU.nl", href: "https://nu.nl/1" }], beeld: `${b}?token=a&sig=z`, beelden: [`${b}?token=a&sig=z`] }] } as any);
   assert.deepEqual(r.items[0].beelden, [`${b}?token=a&sig=z`]);
 });
 
@@ -28,7 +28,7 @@ t("schoon: ongeldig item (null, string, getal) breekt de opschoning van geldige 
   const b = "https://voorbeeld.nl/foto.jpg";
   const v = (id: string) => ({ id, titel: "Film " + id, url: "https://example.nl/" + id });
   const r: any = schoon({
-    items: [null, { cat: "nl", kop: "A", bronnen: [{ site: "X", href: "javascript:alert(1)" }, { site: "NU.nl", href: "https://nu.nl/1" }], beeld: b, beelden: [b, b] }, "x", 5],
+    items: [null, { cat: "nl", kop: "A", ai: "Korte uitleg bij bericht A.", bronnen: [{ site: "X", href: "javascript:alert(1)" }, { site: "NU.nl", href: "https://nu.nl/1" }], beeld: b, beelden: [b, b] }, "x", 5],
     dumpert: [null, v("d1")], filmpjes: [v("f1"), null, 7],
   });
   assert.equal(r.items.length, 1);
@@ -41,7 +41,7 @@ t("schoon: ongeldig item (null, string, getal) breekt de opschoning van geldige 
 
 t("merge + schoon: uur-filmpjes en statische filmpjes ontdubbeld, foto's per bericht uniek", () => {
   const now = new Date(Date.now()).toISOString();
-  const S = { gegenereerd: new Date(Date.now() - 3600e3).toISOString(), items: [{ cat: "nl", kop: "A", bronnen: [{ site: "NOS", href: "https://nos.nl/1" }], beeld: "https://cdn.nos.nl/a-1200x675.jpg", beelden: ["https://cdn.nos.nl/a-600x338.jpg"] }],
+  const S = { gegenereerd: new Date(Date.now() - 3600e3).toISOString(), items: [{ cat: "nl", kop: "A", ai: "Korte uitleg bij bericht A.", bronnen: [{ site: "NOS", href: "https://nos.nl/1" }], beeld: "https://cdn.nos.nl/a-1200x675.jpg", beelden: ["https://cdn.nos.nl/a-600x338.jpg"] }],
     filmpjes: [{ titel: "Zelfde clip over de storm in Haarlem vandaag", href: "https://www.youtube.com/shorts/ccccccccccc", bron: "YouTube", tijd: "07:00" }], dumpert: [] };
   const H = { gegenereerd: now, items: [], dumpert: [], meta: { aiStand: "zuinig" },
     filmpjes: [{ titel: "Zelfde clip over de storm in Haarlem vandaag!", href: "https://www.instagram.com/reel/ZZZ/", bron: "Instagram", embed: "https://x/v.mp4", tijd: "23:59" },
@@ -77,8 +77,8 @@ t("merge weert F1-Shorts via de kanaalblokkade van de Worker", () => {
 
 // Daggrens (#397, #400): vlak voor en na middernacht Amsterdam (wintertijd, UTC+1).
 const grensTest = (gen: string, verwacht: "uur" | "statisch", statischBlijft = true) => () => {
-  const S = { gegenereerd: "2026-10-29T10:00:00+01:00", items: [{ cat: "nl", kop: "Statisch", bronnen: [{ site: "NOS", href: "https://nos.nl/s" }] }], filmpjes: [], dumpert: [] };
-  const H = { gegenereerd: gen, items: [{ cat: "nl", kop: "Uur", t: Date.parse(gen), bronnen: [{ site: "NOS", href: "https://nos.nl/u" }] }], filmpjes: [], dumpert: [] };
+  const S = { gegenereerd: "2026-10-29T10:00:00+01:00", items: [{ cat: "nl", kop: "Statisch", ai: "Korte uitleg statisch.", bronnen: [{ site: "NOS", href: "https://nos.nl/s" }] }], filmpjes: [], dumpert: [] };
+  const H = { gegenereerd: gen, items: [{ cat: "nl", kop: "Uur", ai: "Korte uitleg uur.", t: Date.parse(gen), bronnen: [{ site: "NOS", href: "https://nos.nl/u" }] }], filmpjes: [], dumpert: [] };
   const uit = merge(S, H);
   assert.equal(uit.items.some((i: any) => i.kop === "Uur"), verwacht === "uur");
   assert.equal(uit.items.some((i: any) => i.kop === "Statisch"), statischBlijft);
@@ -89,8 +89,8 @@ t("merge 00:30 Amsterdam: uur-data van de nieuwe dag wordt wel gebruikt, statisc
 
 t("merge: rubrieksamenvatting van de recentste bron, per rubriek met terugval", () => {
   const tab = (tekst: string, g: string) => ({ tekst, ai: true, bron: "x", gegenereerd: g });
-  const S = { gegenereerd: "2026-11-04T09:00:00Z", dag_samenvatting: "routine dag", items: [{ kop: "Routinebericht", bronnen: [{ href: "https://nos.nl/routine" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("routine nl", "r"), tech: tab("routine tech", "r") } };
-  const Houd = { gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "uur dag", items: [{ kop: "Uurbericht", tijd: "08:00", bronnen: [{ href: "https://nos.nl/uur" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("uur nl", "u"), sport: tab("uur sport", "u") } };
+  const S = { gegenereerd: "2026-11-04T09:00:00Z", dag_samenvatting: "routine dag", items: [{ kop: "Routinebericht", ai: "Korte uitleg routine.", bronnen: [{ href: "https://nos.nl/routine" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("routine nl", "r"), tech: tab("routine tech", "r") } };
+  const Houd = { gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "uur dag", items: [{ kop: "Uurbericht", ai: "Korte uitleg uur.", tijd: "08:00", bronnen: [{ href: "https://nos.nl/uur" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("uur nl", "u"), sport: tab("uur sport", "u") } };
   const oud: any = merge(S, Houd).tab_samenvatting;
   assert.equal(oud.nl.tekst, "routine nl");
   assert.equal(oud.tech.tekst, "routine tech");

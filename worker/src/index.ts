@@ -15,10 +15,10 @@ import { bewaakteRun } from "./run-status";
 import { geefSlot, meetInterval, neemSlot, uurSleutel } from "./runslot";
 import { zonderGisteren } from "./videomoment";
 import { MAX_ALARMS_PER_UUR, vooraf } from "./vooraf";
-import { isWeigering } from "./weigering";
+import { magPubliceren } from "../../src/publicatie";
 import { DurableObject } from "cloudflare:workers";
 import { voorbereiden, jobs, bronstats } from "./run-voorbereiden";
-import { kandidaten, routine, samenvattingen, budget, items } from "./run-samenvatten";
+import { kandidaten, routine, samenvattingen, voorafArtikels, budget, items } from "./run-samenvatten";
 import { filmpjes, fotos } from "./run-media";
 import { leesVerder, kort, weer } from "./run-uitleg";
 import { wegschrijven, kvOpslaan } from "./run-opslaan";
@@ -125,9 +125,9 @@ export class Runner extends DurableObject<Env> {
         ]);
         if (statR.ok && uur) {
           const stat = await statR.json() as any;
-          if (Array.isArray(stat?.items)) stat.items = stat.items.filter((i: any) => !isWeigering(i));
+          if (Array.isArray(stat?.items)) stat.items = stat.items.filter(magPubliceren);
           const uurData = uur as any;
-          if (Array.isArray(uurData?.items)) uurData.items = uurData.items.filter((i: any) => !isWeigering(i));
+          if (Array.isArray(uurData?.items)) uurData.items = uurData.items.filter(magPubliceren);
           const body = await berekenBody(stat, uur, sv);
           const tag = await etag(body), h = `${ams().iso}|${await etag(await berekenBody(zonderGisteren(stat), zonderGisteren(uurData), sv))}`;
           // alleen schrijven als de etag anders is (of de vorige write 24 uur of ouder is)
@@ -193,6 +193,7 @@ export class Runner extends DurableObject<Env> {
     await kandidaten(c);
     await routine(c);
     await samenvattingen(c);
+    await voorafArtikels(c);
     await budget(c);
     await items(c);
     await filmpjes(c);

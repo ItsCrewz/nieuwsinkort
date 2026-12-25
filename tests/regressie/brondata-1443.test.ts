@@ -9,7 +9,7 @@ const invoer = { ontdubbeld: 1, items: [{ kop: "Eén", bronnen: [bron, null] }, 
 assert.deepEqual(slim(invoer), { items: [{ kop: "Eén", bronnen: [schoonBron, null] }, { kop: "Twee", bronnen: [ander] }] });
 
 const nu = Date.now();
-const data = { gegenereerd: new Date(nu).toISOString(), items: [{ kop: "Eén", t: nu, bronnen: [bron, null] }, { kop: "Twee", t: nu, bronnen: [ander] }], filmpjes: [], dumpert: [] };
+const data = { gegenereerd: new Date(nu).toISOString(), items: [{ kop: "Eén", ai: "Korte uitleg een.", t: nu, bronnen: [bron, null] }, { kop: "Twee", ai: "Korte uitleg twee.", t: nu, bronnen: [ander] }], filmpjes: [], dumpert: [] };
 const env = { ASSETS: { fetch: async () => Response.json(data) }, NIEUWS: { get: async () => null } };
 const respons = await onRequestGet({ request: new Request("https://site.test/data.json"), env });
 assert.equal(respons.status, 200);

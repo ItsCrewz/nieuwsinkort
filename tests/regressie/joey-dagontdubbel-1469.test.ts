@@ -140,11 +140,11 @@ try {
   const merged = merge(s, h);
   assert.equal(merged.items.length, 1);
   assert.equal(merged.items[0].meer, routine.meer);
-  assert.equal(metHoofdselectie(fx, Date.now()).items.length, 160);
+  assert.equal(metHoofdselectie(fx, Date.now()).items.length, 146);
   const vooraf = `2026-12-25\nversie\n${JSON.stringify(fx)}`;
   const response = await dagdata({ request: new Request("https://test.nl/data.json"), env: { NIEUWS: { get: async () => vooraf }, ASSETS: { fetch: async () => { throw new Error("niet nodig"); } } } });
-  assert.equal((await response.json() as { items: Kaart[] }).items.length, 160);
+  assert.equal((await response.json() as { items: Kaart[] }).items.length, 146);
   const statisch = await dagdata({ request: new Request("https://test.nl/data.json?statisch=1"), env: { ASSETS: { fetch: async () => Response.json(fx) } } });
-  assert.equal((await statisch.json() as { items: Kaart[] }).items.length, 160);
+  assert.equal((await statisch.json() as { items: Kaart[] }).items.length, 146);
 } finally { Date.now = now; }
 console.log("✓ #1469: negen snapshotgroepen, 19 kaarten minder, nul valse merges; veto's, bronnen, beelden en publicatiepaden");

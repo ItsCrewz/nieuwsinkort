@@ -29,7 +29,7 @@ for (const vooraf of [null, `2000-01-01\n${tag}\n${body}`]) {
 assert.equal(assets, 2);
 const origineleTijd = Date.now;
 try {
-  const nachtBody = '{"items":[{"titel":"Gisteren"}]}';
+  const nachtBody = '{"items":[{"titel":"Gisteren","ai":"Korte uitleg van gisteren."}]}';
   const nachtTag = await etag(nachtBody);
   const nachtVerwacht = JSON.stringify({ ...JSON.parse(nachtBody), hoofdselectie: { items: [], tekort: 10, woorden: 0, leestijd: 0 } });
   const nachtResponsTag = await etag(nachtVerwacht);
@@ -84,7 +84,7 @@ console.log("✓ vooraf berekenen, snel pad, 304 en terugval");
     let t0 = Date.parse("2026-11-04T10:00:00Z");
     Date.now = () => t0;
     const d = "2026-11-04";
-    const maak = (titel: string) => { const b = JSON.stringify({ gegenereerd: new Date(t0).toISOString(), items: [{ titel }], filmpjes: [], dumpert: [] }); return b; };
+    const maak = (titel: string) => { const b = JSON.stringify({ gegenereerd: new Date(t0).toISOString(), items: [{ titel, ai: "Korte uitleg." }], filmpjes: [], dumpert: [] }); return b; };
     let tekst = `${d}\nx\n${maak("een")}`;
     const kv = { ASSETS: { fetch: async () => { throw new Error("geen assets"); } }, NIEUWS: { get: async () => tekst } };
     const vraag = () => onRequestGet({ request: new Request("https://site.test/data.json"), env: kv });
@@ -105,7 +105,7 @@ console.log("✓ vooraf berekenen, snel pad, 304 en terugval");
     const iso = (m: number) => new Date(t0 - m * 60e3).toISOString();
     const data = {
       gegenereerd: iso(5), datum: "woensdag 4 november",
-      items: [{ titel: "Een", bronnen: [{ naam: "NOS", href: "https://nos.nl/a", ft: "x" }] }, { titel: "Twee", bronnen: [] }],
+      items: [{ titel: "Een", ai: "Korte uitleg een.", bronnen: [{ naam: "NOS", href: "https://nos.nl/a", ft: "x" }] }, { titel: "Twee", ai: "Korte uitleg twee.", bronnen: [] }],
       filmpjes: [{ href: "https://v.test/1", t: t0 - 60e3, tijd: "09:59" }, { href: "https://v.test/2", t: t0 - 30 * 3600e3, tijd: "04:00", gisteren: true }],
       dumpert: [{ href: "https://d.test/1", t: t0 - 120e3, tijd: "09:58" }],
     };

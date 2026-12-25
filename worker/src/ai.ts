@@ -162,8 +162,9 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
         const schoon = str(titel, 10000);
         if (!/[\p{L}\p{N}]/u.test(schoon)) continue;
         const kandidaat = schoon.length > 90 ? schoon.slice(0, 90).replace(/\s+\S*$/, "") || schoon : schoon;
+        const bronTekst = `${bron.titels.join(" ")} ${bron.tekst}`;
         const veilig = [schoon, kandidaat].every((kop) => {
-          return controleerSom({ ...s, kop }).ok;
+          return controleerSom({ ...s, kop }, bronTekst).ok;
         });
         if (veilig) s.kop = kandidaat;
         break;
@@ -174,10 +175,13 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
   return out;
 }
 
-/** Controle (#476): goede sommen (met opgeschoonde punten) naar `goed`, de rest naar `slecht`. */
-function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<number>) {
+/** Controle (#476): goede sommen (met opgeschoonde punten) naar `goed`, de rest naar `slecht`.
+ *  `items` optioneel: als opgegeven, wordt brontekst per item meegegeven aan controleerSom (#2512). */
+function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<number>, items?: In[]) {
   for (const [id, s] of res) {
-    const c = controleerSom(s);
+    const bron = items?.find((i) => i.id === id);
+    const brontekst = bron ? `${bron.titels.join(" ")} ${bron.tekst}` : undefined;
+    const c = controleerSom(s, brontekst);
     if (c.ok) goed.set(id, c.som); else slecht.add(id);
   }
 }
@@ -191,6 +195,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
     `Vat elk bericht samen in nieuwsstijl. Geef per bericht:\n- "kop": nieuwskop, liefst 6 tot 10 woorden: wie of wat (waar) plus de kern of uitkomst, niet alleen wie praat. Staat er een citaat in de titel, dan mag de kern ervan in de kop (X noemt Y 'grote PR-machine'). Fout: "Discussie over voetballer X". Goed: "Trainer X: speler Y mag vertrekken", "Premier Z stapt op na verlies stemming" (alleen als het zo in de tekst staat). Schrijf concreet, zonder vaag oordeel. Geen vraag, uitroepteken of clickbait\n- "ai": 1 of 2 korte zinnen met de kern en de data, plaatsen, adressen en namen uit de tekst. Waarom het ertoe doet alleen als de bron dat zegt, anders een tweede concreet feit. Nooit "Dit is belangrijk" of "Dit gaat over". Herhaal de kop niet. Noem het belangrijkste getal in "ai" of "samenvatting"\n` +
     `- "samenvatting": 2 tot 3 korte zinnen met de belangrijkste feiten\n- "punten": hooguit 2 korte kernpunten (elk max 12 woorden), alleen feiten die nog niet in de samenvatting staan; anders een lege lijst\n` +
     `Alleen wat letterlijk in titel of tekst staat: geen interpretatie, gevolgen of oorzaken. De nieuwsbron is nooit verkoper, aanbieder of kanaal. Onduidelijke afkortingen (zoals GCC) neutraal overnemen, niet uitleggen. Liever tegenwoordige tijd en actieve vorm ("is", niet "wordt"). Te dunne tekst: schrijf kort wat er staat; gok niet.\n` +
+    `VERBODEN: "staat beschreven op", "is te vinden op", "is te lezen op", "houdt een liveblog", "is live te volgen", "X punten en Y reacties", "het artikel staat", "het artikel beschrijft". Schrijf NOOIT over het artikel of de bron zelf. Schrijf GEEN overzichtssamenvatting van een top-10 of ranglijst alsof één item het nieuwsfeit is. Neem getallen en rangnummers exact over uit de tekst. Bij een ingekorte lijst alleen de zichtbare rangnummers noemen, nooit ontbrekende posities invullen.\n` +
     `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
     JSON.stringify(lijst.map((i) => ({ id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst })));
   // kleine modellen: geen JSON-modus (niet overal ondersteund), wel JSON vragen en eruit vissen
@@ -199,7 +204,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
   const tokens = (n: number) => (small ? 150 : 180) * n + 80;
   const res = await jsonStap(ai, model, sys, prompt(items), tokens(items.length), u, !small, (txt) => leesSommen(txt, items));
   const goed = new Map<number, Sum>(), slecht = new Set<number>();
-  keurSommen(res, goed, slecht);
+  keurSommen(res, goed, slecht, items);
   if (!slecht.size) return goed;
   u.somAfgekeurd = (u.somAfgekeurd || 0) + slecht.size;
   const opnieuw = items.filter((i) => slecht.has(i.id));
@@ -208,7 +213,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
       const tweede = leesSommen(await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, true), opnieuw);
-      keurSommen(tweede, goed, new Set());
+      keurSommen(tweede, goed, new Set(), opnieuw);
     } catch (e) { telAanroepFout(u, e); }
   }
   for (const id of slecht) if (!goed.has(id)) { afgekeurd?.add(id); u.somOpgegeven = (u.somOpgegeven || 0) + 1; }

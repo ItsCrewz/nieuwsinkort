@@ -68,22 +68,83 @@ export function artikelTekst(html: string, maxLen = 2400): string[] {
   return out;
 }
 
-/** Tekst uit r.jina.ai (Reader, markdown) -> alinea's, met dezelfde filters. */
-export function jinaTekst(md: string, maxLen = 2400): string[] {
-  const body = md.split(/\nMarkdown Content:\n/)[1] ?? md;
-  const ps = body.split(/\n\s*\n/).map((p) => p
+const LIJST_ITEM_RE = /^\d+\.\s+\S/;
+
+/** Kortere genummerde lijstitems (bv. "1. Amsterdam — 900.000 inwoners") mogen ook korter zijn dan 60 tekens (#2512). */
+function zinnigLijstItem(p: string): boolean {
+  if (!LIJST_ITEM_RE.test(p)) return false;
+  if (p.length < 8 || p.length > 2500) return false;
+  if (/web application firewall|request was blocked|access denied|enable javascript/i.test(p)) return false;
+  if (RUIS.test(p) && p.length < 260) return false;
+  const w = p.split(" ").filter(Boolean);
+  return w.length >= 2 && /[a-zà-ÿ]{2,}/i.test(p);
+}
+
+/** Schoon één markdown-blok van r.jina.ai op met behoud van genummerde lijstmarkeringen (#2512). */
+function schoonJinaBlok(blok: string): string[] {
+  const schoongemaakt = blok
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")            // afbeeldingen
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")           // links -> tekst
-    .replace(/^\s{0,3}(#{1,6}|[*+-]|>|\d+\.)\s+/gm, "") // koppen, opsommingen, citaten
-    .replace(/[*_`]{1,3}/g, "").replace(/\s+/g, " ").trim()).filter(zinnig);
+    .replace(/^\s{0,3}(#{1,6}|[*+-]|>)\s+/gm, "")        // koppen, bullets, citaten
+    .replace(/^\s{0,3}(\d+\.)\s+/gm, "$1 ")               // genummerde lijsten: marker bewaren (#2512)
+    .replace(/[*_`]{1,3}/g, "");
+  // Als een blok meerdere genummerde regels op losse regels bevat, behoud elk rangnummer als eigen item.
+  const regels = schoongemaakt.split(/\r?\n/).map((r) => r.replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (regels.filter((r) => LIJST_ITEM_RE.test(r)).length >= 2) return regels;
+  const geheel = regels.join(" ").trim();
+  return geheel ? [geheel] : [];
+}
+
+/** Tekst uit r.jina.ai (Reader, markdown) -> alinea's, met behoud van genummerde lijsten (#2512). */
+export function jinaTekst(md: string, maxLen = 2400): string[] {
+  const body = md.split(/\nMarkdown Content:\n/)[1] ?? md;
+  const kandidaten = body.split(/\n\s*\n/).flatMap(schoonJinaBlok);
+  const heeftLijst = kandidaten.filter((p) => LIJST_ITEM_RE.test(p)).length >= 2;
+  const ps = kandidaten.filter((p) => zinnig(p) || (heeftLijst && zinnigLijstItem(p)));
   const out: string[] = [], seen = new Set<string>();
   let n = 0;
-  for (const p of ps) {
+  let lijstAfgekapt = false;
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i];
     const k = p.slice(0, 80).toLowerCase();
     if (seen.has(k)) continue;
     seen.add(k);
-    if (n + p.length > maxLen && out.length) break;
+    if (n + p.length > maxLen && out.length) {
+      if (heeftLijst && ps.slice(i).some((x) => LIJST_ITEM_RE.test(x))) lijstAfgekapt = true;
+      break;
+    }
     out.push(p); n += p.length;
   }
+  if (lijstAfgekapt) out.push("[lijst ingekort: niet alle rangnummers in brontekst]");
   return out;
+}
+
+/** Kort alinea's netjes af op alineagrens voor de AI-prompt; markeert afgekapte genummerde lijsten expliciet (#2512). */
+export function kortBronTekstAf(alineas: string[], maxLen = 1500): string {
+  if (!alineas.length) return "";
+  const marker = "[lijst ingekort: niet alle rangnummers in brontekst]";
+  const heeftLijst = alineas.some((p) => LIJST_ITEM_RE.test(p));
+  const grens = heeftLijst ? Math.max(0, maxLen - marker.length - 1) : maxLen;
+  const uit: string[] = [];
+  let n = 0;
+  let afgekapt = false;
+  for (let i = 0; i < alineas.length; i++) {
+    const p = alineas[i];
+    if (p === marker) { afgekapt = true; continue; }
+    const sep = uit.length ? (LIJST_ITEM_RE.test(p) ? "\n" : " ") : "";
+    if (n + sep.length + p.length > grens) {
+      if (!uit.length && grens > 0) {
+        uit.push(p.slice(0, grens).replace(/\s+\S*$/, "").trim() || p.slice(0, grens));
+        if (heeftLijst && alineas.slice(i + 1).some((x) => LIJST_ITEM_RE.test(x))) afgekapt = true;
+      } else if (heeftLijst && alineas.slice(i).some((x) => LIJST_ITEM_RE.test(x))) {
+        afgekapt = true;
+      }
+      break;
+    }
+    uit.push(sep + p);
+    n += sep.length + p.length;
+  }
+  const tekst = uit.join("");
+  if (afgekapt) return `${tekst}\n${marker}`;
+  return tekst.length <= maxLen ? tekst : tekst.slice(0, maxLen).replace(/\s+\S*$/, "");
 }

@@ -4,6 +4,7 @@
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { ontdubbelDag } from "./dagontdubbel";
+import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
@@ -43,7 +44,8 @@ const kopMet = (eind: number) => {
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
-  const items = Array.isArray(data?.items) ? data.items : [];
+  const rawItems = Array.isArray(data?.items) ? data.items : [];
+  const items = rawItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? rawItems : rawItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
   const selectie = hoofdselectie(dagItems, nu);
   return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
@@ -84,10 +86,10 @@ export function merge(S: any, H: any) {
     return !id || !geblokkeerd.has(id);
   };
   const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine = [...(base.items || [])];
+  const routine: any[] = (base.items || []).filter(magPubliceren).map(schoonPubItem);
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = alleenVandaag(H, nu).items;
+  const uurItems = alleenVandaag(H, nu).items.filter(magPubliceren).map(schoonPubItem);
   const nieuw = uurItems.filter((i: any) => {
     const uurLinks = links(i);
     const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);

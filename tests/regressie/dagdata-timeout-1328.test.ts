@@ -11,7 +11,7 @@ import { ams } from "../../src/tijd";
 wacht.kv = 40; wacht.asset = 60;
 const nooit = () => new Promise<any>(() => {});
 const nu = new Date().toISOString();
-const item = { kop: "Statisch", cat: "nl", t: Date.now() - 6e4, bronnen: [{ site: "Voorbeeld", href: "https://example.nl/a" }] };
+const item = { kop: "Statisch", ai: "Korte uitleg statisch.", cat: "nl", t: Date.now() - 6e4, bronnen: [{ site: "Voorbeeld", href: "https://example.nl/a" }] };
 const stat = JSON.stringify({ gegenereerd: nu, items: [item], filmpjes: [], dumpert: [] });
 const assets = (signalen: AbortSignal[] = []) => ({ fetch: async (r: any) => { signalen.push(r.signal); return new Response(stat); } });
 const hang = { get: nooit };
@@ -26,7 +26,7 @@ const main = async () => {
   let laat: (v: any) => void = () => {};
   const traag = { get: (k: string) => k === "uur" ? new Promise((ok) => { laat = ok; }) : Promise.resolve(null) };
   const r2 = await dagdata({ request: req(), env: { NIEUWS: traag, ASSETS: assets() } });
-  laat({ gegenereerd: nu, items: [{ kop: "Laat", t: Date.now() - 6e4, bronnen: [] }] });
+  laat({ gegenereerd: nu, items: [{ kop: "Laat", ai: "Korte uitleg laat.", t: Date.now() - 6e4, bronnen: [] }] });
   assert.equal((await r2.json()).items[0].kop, "Statisch");
   // Hangende asset: annuleren en 503 no-store zonder uurdata.
   const sig: AbortSignal[] = [];
@@ -36,7 +36,7 @@ const main = async () => {
   assert.equal(r3.headers.get("Cache-Control"), "no-store");
   assert.ok(sig.length && sig.every((s) => s.aborted));
   // Hangende asset maar wel uurdata: uurdata wordt gebruikt.
-  const uur = { get: async (k: string) => k === "uur" ? { gegenereerd: nu, items: [{ kop: "Uur", t: Date.now() - 6e4, bronnen: [{ href: "https://example.nl/u" }] }], filmpjes: [], dumpert: [] } : null };
+  const uur = { get: async (k: string) => k === "uur" ? { gegenereerd: nu, items: [{ kop: "Uur", ai: "Korte uitleg uur.", t: Date.now() - 6e4, bronnen: [{ href: "https://example.nl/u" }] }], filmpjes: [], dumpert: [] } : null };
   const r4 = await dagdata({ request: req(), env: { NIEUWS: uur, ASSETS: hangAsset } });
   assert.equal(r4.status, 200);
   // Statisch pad met hangende body.

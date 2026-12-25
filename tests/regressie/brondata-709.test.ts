@@ -10,7 +10,7 @@ assert.deepEqual(slim({ items: [{ bronnen: [geldig] }] }), { items: [{ bronnen: 
 assert.deepEqual(slim({ items: [{ bronnen: ["ongeldig", null] }] }), { items: [{ bronnen: ["ongeldig", null] }] });
 
 // De route blijft beschikbaar en behoudt geldige bronnen na opschonen.
-const data = { gegenereerd: new Date().toISOString(), items: [{ ...invoer.items[0], t: Date.now() }], filmpjes: [], dumpert: [] };
+const data = { gegenereerd: new Date().toISOString(), items: [{ ...invoer.items[0], ai: "Korte uitleg.", t: Date.now() }], filmpjes: [], dumpert: [] };
 const env = { ASSETS: { fetch: async () => Response.json(data) }, NIEUWS: { get: async () => null } };
 const respons = await onRequestGet({ request: new Request("https://site.test/data.json"), env });
 assert.equal(respons.status, 200);

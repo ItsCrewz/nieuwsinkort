@@ -1,5 +1,5 @@
 import type { RunCtx } from "./run-ctx";
-import { rechtVoorHost } from "../../src/bronrechten";
+import { jinaHostToegestaan } from "./jina-hosts";
 import { dedupVideos } from "../../src/dedup";
 import { verzamelUrl } from "../../src/puntenrelevantie";
 import { herindeel } from "../../src/regio";
@@ -60,7 +60,7 @@ export async function leesVerder(c: RunCtx) {
       const mis: string[] = [];
       for (const r of artRs) {
         if (!r) continue;
-        const al: string[] = Array.isArray(r.json) ? r.json : [];
+        const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         st.art[normLink(r.url)] = al;
         if (al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }
@@ -70,20 +70,28 @@ export async function leesVerder(c: RunCtx) {
     // tweede poging via r.jina.ai voor links zonder tekst (geweigerd/betaalmuur), elk maar één keer;
     // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
-    const jLinks = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return rechtVoorHost(h, "jina") && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, 15);
+    const jinaRest = Math.max(0, Math.min(15, 20 - (c.jinaGebruikt || 0)));
+    const jLinks = jinaRest > 0 ? [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, jinaRest) : [];
     c.jLinks = jLinks;
     if (jLinks.length) {
+      c.jinaGebruikt = (c.jinaGebruikt || 0) + jLinks.length;
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 130_000);
       try {
-        const rj = (await (await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }) })).json()) as Res[];
+        const resp = await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }), signal: ac.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const rj = (await resp.json()) as Res[];
+        if (!Array.isArray(rj)) throw new Error("ongeldige Jina-respons");
         for (const r of rj) {
-          if (!r) continue;
+          if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
           const l = normLink(r.url);
           st.artJ[l] = 1;
-          const al: string[] = Array.isArray(r.json) ? r.json : [];
+          const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
           if (al.join(" ").length >= 300) { st.art[l] = al; c.artJina++; }
           else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
         }
       } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
+      finally { clearTimeout(timer); }
     }
     const artVan = (m: MC) => artLinks(m).filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),

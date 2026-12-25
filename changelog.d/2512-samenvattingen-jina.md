@@ -1,0 +1,5 @@
+- Jina (r.jina.ai) staat weer aan voor DPG/paywalled-bronnen (Volkskrant, Trouw, NU.nl, AD, Parool, Tweakers, RTL, NRC, FD, Telegraaf, AndroidPlanet, iCulture): artikeltekst wordt vóór AI-samenvatting opgehaald als de RSS-beschrijving te kort is (< 150 tekens), zodat lege RSS-kaarten een echte samenvatting krijgen.
+- Ruw-items waarbij `ai ≈ kop` (geen echte samenvatting, lege RSS) worden gefilterd uit de gepubliceerde feed.
+- Meta-zinnen in AI-uitvoer worden afgewezen: `bevatMetaZin()` detecteert patronen als "staat beschreven op", "is te vinden op", "houdt een liveblog", "X punten en Y reacties" en dergelijke (#40 #41 #78); de promptinstructie verbiedt ze expliciet.
+- Tegengestelde richting kop/kern wordt afgewezen: `inconsistenteRichting()` herkent opener↔sluiter en stijger↔daler (#274).
+- Samenvattingscontrole herkent ook blijven-open-claims, rangnummers met `nr.`/`no.` en ongerelateerde eigennamen bij generieke Engelse bronnen. Jina-responsen en bestaande artikelcaches worden vóór gebruik gefilterd op tekstalinea’s (#2512).

@@ -7,7 +7,7 @@ const oorspronkelijk = Date.now;
 const oudeCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
-  const item = { kop: "Nieuws", bronnen: [{ site: "Bron", href: "https://bron.nl/a" }] };
+  const item = { kop: "Nieuws", ai: "Korte uitleg bij het nieuws.", bronnen: [{ site: "Bron", href: "https://bron.nl/a" }] };
   const pad = artikelPad(item, "2026-11-04");
   const sjabloon = readFileSync("index.html", "utf8");
   const env = { NIEUWS: { get: async () => `2026-11-04\ntag\n${JSON.stringify({ gegenereerd: new Date(Date.now()).toISOString(), items: [item] })}` }, ASSETS: { fetch: async () => new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) } };

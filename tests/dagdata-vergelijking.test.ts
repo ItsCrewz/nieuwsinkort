@@ -9,12 +9,12 @@ try {
   Date.now = () => tijd;
   const S = {
     gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "Routine",
-    items: [{ titel: "Routinebericht", bronnen: [{ href: "https://nos.nl/routine", ft: "feedtitel" }] }],
+    items: [{ titel: "Routinebericht", ai: "Korte uitleg bij routinebericht.", bronnen: [{ href: "https://nos.nl/routine", ft: "feedtitel" }] }],
     filmpjes: [], dumpert: [],
   };
   const H = {
     gegenereerd: "2026-11-04T09:00:00Z", dag_samenvatting: "Uur",
-    items: [{ titel: "Nieuw bericht", tijd: "09:00", bronnen: [{ href: "https://nos.nl/nieuw" }] }],
+    items: [{ titel: "Nieuw bericht", ai: "Korte uitleg bij nieuw bericht.", tijd: "09:00", bronnen: [{ href: "https://nos.nl/nieuw" }] }],
     // tijd "10:00" is bewust consistent met t, zodat oud en nieuw gelijk uitkomen; het verschil bij ontbrekende of tegenstrijdige tijd staat in data-merge.test.ts.
     filmpjes: [{ href: "https://video.test/1", tijd: "10:00", t: Date.parse("2026-11-04T09:00:00Z") }],
     dumpert: [], meta: { aiStand: "normaal" }, meerKeys: ["nos.nl/routine"],

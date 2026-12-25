@@ -14,7 +14,7 @@ const t = (name: string, fn: () => void) => {
 const GISTEREN = "2026-10-28T20:00:00+01:00";
 const ROUTINE = "2026-10-29T08:00:00+01:00";
 const UUR = "2026-10-29T11:00:00+01:00";
-const item = (kop: string, href: string, extra: any = {}) => ({ cat: "nl", kop, tijd: "10:00", bronnen: [{ site: "X", href }], ...extra });
+const item = (kop: string, href: string, extra: any = {}) => ({ cat: "nl", kop, ai: `Korte uitleg bij ${kop}.`, tijd: "10:00", bronnen: [{ site: "X", href }], ...extra });
 const clip = (i: number, extra: any = {}) => ({ titel: `Clip ${i}`, href: `https://v.nl/${i}`, bron: "YouTube", tijd: "10:00", ...extra });
 
 t("uur-data van gisteren wordt genegeerd: statische data blijft ongewijzigd", () => {
@@ -40,8 +40,8 @@ t("dubbele berichten via genormaliseerde bronlinks (www, https, query, slash, ho
   const S = { gegenereerd: ROUTINE, items: [item("A", "https://www.nos.nl/artikel/1/"), item("B", "http://Krant.nl/b?utm_source=1#x")], filmpjes: [], dumpert: [] };
   const H = { gegenereerd: UUR, dumpert: [], filmpjes: [], items: [
     item("A2", "http://nos.nl/artikel/1"), item("B2", "https://www.krant.nl/b/"), item("C", "https://nos.nl/artikel/3"),
-    { cat: "nl", kop: "Zonder bronnen", tijd: "10:00" },
-    { cat: "nl", kop: "Tweede bron dubbel", bronnen: [{ href: "https://x.nl/uniek" }, { href: "https://nos.nl/artikel/1?utm_source=2" }] }] };
+    { cat: "nl", kop: "Zonder bronnen", ai: "Korte uitleg zonder bronnen.", tijd: "10:00" },
+    { cat: "nl", kop: "Tweede bron dubbel", ai: "Korte uitleg tweede bron.", bronnen: [{ href: "https://x.nl/uniek" }, { href: "https://nos.nl/artikel/1?utm_source=2" }] }] };
   const out = merge(S, H);
   assert.deepEqual(out.items.map((i: any) => i.kop), ["C", "Zonder bronnen", "A", "B"]);
   assert.equal(out.uur.nieuw, 2);
