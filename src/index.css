@@ -618,7 +618,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   :root{--glass:rgba(248,249,251,.82);--shadow:0 1px 2px rgba(15,23,42,.04),0 14px 32px -18px rgba(15,23,42,.14);--float:0 1px 2px rgba(15,23,42,.06),0 24px 48px -20px rgba(15,23,42,.32)}
   :root[data-theme="dark"]{--glass:rgba(11,12,15,.8);--shadow:none;--float:0 24px 48px -12px rgba(0,0,0,.8)}
   .bar{height:76px}
-  body:has(.redactie) .nf-tabs{top:76px}
+  .app-feed:has(.redactie) .nf-tabs{top:76px}
   body:has(.redactie) .briefing-knop{display:block;padding:12px 18px;border-radius:24px;background:var(--on);color:var(--onink);font-size:14px;font-weight:600}
   body:has(.redactie) .ctrls{padding-right:132px}
   body:has(.redactie) .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:120px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-family:var(--sn);font-size:13px}
@@ -634,7 +634,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 }
 @media (max-width:640px){
   .bar{height:60px}
-  body:has(.redactie) .nf-tabs{top:60px}
+  .app-feed:has(.redactie) .nf-tabs{top:60px}
   body:has(.redactie) .zoek-knop{top:8px;right:108px}
   .redactie{padding-top:10px}
   .held{min-height:408px}

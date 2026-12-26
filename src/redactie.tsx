@@ -1,5 +1,5 @@
 // Redactioneel overzicht; de bestaande kaartfeed blijft als leeskeuze beschikbaar.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Data, Item, View } from "./types";
 import { Beelden, Thumb } from "./beelden";
 import { BionicText } from "./ui";
@@ -52,10 +52,17 @@ function Minuut({ items, bionic, onOpen }: { items: Item[]; bionic: boolean; onO
   </section>;
 }
 
+const LIMIET = 24;
+const lijstGeheugen = { sleutel: "", limiet: LIMIET };
 export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false }: { items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean }) {
   const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">("vandaag");
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
-  const [limiet, setLimiet] = useState(24);
+  // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
+  const sleutel = `${view}|${zoekterm}`;
+  const [limiet, zetLimiet] = useState(() => (lijstGeheugen.sleutel === sleutel ? lijstGeheugen.limiet : LIMIET));
+  const setLimiet = (n: number) => { lijstGeheugen.sleutel = sleutel; lijstGeheugen.limiet = n; zetLimiet(n); };
+  const vorige = useRef(sleutel);
+  const bewaardPlek = useRef(0); // scrollY van de bewaardlijst vóór het openen van een bewaard bericht
   const { lijst } = useBewaard();
   const kop = useRef<HTMLHeadingElement>(null);
   const sorted = useMemo(() => {
@@ -63,7 +70,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     const i = keepOrder ? 0 : pickLead(s);
     return i > 0 ? [s[i], ...s.filter((_, n) => n !== i)] : s;
   }, [items, keepOrder]);
-  useEffect(() => { setModus("vandaag"); setLimiet(24); setOpenBewaard(null); }, [view, zoekterm]);
+  useEffect(() => { if (vorige.current === sleutel) return; vorige.current = sleutel; setModus("vandaag"); setLimiet(LIMIET); setOpenBewaard(null); }, [sleutel]); // niet bij het (her)monteren
   const kies = (m: typeof modus) => { setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); };
   const bewaard = lijst.find((b) => bewaarId(b.item) === openBewaard);
   const zoek = () => document.querySelector<HTMLButtonElement>(".zoek-knop")?.click();
@@ -77,11 +84,23 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const verder = rest.filter((i) => !besproken.includes(i));
   const dag = ams(data.gegenereerd ? Date.parse(data.gegenereerd) : Date.now()).iso;
   const lijstItems = modus === "bewaard" ? lijst.map((b) => b.item) : sorted;
-  const open = modus === "bewaard" ? setOpenBewaard : onOpen;
+  const openBew = (id: string) => { bewaardPlek.current = window.scrollY; setOpenBewaard(id); window.scrollTo(0, 0); };
+  const open = modus === "bewaard" ? openBew : onOpen;
+  // Terug uit een bewaard bericht: de lijst op dezelfde plek en de kaart weer focus (net als bij een route-artikel); in een layout-effect,
+  // zodat de lijst al in de DOM staat vóór het scrollen en er geen tussenstand te zien is.
+  const herstel = useRef<string | null>(null);
+  const terugBewaard = (id: string | null) => { herstel.current = id ?? ""; setOpenBewaard(null); };
+  useLayoutEffect(() => {
+    if (bewaard || herstel.current === null) return;
+    const id = herstel.current; herstel.current = null;
+    window.scrollTo(0, bewaardPlek.current);
+    const n = id ? [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].find((el) => el.getClientRects().length > 0) : null;
+    (n?.querySelector<HTMLElement>("a[href]") ?? n ?? kop.current)?.focus({ preventScroll: true });
+  }, [bewaard]);
   const tab = (m: typeof modus, label: string, icon: IconName) => <button type="button" aria-current={modus === m ? "page" : undefined} onClick={() => { if (m === "vandaag" && view !== "alles") window.location.hash = "#/"; kies(m); }}><Icon name={icon} /><span>{label}</span></button>;
   return <>
     {modus === "feed" ? <><div className="redactie-terug"><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Terug naar overzicht</button></div>{children}</> : <div className="redactie">
-      {bewaard ? <Suspense fallback={<p role="status">Bericht laden…</p>}><ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} onBack={() => { setOpenBewaard(null); requestAnimationFrame(() => kop.current?.focus()); }} /></Suspense> : <>
+      {bewaard ? <Suspense fallback={<p role="status">Bericht laden…</p>}><ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{modus === "bewaard" ? "Bewaard voor later" : modus === "rubrieken" ? "Jouw rubrieken" : view === "alles" ? "Vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL]}</h1>
       {note && <p className="redactie-melding" role="status">{note}</p>}
       {modus === "rubrieken" ? <div className="rubriek-raster">{tabOpties(data.items, view).map((opt) => <a className="kaart" key={opt.id} href={viewHash(opt.value)} onClick={() => kies("vandaag")}>{opt.label}<Icon name="next" /></a>)}</div> : <>

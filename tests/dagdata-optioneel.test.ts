@@ -7,7 +7,7 @@ const echteTijd = Date.now;
 try {
   Date.now = () => Date.parse("2026-11-04T11:00:00Z");
   const vid = (href: string, extra: object) => ({ titel: href, ai: "", bron: "YouTube", href, thumb: "https://x.test/t.jpg", populariteit: "", tijd: "11:00", t: Date.parse("2026-11-04T10:30:00Z"), ...extra });
-  const item = { cat: "nl", kop: "Test kop", ai: "a", samenvatting: "s", tijd: "10:00", punten: [], bronnen: [{ site: "NOS", href: "https://nos.nl/a" }], t: Date.parse("2026-11-04T09:00:00Z") };
+  const item = { cat: "nl", kop: "Test kop", ai: "a.", samenvatting: "s.", tijd: "10:00", punten: [], bronnen: [{ site: "NOS", href: "https://nos.nl/a" }], t: Date.parse("2026-11-04T09:00:00Z") };
   const H = {
     gegenereerd: "2026-11-04T10:55:00Z", datum: "x", items: [{ ...item, id: "../x" }],
     filmpjes: [vid("https://y.test/1", { gisteren: "false" }), vid("https://y.test/2", { t: "5" })], dumpert: [], meta: {},

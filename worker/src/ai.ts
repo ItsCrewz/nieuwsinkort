@@ -1,7 +1,7 @@
 import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
 import { controleerSom, vageKop } from "./somcheck";
 import { stripBronvermelding } from "../../src/bronvermelding";
-import { kapOpZin, puntKlaar } from "../../src/afkap";
+import { heleTekst, kapOpZin, puntKlaar } from "../../src/afkap";
 
 import { llmTimeoutMs, metRetry } from "../../src/llm-aanroep";
 import { RATES } from "../../src/modellen";
@@ -14,7 +14,7 @@ export { RATES };
 export type AiBron = "cloudflare" | "groq" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -50,9 +50,9 @@ const externe = (u: Usage) => [groq(u.llm?.sleutel), mistral(u.llm?.mistralSleut
 export async function chat(ai: Ai, model: string, sys: string, user: string, maxTokens: number, u: Usage, json = false, alleenExtern = false): Promise<string> {
   const v = { sys, user, maxTokens, json };
   let laatsteExtern: { bron?: AiBron; bericht: string } | undefined;
-  u.laatsteBron = undefined; u.laatsteModel = undefined;
+  u.laatsteBron = undefined; u.laatsteModel = undefined; u.laatsteAfgekapt = false;
   const extern = async () => keten(externe(u), u.llm?.state || {}, v, (naam, _model, antwoord) => {
-    u.laatsteBron = naam;
+    u.laatsteBron = naam; u.laatsteAfgekapt = antwoord.afgekapt === true;
     u.calls++; u.inTok += antwoord.inTok; u.outTok += antwoord.outTok;
     const t = (u.aanbieders ||= {})[naam] ||= { inTok: 0, outTok: 0 }; t.inTok += antwoord.inTok; t.outTok += antwoord.outTok;
   }, u.llm ? (u.llm.wacht ||= { totaal: 0 }) : undefined, (naam, e) => { laatsteExtern = { bron: naam as AiBron, bericht: schoonBericht(e) }; });
@@ -78,6 +78,7 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
     const txt = typeof r?.response === "string" ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || "";
     if (!txt) { logLlmFout("LLM_PARSE", "cloudflare", gekozenModel, Date.now() - start); throw new Error(LEEG); }
     u.laatsteBron = "cloudflare"; u.laatsteModel = gekozenModel;
+    u.laatsteAfgekapt = r?.choices?.[0]?.finish_reason === "length" || r?.finish_reason === "length"; // uitvoer door max_tokens afgekapt (#2612)
     return String(txt);
   };
   let txt: string;
@@ -110,12 +111,21 @@ function jsonFrom(s: string): any {
   return (a >= 0 && b > a && tryP(s.slice(a, b + 1))) ?? (a2 >= 0 && b2 > a2 ? tryP(s.slice(a2, b2 + 1)) : undefined);
 }
 
+// Een door max_tokens afgekapt antwoord (finish_reason "length") is onbetrouwbaar: de laatste tekst kan midden in een zin eindigen. Niets daaruit gebruiken (#2612);
+// de bestaande terugval (klein model / externe keten) en afkeur-route nemen het over, zonder extra aanroepen.
+function afgekaptNul<T>(u: Usage, lees: (txt: string) => Map<number, T>, txt: string): Map<number, T> {
+  if (!u.laatsteAfgekapt) return lees(txt);
+  u.afgekapt = (u.afgekapt || 0) + 1;
+  console.error("LLM-fout LLM_AFGEKAPT", u.laatsteBron || "onbekend", u.laatsteModel || "");
+  return new Map();
+}
+
 // JSON-stap met één terugval (#431): geeft Cloudflare een leeg of onbruikbaar antwoord, dan precies één keer opnieuw via de externe keten
 // (Groq eerst, binnen de bestaande limieten). Geen extra Cloudflare-aanroep en geen lus; blijft het leeg, dan telt dat als fout en gaat de run door.
 async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, maxTokens: number, u: Usage, json: boolean, lees: (txt: string) => Map<number, T>): Promise<Map<number, T>> {
   const start = Date.now();
   const txt = await chat(ai, model, sys, user, maxTokens, u, json);
-  const out = lees(txt);
+  const out = afgekaptNul(u, lees, txt);
   if (out.size) return out;
   const bron = u.laatsteBron;
   // Een leeg antwoord is al door chat()/cf() gelogd; hier alleen een niet-leeg antwoord met kapotte JSON of zonder items (geen dubbele regel).
@@ -126,7 +136,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
     u.terugval = (u.terugval || 0) + 1;
     try {
       const kleinTxt = await chat(ai, u.kleinModel, sys, user, maxTokens, u, false);
-      const kleinOut = lees(kleinTxt);
+      const kleinOut = afgekaptNul(u, lees, kleinTxt);
       if (kleinOut.size) return kleinOut;
       if (kleinTxt) logLlmFout("LLM_PARSE", u.laatsteBron || "onbekend", u.kleinModel, Date.now() - start);
       if (u.laatsteBron !== "cloudflare") { telOutputFout(u, reden, u.laatsteBron); return out; }
@@ -135,7 +145,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
   if (bron !== "cloudflare" || !u.llm || !ruimteVoor(externe(u), u.llm.state, v)) { telOutputFout(u, reden, bron); return out; }
   u.terugval = (u.terugval || 0) + 1;
   try {
-    const opnieuw = lees(await chat(ai, model, sys, user, maxTokens, u, json, true));
+    const opnieuw = afgekaptNul(u, lees, await chat(ai, model, sys, user, maxTokens, u, json, true));
     if (opnieuw.size) { if (u.laatsteBron === "groq") u.terugvalGroq = (u.terugvalGroq || 0) + 1; return opnieuw; }
     telOutputFout(u, reden, u.laatsteBron);
   } catch (e) { telAanroepFout(u, e); }
@@ -231,7 +241,7 @@ export async function inHetKort(ai: Ai, model: string, lines: string[], u: Usage
     "Begin met het grootste nieuws. Noem kort ook iets uit Haarlem, tech en showbizz als dat erbij staat. Verzin niets.\n\nBerichten (rubriek: kop — samenvatting):\n" +
     lines.join("\n");
   const t = await chat(ai, model, sys, user, 260, u);
-  return t.replace(/^["'\s]*(In het kort:?)?\s*/i, "").replace(/\s+/g, " ").trim();
+  return heleTekst(t.replace(/^["'\s]*(In het kort:?)?\s*/i, "").replace(/\s+/g, " ").trim(), u.laatsteAfgekapt);
 }
 
 // Prompt-echo (#378): het model herhaalt soms de instructie i.p.v. het bericht te schrijven; zo'n tekst nooit tonen of bewaren.
@@ -242,7 +252,7 @@ export function isPromptEcho(t: string): boolean {
 export async function simpelWeer(ai: Ai, model: string, knmi: string, u: Usage): Promise<string> {
   const sys = STIJL + " Geef alleen de tekst zelf.";
   const user = `Herschrijf dit weerbericht voor heel Nederland in 2 of 3 korte, simpele zinnen (max 60 woorden). Noem vanmiddag/vanavond/morgen en verschillen tussen noord, midden en zuid alleen als dat erin staat. Getallen precies overnemen.\n\n${knmi.slice(0, 1500)}`;
-  const t = (await chat(ai, model, sys, user, 160, u)).replace(/\s+/g, " ").trim();
+  const t = heleTekst((await chat(ai, model, sys, user, 160, u)).replace(/\s+/g, " ").trim(), u.laatsteAfgekapt);
   return isPromptEcho(t) ? "" : t;
 }
 

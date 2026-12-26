@@ -25,7 +25,7 @@ await t("kern leeg, ai ⊂ kop, bijna gelijk aan kop of aan een brontitel: af", 
   assert.equal(controleerSom({ ...goed, ai: "" }).ok, false);
   assert.equal(controleerSom({ ...goed, ai: "Crash in Florida" }).ok, false);
   assert.equal(controleerSom({ ...goed, kop: "Privéjet crasht in Florida!", ai: "privejet crasht in florida" }).ok, false);
-  assert.equal(controleerSom({ ...goed, ai: "Hoofdletters, leestekens én accenten tellen niet mee: PRIVÉJET crash in Florida" }).ok, true);
+  assert.equal(controleerSom({ ...goed, ai: "Hoofdletters, leestekens én accenten tellen niet mee: PRIVÉJET crash in Florida." }).ok, true);
 });
 await t("kern voegt < 3 inhoudswoorden toe aan de kop: af (Florida-varianten uit de review)", () => {
   const kop = "Privéjet crash in Florida";

@@ -52,11 +52,11 @@ assert.equal(r.status, 400);
 r = await meer({ request: req("/meer?k=bericht"), env });
 assert.equal(r.status, 404);
 headers(r, "no-store");
-inhoud.meer = { items: { bericht: { uitleg: ["Extra tekst"] } } };
+inhoud.meer = { items: { bericht: { uitleg: ["Extra tekst."] } } };
 r = await meer({ request: req("/meer?k=bericht"), env });
 assert.equal(r.status, 200);
 headers(r, "public, max-age=0, must-revalidate");
-assert.deepEqual(await r.json(), { uitleg: ["Extra tekst"] });
+assert.deepEqual(await r.json(), { uitleg: ["Extra tekst."] });
 
 for (const pad of ["/samenvatting", "/samenvatting?id=!!", `/samenvatting?id=${"a".repeat(91)}`]) {
   r = await samenvattingGet({ request: req(pad), env });

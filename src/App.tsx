@@ -133,6 +133,7 @@ export default function App() {
     else if (was) {
       const n = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].find((el) => el.getClientRects().length > 0);
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
+      const y = plek.y; // zelfde rubriek: de oude positie, ook als de kaart zelf (nog) niet in de DOM staat
       if (n) {
         if (!n.closest(".nf")) {
           if (plek.y > 0) window.scrollTo(0, plek.y);
@@ -144,7 +145,7 @@ export default function App() {
         if (f === n && !n.hasAttribute("tabindex")) n.tabIndex = -1;
         f.focus({ preventScroll: true });
       } else {
-        window.scrollTo(0, 0);
+        window.scrollTo(0, y > 0 ? y : 0);
         // Zoekknop alleen als er echt gezocht wordt, anders de hoofdinhoud
         (document.querySelector<HTMLElement>('.zoek-knop[aria-expanded="true"]') ?? document.querySelector<HTMLElement>("main#top"))?.focus({ preventScroll: true });
       }

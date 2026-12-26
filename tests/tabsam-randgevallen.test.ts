@@ -27,7 +27,7 @@ assert.match(await tabSleutel("nl", []), /^tabsam:nl:[0-9a-f]{64}$/);
   const r = await maakTabSam(geheugen().kv, "nl", [{ cat: "nl", kop: "Zonder punt" }, { cat: "nl", kop: lang }, { cat: "nl", kop: "Wat?", ai: "Echt waar! En meer." }, { cat: "nl", kop: "Vierde" }], 0);
   const zinnen = r.sam.tekst.split(" ");
   assert.equal(zinnen[0] + " " + zinnen[1], "Zonder punt.");
-  assert.ok(r.sam.tekst.includes("x".repeat(160) + "."));
+  assert.ok(r.sam.tekst.includes("x".repeat(159) + "…"));
   assert.ok(!r.sam.tekst.includes("x".repeat(161)));
   assert.ok(r.sam.tekst.endsWith("Echt waar."));
   assert.ok(!r.sam.tekst.includes("Vierde"));

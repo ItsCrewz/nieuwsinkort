@@ -10,7 +10,7 @@ let signaal: AbortSignal | undefined;
 let afronden: ((r: Response) => void) | undefined;
 let aantal = 0;
 const item = { meer: "regressie-742" } as Item;
-const antwoord = { uitleg: ["Extra artikeltekst"] };
+const antwoord = { uitleg: ["Extra artikeltekst."] };
 
 globalThis.setTimeout = ((fn: () => void) => { aflopen = fn; return 1; }) as typeof setTimeout;
 globalThis.clearTimeout = (() => {}) as typeof clearTimeout;

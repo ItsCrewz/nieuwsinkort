@@ -6,7 +6,7 @@ import type { Item } from "../src/types";
 let n = 0;
 const t = async (name: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", name); };
 const item = (k: string) => ({ meer: k } as unknown as Item);
-const ok = { uitleg: ["a"] };
+const ok = { uitleg: ["a."] };
 
 let nu = 1e12;
 Date.now = () => nu;

@@ -2,3 +2,5 @@
 - Scrollpositie: een andere rubriek begint bovenaan en "terug" uit een artikel herstelt de oorspronkelijke positie van de lijst (#2612).
 - Voettekst wordt niet meer afgedekt door de bronnenbalk en deelknop; safe area en `dvh` meegenomen (#2612).
 - Afgebroken AI-teksten: uitleg, samenvatting, kern en kernpunten worden op een hele zin afgekapt in plaats van midden in een woord (`src/afkap.ts`); al gepubliceerde afgebroken tekst wordt in `/meer` en `/data.json` teruggebracht tot de laatste hele zin (#2612).
+- Scrollherstel werkt ook voor bewaarde berichten, na "Meer berichten tonen" (lijstlimiet blijft bewaard) en bij zoekresultaten; de rubrieknavigatie sluit op mobiel en tablet weer aan op de header (geen tekst meer tussen beide) (#2612).
+- Afgebroken tekst, vervolg: afkortingen als "dr." sluiten geen zin af, geldige kernpunten blijven staan, korte afgebroken tekst wordt hersteld, `finish_reason: length` van de AI wordt afgewezen en een afgebroken kern of samenvatting wordt nooit gepubliceerd (ook niet uit de cache, in dagoverzicht, weer of tabsamenvatting) (#2612).

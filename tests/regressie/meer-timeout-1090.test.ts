@@ -8,7 +8,7 @@ let oudAfronden: (v: unknown) => void = () => {};
 let signaal: AbortSignal | null | undefined;
 let aantal = 0;
 const item = { meer: "regressie-1090" } as Item;
-const oud = { uitleg: ["Oude tekst"] }, nieuw = { uitleg: ["Nieuwe tekst"] };
+const oud = { uitleg: ["Oude tekst"] }, nieuw = { uitleg: ["Nieuwe tekst."] };
 try {
   globalThis.setTimeout = ((fn: () => void) => { aflopen = fn; return 1; }) as typeof setTimeout;
   globalThis.clearTimeout = (() => {}) as typeof clearTimeout;

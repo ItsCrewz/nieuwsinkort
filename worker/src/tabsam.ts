@@ -1,4 +1,5 @@
 import { chat, type Usage } from "./ai";
+import { heleTekst, kapOpZin } from "../../src/afkap";
 
 type TabArtikel = { cat: string; kop: string; ai?: string };
 type TabSam = { tekst: string; ai: boolean; bron: string; gegenereerd: string };
@@ -27,7 +28,7 @@ export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: 
   let tekst = "", bron = "extractief";
   if (maak) try { ({ tekst, bron } = await maak()); } catch { /* extractieve terugval */ }
   const ai = !!tekst;
-  if (!tekst) tekst = items.slice(0, 3).map((i) => (i.ai || i.kop).trim().split(/(?<=[.!?])\s/)[0].slice(0, 160).replace(/[.!?…]*$/, ".")).join(" ");
+  if (!tekst) tekst = items.slice(0, 3).map((i) => { const z = (i.ai || i.kop).trim().split(/(?<=[.!?])\s/)[0]; return kapOpZin(z, 160).replace(/[.!?]+$/, ".") || `${z.slice(0, 159).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`; }).join(" "); // nooit midden in een woord of zin (#2612)
   const sam = { tekst, ai, bron, gegenereerd: new Date(now).toISOString() };
   // Extractieve tekst niet cachen: bij een volgende run mag AI opnieuw proberen.
   if (ai) try { await kv.put(key, JSON.stringify({ hash, sam }), { expirationTtl: 7 * 86400 }); return { sam, geschreven: true }; } catch { console.error("KV-schrijffout tabsamenvatting"); }
@@ -36,5 +37,6 @@ export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: 
 
 export async function tabTekst(ai: Ai, model: string, items: TabArtikel[], usage: Usage): Promise<string> {
   const regels = items.slice(0, 10).map((i) => `${i.kop.slice(0, 100)}: ${(i.ai || "").slice(0, 140)}`).join("\n");
-  return (await chat(ai, model, "Schrijf in eenvoudig Nederlands op B1-niveau. Gebruik korte zinnen en gewone woorden. Gebruik alleen feiten uit de berichten. Geef geen kop of opsomming.", `Geef een overzicht van deze berichten in 2 tot 4 korte zinnen.\n${regels}`, 180, usage)).replace(/\s+/g, " ").trim();
+  const t = (await chat(ai, model, "Schrijf in eenvoudig Nederlands op B1-niveau. Gebruik korte zinnen en gewone woorden. Gebruik alleen feiten uit de berichten. Geef geen kop of opsomming.", `Geef een overzicht van deze berichten in 2 tot 4 korte zinnen.\n${regels}`, 180, usage)).replace(/\s+/g, " ").trim();
+  return heleTekst(t, usage.laatsteAfgekapt);
 }
