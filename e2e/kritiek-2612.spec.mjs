@@ -175,6 +175,34 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
   });
 }
 
+// Eerder bewaarde berichten met afgebroken tekst: lijst en detail tonen alleen hele zinnen, de kop met bronlink blijft, het bericht blijft verwijderbaar.
+for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
+  test(`bewaard: afgebroken tekst wordt hersteld in lijst en detail (${b}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: b, height: h });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const basis = { cat: "nl", tijd: "12:30", punten: [], bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/bewaard" }], t: nu };
+    const bewaard = [
+      { ...basis, id: "aaaaaaa1", kop: "Brug bij Haarlem gaat dicht", ai: "De brug wordt vervan", samenvatting: "Eerste hele zin over de brug. En dan een half zi" },
+      { ...basis, id: "aaaaaaa2", kop: "Alleen kop blijft over", ai: "De plannen van dr.", samenvatting: "Helemaal onaf" },
+    ];
+    await page.addInitScript((lijst) => { localStorage.setItem("nieuwsinkort-bewaard-v3", JSON.stringify(lijst.map((item) => ({ item, dag: new Date().toISOString().slice(0, 10) })))); }, bewaard);
+    await page.goto("#/");
+    await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
+    await page.getByRole("button", { name: mobiel ? "Bewaard" : "Bewaarde berichten", exact: true }).last().click();
+    await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
+    const tekst = await page.locator(".redactie-raster").innerText();
+    expect(tekst).toContain("Eerste hele zin over de brug.");
+    expect(tekst).toContain("Alleen kop blijft over");
+    expect(tekst).not.toMatch(/vervan\b|half zi\b|onaf|van dr\.(?!\w)/);
+    await page.locator(".redactie-raster .verhaal").first().locator("a[href], button").first().click();
+    await expect(page.locator(".detail")).toBeVisible();
+    const detail = await page.locator(".detail").innerText();
+    expect(detail).toContain("Eerste hele zin over de brug.");
+    expect(detail).not.toMatch(/vervan\b|half zi\b/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("nieuwsinkort-bewaard-v3")).length)).toBe(2); // niets stilletjes verwijderd
+  });
+}
+
 // Deeplinks: direct een artikel of rubriek openen, terug en wisselen zonder fouten of een vreemde scrollpositie.
 test("scrollpositie: deeplinks naar artikel en rubriek", async ({ page }) => {
   const fouten = [];

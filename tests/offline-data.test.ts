@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { zetNepDom } from "./hulp/nepdom";
 import { bewaarOffline, leesOffline } from "../src/offline-data";
 
-const data = { datum: "vandaag", gegenereerd: "2026-12-04T12:00:00Z", dag_samenvatting: "Bewaard nieuws", items: [], filmpjes: [], dumpert: [] };
+const data = { datum: "vandaag", gegenereerd: "2026-12-04T12:00:00Z", dag_samenvatting: "Bewaard nieuws.", items: [], filmpjes: [], dumpert: [] };
 const dom = zetNepDom({ "/data.json": data });
 window.setInterval = (() => 1) as unknown as typeof window.setInterval;
 window.clearInterval = (() => {}) as typeof window.clearInterval;
@@ -13,14 +13,14 @@ let toestand!: ReturnType<typeof useData>;
 function Proef() { toestand = useData(); return null; }
 let root = createRoot(dom.container as unknown as Element);
 await act(async () => { root.render(createElement(Proef)); });
-assert.equal(toestand.data?.dag_samenvatting, "Bewaard nieuws");
+assert.equal(toestand.data?.dag_samenvatting, "Bewaard nieuws.");
 const bewaard = leesOffline();
 assert.ok(bewaard);
 await act(async () => root.unmount());
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as typeof fetch;
 root = createRoot(dom.container as unknown as Element);
 await act(async () => { root.render(createElement(Proef)); });
-assert.equal(toestand.data?.dag_samenvatting, "Bewaard nieuws");
+assert.equal(toestand.data?.dag_samenvatting, "Bewaard nieuws.");
 assert.equal(toestand.error, true);
 assert.equal(toestand.offlineTijd, bewaard.tijd);
 await act(async () => root.unmount());

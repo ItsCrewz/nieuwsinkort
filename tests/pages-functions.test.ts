@@ -32,11 +32,11 @@ r = await data({ request: req("/data.json", { headers: { "If-None-Match": etag }
 assert.equal(r.status, 304);
 assert.equal(await r.text(), "");
 headers(r, "public, max-age=0, s-maxage=60, stale-while-revalidate=240");
-inhoud.uur = { ...statisch, dag_samenvatting: "Uurnieuws" };
+inhoud.uur = { ...statisch, dag_samenvatting: "Uurnieuws." };
 inhoud["sv-klaar"] = { klaar: { video: { punten: ["Een punt"] } } };
 r = await data({ request: req("/data.json"), env });
 const samengevoegd: any = await r.json();
-assert.equal(samengevoegd.dag_samenvatting, "Uurnieuws");
+assert.equal(samengevoegd.dag_samenvatting, "Uurnieuws.");
 assert.deepEqual(samengevoegd.samenvattingen, inhoud["sv-klaar"].klaar);
 r = await data({ request: req("/data.json?statisch=1"), env });
 headers(r, "no-cache");

@@ -14,6 +14,7 @@ import { Job, Res, haalArtikelBatches } from "./ophalen";
 import type { MC } from "./run-ctx";
 import { runPlafonds } from "./runslot";
 import { hash } from "./state";
+import { herstelTekst } from "../../src/afkap";
 import { maakTabSam, tabAiRoute, tabTekst } from "./tabsam";
 import { externeUrl } from "./url";
 import { videoToegestaan } from "./videomoment";
@@ -160,7 +161,7 @@ export async function kort(c: RunCtx) {
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
-    c.kort = st.kort || "";
+    c.kort = herstelTekst(st.kort || ""); // al opgeslagen, afgebroken tekst nooit hergebruiken (#2612)
     // trap 1: elke keer als het nieuws verandert; trap 2: klein model, hooguit elke 3 uur; trap 3+: niet meer
     const kortMag = kortToegestaan(st.kortAt, now, force) && (tier() === 1 || (tier() === 2 && now - (st.kortAt || 0) > 3 * 3600e3));
     if ((kh !== st.kortHash || force) && lines.length && !c.quotaOut && kortMag) {
@@ -204,7 +205,7 @@ export async function weer(c: RunCtx) {
         await cfStand();
       }
       if (st.weerTxt && isPromptEcho(st.weerTxt)) { st.weerTxt = undefined; st.weerHash = undefined; } // eerder bewaarde prompt-echo (#378) niet hergebruiken
-      if (st.weerHash === wh && st.weerTxt) W.weer.verwachting = st.weerTxt;
+      if (st.weerHash === wh && st.weerTxt) W.weer.verwachting = herstelTekst(st.weerTxt); // idem: ook uit de opslag alleen hele zinnen
     }
 
     const ytGeblokkeerd = ytBlokkades(ytIds, ytKanaalBlokkades, st.ytEmbed!);

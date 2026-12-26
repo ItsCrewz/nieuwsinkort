@@ -26,11 +26,22 @@ function herstelItem(i: any): any {
   return had && !heeftTekst(r) ? null : r;
 }
 
+/** Overige AI-tekst op dagniveau (dagoverzicht, tabsamenvattingen): afgebroken tekst valt terug op de hele zinnen of vervalt (leeg wordt door de UI als
+ *  "geen tekst" behandeld). Het weer blijft ongemoeid: de verwachting en waarschuwing komen letterlijk van KNMI (vaak zonder eindpunt) en een
+ *  AI-weertekst wordt in de Worker bij het maken én hergebruiken al tot hele zinnen hersteld. Geeft een kopie; velden die niet kloppen blijven ongemoeid. */
+export function herstelOverzicht(d: any): any {
+  const uit = { ...d };
+  const t = (x: any) => (typeof x === "string" ? herstelTekst(x) : x);
+  if (typeof d.dag_samenvatting === "string") uit.dag_samenvatting = t(d.dag_samenvatting);
+  if (obj(d.tab_samenvatting)) uit.tab_samenvatting = Object.fromEntries(Object.entries(d.tab_samenvatting).map(([k, v]: [string, any]) => [k, obj(v) && typeof v.tekst === "string" ? { ...v, tekst: t(v.tekst) } : v]));
+  return uit;
+}
+
 /** Alle items van een dag met hersteld tekst, zonder de rest te raken (ontdubbelen e.d.); items zonder enige hele tekst vallen weg. */
 export function herstelDag<T = any>(D: T): T {
   const d: any = D;
   if (!d || typeof d !== "object" || !Array.isArray(d.items)) return D;
-  return { ...d, items: d.items.map((i: any) => (obj(i) ? herstelItem(i) : i)).filter((i: any) => i !== null) } as T;
+  return { ...herstelOverzicht(d), items: d.items.map((i: any) => (obj(i) ? herstelItem(i) : i)).filter((i: any) => i !== null) } as T;
 }
 
 /** Laatste stap, ook zonder uur-data: geen dubbele filmpjes (ook niet tussen Filmpjes en Dumpert), foto's opgeschoond, bronnen zonder http(s)-href weg. */
@@ -48,6 +59,6 @@ export function schoon(D: any) {
     if (!h) return null; // niets heels over van ai én samenvatting: item verbergen
     return b.length ? { ...h, beelden: b } : h;
   }).filter((i: any) => i !== null) : D.items;
-  return { ...D, items, dumpert: d.list, filmpjes: f.list, ontdubbeld: { filmpjes: f.removed, dumpert: d.removed } };
+  return { ...herstelOverzicht(D), items, dumpert: d.list, filmpjes: f.list, ontdubbeld: { filmpjes: f.removed, dumpert: d.removed } };
 }
 
