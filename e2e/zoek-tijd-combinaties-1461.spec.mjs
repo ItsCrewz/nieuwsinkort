@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   const data = structuredClone(bron);
   data.gegenereerd = new Date(nu).toISOString();
   const koppen = ["Alpha nieuws", "Alphabeta nieuws", "Ander nieuws", "Alpha oud"];
-  data.items = koppen.map((kop, i) => ({ ...data.items[i], cat: "nl", kop, ai: i === 2 ? "Alpha" : kop, samenvatting: i === 2 ? "Alpha" : kop, punten: [], tijd: i === 3 ? "09:00" : "10:00", t: Date.parse(`2026-10-28T${i === 3 ? "09" : "10"}:00:00Z`), bronnen: [{ site: "AD", href: `https://example.com/${i}` }], beelden: [] }));
+  data.items = koppen.map((kop, i) => ({ ...data.items[i], cat: "nl", kop, ai: i === 2 ? "Alpha." : `${kop}.`, samenvatting: i === 2 ? "Alpha." : `${kop}.`, punten: [], tijd: i === 3 ? "09:00" : "10:00", t: Date.parse(`2026-10-28T${i === 3 ? "09" : "10"}:00:00Z`), bronnen: [{ site: "AD", href: `https://example.com/${i}` }], beelden: [] }));
   await page.route("**/data.json", (route) => route.fulfill({ json: data }));
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();

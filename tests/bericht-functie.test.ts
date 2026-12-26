@@ -10,7 +10,7 @@ let klok = Date.parse("2026-11-04T12:00:00Z");
 Date.now = () => klok;
 const zet = (iso: string) => { klok = Date.parse(iso); };
 const html = "<!doctype html><html><head><title>App</title></head><body><div id=\"root\"></div></body></html>";
-const item = { kop: "Verdachten aangehouden", ai: "Eigen samenvatting", samenvatting: "Meer uitleg", punten: ["Punt"], cat: "nl", tijd: "10:00", bronnen: [{ site: "NOS", href: "https://nos.nl/a?x=1" }] };
+const item = { kop: "Verdachten aangehouden", ai: "Eigen samenvatting.", samenvatting: "Meer uitleg.", punten: ["Punt"], cat: "nl", tijd: "10:00", bronnen: [{ site: "NOS", href: "https://nos.nl/a?x=1" }] };
 
 // Cache API-mock (Node heeft geen caches.default)
 const opslag = new Map<string, Response>(); let puts = 0;
@@ -118,6 +118,18 @@ try {
   opslag.clear(); const putsVoor = puts; zet("2026-11-05T04:59:59Z");
   r = await bezoek(maakEnv({ onderweg: () => zet("2026-11-05T05:00:01Z") }), `${pad}?z=1`);
   assert.equal(r.status, 301); assert.equal(r.headers.get("location"), "/?z=1"); assert.equal(r.headers.get("cache-control"), "public, max-age=86400"); await Promise.all(pending); assert.equal(puts, putsVoor);
+
+  // #2612: data-vooraf met een afgebroken tekst wordt op /bericht/… nooit onvolledig gepubliceerd
+  zet("2026-11-04T12:00:00Z"); opslag.clear();
+  const afgebroken = { ...item, ai: "Twee verdachten zijn aangehouden. De brug wordt vervan", samenvatting: "Eerste hele zin over de aanhouding. Dan een afgebr" };
+  r = await bezoek(maakEnv({ items: [afgebroken] }), pad);
+  assert.equal(r.status, 200);
+  const hersteld = await r.text();
+  assert.ok(hersteld.includes("Twee verdachten zijn aangehouden."), "hele zin blijft");
+  assert.ok(!hersteld.includes("vervan") && !hersteld.includes("afgebr"), "afgebroken stuk is weg");
+  opslag.clear();
+  r = await bezoek(maakEnv({ items: [{ ...item, ai: "De brug wordt vervan", samenvatting: "Plannen van dr." }] }), pad);
+  assert.equal(r.status, 302, "item zonder enige hele tekst is verborgen (geen onvolledige of lege pagina)");
 } finally {
   Date.now = echteNu;
   if (echteCaches) Object.defineProperty(globalThis, "caches", echteCaches); else delete (globalThis as any).caches;

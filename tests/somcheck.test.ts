@@ -7,7 +7,7 @@ import { splitState } from "../worker/src/opslag";
 
 let n = 0;
 const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", naam); };
-const florida = { kop: "Privéjet crash in Florida", ai: "Privéjet crash in Florida", samenvatting: "Negen inzittenden om het leven", punten: ["Florida", "Florida"] };
+const florida = { kop: "Privéjet crash in Florida", ai: "Privéjet crash in Florida.", samenvatting: "Negen inzittenden om het leven.", punten: ["Florida", "Florida"] };
 const FL_TITEL = "Negen doden bij crash privéjet in woonwijk Florida, toestel ontploft naast drukke weg";
 const goed = {
   kop: "Negen doden bij privéjet-crash in Florida",

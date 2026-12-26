@@ -51,18 +51,16 @@ function totHeleZin(s: string, max = Infinity): string {
   return s.slice(0, eind).trim();
 }
 
-// Een opening of scheiding aan het einde (komma, streepje, haakje) is zeker onaf; een woord zonder eindteken niet.
+// Een opening of scheiding aan het einde (komma, streepje, haakje) is zeker onaf (puntKlaar: een kernpunt zonder eindteken mag wel).
 const OPEN_EINDE = /[,;:(–—-]$/;
 
 /** Lopende tekst (ai, samenvatting, uitleg-alinea) voor publicatie: hele zinnen binnen `max` tekens, nooit een half woord.
- *  Zonder eindteken maar wel compleet (past binnen `max`, geen open einde) krijgt een punt; "" als er geen hele zin is. */
+ *  Een tekst zonder eindteken is onaf en wordt nooit met een punt "afgemaakt": tot de laatste hele zin, of "" als die er niet is. */
 export function kapOpZin(t: string, max: number): string {
   const s = norm(t);
   if (!s) return "";
   if (s.length > max) return totHeleZin(s, max);
-  if (eindigtNetjes(s)) return s;
-  if (OPEN_EINDE.test(s) || EIND.test(s)) return totHeleZin(s); // eindigt op komma of op "dr.": tot de laatste hele zin
-  return s.length + 1 <= max ? `${s}.` : totHeleZin(s);
+  return eindigtNetjes(s) ? s : totHeleZin(s);
 }
 
 /** Platte AI-tekst (dagoverzicht, weer, tabsamenvatting) voor publicatie: bij finish_reason "length" alleen de hele zinnen, anders hetzelfde als `kapOpZin`. */

@@ -11,7 +11,7 @@ const items = Array.from({ length: 40 }, (_, i) => ({
   kop: i % 5 === 0 ? LANG : `Kort nieuws nummer ${i} over de stad`,
   ai: `Dit is de eerste samenvattingszin van bericht ${i}. De tweede zin geeft iets meer uitleg over wat er gebeurd is.`,
   samenvatting: `Uitgebreidere samenvatting van bericht ${i}. Er zijn meerdere betrokkenen en de gevolgen zijn nog niet duidelijk.`,
-  punten: ["Het eerste kernpunt", "Het tweede kernpunt"], tijd: "12:30", t: nu - i * 60000, meer: `meer-${i}`,
+  punten: ["Het eerste kernpunt", "Het tweede kernpunt"], tijd: "12:30", t: nu - i * 1000, meer: `meer-${i}`,
   ...(i % 3 === 2 ? {} : { beeld: `https://images.cdn.nos.nl/image/${i}/1200x800.jpg` }),
   bronnen: [{ site: "NOS", href: `https://nos.nl/artikel/${i}` }, ...(i % 2 ? [{ site: "RTL Nieuws", href: `https://rtl.nl/nieuws/${i}` }] : [])],
 }));
@@ -61,7 +61,8 @@ for (const [b, h] of BREEDTES) for (const thema of ["light", "dark"]) {
 
 // Probleem 2: rubriekwissel begint bovenaan; terug uit een artikel herstelt de oude positie. Alles via de echte knoppen en links.
 const scrollY = (page) => page.evaluate(() => window.scrollY);
-const naar = async (page, y) => { await page.evaluate((y) => window.scrollTo(0, y), y); await expect.poll(() => scrollY(page)).toBeGreaterThan(y - 5); };
+// Opnieuw scrollen tot de pagina hoog genoeg is (lazy kaarten groeien na het laden): voorkomt een flaky eerste poging.
+const naar = async (page, y) => { await expect.poll(async () => { await page.evaluate((y) => window.scrollTo(0, y), y); return scrollY(page); }).toBeGreaterThan(y - 5); };
 // Rubriek kiezen zoals een bezoeker: desktop = tab in de rubriekbalk, mobiel = onderste navigatie "Rubrieken" + rubriekkaart.
 const kiesRubriek = async (page, naam, mobiel) => {
   if (mobiel) {

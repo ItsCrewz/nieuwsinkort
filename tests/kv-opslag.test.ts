@@ -254,7 +254,7 @@ try {
     const titel = "Privéjet crash in Florida";
     const h = harnas();
     let aiCalls = 0;
-    h.env.AI = { run: async () => { aiCalls++; return { response: JSON.stringify({ items: [{ id: 1, kop: titel, ai: titel, samenvatting: "Negen inzittenden om het leven", punten: ["Florida", "Florida"] }] }) }; } };
+    h.env.AI = { run: async () => { aiCalls++; return { response: JSON.stringify({ items: [{ id: 1, kop: titel, ai: titel + ".", samenvatting: "Negen inzittenden om het leven.", punten: ["Florida", "Florida"] }] }) }; } };
     h.feed.entries = [{ ...e("een", titel, -20), l: "https://nu.test/nieuws/artikel/5662394/privejet", s: "Bij een vliegtuigcrash in een woonwijk in de Amerikaanse staat Florida zijn vandaag alle negen inzittenden om het leven gekomen." }];
     await h.run(0);
     await h.run(11);

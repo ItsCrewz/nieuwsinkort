@@ -223,7 +223,8 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
   if (u.llm && ruimteVoor(externe(u), u.llm.state, v)) {
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
-      const tweede = leesSommen(await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, true), opnieuw);
+      const tweedeTxt = await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, true);
+      const tweede = afgekaptNul(u, (txt) => leesSommen(txt, opnieuw), tweedeTxt); // ook de herpoging: afgekapte uitvoer nooit accepteren (#2612)
       keurSommen(tweede, goed, new Set(), opnieuw);
     } catch (e) { telAanroepFout(u, e); }
   }

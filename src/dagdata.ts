@@ -8,7 +8,7 @@ import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
-import { schoon } from "./schoon";
+import { herstelDag, schoon } from "./schoon";
 import { youtubeId } from "./slug";
 import { ams, vorigeDag } from "./tijd";
 import { normaliseerOptioneel } from "./valideer";
@@ -217,7 +217,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
           const nu = Date.now(), vandaag = dag();
           let g = voorafGeheugen;
           if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
-            const data = normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)));
+            const data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
             const gefilterd = alleenVandaag(data, nu);
             const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}), ...(Array.isArray(data.dumpert) ? { dumpert: gefilterd.dumpert } : {}) }, nu));
             g = voorafGeheugen = { vooraf, dag: vandaag, tot: nu + Math.min(30e3, videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: nu + videoCacheMs(gefilterd, nu) };
@@ -244,7 +244,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
     if (!stat?.ok) return onbeschikbaar();
     try {
       let body = await leesAsset(stat.text());
-      const j = JSON.parse(body), n = normaliseerOptioneel(j);
+      const j = JSON.parse(body), n = herstelDag(normaliseerOptioneel(j));
       body = JSON.stringify(metHoofdselectie(n, Date.now()));
       return new Response(body, { status: stat.status, headers: { ...HDR, "Cache-Control": "no-cache" } });
     } catch {

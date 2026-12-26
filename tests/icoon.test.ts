@@ -21,7 +21,7 @@ await t("de gerenderde /bericht-pagina behoudt alle icoon-tags uit het indexsjab
   const echt = Date.now; Date.now = () => Date.parse("2026-11-04T12:00:00Z");
   try {
     const sjabloon = readFileSync("index.html", "utf8"), dag = "2026-11-04";
-    const item = { kop: "Icoontest voor bericht", ai: "Een samenvatting", samenvatting: "Meer", t: Date.now(), bronnen: [{ site: "Bron", href: "https://bron.nl/a" }] };
+    const item = { kop: "Icoontest voor bericht", ai: "Een samenvatting.", samenvatting: "Meer.", t: Date.now(), bronnen: [{ site: "Bron", href: "https://bron.nl/a" }] };
     const env = { ASSETS: { fetch: async () => new Response(sjabloon, { headers: { "Content-Type": "text/html; charset=utf-8" } }) }, NIEUWS: { get: async () => `${dag}\ntag\n${JSON.stringify({ gegenereerd: new Date(Date.now()).toISOString(), items: [item] })}` } };
     const r = await bericht({ request: new Request(`https://nieuwsinkort.nl${artikelPad(item, dag)}`), env, waitUntil: () => {} });
     assert.equal(r.status, 200);

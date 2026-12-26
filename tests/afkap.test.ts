@@ -24,10 +24,11 @@ await t("kapOpZin kapt nooit midden in een woord of zin", () => {
 await t("kapOpZin: geen hele zin die past = leeg, niet een half woord", () => {
   eq(kapOpZin("Een heel lange zin zonder eindteken die maar doorgaat en doorgaat ".repeat(10), 100), "");
 });
-await t("kapOpZin laat een hele tekst staan, zet een punt bij een complete zin zonder eindteken en weigert een open einde", () => {
+await t("kapOpZin laat een hele tekst staan en maakt nooit een afgebroken tekst met een punt 'af'", () => {
   eq(kapOpZin("De politie pakte twee mannen op.", 240), "De politie pakte twee mannen op.");
-  eq(kapOpZin("De politie pakte twee mannen op", 240), "De politie pakte twee mannen op.");
-  eq(kapOpZin("De politie pakte twee mannen op, en", 240), "De politie pakte twee mannen op, en.");
+  eq(kapOpZin("De brug wordt vervan", 240), "");
+  eq(kapOpZin("De politie pakte twee mannen op, en", 240), "");
+  eq(kapOpZin("Eerst een hele zin. De brug wordt vervan", 240), "Eerst een hele zin.");
   eq(kapOpZin("Twee mannen zijn aangehouden. De politie zocht naar de derde man,", 240), "Twee mannen zijn aangehouden.");
   eq(kapOpZin("De politie zocht naar de derde man,", 240), "");
 });
@@ -47,7 +48,8 @@ await t("korte afgebroken tekst blijft niet staan: zonder eindteken terug tot de
   eq(eersteZin("De brug wordt vervangen. De nieuwe brug is te"), "De brug wordt vervangen.");
   eq(eersteZin("De brug wordt vervan"), "");
   eq(heleTekst("Het wordt droog. Later regen in het zuid", true), "Het wordt droog.");
-  eq(heleTekst("Het wordt droog. Later regen in het zuiden", false), "Het wordt droog. Later regen in het zuiden.");
+  eq(heleTekst("Het wordt droog. Later regen in het zuiden", false), "Het wordt droog.");
+  eq(heleTekst("Het wordt droog. Later regen in het zuiden."), "Het wordt droog. Later regen in het zuiden.");
 });
 await t("puntKlaar: kernpunt zonder punt mag (ook op een voorzetsel), open einde of knip op de limiet niet", () => {
   eq(puntKlaar("Twee mannen aangehouden"), "Twee mannen aangehouden");
@@ -175,5 +177,37 @@ await t("simpelWeer: afgekapte uitvoer (finish_reason length) geeft alleen hele 
   const { simpelWeer } = await import("../worker/src/ai");
   const ai = { run: async () => ({ response: "Vanmiddag is het droog en zonnig in heel Nederland. Vanavond komt er regen in het zui", choices: [{ finish_reason: "length" }] }) };
   eq(await simpelWeer(ai as any, "m", "knmi", usage()), "Vanmiddag is het droog en zonnig in heel Nederland.");
+});
+
+// --- Rework 2 ---
+await t("summarize: herpoging via de externe keten met finish_reason length wordt niet geaccepteerd (Groq gemockt, geen echte aanroep)", async () => {
+  const goed = { id: 1, kop: "Minister opent nieuwe school", ai: "De minister opent vandaag in Utrecht een nieuwe basisschool met plek voor vierhonderd leerlingen.", samenvatting: "De school biedt plek aan 400 leerlingen. Er komt ook een bibliotheek en een sporthal.", punten: [] };
+  const slecht = { ...goed, ai: "Minister opent nieuwe school." }; // kern gelijk aan kop: afgekeurd
+  const orig = globalThis.fetch;
+  const run = async (finish: string) => {
+    let ext = 0;
+    globalThis.fetch = (async () => { ext++; return Response.json({ choices: [{ message: { content: JSON.stringify({ items: [goed] }) }, finish_reason: finish }], usage: { prompt_tokens: 10, completion_tokens: 10 } }); }) as typeof fetch;
+    const u = { ...usage(), llm: { sleutel: "test-sleutel", state: {} } } as Usage;
+    const afg = new Set<number>();
+    const ai = { run: async () => ({ response: JSON.stringify({ items: [slecht] }), choices: [{ finish_reason: "stop" }] }) };
+    const res = await summarize(ai as any, "m", [{ id: 1, cat: "nl", bronnen: ["Bron"], titels: ["Titel"], tekst: "Tekst" }], u, afg);
+    return { res, afg, ext, u };
+  };
+  try {
+    const ok = await run("stop");
+    eq(ok.ext, 1); eq(ok.res.size, 1); // controle: dezelfde herpoging zonder afkapping is bruikbaar
+    const kapot = await run("length");
+    eq(kapot.ext, 1); eq(kapot.res.size, 0); eq([...kapot.afg], [1]); eq(kapot.u.afgekapt, 1);
+  } finally { globalThis.fetch = orig; }
+});
+await t("schoon()/herstelDag: ai en samenvatting beide onherstelbaar = item verborgen (geen lege kaart of afgebroken tekst); al lege items blijven", async () => {
+  const { herstelDag } = await import("../src/schoon");
+  const kapot = { id: "k", kop: "Gemeente vervangt brug", ai: "De brug wordt vervan", samenvatting: "De nieuwe plannen van dr.", punten: [], bronnen: [] };
+  const goed = { id: "g", kop: "Kop", ai: "Een hele zin.", samenvatting: "Een hele zin. Nog een afgebr", punten: [], bronnen: [] };
+  const leeg = { id: "l", kop: "Kop", ai: "", samenvatting: "", punten: [], bronnen: [] };
+  const D = schoon({ items: [kapot, goed, leeg], dumpert: [], filmpjes: [] });
+  eq(D.items.map((i: any) => i.id), ["g", "l"]);
+  eq(D.items[0].samenvatting, "Een hele zin.");
+  eq(herstelDag({ items: [kapot, goed, leeg] }).items.map((i: any) => i.id), ["g", "l"]);
 });
 console.log(`${n} tests`);

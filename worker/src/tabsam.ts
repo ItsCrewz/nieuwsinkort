@@ -28,7 +28,7 @@ export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: 
   let tekst = "", bron = "extractief";
   if (maak) try { ({ tekst, bron } = await maak()); } catch { /* extractieve terugval */ }
   const ai = !!tekst;
-  if (!tekst) tekst = items.slice(0, 3).map((i) => { const z = (i.ai || i.kop).trim().split(/(?<=[.!?])\s/)[0]; return kapOpZin(z, 160).replace(/[.!?]+$/, ".") || `${z.slice(0, 159).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`; }).join(" "); // nooit midden in een woord of zin (#2612)
+  if (!tekst) tekst = items.slice(0, 3).map((i) => { const z = (i.ai || i.kop).trim().split(/(?<=[.!?])\s/)[0]; return kapOpZin(z, 160).replace(/[.!?]+$/, ".") || (z.length <= 159 ? `${z.replace(/[\s.,:;!?-]+$/, "")}.` : `${z.slice(0, 159).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`); }).join(" "); // nooit midden in een woord of zin (#2612)
   const sam = { tekst, ai, bron, gegenereerd: new Date(now).toISOString() };
   // Extractieve tekst niet cachen: bij een volgende run mag AI opnieuw proberen.
   if (ai) try { await kv.put(key, JSON.stringify({ hash, sam }), { expirationTtl: 7 * 86400 }); return { sam, geschreven: true }; } catch { console.error("KV-schrijffout tabsamenvatting"); }
