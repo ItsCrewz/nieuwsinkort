@@ -7,7 +7,7 @@ import { onRequestGet as algemeneSitemap } from "../../functions/sitemap.xml";
 import { onRequestGet as bericht } from "../../functions/bericht/[[pad]]";
 
 const origineel = Date.now, vorigeCache = Object.getOwnPropertyDescriptor(globalThis, "caches");
-const item = { kop: "Verdachten aangehouden", ai: "Eigen samenvatting", cat: "nl", t: Date.parse("2026-03-28T09:00:00Z"), bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
+const item = { kop: "Verdachten aangehouden", ai: "Eigen samenvatting.", cat: "nl", t: Date.parse("2026-03-28T09:00:00Z"), bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
 const dag = "2026-03-28", pad = artikelPad(item, dag), opslag = new Map<string, Response>();
 let nu = Date.parse("2026-03-28T22:59:30Z"), reads = 0, writes = 0;
 Date.now = () => nu;

@@ -7,7 +7,7 @@ import { splitState } from "../worker/src/opslag";
 
 let n = 0;
 const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", naam); };
-const florida = { kop: "Privéjet crash in Florida", ai: "Privéjet crash in Florida", samenvatting: "Negen inzittenden om het leven", punten: ["Florida", "Florida"] };
+const florida = { kop: "Privéjet crash in Florida", ai: "Privéjet crash in Florida.", samenvatting: "Negen inzittenden om het leven.", punten: ["Florida", "Florida"] };
 const FL_TITEL = "Negen doden bij crash privéjet in woonwijk Florida, toestel ontploft naast drukke weg";
 const goed = {
   kop: "Negen doden bij privéjet-crash in Florida",
@@ -25,7 +25,7 @@ await t("kern leeg, ai ⊂ kop, bijna gelijk aan kop of aan een brontitel: af", 
   assert.equal(controleerSom({ ...goed, ai: "" }).ok, false);
   assert.equal(controleerSom({ ...goed, ai: "Crash in Florida" }).ok, false);
   assert.equal(controleerSom({ ...goed, kop: "Privéjet crasht in Florida!", ai: "privejet crasht in florida" }).ok, false);
-  assert.equal(controleerSom({ ...goed, ai: "Hoofdletters, leestekens én accenten tellen niet mee: PRIVÉJET crash in Florida" }).ok, true);
+  assert.equal(controleerSom({ ...goed, ai: "Hoofdletters, leestekens én accenten tellen niet mee: PRIVÉJET crash in Florida." }).ok, true);
 });
 await t("kern voegt < 3 inhoudswoorden toe aan de kop: af (Florida-varianten uit de review)", () => {
   const kop = "Privéjet crash in Florida";

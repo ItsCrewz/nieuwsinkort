@@ -6,7 +6,7 @@ import { llmFetch, metRetry, type Timer } from "../../src/llm-aanroep";
 export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number };
 export type LlmState = Record<string, Teller>;
 export type Verzoek = { sys: string; user: string; maxTokens: number; json: boolean; timeoutMs?: number };
-export type Antwoord = { tekst: string; inTok: number; outTok: number };
+export type Antwoord = { tekst: string; inTok: number; outTok: number; afgekapt?: boolean };
 // tussenpoos: minimale ms tussen twee verzoeken naar dezelfde aanbieder (over alle modellen).
 export type Aanbieder = { naam: string; modellen: string[]; limieten: { rpm: number; rpd: number; tpm: number; tpd: number; maandTokens?: number; tussenpoos?: number }; call: (model: string, verzoek: Verzoek) => Promise<Antwoord> };
 export const MISTRAL_TUSSENPOOS = 1100, MAX_RETRY_AFTER = 5000;
@@ -47,7 +47,7 @@ export function groq(sleutel?: string): Aanbieder | undefined {
       const data: any = await r.json();
       const tekst = data?.choices?.[0]?.message?.content;
       if (typeof tekst !== "string" || !tekst.trim()) throw new Error("Leeg AI-antwoord");
-      return { tekst, inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
+      return { tekst, afgekapt: data?.choices?.[0]?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
     } };
 }
 
@@ -61,7 +61,7 @@ export function mistral(sleutel?: string, maandTokens?: string, tussenpoos?: str
       const data: any = await r.json();
       const tekst = data?.choices?.[0]?.message?.content;
       if (typeof tekst !== "string" || !tekst.trim()) throw new Error("Leeg AI-antwoord");
-      return { tekst, inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
+      return { tekst, afgekapt: data?.choices?.[0]?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
     } };
 }
 

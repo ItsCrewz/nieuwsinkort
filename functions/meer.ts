@@ -1,6 +1,7 @@
 // /meer?k=<sleutel>: de extra tekst achter "Lees verder" voor één bericht (uur-Worker zet alles in KV "meer").
 // { uitleg?: string[], perBron?: {site,href,punten[]}[], uittreksel?: {site,href,alineas[]}[] }, 404 of 503.
 import { etag } from "../src/dagdata";
+import { herstelMeer } from "../src/afkap";
 interface KV { get(key: string, opts: { type: "json"; cacheTtl?: number }): Promise<any> }
 interface Ctx { request: Request; env: { NIEUWS?: KV } }
 const HDR = { "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" };
@@ -36,9 +37,10 @@ export const onRequestGet = async ({ request, env }: Ctx): Promise<Response> => 
     console.error("meer: fout bij KV-lezing");
     return new Response('{"fout":"tijdelijk niet beschikbaar"}', { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
   }
-  const m = M?.items?.[k];
-  if (!m) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": "no-store" } });
+  const m0 = M?.items?.[k];
+  if (!m0) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": "no-store" } });
   // Inhoud onder dezelfde sleutel kan wijzigen (#840): de browser hervalideert altijd (ETag, 304) in plaats van 10 minuten oude tekst te tonen.
+  const m = herstelMeer(m0); // al gepubliceerde, afgebroken tekst niet meer tonen (#2612)
   const body = JSON.stringify(m), tag = await etag(body);
   const koppen = { ...HDR, ETag: tag, "Cache-Control": "public, max-age=0, must-revalidate" };
   if (request.headers.get("If-None-Match")?.split(",").some((t) => t.trim() === tag)) return new Response(null, { status: 304, headers: koppen });

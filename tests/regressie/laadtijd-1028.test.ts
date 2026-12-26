@@ -31,17 +31,17 @@ try {
   assert.equal(toestand.error, true, "na drie verlopen pogingen verschijnt de fouttoestand");
   assert.equal(aanvragen.length, 2);
   await act(async () => { void toestand.reload(); await doorspoelen(); });
-  const nieuw = { ...fixture, gegenereerd: new Date().toISOString(), dag_samenvatting: "Nieuwe gegevens" };
+  const nieuw = { ...fixture, gegenereerd: new Date().toISOString(), dag_samenvatting: "Nieuwe gegevens." };
   await act(async () => { aanvragen[2].los(Response.json(nieuw)); await doorspoelen(); });
   assert.equal(toestand.error, false);
-  assert.equal(toestand.data?.dag_samenvatting, "Nieuwe gegevens");
+  assert.equal(toestand.data?.dag_samenvatting, "Nieuwe gegevens.");
   await act(async () => {
-    vroeg.los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens" }));
-    aanvragen[0].los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens" }));
-    aanvragen[1].los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens" }));
+    vroeg.los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens." }));
+    aanvragen[0].los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens." }));
+    aanvragen[1].los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens." }));
     await doorspoelen();
   });
-  assert.equal(toestand.data?.dag_samenvatting, "Nieuwe gegevens");
+  assert.equal(toestand.data?.dag_samenvatting, "Nieuwe gegevens.");
 } finally {
   await act(async () => root.unmount());
   globalThis.setTimeout = echteTimeout;

@@ -3,6 +3,7 @@
 // Kern (ai) of samenvatting slecht = hele som af; losse slechte punten worden weggelaten (lege punten is een bestaande staat).
 export type SomIn = { kop: string; ai: string; samenvatting: string; punten: string[] };
 import { isWeigering } from "./weigering";
+import { eindigtNetjes, herstelTekst, puntKlaar } from "../../src/afkap";
 export type SomUitslag = { ok: true; som: SomIn } | { ok: false; reden: string };
 
 const MIN_WOORDEN_SAMENVATTING = 6, MIN_WOORDEN_PUNT = 2, GELIJK = 0.8, MIN_NIEUW = 3, MAX_KORTE_KERN = 10;
@@ -343,6 +344,8 @@ export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
   const kop = som.kop || "", ai = som.ai || "", sam = som.samenvatting || "";
   if (!woorden(kop).length) return { ok: false, reden: "kop leeg" };
   if (!woorden(ai).length) return { ok: false, reden: "kern leeg" };
+  // Afgebroken tekst (#2612): kern en samenvatting zijn lopende zinnen en eindigen op een eindteken (niet op "dr."); anders nooit publiceren.
+  if (!eindigtNetjes(ai) || (sam && !eindigtNetjes(sam))) return { ok: false, reden: "afgebroken tekst" };
   if (bijnaGelijk(ai, kop)) return { ok: false, reden: "kern gelijk aan kop" };
   // Een korte kern die niets aan de kop toevoegt is het Florida-defect (kern = kop + een woord). Lange kernen en de bewust lege samenvatting (dunne bron, bijv. NRC-puzzels) blijven ongemoeid.
   if (woorden(ai).length <= MAX_KORTE_KERN && woorden(sam).length && nieuweWoorden(ai, kop) < MIN_NIEUW) return { ok: false, reden: "kern voegt niets toe aan kop" };
@@ -355,7 +358,7 @@ export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
   if (inconsistenteRichting(kop, ai)) return { ok: false, reden: "tegengestelde richting kop/kern" };
   const gezien: string[] = [], punten: string[] = [];
   for (const p of som.punten || []) {
-    if (woorden(p).length < MIN_WOORDEN_PUNT) continue;
+    if (woorden(p).length < MIN_WOORDEN_PUNT || !puntKlaar(p)) continue; // afgebroken kernpunt weglaten (#2612)
     if (bevatMetaZin(p)) continue; // meta-punt weglaten (#2512)
     if ([kop, ai].some((t) => bijnaGelijk(p, t)) || bijnaGelijk(p, sam, false) || gezien.some((g) => bijnaGelijk(p, g) || bijnaGelijk(g, p))) continue;
     gezien.push(p); punten.push(p);
@@ -375,8 +378,11 @@ export const samenvattingOk = (som: SomIn, brontekst?: string) => controleerSom(
 /** Gecachete som hergebruiken (#476 #2512): slecht = null (wordt opnieuw gemaakt), anders de som met opgeschoonde punten. */
 export function zuiverSom<T extends SomIn>(som: T | null | undefined, brontekst?: string): T | null {
   if (!som || isWeigering(som)) return null;
-  const c = controleerSom(som, brontekst);
-  return c.ok ? { ...som, punten: c.som.punten } : null;
+  // Eerder gecachete, afgebroken tekst: eerst terug tot de laatste hele zin; blijft er geen kern over dan telt de som als afwezig (#2612).
+  const h = (t: string) => (!t || eindigtNetjes(t) ? t : herstelTekst(t)); // ongewijzigd laten wat al klopt (geen hash-churn)
+  const heel = { ...som, ai: h(som.ai), samenvatting: h(som.samenvatting) };
+  const c = controleerSom(heel, brontekst);
+  return c.ok ? { ...heel, punten: c.som.punten } : null;
 }
 
 /** Kerngetallen van een brontekst (#488): de eerste twee verschillende getallen (≥ 2 cijfers, geen jaartal) uit de eerste vier zinnen, zonder punt/komma erin ("4.900" → "4900"). */

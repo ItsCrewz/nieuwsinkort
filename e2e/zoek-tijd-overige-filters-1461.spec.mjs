@@ -18,7 +18,7 @@ for (const [naam, filter] of gevallen) {
     await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
     const data = structuredClone(bron);
     data.gegenereerd = new Date(nu).toISOString();
-    data.items = [0, 1, 2].map((i) => ({ ...data.items[i], cat: i < 2 ? "tech" : "nl", kop: i < 2 ? `Testwoord Haarlem ${i}` : "Testwoord Nederland", ai: "Testwoord", samenvatting: "Testwoord", punten: [], tijd: ["11:30", "11:10", "10:00"][i], t: Date.parse(`2026-10-28T${["11:30", "11:10", "10:00"][i]}:00Z`), bronnen: i < 2 ? [{ site: "AD", href: `https://example.com/video/${i}` }, { site: "NOS", href: `https://example.org/${i}` }] : [{ site: "AD", href: "https://example.com/nieuws" }], beelden: [] }));
+    data.items = [0, 1, 2].map((i) => ({ ...data.items[i], cat: i < 2 ? "tech" : "nl", kop: i < 2 ? `Testwoord Haarlem ${i}` : "Testwoord Nederland", ai: "Testwoord.", samenvatting: "Testwoord.", punten: [], tijd: ["11:30", "11:10", "10:00"][i], t: Date.parse(`2026-10-28T${["11:30", "11:10", "10:00"][i]}:00Z`), bronnen: i < 2 ? [{ site: "AD", href: `https://example.com/video/${i}` }, { site: "NOS", href: `https://example.org/${i}` }] : [{ site: "AD", href: "https://example.com/nieuws" }], beelden: [] }));
     await page.route("**/data.json", (route) => route.fulfill({ json: data }));
     await page.goto("/#/alles");
     await page.getByRole("button", { name: "Zoeken", exact: true }).click();
@@ -41,7 +41,7 @@ test("publicatietijd met sortering oudste eerst", async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
   const data = structuredClone(bron);
   data.gegenereerd = new Date(nu).toISOString();
-  data.items = ["11:30", "11:10", "10:00"].map((tijd, i) => ({ ...data.items[i], cat: "nl", kop: `Testwoord ${i}`, ai: "Testwoord", samenvatting: "Testwoord", punten: [], tijd, t: Date.parse(`2026-10-28T${tijd}:00Z`), bronnen: [{ site: "AD", href: `https://example.com/${i}` }], beelden: [] }));
+  data.items = ["11:30", "11:10", "10:00"].map((tijd, i) => ({ ...data.items[i], cat: "nl", kop: `Testwoord ${i}`, ai: "Testwoord.", samenvatting: "Testwoord.", punten: [], tijd, t: Date.parse(`2026-10-28T${tijd}:00Z`), bronnen: [{ site: "AD", href: `https://example.com/${i}` }], beelden: [] }));
   await page.route("**/data.json", (route) => route.fulfill({ json: data }));
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();

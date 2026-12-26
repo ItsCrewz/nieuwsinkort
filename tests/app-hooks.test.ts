@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { zetNepDom } from "./hulp/nepdom";
 import type { Data } from "../src/types";
 
-const data: Data = { datum: "vandaag", dag_samenvatting: "Test", weer: { plaats: "Nederland", bijgewerkt: "12:00", verwachting: "Droog", waarschuwing: "", dagen: [], bronnen: [] }, items: [], filmpjes: [], dumpert: [], gegenereerd: "2026-11-05T12:00:00Z" };
+const data: Data = { datum: "vandaag", dag_samenvatting: "Test.", weer: { plaats: "Nederland", bijgewerkt: "12:00", verwachting: "Droog", waarschuwing: "", dagen: [], bronnen: [] }, items: [], filmpjes: [], dumpert: [], gegenereerd: "2026-11-05T12:00:00Z" };
 const dom = zetNepDom({ "/data.json": data, "/bronnen.json": { gegenereerd: "2026-11-05", groepen: [] } });
 const win = window as any;
 const { createRoot } = await import("react-dom/client");
@@ -71,7 +71,7 @@ const { useAppBronnen } = await import("../src/app-bronnen");
   const root = createRoot(dom.container as unknown as Element);
   await act(async () => { root.render(createElement(C)); });
   assert.equal(geladen.error, false);
-  assert.equal(geladen.data?.dag_samenvatting, "Test");
+  assert.equal(geladen.data?.dag_samenvatting, "Test.");
   assert.deepEqual(bronnen.data?.items, []);
   assert.ok(dom.calls.includes("/data.json"));
   assert.ok(dom.calls.includes("/bronnen.json"));

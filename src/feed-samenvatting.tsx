@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { puntKlaar } from "./afkap";
 import { createPortal } from "react-dom";
 import type { Video } from "./types";
 import { Icon } from "./icons";
@@ -56,7 +57,7 @@ function SamenvattingBlad({ v, opener, onClose }: { v: Video; opener: React.RefO
             <p className="sv-laden"><span className="sv-dot" aria-hidden="true" />Even kijken en luisteren…</p>
           ) : res.ok ? (
             <>
-              <ul className="sv-punten">{res.punten.map((p, k) => <li key={k}>{p}</li>)}</ul>
+              <ul className="sv-punten">{res.punten.map((p) => puntKlaar(p)).filter(Boolean).map((p, k) => <li key={k}>{p}</li>)}</ul>
               <p className="sv-bron">
                 {res.bron === "spraak" ? `Uit wat er gezegd wordt${min ? ` (eerste ${min} min)` : ""}` : "Uit de ondertiteling"} · samengevat door AI, kan foutjes bevatten
               </p>

@@ -37,14 +37,14 @@ function render() {
 
 await t("netwerkfout en 503 geven fout; opnieuw haalt de verdieping op", async () => {
   for (const [k, fail] of [["fout-net", netwerk()], ["fout-503", status(503)]] as const) {
-    antwoorden[k] = [fail, ok({ uitleg: ["ok"] })];
+    antwoorden[k] = [fail, ok({ uitleg: ["Ok."] })];
     const { result, root, zet } = render();
     await zet({ meer: k });
     assert.equal(result.current.fout, true, k);
     assert.equal(result.current.laden, false);
     await act(async () => result.current.opnieuw());
     assert.equal(result.current.fout, false, k);
-    assert.equal(result.current.meer?.uitleg?.[0], "ok");
+    assert.equal(result.current.meer?.uitleg?.[0], "Ok.");
     await act(async () => root.unmount());
   }
 });
@@ -74,8 +74,8 @@ await t("wisselen of sluiten: oude fout verschijnt niet bij het nieuwe bericht",
   assert.equal(result.current.fout, true);
   await zet({ meer: "wis-b" });
   assert.deepEqual([result.current.fout, result.current.laden], [false, true]);
-  await act(async () => klaar({ ok: true, status: 200, json: async () => ({ uitleg: ["B"] }) }));
-  assert.equal(result.current.meer?.uitleg?.[0], "B");
+  await act(async () => klaar({ ok: true, status: 200, json: async () => ({ uitleg: ["B."] }) }));
+  assert.equal(result.current.meer?.uitleg?.[0], "B.");
   await zet({ meer: "wis-a" }.meer ? {} : {});
   assert.equal(result.current.fout, false);
   await act(async () => root.unmount());

@@ -104,6 +104,9 @@ export function parseDumpert(xml: string, hhmm: (t: number) => string): (Video &
   return out;
 }
 
+/** Bronbeschrijving inkorten op een woordgrens met "…" (geen half woord, #2612). */
+const woordKap = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`);
+
 export function parseYouTube(xml: string, kanaal: string, since: number, hhmm: (t: number) => string): Video[] {
   const out: Video[] = [];
   for (const e of xml.match(/<entry>[\s\S]*?<\/entry>/g) || []) {
@@ -114,7 +117,7 @@ export function parseYouTube(xml: string, kanaal: string, since: number, hhmm: (
     const views = /views="(\d+)"/.exec(e);
     const desc = /<media:description>([\s\S]*?)<\/media:description>/.exec(e);
     out.push({
-      titel: decode(/<title>(.*?)<\/title>/.exec(e)?.[1] || "").trim(), ai: desc ? stripHtml(desc[1]).slice(0, 300) : "", bron: "YouTube",
+      titel: decode(/<title>(.*?)<\/title>/.exec(e)?.[1] || "").trim(), ai: desc ? woordKap(stripHtml(desc[1]), 300) : "", bron: "YouTube",
       href: /<link rel="alternate" href="([^"]+)"/.exec(e)?.[1] || `https://www.youtube.com/watch?v=${vid}`,
       embed: `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`, thumb: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
       populariteit: views ? kortGetal(+views[1], "views") : "", tijd: hhmm(pub), _score: views ? +views[1] : 0, _pub: pub,

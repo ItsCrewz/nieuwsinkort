@@ -29,15 +29,15 @@ const echt = globalThis.fetch;
 globalThis.fetch = (async (u: any) => {
   const k = decodeURIComponent(String(u).split("k=")[1]);
   aangevraagd.push(k);
-  return Response.json({ uitleg: [`verdieping ${k}`] });
+  return Response.json({ uitleg: [`verdieping ${k}.`] });
 }) as any;
 try {
   assert.equal(await prefetchMeer(item("a/verzamel", verzamel)), null);
   assert.deepEqual(aangevraagd, [], "verzamelpagina doet geen verdiepingsaanvraag");
   const anders = await prefetchMeer(item("b/anders", "https://voorbeeld.nl/kort-nieuws-en-meer"));
-  assert.deepEqual(anders?.uitleg, ["verdieping b/anders"]);
+  assert.deepEqual(anders?.uitleg, ["verdieping b/anders."]);
   const gewoon = await prefetchMeer(item("c/gewoon", "https://www.computable.nl/2026/11/04/gewoon-artikel/"));
-  assert.deepEqual(gewoon?.uitleg, ["verdieping c/gewoon"]);
+  assert.deepEqual(gewoon?.uitleg, ["verdieping c/gewoon."]);
   assert.deepEqual(aangevraagd, ["b/anders", "c/gewoon"]);
 } finally { globalThis.fetch = echt; }
 console.log("ok - verzamelpagina's worden alleen op de bedoelde uitgever herkend (#1351)");

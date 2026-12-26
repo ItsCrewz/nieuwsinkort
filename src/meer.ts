@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Item, Meer } from "./types";
 import { verzamelUrl } from "./puntenrelevantie";
+import { herstelMeer } from "./afkap";
 
 // Verdieping alleen tonen als de sleutel van de state bij het huidige item hoort (#646); anders laden, zonder sleutel niets.
 export type MeerState = { k?: string; meer: Meer | null; laden: boolean; fout?: boolean };
@@ -62,7 +63,7 @@ export function prefetchMeer(item: Item): Promise<Meer | null> {
       if (r.status === 404) return { m: null, fout: false };
       if (!r.ok) return { m: null, fout: true };
       const data = await r.json() as unknown;
-      return geldigMeer(data) ? { m: data, fout: false } : { m: null, fout: true };
+      return geldigMeer(data) ? { m: herstelMeer(data), fout: false } : { m: null, fout: true };
     })
     .catch((): Uitslag => ({ m: null, fout: true }));
   nieuw.p = Promise.race([aanvraag, timeout]).then(({ m, fout }) => {

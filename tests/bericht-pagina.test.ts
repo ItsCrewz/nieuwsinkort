@@ -10,7 +10,7 @@ const csp = /Content-Security-Policy: (.+)/.exec(readFileSync("public/_headers",
 const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
-  const item = { beelden: ["https://images.pubble.cloud/worker/jpg/quick/1920/2229725/648e3015/content/2026/11/1d8096c1-467a-4ef5-917b-d970306e659c"], kop: "Nieuws <script>", ai: "Een eigen samenvatting", samenvatting: "Meer nieuws", t: Date.now(), bronnen: [{ site: "Bron <script>", href: "https://bron.nl/a" }, { site: "kwaad", href: "javascript:alert(1)" }] };
+  const item = { beelden: ["https://images.pubble.cloud/worker/jpg/quick/1920/2229725/648e3015/content/2026/11/1d8096c1-467a-4ef5-917b-d970306e659c"], kop: "Nieuws <script>", ai: "Een eigen samenvatting.", samenvatting: "Meer nieuws.", t: Date.now(), bronnen: [{ site: "Bron <script>", href: "https://bron.nl/a" }, { site: "kwaad", href: "javascript:alert(1)" }] };
   const dag = "2026-11-04", pad = artikelPad(item, dag), html = berichtHtml(sjabloon, item, dag);
   assert.ok(html.includes("&lt;script&gt;")); assert.ok(!html.includes("javascript:alert"));
   assert.ok(html.includes(`https://nieuwsinkort.nl${pad}`)); assert.ok(html.includes('property="og:image"'));
@@ -50,7 +50,7 @@ try {
     const zonderTijd = berichtHtml(sjabloonMetTijd, { ...item, t }, dag);
     assert.doesNotMatch(zonderTijd, /property="article:published_time"/);
     assert.match(zonderTijd, /property="og:title" content="Nieuws &lt;script&gt;"/);
-    assert.match(zonderTijd, /name="twitter:description" content="Een eigen samenvatting"/);
+    assert.match(zonderTijd, /name="twitter:description" content="Een eigen samenvatting."/);
   }
   for (const [t, verwacht] of [["2026-01-15T12:00:00+01:00", "2026-01-15T11:00:00.000Z"], ["2026-07-15T12:00:00+02:00", "2026-07-15T10:00:00.000Z"]]) {
     const metTijd = berichtHtml(sjabloonMetTijd, { ...item, t }, dag);
@@ -64,7 +64,7 @@ try {
     const tags = [...html.matchAll(/<meta\s+(property|name)="([^"]+)"\s+content="([^"]*)"\s*\/>/g)];
     const waarde = (naam: string) => { const gevonden = tags.filter((m) => m[2] === naam); assert.equal(gevonden.length, 1, naam); return gevonden[0][3]; };
     assert.equal(waarde("og:title"), "Nieuws &lt;script&gt;");
-    assert.equal(waarde("og:description"), "Een eigen samenvatting");
+    assert.equal(waarde("og:description"), "Een eigen samenvatting.");
     assert.equal(waarde("og:url"), `https://nieuwsinkort.nl${pad}`);
     assert.equal(waarde("og:type"), "article");
     assert.equal(waarde("og:site_name"), "Nieuws in het kort");

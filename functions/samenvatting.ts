@@ -21,6 +21,7 @@ import { llmTimeoutMs, metRetry, metTimeout, WHISPER_TIMEOUT } from "../src/llm-
 import { ytCaptions } from "../src/samenvatting-tekst";
 import { MAX_SEC, MAX_MP4, hlsAudio, mp4Audio, groqAudio } from "../src/samenvatting-audio";
 
+import { puntKlaar } from "../src/afkap";
 import { llmCode, logLlmFout } from "../worker/src/llmfout";
 import { groq, keten, somStand, kopieStand, verschilStand, telOp, type LlmState } from "../worker/src/llm";
 
@@ -37,6 +38,7 @@ export async function chat(ai: any, model: string, sys: string, user: string, ma
   u.calls++;
   meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);
   const txt = typeof r?.response === "string" ? r.response : r?.choices?.[0]?.message?.content || "";
+  (u as any).afgekapt = r?.choices?.[0]?.finish_reason === "length" || r?.finish_reason === "length"; // door max_tokens afgekapt: de laatste regel is onaf (#2612)
   return String(txt).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
 
@@ -73,7 +75,7 @@ const MSG = {
 const STIJL = "Je schrijft voor de Nederlandse nieuwssite 'Nieuws in het kort'. Schrijf in heel simpel, informeel Nederlands: korte zinnen, gewone woorden, geen jargon. Gebruik ALLEEN wat in de tekst staat; verzin niets, geen eigen mening. Is de tekst Engels, schrijf toch in het Nederlands.";
 async function punten(env: Env, model: string, titel: string, bron: string, tekst: string, u: Usage, cloudToegestaan: () => Response | null, ruimteOver: () => number): Promise<{ punten: string[]; model: string }> {
   const user = `Dit is wat er gezegd wordt in een filmpje van ${bron} met de titel "${titel}".\nVat het samen in 3 tot 5 korte punten (elk max 15 woorden). Zet elk punt op een nieuwe regel en begin met "- ". Geen inleiding, geen kopje.\n\nTekst:\n${tekst}`;
-  let t = "", gebruikt = model;
+  let t = "", gebruikt = model, afgekapt = false;
   const aanbieder = groq(env.GROQ_API_KEY);
   if (aanbieder) {
     const dag = new Date().toISOString().slice(0, 10), key = `groq-chat:${dag}`;
@@ -82,7 +84,7 @@ async function punten(env: Env, model: string, titel: string, bron: string, teks
       const eigen: LlmState = await env.NIEUWS.get(key, "json") || {};
       const worker: LlmState | null = (await env.NIEUWS.get("state", "json").catch(() => { console.error("samenvatting: KV state lezen mislukt"); return null; }))?.llm || null;
       const state = somStand(eigen, worker, dag), voor = kopieStand(state);
-      try { t = await keten([aanbieder], state, { sys: STIJL, user, maxTokens: 320, json: false }, (_naam, m) => { gebruikt = m; }); }
+      try { t = await keten([aanbieder], state, { sys: STIJL, user, maxTokens: 320, json: false }, (_naam, m, antwoord) => { gebruikt = m; afgekapt = antwoord.afgekapt === true; }); }
       finally { await bewaarGroqStand(env, key, verschilStand(voor, state)); }
     } catch { console.error("samenvatting: Groq-chat niet beschikbaar"); }
   }
@@ -90,8 +92,9 @@ async function punten(env: Env, model: string, titel: string, bron: string, teks
     const fout = cloudToegestaan();
     if (fout) throw new CloudBudgetFout(fout);
     t = await chat(env.AI, model, STIJL, user, 320, u, llmTimeoutMs(env.LLM_TIMEOUT_MS), () => ruimteOver() - u.neurons >= 60); // retry na timeout alleen met nog ruim 60 neuronen over, na aftrek van de eerste poging
+    afgekapt = (u as any).afgekapt === true;
   }
-  return { model: gebruikt, punten: t.split("\n").map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, "").replace(/\*\*/g, "").trim()).filter((l) => l.length > 3 && !/^(hier|samenvatting|punten)\b.*:$/i.test(l)).slice(0, 5) };
+  return { model: gebruikt, punten: t.split("\n").map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, "").replace(/\*\*/g, "").trim()).filter((l) => l.length > 3 && !/^(hier|samenvatting|punten)\b.*:$/i.test(l)).slice(0, afgekapt ? -1 : 5).map((l) => puntKlaar(l)).filter(Boolean).slice(0, 5) }; // bij afkapping valt de laatste (onafe) regel weg
 }
 
 // De DO telt verschillen atomair op; de KV-terugval is per isolate serieel.

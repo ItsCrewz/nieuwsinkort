@@ -11,7 +11,7 @@ test("zoeken begrenst publicatietijd, combineert bron en herstelt met toetsenbor
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
   const data = structuredClone(bron);
   data.gegenereerd = new Date(nu).toISOString();
-  data.items = [0, 1, 2].map((i) => ({ ...data.items[i], cat: "nl", kop: `Testwoord bericht ${i}`, ai: "Testwoord", samenvatting: "Testwoord", punten: [], tijd: `0${9 + i}:00`, t: Date.parse(`2026-10-28T${String(9 + i).padStart(2, "0")}:00:00Z`), bronnen: [{ site: i === 2 ? "NOS" : "AD", href: `https://example.com/${i}` }], beelden: [] }));
+  data.items = [0, 1, 2].map((i) => ({ ...data.items[i], cat: "nl", kop: `Testwoord bericht ${i}`, ai: "Testwoord.", samenvatting: "Testwoord.", punten: [], tijd: `0${9 + i}:00`, t: Date.parse(`2026-10-28T${String(9 + i).padStart(2, "0")}:00:00Z`), bronnen: [{ site: i === 2 ? "NOS" : "AD", href: `https://example.com/${i}` }], beelden: [] }));
   await page.route("**/data.json", (route) => route.fulfill({ json: data }));
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();
@@ -57,7 +57,7 @@ test("de tijdvelden zijn met het toetsenbord bereikbaar, in te vullen en te wiss
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
   const data = structuredClone(bron);
   data.gegenereerd = new Date(nu).toISOString();
-  data.items = [9, 10, 11].map((uur, i) => ({ ...data.items[i], cat: "nl", kop: `Testwoord bericht ${i}`, ai: "Testwoord", samenvatting: "Testwoord", punten: [], tijd: `${uur}:00`, t: Date.parse(`2026-10-28T${uur}:00:00Z`), bronnen: [{ site: "AD", href: `https://example.com/${i}` }], beelden: [] }));
+  data.items = [9, 10, 11].map((uur, i) => ({ ...data.items[i], cat: "nl", kop: `Testwoord bericht ${i}`, ai: "Testwoord.", samenvatting: "Testwoord.", punten: [], tijd: `${uur}:00`, t: Date.parse(`2026-10-28T${uur}:00:00Z`), bronnen: [{ site: "AD", href: `https://example.com/${i}` }], beelden: [] }));
   await page.route("**/data.json", (route) => route.fulfill({ json: data }));
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();
