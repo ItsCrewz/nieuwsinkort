@@ -12,6 +12,21 @@ Regels voor Codex en andere agents in deze repo (nieuwsinkort, Nederlandstalige 
 6. **Changelog als fragment**: schrijf `changelog.d/<issue>-<slug>.md` en bewerk `CHANGELOG.md` niet zelf; de coördinator voegt samen met `npm run changelog` (zie `changelog.d/README.md`).
 7. Wijzig crons, bindings en vars (`wrangler.toml`, `worker/wrangler.toml`) en `DEPLOY_BRANCH` alleen als de taak dat vraagt.
 
+
+## Agent-skills (pilot Matt Pocock, v1.3.2)
+
+Vier vastgepinde skills staan in `.agents/skills/` (Codex) en via symlink in `.claude/skills/` (Claude Code): `tdd`, `code-review`, `diagnosing-bugs`, `pr`. Herkomst, pin en lokale afwijkingen: [.agents/skills/MATTPOCOCK-PIN.md](.agents/skills/MATTPOCOCK-PIN.md). Ze starten alleen als de opdracht ze expliciet noemt (`/naam` in Claude, `$naam` in Codex). De regels hierboven gaan altijd vóór een skill.
+
+Aanvullingen voor deze repo:
+
+- **Zelfcontrole vervangt geen review.** De bouwer mag zijn eigen werk controleren (ook met `code-review`), maar de onafhankelijke review door een andere worker blijft verplicht.
+- **Geen issues aanmaken.** Agents maken geen GitHub-issues of projectitems aan; een gevonden probleem komt als notitie in de PR-beschrijving of het eindrapport. Issues lezen mag (`gh issue view`).
+- **Geen extra workers.** Agents starten geen andere agents, workers of achtergrondjobs (geen `claude -p`, `codex exec`, parallelle subagents). `code-review` draait de twee assen (Standards en Spec) daarom na elkaar in dezelfde sessie, niet als parallelle subagents.
+- `code-review`: de issue-tracker is GitHub `ItsCrewz/nieuwsinkort` (alleen lezen). De standaarden staan in `AGENTS.md`, `CLAUDE.md` en `docs/`. `/setup-matt-pocock-skills` bestaat hier niet en is niet nodig.
+- `tdd`: zonder gebruiker in de sessie komen de seams uit de acceptatiecriteria van het issue; noteer ze in de PR in plaats van te wachten op bevestiging. De skill `codebase-design` is niet geïnstalleerd.
+- `diagnosing-bugs`: geen belasting- of herhaallussen tegen productie of externe diensten (ook geen Workers AI-aanroepen), en geen productie-instrumentatie zonder Joey. `.agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh` vraagt om menselijke invoer en hoort niet in een headless run.
+- `pr`: alleen voor de PR-beschrijving. De vaste PR-regels (branch + PR, `Closes #<issue>`, changelog-fragment, niet mergen) blijven gelden.
+
 ## Artikel-fetches
 
 Behoud de controle via `worker/src/url.ts` bij og/artikel/Jina-jobs: HTTP(S), poort 80/443, geen IP-literals of lokale/interne hostnamen. Geweigerde redirect-eind-URL's leveren geen resultaat op.

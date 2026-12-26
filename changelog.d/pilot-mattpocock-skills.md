@@ -1,0 +1,1 @@
+- Pilot: vier vastgepinde agent-skills van Matt Pocock (v1.3.2: `tdd`, `code-review`, `diagnosing-bugs`, `pr`) in `.agents/skills/` en `.claude/skills/`, alleen expliciet aan te roepen, met aanvullende regels in AGENTS.md en CLAUDE.md.
