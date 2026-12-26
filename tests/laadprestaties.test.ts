@@ -39,15 +39,15 @@ const t = (name: string, fn: () => void | Promise<void>) => {
     assert.match(hdr, /Content-Security-Policy:/);
     assert.match(hdr, /\/fonts\/\*\n\s+Cache-Control: public, max-age=86400/);
   });
-  t("fonts: v3 self-hosted, geen Google Fonts, primaire fonts vooraf geladen, early fetch van data.json", () => {
+  t("fonts: Inter self-hosted, geen Google Fonts, primaire fonts vooraf geladen, early fetch van data.json", () => {
     const html = readFileSync("index.html", "utf8"), css = readFileSync("src/index.css", "utf8");
     assert.ok(!/googleapis|gstatic/.test(html + css + hdr));
-    assert.match(html, /rel="preload" href="\/fonts\/jakarta-latin\.woff2" as="font"[^>]*crossorigin/);
-    for (const f of ["inter-latin", "inter-latin-ext", "jakarta-latin", "instrument-serif-latin"]) {
+    assert.match(html, /rel="preload" href="\/fonts\/inter-latin\.woff2" as="font"[^>]*crossorigin/);
+    for (const f of ["inter-latin", "inter-latin-ext"]) {
       assert.ok(readFileSync(`public/fonts/${f}.woff2`).subarray(0, 4).toString() === "wOF2", f);
       assert.match(css, new RegExp(`url\\(/fonts/${f}\\.woff2\\)`));
     }
-    assert.match(html, /rel="preload" href="\/fonts\/instrument-serif-latin\.woff2" as="font"[^>]*crossorigin/);
+    assert.doesNotMatch(html + css, /jakarta|instrument[ -]?serif/i, "geen Jakarta/Instrument Serif meer");
     assert.match(css, /font-display:swap/);
     assert.match(html, /window\.__vroegData = fetch\("\/data\.json", \{ cache: "no-cache" \}\)/);
   });
