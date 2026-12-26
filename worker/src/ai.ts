@@ -1,6 +1,7 @@
 import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
 import { controleerSom, vageKop } from "./somcheck";
 import { stripBronvermelding } from "../../src/bronvermelding";
+import { kapOpZin, puntKlaar } from "../../src/afkap";
 
 import { llmTimeoutMs, metRetry } from "../../src/llm-aanroep";
 import { RATES } from "../../src/modellen";
@@ -155,7 +156,7 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
     if (!bron) continue;
     // bron (nieuwssite) is nooit verkoper of kanaal (#488): "via iCulture" eruit, alleen bij een nieuwe som (geen extra AI, geen hash-churn)
     const zb = (t: string) => stripBronvermelding(t, bron.bronnen);
-    const s: Sum = { kop: str(x.kop, 90), ai: zb(str(x.ai, 240)), samenvatting: zb(str(x.samenvatting, 900)), punten: (Array.isArray(x.punten) ? x.punten : []).map((p: any) => zb(str(p, 140))).filter(Boolean).slice(0, 2) };
+    const s: Sum = { kop: str(x.kop, 90), ai: zb(zin(x.ai, 240)), samenvatting: zb(zin(x.samenvatting, 900)), punten: (Array.isArray(x.punten) ? x.punten : []).map((p: any) => puntKlaar(zb(str(p, 10000)), 140)).filter(Boolean).slice(0, 2) };
     if (vageKop(s.kop)) {
       // Een feedtitel mag de kerncontrole niet laten afkeuren.
       for (const titel of bron.titels) {
@@ -220,6 +221,8 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
   return goed;
 }
 const str = (x: any, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// Hele zinnen binnen n tekens (#2612): nooit een harde knip midden in een woord of zin.
+const zin = (x: any, n: number) => kapOpZin(str(x, 100000), n);
 
 export async function inHetKort(ai: Ai, model: string, lines: string[], u: Usage): Promise<string> {
   const sys = STIJL + " Geef alleen de tekst zelf, geen kopje, geen opsomming.";
@@ -262,9 +265,9 @@ export async function verdiep(ai: Ai, model: string, items: DiepIn[], u: Usage):
     const id = Number(x?.id);
     const src = items.find((i) => i.id === id);
     if (!src) continue;
-    const uitleg = (Array.isArray(x.uitleg) ? x.uitleg : String(x.uitleg || "").split(/\n\s*\n/)).map((p: any) => stripBronvermelding(str(p, 900), src.bronnen.map((b) => b.site))).filter((p: string) => p.length > 20).slice(0, 6);
+    const uitleg = (Array.isArray(x.uitleg) ? x.uitleg : String(x.uitleg || "").split(/\n\s*\n/)).map((p: any) => stripBronvermelding(zin(p, 900), src.bronnen.map((b) => b.site))).filter((p: string) => p.length > 20).slice(0, 6);
     const perBron = (Array.isArray(x.perBron) ? x.perBron : [])
-      .map((b: any) => ({ site: str(b?.site, 60), punten: (Array.isArray(b?.punten) ? b.punten : []).map((p: any) => str(p, 160)).filter(Boolean).slice(0, 4) }))
+      .map((b: any) => ({ site: str(b?.site, 60), punten: (Array.isArray(b?.punten) ? b.punten : []).map((p: any) => puntKlaar(str(p, 100000), 160)).filter(Boolean).slice(0, 4) }))
       .filter((b: any) => b.punten.length && src.bronnen.some((s) => s.site === b.site));
     if (uitleg.join(" ").length >= 250) out.set(id, { uitleg, perBron });
   }

@@ -1,0 +1,4 @@
+- Desktop: titels, samenvattingen en bronnen onder "Verder vandaag" verdwijnen niet meer achter de foto (afbeelding is een blokelement met vaste beeldverhouding); lange titels in "Meest besproken" worden niet meer afgekapt (#2612).
+- Scrollpositie: een andere rubriek begint bovenaan en "terug" uit een artikel herstelt de oorspronkelijke positie van de lijst (#2612).
+- Voettekst wordt niet meer afgedekt door de bronnenbalk en deelknop; safe area en `dvh` meegenomen (#2612).
+- Afgebroken AI-teksten: uitleg, samenvatting, kern en kernpunten worden op een hele zin afgekapt in plaats van midden in een woord (`src/afkap.ts`); al gepubliceerde afgebroken tekst wordt in `/meer` en `/data.json` teruggebracht tot de laatste hele zin (#2612).

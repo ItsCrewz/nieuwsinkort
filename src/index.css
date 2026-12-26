@@ -41,7 +41,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 #root{overflow-x:clip}
 
 .app{
-  font-family:var(--sn); font-size:1rem; line-height:1.6; font-weight:400; color:var(--ink); background:var(--p); min-height:100vh;
+  font-family:var(--sn); font-size:1rem; line-height:1.6; font-weight:400; color:var(--ink); background:var(--p); min-height:100vh; min-height:100dvh;
   -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
 }
 .app,.app *{box-sizing:border-box}
@@ -52,7 +52,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 :where(.app) :where(button){font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
 .app :focus-visible{outline:2px solid var(--a);outline-offset:3px;border-radius:2px}
 .app.modal-root{min-height:0;background:none}
-.shell{container-type:inline-size;min-height:100vh}
+.shell{container-type:inline-size;min-height:100vh;min-height:100dvh}
 .tnum{font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 
@@ -526,7 +526,7 @@ iframe.f-media{opacity:1}
 .tab,.tab-m{height:36px;border-radius:22px;background:var(--card);font-weight:600}
 .tab[aria-selected="true"]{background:var(--on);color:var(--onink)}
 .seg-ind{display:none}
-.redactie{max-width:1312px;width:100%;margin:auto;padding:20px clamp(16px,2.5vw,36px) 112px}
+.redactie{max-width:1312px;width:100%;margin:auto;padding:20px clamp(16px,2.5vw,36px) calc(112px + env(safe-area-inset-bottom))}
 .redactie-laden{padding:32px;color:var(--soft)}
 .redactie .nc{height:auto;padding:0;container-type:normal;scroll-snap-align:none;display:block}
 .bento{display:grid;grid-template-columns:7fr 5fr;gap:24px}
@@ -537,7 +537,7 @@ iframe.f-media{opacity:1}
 .verhaal-meta > span:first-child{color:var(--ink)}
 .verhaal h2{font-size:30px;line-height:1.04}
 .verhaal-som{font-size:15px;line-height:1.5;color:var(--soft);text-wrap:pretty}
-.verhaal .row-img{width:100%;height:auto;aspect-ratio:16/9;border-radius:0;margin:0;box-shadow:none}
+.verhaal .row-img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:0;margin:0;box-shadow:none}
 .bronchips{display:flex;flex-wrap:wrap;gap:6px;padding-right:24px}
 .bron{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:8px;background:var(--tint);color:var(--soft);font-size:12px;font-weight:600}
 .held{background:#08090B;border:1px solid rgba(255,255,255,.08);border-radius:20px;color:#fff;min-height:640px;box-shadow:var(--float);isolation:isolate}
@@ -556,7 +556,7 @@ iframe.f-media{opacity:1}
 .held .bewaar{color:#fff}
 .besproken{display:flex;flex-direction:column;gap:14px;min-width:0}
 .besproken > h2{font-size:18px;font-weight:700;letter-spacing:-.025em}
-.besproken .verhaal{flex:1}
+.besproken .verhaal{flex:1 0 auto}
 .kort .verhaal-link{display:flex;padding:14px;gap:18px;align-items:center}
 .kort .verhaal-tekst{padding:0;flex:1;min-width:0;gap:8px}
 .kort h2{font-size:25px;line-height:1.05}
@@ -694,3 +694,5 @@ body:has(.redactie) .nf-tabs .fbar{display:none}
 body:has(.bronnen-balk) .deel-knop{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 78px)}
 body:has(.bronnen-balk) .deel-melding{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 136px)}
 .app.zweef,.app.bronnen-balk{background:var(--bar)}
+/* #2612: vaste balken mogen de laatste inhoud (voettekst) nooit afdekken: ruimte = balk + deelknop + safe area. */
+body:has(.bronnen-balk) .foot{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
