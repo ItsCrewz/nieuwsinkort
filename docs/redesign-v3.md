@@ -6,7 +6,7 @@ De redactionele voorpagina volgt de v3-handoff van 25 december 2026: een fotofea
 
 Bladwijzers staan onder `nieuwsinkort-bewaard-v3` in lokale opslag. Maximaal honderd artikelen worden inclusief inhoud en Amsterdamse nieuwsdag bewaard, zodat ze na het verdwijnen uit `data.json` leesbaar blijven. Ongeldige opslag wordt genegeerd; bij geweigerde opslag blijft de keuze in het geheugen. Bewaren synchroniseert tussen componenten en tabbladen. Verwijderen gebeurt met hetzelfde bladwijzericoon.
 
-Plus Jakarta Sans (variabel, 400–700) en Instrument Serif (400) komen uit de aangeleverde export en staan in `public/fonts/`, inclusief hun OFL-licenties. Beide primaire fonts worden vooraf geladen met `font-display: swap`. Inter blijft de lokale fallback. De CSP en het inline thema-/datascript blijven intact.
+Overal Inter (self-hosted, variabel 400–600, `public/fonts/`), ook voor koppen: gewicht 600, tracking −0,03em, regelhoogte ~1,1. `inter-latin` wordt vooraf geladen met `font-display: swap`; de fallback is de systeemletter. De CSP en het inline thema-/datascript blijven intact.
 
 De eerste v3-layout, gedeelde bediening, artikelweergave en reduced-motion-regels blijven in `index.css`. Video-overzichten, bronpanelen, aanvullende samenvattingspanelen en de oude lijstvormgeving staan samen met beweging in `uitgesteld.css`. De budgetten zijn ongewijzigd. De kaartfeed en oude lijst staan in eigen JavaScript-chunks, waardoor de hoofdbundel kleiner is.
 

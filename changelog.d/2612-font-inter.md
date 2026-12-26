@@ -1,0 +1,1 @@
+- Lettertype overal terug naar Inter (koppen 600, strakke tracking); Plus Jakarta Sans en Instrument Serif verwijderd; v3-ontwerp ongewijzigd.

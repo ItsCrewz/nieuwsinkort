@@ -32,8 +32,10 @@ assert.match(html, /aria-label="In 60 seconden bij"/);
 console.log("✓ v3: redactionele voorpagina gebruikt echte items, artikel-id’s, bronvermelding, briefing en bladwijzerknoppen");
 
 const css = readFileSync("src/index.css", "utf8");
-assert.match(css, /font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 700;font-display:swap/);
-assert.match(css, /font-family:"Instrument Serif";font-style:normal;font-weight:400;font-display:swap/);
+assert.match(css, /font-family:"Inter";font-style:normal;font-weight:400 600;font-display:swap/);
+assert.match(css, /--sn:"Inter",-apple-system/);
+assert.match(css, /\.kop,\.d-title,\.nc-title,\.lead-title,\.row-title\{font-family:var\(--sn\);font-weight:600/);
+assert.doesNotMatch(css, /jakarta|instrument[ -]?serif/i);
 for (const kleur of ["#F8F9FB", "#0F172A", "#E11D48", "#0B0C0F", "#15171C", "#FB7185", "#08090B"]) assert.ok(css.includes(kleur), kleur);
 assert.match(css, /backdrop-filter:blur\(20px\) saturate\(1\.6\)/);
 assert.match(css, /\.kaart\{[^}]*border-radius:20px/);
