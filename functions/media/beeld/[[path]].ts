@@ -59,11 +59,34 @@ export const uitgesloten = (accept: string | null, type: string): boolean =>
     const [naam, ...params] = deel.split(";").map((x) => x.trim());
     return naam === type.split(";")[0].trim().toLowerCase() && params.some((x) => /^q\s*=\s*0*(\.0*)?$/.test(x));
   });
+// Past het formaat van het antwoord bij de gevraagde emmer? basis: geen avif/webp; webp: geen avif; avif: alles (zodat een openbaar gecachete URL nooit een formaat krijgt dat de browser niet kan).
+export const typePastBijEmmer = (emmer: Emmer, type: string): boolean => {
+  const t = type.split(";")[0].trim().toLowerCase();
+  return emmer === "avif" || (t !== "image/avif" && (emmer === "webp" || t !== "image/webp"));
+};
 export const acceptEmmer = (accept: string | null): Emmer => (accepteert(accept || "", "image/avif") ? "avif" : accepteert(accept || "", "image/webp") ? "webp" : "basis");
 // Upstream-Accept van de emmer zonder formaten die de bezoeker uitsloot (q=0); anders levert de uitgever een formaat dat we daarna afwijzen.
 export const upstreamAccept = (emmer: Emmer, accept: string | null): string => ACCEPT[emmer].split(",").filter((t) => !uitgesloten(accept, t)).join(",");
 /** Synthetische Cache API-sleutel; de emmer zit erin, dus nooit vermenging tussen formaten. */
 export const cacheSleutel = (emmer: Emmer, u: URL): string => `https://nieuwsinkort.nl/__beeldcache/v2/${emmer}/${u.host}${u.pathname}${u.search}`;
+
+/** Formaatemmer uit de eigen queryparameter `nik_f` (#2712); de parameter wordt altijd uit de query gehaald, zodat hij nooit upstream of in de SSRF-padcheck terechtkomt.
+ *  Geen of ongeldige (of tegenstrijdige) waarde: emmer null = oud gedrag (Accept van de bezoeker, private). */
+export const EMMER_PARAM = "nik_f";
+export function haalEmmer(search: string): { emmer: Emmer | null; zoek: string } {
+  if (!search.startsWith("?")) return { emmer: null, zoek: search };
+  const delen = search.slice(1).split("&"), waarden: string[] = [], rest: string[] = [];
+  // Alleen naam en waarde van deze ene parameter worden gedecodeerd (nik%5Ff telt ook); de rest van de query blijft ruw voor de SSRF-padchecks.
+  const ontcijfer = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
+  for (const d of delen) {
+    const k = d.indexOf("="), naam = ontcijfer(k < 0 ? d : d.slice(0, k));
+    if (naam === EMMER_PARAM) waarden.push(k < 0 ? "" : ontcijfer(d.slice(k + 1)));
+    else rest.push(d);
+  }
+  const w = waarden[0];
+  const emmer = waarden.length === 1 && (w === "avif" || w === "webp" || w === "basis") ? w : null;
+  return { emmer, zoek: waarden.length ? (rest.length ? `?${rest.join("&")}` : "") : search };
+}
 
 // Upstream-URL uit het pad; null bij alles wat niet strikt een schone https-URL op de allowlist is.
 export function upstreamUrl(path: string, search: string): URL | null {
@@ -82,21 +105,34 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   // Ruwe pad en query uit de request-URL (params zijn al gedecodeerd, dan zijn %2f-trucs niet te zien).
   let p = "", search = "";
   try { const u = new URL(request.url); search = u.search; p = u.pathname.startsWith(PREFIX) ? u.pathname.slice(PREFIX.length) : ""; } catch { /* onbruikbaar */ }
-  let doel = upstreamUrl(p, search);
+  const { emmer: urlEmmer, zoek } = haalEmmer(search);
+  let doel = upstreamUrl(p, zoek);
   if (!doel) return fout(404, "public, max-age=60");
   if (!rechtVoorHost(doel.toString(), "beeld")) return fout(404);
 
   const accept = request.headers.get("accept");
-  const emmer = acceptEmmer(accept);
+  // Emmer in de URL: het antwoord hangt dan alleen van de URL af (niet van de Accept van de bezoeker) en is publiek cachebaar aan de rand.
+  const emmer = urlEmmer ?? acceptEmmer(accept);
+  const uitgeslotenVoor = (type: string) => urlEmmer === null ? uitgesloten(accept, type) : !typePastBijEmmer(urlEmmer, type);
+  const accUp = urlEmmer ? ACCEPT[urlEmmer] : upstreamAccept(emmer, accept);
   const sleutel = new Request(cacheSleutel(emmer, doel));
   const cache: Cache | undefined = (globalThis as { caches?: { default?: Cache } }).caches?.default;
   // Naar de bezoeker `private`: de gedeelde zone-randcache keyt op URL en negeert Vary, dus de eerste bezoeker bepaalde het formaat voor iedereen.
   // In de Cache API (emmer in de sleutel) blijft `public` staan, want die laag slaat `private` niet op.
-  const metVary = (h: Headers) => { h.set("Vary", "Accept"); h.set("Cache-Control", `private, max-age=${TTL}`); return h; };
+  // #2712: zonder emmer in de URL bewust niet `public`/s-maxage: Cloudflare houdt bij Vary alleen rekening met Accept-Encoding, dus één URL zou avif/webp/basis mengen.
+  // Met emmer in de URL (#2712): `public` + s-maxage, geen Vary (de URL bepaalt het formaat). Zonder: zoals voorheen.
+  const metVary = (h: Headers) => {
+    if (urlEmmer) { h.delete("Vary"); h.set("Cache-Control", `public, max-age=${TTL}, s-maxage=${TTL}`); }
+    else { h.set("Vary", "Accept"); h.set("Cache-Control", `private, max-age=${TTL}`); }
+    return h;
+  };
   if (cache) {
     let hit: Response | undefined;
     try { hit = await cache.match(sleutel); } catch { /* cachefout: gewoon upstream */ }
-    if (hit && uitgesloten(accept, hit.headers.get("content-type") || "")) { weg(hit); hit = undefined; }
+    if (hit && uitgeslotenVoor(hit.headers.get("content-type") || "")) {
+      weg(hit); hit = undefined;
+      if (urlEmmer) { try { await cache.delete(sleutel); } catch { /* best-effort: foute entry opruimen */ } } // eerder fout opgeslagen: niet blijven serveren
+    }
     if (hit) {
       const headers = metVary(new Headers(hit.headers));
       const nietGewijzigd = ongewijzigd(request.headers, headers);
@@ -115,7 +151,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
     try {
       r = await fetch(doel.toString(), {
         method: request.method,
-        headers: { "User-Agent": UA, Accept: upstreamAccept(emmer, accept) }, // bewust zonder Cookie/Authorization/Referer van de bezoeker
+        headers: { "User-Agent": UA, Accept: accUp }, // bewust zonder Cookie/Authorization/Referer van de bezoeker
         redirect: "manual",
         signal: ac.signal,
         cache: "no-store", // geen randcache op URL-basis: die kent geen Accept en zou emmers mengen
@@ -141,7 +177,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   if (r.status !== 200) { klaar(); weg(r); return fout(r.status === 404 ? 404 : 502, r.status === 404 ? "public, max-age=30" : "no-store"); }
 
   const type = r.headers.get("content-type") || "";
-  if (!TYPE.test(type) || uitgesloten(accept, type)) { klaar(); weg(r); return fout(415); }
+  if (!TYPE.test(type) || uitgeslotenVoor(type)) { klaar(); weg(r); return fout(415); }
   const lengte = r.headers.get("content-length");
   if (lengte !== null && !(/^\d+$/.test(lengte) && Number(lengte) <= MAX)) { klaar(); weg(r); return fout(413); }
 

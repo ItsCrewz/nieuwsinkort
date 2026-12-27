@@ -41,7 +41,8 @@ const { createRoot } = await import("react-dom/client");
 const container = new NodeMock("div", doc);
 const root = createRoot(container as unknown as Element);
 const toon = (urls: string[]) => act(async () => root.render(createElement(Thumb, { urls })));
-const img = (): NodeMock | undefined => container.children[0]?.children[0];
+const zoekImg = (n: NodeMock | undefined): NodeMock | undefined => (n?.nodeName === "IMG" ? n : n?.children.map(zoekImg).find(Boolean)); // img kan in <picture> staan
+const img = (): NodeMock | undefined => zoekImg(container.children[0]);
 const src = () => img()?.getAttribute("src");
 const props = (n: NodeMock) => n[Object.keys(n).find((k) => k.startsWith("__reactProps$")) as keyof NodeMock] as any;
 const fout = (): Promise<void> => act(async () => { const n = img()!; props(n).onError({ currentTarget: n }); });
