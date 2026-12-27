@@ -86,7 +86,7 @@ export default function App() {
   const selectedItem = route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
-  useLayoutEffect(() => { document.title = selectedItem ? `${selectedItem.kop} – Nieuws in het kort` : viewTitel(route.view); }, [route.view, selectedItem]);
+  useLayoutEffect(() => { document.title = selectedItem ? `${selectedItem.kop} – Nieuws in het kort` : route.rubrieken ? "Rubrieken · Nieuws in het kort" : viewTitel(route.view); }, [route.view, route.rubrieken, selectedItem]);
   useRubriekAnimatie(route);
   const [bionic, setBionic] = useState(() => leesFocusKeuze(browserStorage(), browserSessieStorage())); // lazy: geen flits van aan naar uit
   const [sheet, setSheet] = useState(false);
@@ -303,16 +303,16 @@ export default function App() {
       <Frame top={top} feed>
         <main className="nf-main" id="top" tabIndex={-1}>
           <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>
-          <div className="nf-tabs">
+          {route.rubrieken ? null : <div className="nf-tabs">
             <div className="wrap">
               <Tabs data={data} view={view} onChange={setView} horizontaal />
               {filterBalk}
               {filterNote}
             </div>
-          </div>
+          </div>}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden}><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}

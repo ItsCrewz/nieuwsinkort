@@ -67,7 +67,7 @@ const naar = async (page, y) => { await expect.poll(async () => { await page.eva
 const kiesRubriek = async (page, naam, mobiel) => {
   if (mobiel) {
     await page.locator(".zweef").getByRole("button", { name: "Rubrieken", exact: true }).click();
-    await page.locator(".rubriek-raster").getByRole("link", { name: naam }).click();
+    await page.locator(".rub-pagina").getByRole("link", { name: naam }).click();
   } else await page.locator('.nf-tabs [role="tab"]').filter({ hasText: new RegExp(`^${naam}`) }).first().click();
 };
 // Een kaart met link in beeld openen met een echte klik.
@@ -278,7 +278,8 @@ for (const [b, h] of [[320, 568], [390, 844], [768, 1024], [1363, 936]]) {
       const top = Math.min(innerHeight, ...vast.map((e) => e.getBoundingClientRect().top));
       const foot = document.querySelector(".foot");
       const blokken = [...foot.querySelectorAll("a,p,span")].map((e) => e.getBoundingClientRect().bottom);
-      return { vast: vast.length, top, laatste: Math.max(...blokken), voetBottom: foot.getBoundingClientRect().bottom };
+      const balk = document.querySelector(".bronnen-balk");
+      return { vast: vast.length, balkZichtbaar: !!balk && !("weg" in balk.dataset) && vast.includes(balk), top, laatste: Math.max(...blokken), voetBottom: foot.getBoundingClientRect().bottom };
     });
     await page.goto("#/");
     await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
@@ -288,7 +289,9 @@ for (const [b, h] of [[320, 568], [390, 844], [768, 1024], [1363, 936]]) {
     await page.goto(`#/bericht/${id}`);
     await expect(page.locator(".bronnen-balk")).toBeVisible();
     const detail = await onderaan();
-    expect(detail.vast).toBeGreaterThan(1);
+    // #2612 fase 5: de deelknop zit in de bronbalk (geen aparte vaste .deel-knop meer): één vast element, en de balk is onderaan zichtbaar (niet verborgen).
+    expect(detail.vast).toBeGreaterThanOrEqual(1);
+    expect(detail.balkZichtbaar).toBe(true);
     expect(detail.laatste).toBeLessThanOrEqual(detail.top - 8);
   });
 }

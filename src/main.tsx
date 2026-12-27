@@ -36,7 +36,7 @@ const laadBeweging = () => {
     const bestond = new Set(document.getAnimations());
     if (knoop) (knoop as HTMLLinkElement).media = "all";
     for (const a of document.getAnimations()) if (!bestond.has(a) && !(a.effect as KeyframeEffect | null)?.pseudoElement && a.effect?.getComputedTiming().iterations !== Infinity) a.cancel();
-  }).catch(() => kijk.disconnect());
+  }).catch(() => { kijk.disconnect(); void import("./stijlen").then((m) => m.noodStijl()); });
 };
 const naPaint = () => (window.requestIdleCallback ? window.requestIdleCallback(laadBeweging, { timeout: 1500 }) : window.setTimeout(laadBeweging, 200));
 requestAnimationFrame(() => requestAnimationFrame(() => (document.readyState === "complete" ? naPaint() : window.addEventListener("load", naPaint, { once: true }))));

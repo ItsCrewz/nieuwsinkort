@@ -1,7 +1,8 @@
 import { CATS } from "./tabs";
 import type { View } from "./types";
 
-export type Route = { view: View; selected: string | null; video: string | null };
+// `rubrieken` staat alleen op #/rubrieken (de ontdekkingspagina, #2612 fase 5); view blijft dan "alles".
+export type Route = { view: View; selected: string | null; video: string | null; rubrieken?: true };
 
 export function parseHash(hash: string): Route {
   const delen = hash.replace(/^#\/?/, "").split(/\/(.*)/s);
@@ -12,6 +13,7 @@ export function parseHash(hash: string): Route {
     parameter = delen[1] === undefined ? undefined : decodeURIComponent(delen[1]);
   } catch { return { view: "alles", selected: null, video: null }; }
   if (pad === "bericht" && parameter !== undefined) return { view: "alles", selected: parameter, video: null };
+  if (pad === "rubrieken" && !parameter) return { view: "alles", selected: null, video: null, rubrieken: true };
   const c = parameter === undefined && CATS.find((c) => c.slug === pad);
   if (c) return { view: c.id, selected: null, video: null };
   if ((pad === "filmpjes" || pad === "dumpert") && parameter !== "") {
