@@ -1,9 +1,9 @@
 // Launch-fixes (#2712): edgecache /data.json, HEAD, dumpert-proxy, basisheaders, nette 404, /meer-404-cache, verouderde terugval, bearer.
 import assert from "node:assert/strict";
-import { onRequestGet, onRequestHead, berekenBody, etag } from "../functions/data.json";
+import { onRequestGet, onRequestHead, berekenBody, etag, voorafTekst } from "../functions/data.json";
 import { onRequestGet as meerGet, onRequestHead as meerHead } from "../functions/meer";
 import { onRequestGet as sitemapGet, onRequestHead as sitemapHead } from "../functions/sitemap.xml";
-import { onRequest as dumpert, hotlink } from "../functions/media/dumpert/[[path]]";
+import { onRequest as dumpert, hotlink, LIMIET } from "../functions/media/dumpert/[[path]]";
 import { metBasisHeaders } from "../functions/_middleware";
 import { onRequestGet as bericht } from "../functions/bericht/[[pad]]";
 import { bearerGeldig } from "../src/bearer";
@@ -110,8 +110,15 @@ await t("M5: basisheaders aanvullen zonder bestaande (strengere) headers te over
   assert.equal(r.headers.get("content-security-policy"), csp);
   assert.equal(r.headers.get("strict-transport-security"), "max-age=604800");
   assert.equal(r.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
-  const eigen = new Response("x", { headers: { "Strict-Transport-Security": "max-age=1", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+  assert.equal(r.headers.get("x-frame-options"), "DENY"); assert.match(r.headers.get("permissions-policy") || "", /camera=\(\)/);
+  const eigen = new Response("x", { headers: { "Strict-Transport-Security": "max-age=604800", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN", "Permissions-Policy": "camera=(self)" } });
   assert.equal(metBasisHeaders(eigen), eigen, "niets te doen: hetzelfde object");
+  const vreemd = metBasisHeaders(new Response("x", { headers: { "Strict-Transport-Security": "max-age=86400", "Referrer-Policy": "no-referrer", "Content-Type": "application/xml" } }));
+  assert.equal(vreemd.headers.get("strict-transport-security"), "max-age=604800", "afwijkende HSTS wordt gelijkgetrokken");
+  assert.equal(vreemd.headers.get("referrer-policy"), "no-referrer", "bestaand beleid blijft");
+  assert.equal(vreemd.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'", "data-antwoorden krijgen een strenge CSP");
+  assert.equal(metBasisHeaders(new Response("<p>", { headers: { "Content-Type": "text/html" } })).headers.get("content-security-policy"), null, "HTML krijgt geen CSP-aanvulling");
+  assert.equal(metBasisHeaders(new Response("x", { headers: { "Content-Type": "video/mp4" } })).headers.get("content-security-policy"), null);
   const stroom = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("a")); } });
   const s = metBasisHeaders(new Response(stroom));
   assert.equal(s.body, stroom, "body wordt doorgegeven, niet gebufferd");
@@ -156,4 +163,73 @@ await t("M3: bearer-controle", async () => {
   assert.equal(await bearerGeldig(r(), "abc"), false);
   assert.equal(await bearerGeldig(r("Bearer abc"), undefined), false);
   assert.equal(await bearerGeldig(r("Bearer "), ""), false);
+});
+
+await t("M1: ontbrekend/afwijkend Content-Type en vastlopende body", async () => {
+  const echt = globalThis.fetch, stil = LIMIET.stilstand;
+  const vr = (path = "dmp/media/video/ab12-cd/480/seg-1.ts") => dumpert({ request: new Request("https://nieuwsinkort.nl/media/dumpert/x"), params: { path } });
+  try {
+    // zonder Content-Type bij de bron: wij zetten het type op grond van de extensie (en nooit een leeg/onbekend type doorlaten)
+    globalThis.fetch = (async () => new Response(new Uint8Array(4))) as any;
+    const r = await vr(); assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "video/mp2t");
+    // geen bewuste ankerloze prefixmatches
+    for (const type of ["application/mp4evil", "image/jpegx", "video/", "text/html; charset=utf-8", "application/javascript", "image/svg+xml"]) {
+      globalThis.fetch = (async () => new Response("x", { headers: { "content-type": type } })) as any;
+      assert.equal((await vr()).status, 502, type);
+    }
+    for (const type of ["video/mp4", "video/mp2t; foo=bar", "application/vnd.apple.mpegurl", "image/webp"]) {
+      globalThis.fetch = (async () => new Response("x", { headers: { "content-type": type } })) as any;
+      assert.equal((await vr()).status, 200, type);
+    }
+    // body die na de headers vastloopt: de stroom wordt afgebroken na de stilstandstijd
+    LIMIET.stilstand = 30;
+    globalThis.fetch = (async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(3)); } }), { headers: { "content-type": "video/mp2t" } })) as any;
+    const h = await vr(); assert.equal(h.status, 200);
+    const lezer = h.body!.getReader();
+    assert.equal((await lezer.read()).value?.length, 3);
+    await assert.rejects(lezer.read(), /bron stil/);
+  } finally { globalThis.fetch = echt; LIMIET.stilstand = stil; }
+});
+
+await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of oud formaat valt terug op verwerken", async () => {
+  winkel.clear();
+  const nuMs = Date.now(), eind = nuMs + 30 * 60e3;
+  const geen = { get: async (k: string) => (k === "data-vooraf" ? `${dag}\n${tag} klaar=${eind}\n${body}` : null) };
+  const e1 = { ASSETS: { fetch: async () => { throw new Error("niet nodig"); } }, NIEUWS: geen };
+  const r = await vraag("/data.json?x=1", {}, e1);
+  assert.equal(r.status, 200); assert.equal(r.headers.get("etag"), tag); assert.equal(await r.text(), body);
+  assert.match(r.headers.get("cache-control") || "", /^public, max-age=30, s-maxage=120, stale-while-revalidate=300$/);
+  // voorafTekst schrijft de grens mee: zonder gisteren-video's maximaal een uur, nooit voorbij middernacht
+  const tekst = voorafTekst(dag, tag, body, nuMs), kop = tekst.split("\n")[1];
+  assert.match(kop, /^W\/"[0-9a-f]{40}" klaar=\d+$/);
+  assert.ok(Number(kop.split("klaar=")[1]) <= nuMs + 3600e3);
+  // verlopen `klaar`: de Function verwerkt zelf (zelfde body, ETag opnieuw berekend)
+  winkel.clear();
+  const e2 = { ...e1, NIEUWS: { get: async (k: string) => (k === "data-vooraf" ? `${dag}\n${tag} klaar=${nuMs - 1}\n${body}` : null) } };
+  const r2 = await vraag("/data.json", {}, e2); assert.equal(r2.status, 200); assert.ok((await r2.json()).hoofdselectie);
+});
+
+await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond ververst (swr); na het venster opnieuw gebouwd", async () => {
+  winkel.clear();
+  let versie = 1, bouwen = 0;
+  const wacht: Promise<unknown>[] = [];
+  const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; return `${dag}\n${tag} klaar=${Date.now() + 1e6}\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
+  const e = { ASSETS: env.ASSETS, NIEUWS: kv };
+  const req = () => ({ request: new Request("https://nieuwsinkort.nl/data.json"), env: e, waitUntil: (p: Promise<unknown>) => { wacht.push(p); } });
+  const echteNow = Date.now; let klok = echteNow();
+  Date.now = () => klok;
+  try {
+    const eerste = await (await onRequestGet(req())).json(); assert.equal(eerste.v, 1); await Promise.all(wacht);
+    versie = 2; klok += 60e3;
+    assert.equal((await (await onRequestGet(req())).json()).v, 1, "binnen s-maxage: cache");
+    klok += 90e3; // 150 s: verlopen, binnen het swr-venster
+    const stale = await onRequestGet(req());
+    assert.equal((await stale.json()).v, 1, "oud antwoord meteen"); assert.match(stale.headers.get("cache-control") || "", /max-age=0/);
+    assert.ok(!stale.headers.has("x-edge-tot"), "interne headers lekken niet");
+    await Promise.all(wacht);
+    assert.equal((await (await onRequestGet(req())).json()).v, 2, "daarna het ververste antwoord");
+    versie = 3; klok += 1000e3; // ver voorbij het venster: wachten op een nieuwe bouw
+    assert.equal((await (await onRequestGet(req())).json()).v, 3);
+  } finally { Date.now = echteNow; }
+  assert.ok(bouwen >= 3);
 });

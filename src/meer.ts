@@ -58,7 +58,7 @@ export function prefetchMeer(item: Item): Promise<Meer | null> {
   const timeout = new Promise<Uitslag>((resolve) => {
     timer = setTimeout(() => { controller.abort(); resolve({ m: null, fout: true }); }, 10000);
   });
-  const aanvraag: Promise<Uitslag> = fetch(`/meer?k=${encodeURIComponent(k)}`, { cache: "no-cache", signal: controller.signal })
+  const aanvraag: Promise<Uitslag> = fetch(`/meer?k=${encodeURIComponent(k)}`, { signal: controller.signal })
     .then(async (r): Promise<Uitslag> => {
       if (r.status === 404) return { m: null, fout: false, geen: true };
       if (!r.ok) return { m: null, fout: true };

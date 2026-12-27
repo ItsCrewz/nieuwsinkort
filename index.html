@@ -35,7 +35,9 @@
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       // data.json meteen ophalen, parallel aan het JS-bundel; useData (src/vroeg.ts) hergebruikt de promise
-      window.__vroegData = fetch("/data.json", { cache: "no-cache" });
+      // AbortController op window (L1): de app breekt deze eerste aanvraag af bij een time-out; zonder no-cache, ETag/edgecache volstaan
+      window.__vroegAfbreek = new AbortController();
+      window.__vroegData = fetch("/data.json", { signal: window.__vroegAfbreek.signal });
       window.__vroegData.catch(function () {});
       // thema vóór het renderen zetten (geen witte flits in donkere modus)
       (function () {

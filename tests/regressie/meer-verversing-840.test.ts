@@ -26,7 +26,7 @@ let klok = nu0.call(Date), calls = 0, tekst = "oud.", stuk = false;
 Date.now = () => klok;
 globalThis.fetch = (async (_u: any, o: any) => {
   calls++;
-  assert.equal(o?.cache, "no-cache");
+  assert.equal(o?.cache, undefined, "geen no-cache meer (H3): ETag en s-maxage volstaan");
   if (stuk) throw new Error("netwerk");
   return new Response(JSON.stringify({ uitleg: [tekst] }));
 }) as any;

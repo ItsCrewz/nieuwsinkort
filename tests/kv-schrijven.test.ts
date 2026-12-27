@@ -28,8 +28,8 @@ for (const fout of ["state", "meer", "uur", ""]) {
       if (key === fout) throw new Error("gesimuleerde KV-limiet");
     } }, { test: true }, { test: true }, { test: true }, async () => { acties.push("alarm"); });
   } finally { console.error = origineel; }
-  t(`KV-eindschrijfacties: ${fout || "geen fout"}, uur eerst en alarm gezet`, () => {
-    assert.deepEqual(acties, ["uur", "state", "meer", "alarm"]);
+  t(`KV-eindschrijfacties: ${fout || "geen fout"}, meer eerst (H2), uur alleen na geslaagde meer, alarm gezet`, () => {
+    assert.deepEqual(acties, fout === "meer" ? ["meer", "state", "alarm"] : ["meer", "uur", "state", "alarm"]);
     assert.deepEqual(fouten, fout ? [`KV-schrijffout ${fout}`] : []);
   });
 }

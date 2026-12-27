@@ -11,9 +11,12 @@ interface Ctx {
 const HDR = { "X-Content-Type-Options": "nosniff" };
 const ALLOWED = /^dmp\/media\/video\/[0-9a-f/-]+\/(?:\d+\/)?[\w.-]+\.(m3u8|ts|m4s|mp4|aac|key|jpg|jpeg|png|webp)$/i; // beelden = posters onder hetzelfde prefix
 const UPSTREAM_HOST = "media.dumpert.nl";
-const TOEGESTAAN_TYPE = /^(application\/(vnd\.apple\.mpegurl|x-mpegurl|octet-stream|mp4)|binary\/octet-stream|video\/|audio\/|image\/(jpeg|png|webp))/i;
+// Het type moet volledig overeenkomen (anker aan het eind, alleen parameters erna): geen "application/mp4x" of "image/jpegxyz".
+const TOEGESTAAN_TYPE = /^(?:application\/(?:vnd\.apple\.mpegurl|x-mpegurl|octet-stream|mp4)|binary\/octet-stream|video\/[\w.+-]+|audio\/[\w.+-]+|image\/(?:jpeg|png|webp))\s*(?:;[^\r\n]*)?$/i;
+// Ontbreekt Content-Type bij de bron, dan zetten wij zelf het type op grond van de (al gevalideerde) bestandsextensie i.p.v. de leegte door te laten.
+const TYPE_PER_EXT: Record<string, string> = { m3u8: "application/vnd.apple.mpegurl", ts: "video/mp2t", m4s: "video/mp4", mp4: "video/mp4", aac: "audio/aac", key: "application/octet-stream", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 const EIGEN_HOSTS = new Set(["nieuwsinkort.nl", "www.nieuwsinkort.nl", "nieuwsinkort.pages.dev"]);
-export const LIMIET = { tijd: 10_000, hops: 3, speellijst: 1 << 20, media: 300 << 20 };
+export const LIMIET = { tijd: 10_000, hops: 3, speellijst: 1 << 20, media: 300 << 20, stilstand: 15_000 }; // stilstand = max. wachttijd op de volgende bytes van de bron
 
 const hostVan = (u: string | null): string | null => { try { return u ? new URL(u).hostname.toLowerCase() : null; } catch { return ""; } };
 const eigen = (host: string, eigenHost: string) => host === eigenHost.toLowerCase() || EIGEN_HOSTS.has(host) || host.endsWith(".nieuwsinkort.pages.dev");
@@ -47,12 +50,27 @@ async function haal(url: string, init: RequestInit & { cf?: unknown }): Promise<
   return null;
 }
 
-// Telt bytes tijdens het streamen; boven de limiet breekt de stroom af (ook als Content-Length ontbrak of loog).
-function begrensStroom(body: ReadableStream<Uint8Array>, max: number): ReadableStream<Uint8Array> {
+// Telt bytes tijdens het streamen; boven de limiet breekt de stroom af (ook als Content-Length ontbrak of loog). Een bron die na de headers
+// `stilstand` ms niets meer stuurt breekt de stroom ook af (M1), zodat een vastlopende body geen verbinding blijft vasthouden.
+function begrensStroom(body: ReadableStream<Uint8Array>, max: number, stilstand = LIMIET.stilstand): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
   let n = 0;
-  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, ctl) { n += chunk.byteLength; if (n > max) { ctl.error(new Error("te groot")); return; } ctl.enqueue(chunk); },
-  }));
+  return new ReadableStream<Uint8Array>({
+    async pull(ctl) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const g = await Promise.race([reader.read(), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("bron stil")), stilstand); })]);
+        if (g.done) { ctl.close(); return; }
+        n += g.value.byteLength;
+        if (n > max) throw new Error("te groot");
+        ctl.enqueue(g.value);
+      } catch (e) {
+        reader.cancel().catch(() => { /* afbreken is best effort */ });
+        ctl.error(e);
+      } finally { clearTimeout(timer); }
+    },
+    cancel(reden) { return reader.cancel(reden); },
+  });
 }
 
 export const onRequest = async ({ request, params }: Ctx): Promise<Response> => {
@@ -78,7 +96,8 @@ export const onRequest = async ({ request, params }: Ctx): Promise<Response> => 
   if (!r) return new Response("Bad gateway", { status: 502, headers: { ...HDR, "Cache-Control": "no-store" } });
   const max = isList ? LIMIET.speellijst : LIMIET.media;
   const type = r.headers.get("content-type") || "";
-  const typeOk = !type || TOEGESTAAN_TYPE.test(type) || (isList && /^text\/plain\b/i.test(type)); // sommige CDN's sturen een playlist als text/plain
+  const ext = /\.(\w+)$/.exec(p)?.[1].toLowerCase() || "";
+  const typeOk = !type ? ext in TYPE_PER_EXT : TOEGESTAAN_TYPE.test(type) || (isList && /^text\/plain\s*(?:;[^\r\n]*)?$/i.test(type)); // sommige CDN's sturen een playlist als text/plain
   const lengte = Number(r.headers.get("content-length"));
   if (r.ok && (!typeOk || (Number.isFinite(lengte) && lengte > max))) {
     r.body?.cancel().catch(() => { /* afbreken is best effort */ });
@@ -89,6 +108,7 @@ export const onRequest = async ({ request, params }: Ctx): Promise<Response> => 
     const v = r.headers.get(h);
     if (v) out.set(h, v);
   }
+  if (!type && r.ok) out.set("content-type", TYPE_PER_EXT[ext]);
   if (r.ok) out.set("Cache-Control", isList ? "public, max-age=300, stale-while-revalidate=600" : "public, max-age=31536000, immutable");
   else out.set("Cache-Control", "no-store");
   // CORS alleen voor eigen origins (hls.js haalt same-origin op; een vreemde site mag niet meelezen).

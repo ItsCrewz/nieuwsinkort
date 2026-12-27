@@ -10,7 +10,7 @@ import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
 import { herstelDag, schoon } from "./schoon";
 import { youtubeId } from "./slug";
-import { ams, vorigeDag } from "./tijd";
+import { ams, midnight, vorigeDag } from "./tijd";
 import { normaliseerOptioneel } from "./valideer";
 import { ontdubbelVerhalen, zelfdeVerhaal } from "./verhaaldubbel";
 interface KV { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }
@@ -25,6 +25,7 @@ const dag = (iso?: string) => {
 const kvOpt = (type: "json" | "text") => ({ type, cacheTtl: 60 });
 // Per isolate: het verwerkte vooraf-antwoord 30 s hergebruiken zolang KV dezelfde tekst geeft (scheelt parse, dagfilter, stringify en SHA-1).
 let voorafGeheugen: { vooraf: string; dag: string; tot: number; body: string; tag: string; eind: number } | undefined;
+let statGeheugen: { ruw: string; body: string } | undefined;
 // Wachttijden (ms): een promise die nooit afrondt mag het verzoek niet laten hangen; bij een time-out gebruikt de aanroeper zijn terugval.
 export const wacht = { kv: 2500, asset: 4000 };
 /** Wacht hooguit `ms` op `p`; daarna verwerpt het resultaat en wordt een laat antwoord genegeerd. `bijTijd` annuleert waar mogelijk. */
@@ -34,13 +35,22 @@ export function begrens<T>(p: Promise<T>, ms: number, bijTijd?: () => void): Pro
     p.then((v) => { clearTimeout(timer); ok(v); }, (e) => { clearTimeout(timer); fout(e); });
   });
 }
-const HDR = { "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=240", "Access-Control-Allow-Origin": "*" };
-// Gisteren-filmpjes verdwijnen om 10:00: s-maxage + stale-while-revalidate mogen er nooit voorbij lopen (#1047). `eind` = tijdstip van die grens (of Infinity).
+const HDR = { "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300", "Access-Control-Allow-Origin": "*" };
+// Browser 30 s (H3, #2712: ETag/edge volstaan, geen no-cache meer), edge 120 s met 300 s achtergrondverversing (C1).
+// Gisteren-filmpjes verdwijnen om 10:00 en de dag wisselt om middernacht: max-age, s-maxage en swr samen lopen er nooit voorbij (#1047). `eind` = tijdstip van de eerste grens (of Infinity).
+const volgendeMiddernacht = (nu: number) => midnight(midnight(nu) + 36 * 3600e3);
 const kopMet = (eind: number) => {
-  if (!Number.isFinite(eind)) return HDR;
-  const rest = Math.max(0, Math.floor((eind - Date.now()) / 1000)), smax = Math.min(60, rest);
-  return { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${smax}, stale-while-revalidate=${Math.min(240, rest - smax)}` };
+  const nu = Date.now(), rest = Math.max(0, Math.floor((Math.min(eind, volgendeMiddernacht(nu)) - nu) / 1000));
+  const smax = Math.min(120, rest), ma = Math.min(30, smax);
+  return { ...HDR, "Cache-Control": `public, max-age=${ma}, s-maxage=${smax}, stale-while-revalidate=${Math.min(300, rest - smax)}` };
 };
+
+/** `data-vooraf` (C1): tweede regel = ETag plus tot wanneer (ms) de al verwerkte body ongewijzigd uitgegeven mag worden: niet voorbij 10:00 (gisteren-video's), middernacht of een uur. Oude opslag zonder ` klaar=` blijft werken. */
+export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
+  let eind = Math.min(volgendeMiddernacht(nu), nu + 3600e3);
+  try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
+  return `${iso}\n${tag} klaar=${Math.floor(eind)}\n${body}`;
+}
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
@@ -215,6 +225,13 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         const einde = vooraf.indexOf("\n", 11);
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
+          // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+)$/.exec(vooraf.slice(11, einde));
+          if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
+            const tag = klaar[1], kop = kopMet(Number(klaar[2]));
+            if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
+            return new Response(vooraf.slice(einde + 1), { headers: { ...kop, ETag: tag } });
+          }
           let g = voorafGeheugen;
           if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
             const data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
@@ -243,9 +260,11 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   if (u.searchParams.has("statisch") || !kv) {
     if (!stat?.ok) return onbeschikbaar();
     try {
-      let body = await leesAsset(stat.text());
-      const j = JSON.parse(body), n = herstelDag(normaliseerOptioneel(j));
-      body = JSON.stringify(metHoofdselectie(n, Date.now()));
+      const ruw = await leesAsset(stat.text());
+      // C2 (#2712): de oude statische data is groot; bij een storm niet per verzoek opnieuw parsen en verwerken (per isolate onthouden zolang de asset gelijk is).
+      let body: string;
+      if (statGeheugen?.ruw === ruw) body = statGeheugen.body;
+      else { body = JSON.stringify(metHoofdselectie(herstelDag(normaliseerOptioneel(JSON.parse(ruw))), Date.now())); statGeheugen = { ruw, body }; }
       return new Response(body, { status: stat.status, headers: { ...HDR, "Cache-Control": "no-cache" } });
     } catch {
       console.error("data.json: statische data onleesbaar");
@@ -298,6 +317,8 @@ const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r:
   try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
 };
 const antwoord = (status: number, body: string | null, h: Headers | [string, string][]) => new Response(status === 304 || status === 204 ? null : body, { status, headers: h });
+// Eigen verlooptijden in de cache-entry (C1): vers tot X-Edge-Tot, daarna tot X-Edge-Hard nog bruikbaar terwijl op de achtergrond wordt ververst.
+const EDGE_TOT = "X-Edge-Tot", EDGE_HARD = "X-Edge-Hard", EDGE_CC = "X-Edge-Cc";
 
 export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => {
   const { request } = ctx;
@@ -313,13 +334,10 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (tag && etagPast(inm, tag)) { const h = new Headers(r.headers); return antwoord(304, null, h); }
     return antwoord(r.status, body, new Headers(r.headers));
   };
-  try {
-    const hit = await cache.match(sleutel);
-    if (hit) return uitCache(hit, await hit.text());
-  } catch { console.error("data.json: edgecache lezen mislukt"); }
-  let p = lopendeBouw.get(sleutelUrl), maker = false;
-  if (!p) {
-    maker = true;
+  // Gedeelde bouw per isolate: gelijktijdige missers (en de achtergrondverversing) delen één berekening; alleen geslaagde antwoorden worden bewaard.
+  const bouw = (): { p: Promise<{ status: number; body: string; headers: [string, string][] }>; maker: boolean } => {
+    let p = lopendeBouw.get(sleutelUrl);
+    if (p) return { p, maker: false };
     // Zonder If-None-Match van deze bezoeker: de gedeelde berekening geeft altijd de volledige body.
     const kaal = new Request(request.url, { method: "GET" });
     p = (async () => {
@@ -327,18 +345,51 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       const headers: [string, string][] = [];
       r.headers.forEach((v, k) => { if (!(variant === "statisch" && r.status === 200 && k.toLowerCase() === "cache-control")) headers.push([k, v]); });
       // de statische terugval (no-cache voor de browser) mag wel kort op de rand staan: juist bij een storm wordt hij massaal gevraagd
-      if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", "public, max-age=0, s-maxage=60"]);
+      if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", "public, max-age=0, s-maxage=120"]);
       return { status: r.status, body: await r.text(), headers };
     })();
     lopendeBouw.set(sleutelUrl, p);
     const klaar = () => { if (lopendeBouw.get(sleutelUrl) === p) lopendeBouw.delete(sleutelUrl); };
     p.then(klaar, klaar);
-  }
+    return { p, maker: true };
+  };
+  const bewaar = async (g: { status: number; body: string; headers: [string, string][] }) => {
+    const cc = new Headers(g.headers).get("Cache-Control") || "";
+    if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return; // een 503 (no-store) blijft ongecachet
+    const smax = Number(/s-maxage=(\d+)/i.exec(cc)?.[1] || 0), swr = Number(/stale-while-revalidate=(\d+)/i.exec(cc)?.[1] || 0), nu = Date.now();
+    const h = new Headers(g.headers);
+    h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
+    h.set("Cache-Control", `public, max-age=${smax + swr}`);
+    try { await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
+  };
+  const naarClient = (hit: Response, body: string, verouderd: boolean) => {
+    const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
+    for (const k of [EDGE_TOT, EDGE_HARD, EDGE_CC]) h.delete(k);
+    if (cc) h.set("Cache-Control", verouderd ? "public, max-age=0, must-revalidate" : cc);
+    return uitCache(new Response(null, { status: hit.status, headers: h }), body);
+  };
+  try {
+    const hit = await cache.match(sleutel);
+    if (hit) {
+      const nu = Date.now(), tot = hit.headers.get(EDGE_TOT), hard = hit.headers.get(EDGE_HARD);
+      const body = await hit.text();
+      if (!tot || nu < Number(tot)) return naarClient(hit, body, false);
+      // Verlopen maar binnen het swr-venster: meteen het eerdere goede antwoord geven en op de achtergrond verversen (niemand wacht op de herbouw).
+      if (hard && nu < Number(hard)) {
+        const { p, maker } = bouw();
+        if (maker) {
+          const verversen = p.then(bewaar).catch(() => console.error("data.json: achtergrondverversing mislukt"));
+          if (ctx.waitUntil) ctx.waitUntil(verversen);
+        }
+        return naarClient(hit, body, true);
+      }
+    }
+  } catch { console.error("data.json: edgecache lezen mislukt"); }
+  const { p, maker } = bouw();
   const g = await p;
   const res = antwoord(g.status, g.body, g.headers);
-  // Alleen geslaagde antwoorden bewaren; een 503 (no-store) blijft ongecachet.
-  if (maker && g.status === 200 && !/no-store|no-cache|s-maxage=0\b/i.test(res.headers.get("Cache-Control") || "")) {
-    const opslaan = (async () => { try { await cache.put(sleutel, antwoord(200, g.body, g.headers)); } catch { console.error("data.json: edgecache schrijven mislukt"); } })();
+  if (maker) {
+    const opslaan = bewaar(g);
     if (ctx.waitUntil) ctx.waitUntil(opslaan); else await opslaan;
   }
   return uitCache(res, g.body);

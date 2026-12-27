@@ -28,22 +28,31 @@ export const isPreview = (rawUrl: string): boolean => {
   try { const h = new URL(rawUrl).hostname.toLowerCase(); return h === PAGES || h.endsWith("." + PAGES); } catch { return false; } // ongeldige URL: niet de Pages-host
 };
 
-// Basisheaders (M5, #2712): `public/_headers` geldt niet voor Function-responses. Alleen aanvullen wat ontbreekt, nooit overschrijven
-// (strengere CSP's, zoals de sandbox van de beeldproxy, blijven staan). HSTS gelijk aan `_headers` (7 dagen, zonder includeSubDomains:
-// andere subdomeinen van nieuwsinkort.nl worden mogelijk niet door dit project bediend; langer of preload is een bewuste keuze voor later).
+// Basisheaders (M5, #2712): `public/_headers` geldt niet voor Function-responses. Ontbrekende headers worden aangevuld en nooit overschreven
+// (strengere CSP's, zoals de sandbox van de beeldproxy, blijven staan). Uitzondering: HSTS is overal gelijk aan `_headers` (7 dagen, zonder
+// includeSubDomains: andere subdomeinen van nieuwsinkort.nl worden mogelijk niet door dit project bediend; langer of preload is een bewuste keuze voor later),
+// ook wanneer een Function of een gecachte respons een andere waarde meegaf.
+export const HSTS = "max-age=604800";
 export const BASIS_HEADERS: Record<string, string> = {
-  "Strict-Transport-Security": "max-age=604800",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
+// Alleen data-antwoorden (JSON/XML) krijgen een strenge CSP: ze renderen niets. HTML en media blijven buiten schot (eigen beleid / geen risico op gebroken weergave).
+const DATA_TYPE = /^(application\/(json|[\w.+-]*\+json|xml|[\w.+-]*\+xml)|text\/xml)\b/i;
 export const metBasisHeaders = (r: Response, extra: Record<string, string> = {}): Response => {
-  const wens = { ...BASIS_HEADERS, ...extra };
+  const wens: Record<string, string> = { ...BASIS_HEADERS, ...extra };
+  if (DATA_TYPE.test(r.headers.get("Content-Type") || "")) wens["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
   const mist = Object.keys(wens).filter((k) => !r.headers.has(k));
-  if (!mist.length) return r;
+  const hstsFout = r.headers.get("Strict-Transport-Security") !== HSTS;
+  if (!mist.length && !hstsFout) return r;
+  // 101/websocket-antwoorden hebben geen kopieerbare status
+  if (r.status === 101) return r;
   const h = new Headers(r.headers);
   for (const k of mist) h.set(k, wens[k]);
-  // body ongemoeid doorgeven (geen buffering); 101/websocket-antwoorden hebben geen kopieerbare status
-  if (r.status === 101) return r;
+  h.set("Strict-Transport-Security", HSTS);
+  // body ongemoeid doorgeven (geen buffering)
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
 };
 
@@ -54,5 +63,5 @@ export const onRequest = async ({ request, next }: Ctx): Promise<Response> => {
     return metBasisHeaders(r, isPreview(request.url) ? { "X-Robots-Tag": "noindex" } : {});
   }
   const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
-  return new Response(null, { status, headers: { Location: doel, "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": BASIS_HEADERS["Strict-Transport-Security"] } });
+  return new Response(null, { status, headers: { Location: doel, "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": HSTS } });
 };

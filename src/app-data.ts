@@ -7,7 +7,7 @@ import { zaaiSamenvattingen } from "./samenvattingcache";
 import { schoon } from "./schoon";
 import { valideer } from "./valideer";
 import { herindeel } from "./regio";
-import { dataVerouderd, isTerugval, laadData, neemVroegeData } from "./vroeg";
+import { laadData, laadTerugval, neemVroegeData } from "./vroeg";
 import { bewaakGrens, heeftGisteren, kiesNieuweData, verwijderGisteren } from "./vandaag";
 
 export let afgewezenBerichten = 0;
@@ -29,21 +29,18 @@ export function useData() {
       let antwoord: unknown;
       let offline: number | null = null;
       try {
-        antwoord = await laadData(neemVroegeData());
-        // C2 (#2712): een verouderde terugval (statische data van weken geleden) is geen "gelukt". Liever recentere offline data; anders de
-        // oude data tonen mét waarschuwing; met al zichtbare data blijft die staan.
-        if (isTerugval(antwoord) && dataVerouderd(antwoord)) {
-          if (heeftData.current) throw new Error("Verouderde data");
-          const bewaard = leesOffline();
-          const g = (d: unknown) => Date.parse((d as { gegenereerd?: string } | null)?.gegenereerd || "");
-          if (bewaard && !(g(bewaard.data) <= g(antwoord))) { antwoord = bewaard.data; offline = bewaard.tijd; }
-          else offline = Number.isFinite(g(antwoord)) ? g(antwoord) : Date.now();
-        }
+        antwoord = await laadData(neemVroegeData(), fetch, undefined, { terugval: false, breekVroegAf: () => (window as any).__vroegAfbreek?.abort() });
       } catch (fout) {
-        const bewaard = !heeftData.current && leesOffline();
-        if (!bewaard) throw fout;
-        antwoord = bewaard.data;
-        offline = bewaard.tijd;
+        // C2 (#2712): geen tweede /data.json-aanroep na een storing. Met al zichtbare data blijft die staan; anders eerst recentere offline data,
+        // en pas dan de statische terugval. Een terugval (ook een verse) telt als "offline": de UI toont de waarschuwing met het tijdstip.
+        if (heeftData.current) throw fout;
+        const bewaard = leesOffline();
+        if (bewaard) { antwoord = bewaard.data; offline = bewaard.tijd; }
+        else {
+          antwoord = await laadTerugval();
+          const g = Date.parse((antwoord as { gegenereerd?: string }).gegenereerd || "");
+          offline = Number.isFinite(g) ? g : Date.now();
+        }
       }
       if (aanvraag !== volgnummer.current) return;
       const gevalideerd = valideer(antwoord);

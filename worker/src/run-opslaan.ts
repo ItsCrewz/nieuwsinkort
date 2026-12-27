@@ -1,5 +1,5 @@
 import type { RunCtx } from "./run-ctx";
-import { berekenBody, etag } from "../../functions/data.json";
+import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 import { schrijfRun, uurFout } from "../../src/kv";
 import { ams } from "../../src/tijd";
 import { datumNL } from "./basis";
@@ -61,7 +61,7 @@ export async function kvOpslaan(c: RunCtx) {
         if (Array.isArray(H?.items)) H.items = H.items.filter((i: any) => !isWeigering(i));
         if (H) {
           const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body), h = `${A.iso}|${await etag(await berekenBody(zonderGisteren(stat), zonderGisteren(H), sv, Date.now()))}`;
-          if (moetPubliceren(ks["data-vooraf"], h, now, pubInt)) voorafNieuw = { h, waarde: `${A.iso}\n${tag}\n${body}` };
+          if (moetPubliceren(ks["data-vooraf"], h, now, pubInt)) voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body) };
         }
       } catch { console.error("data-vooraf berekenen mislukt"); }
     }

@@ -53,17 +53,17 @@ const antwoord = (naam: string) => Response.json({ ...fixture, gegenereerd: datu
   await act(async () => { tweede = h.huidig().reload(); });
   await act(async () => { h.verzoeken[1].resolve(antwoord("nieuw")); await tweede; });
   await act(async () => { h.verzoeken[0].reject(new Error("offline")); });
-  await act(async () => { h.verzoeken[2].reject(new Error("offline")); });
+  // C2 (#2712): met al zichtbare data volgt na een mislukte poging geen statische terugval meer (dus geen extra aanvraag)
+  assert.equal(h.verzoeken.length, 2);
   assert.equal(h.huidig().data?.gegenereerd, datums.nieuw);
   assert.equal(h.huidig().error, false);
   let derde!: Promise<unknown>;
   await act(async () => { derde = h.huidig().reload(); });
-  await act(async () => { h.verzoeken[3].reject(new Error("offline")); });
-  await act(async () => { h.verzoeken[4].reject(new Error("offline")); await derde; });
+  await act(async () => { h.verzoeken[2].reject(new Error("offline")); await derde; });
   assert.equal(h.huidig().error, true);
   let herstel!: Promise<unknown>;
   await act(async () => { herstel = h.huidig().reload(); });
-  await act(async () => { h.verzoeken[5].resolve(antwoord("hersteld")); await herstel; });
+  await act(async () => { h.verzoeken[3].resolve(antwoord("hersteld")); await herstel; });
   assert.equal(h.huidig().error, false);
   assert.equal(h.huidig().data?.gegenereerd, datums.hersteld);
   await h.unmount();
