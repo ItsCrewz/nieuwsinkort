@@ -46,6 +46,12 @@ export function navTekst(k: number, aantal: number, poging?: "eerste" | "laatste
   return poging === "eerste" ? "Eerste resultaat" : poging === "laatste" ? "Laatste resultaat" : `Resultaat ${k + 1} van ${aantal}`;
 }
 
+// Mobiel is de kopknop verborgen (display:none): de focus keert dan terug naar Zoek in de onderste navigatie, nooit naar een onzichtbare knop.
+function terugFocus(k: HTMLButtonElement | null) {
+  const zichtbaar = !k?.getClientRects || k.getClientRects().length > 0;
+  (zichtbaar ? k : document.querySelector<HTMLElement>("[data-zoek]") ?? k)?.focus();
+}
+
 export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; query: string; onChange: (query: string) => void; aantal: number; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope }) {
   const [open, setOpen] = useState(!!query);
   const formId = useId();
@@ -60,7 +66,7 @@ export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen 
   }, [open, query, aantal, scope?.tekst, verborgen, modus, alleenKoppen, heleWoorden]);
   const knop = useRef<HTMLButtonElement>(null);
   const focusBijOpenen = useRef(false);
-  const sluit = useCallback(() => { onChange(""); scope?.tijdvenster?.wijzig({}); setOpen(false); knop.current?.focus(); }, [onChange, scope]);
+  const sluit = useCallback(() => { onChange(""); scope?.tijdvenster?.wijzig({}); setOpen(false); terugFocus(knop.current); }, [onChange, scope]);
   useEffect(() => { if (open && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [open]);
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
@@ -106,14 +112,16 @@ export function ZoekFormulier({ id, query, onChange, sluit, invoer, scope, aanta
         }} />
         <button type="button" className="zoek-sluit" onClick={sluit}>Sluiten</button>
         <span className="zoek-scope" role="status">{ingekort && query ? `Zoekopdracht ingekort tot ${MAX_ZOEKTEKENS} tekens` : ""}</span>
-        <label className="zoek-scope"><input type="checkbox" checked={modus === "of"} onChange={(e) => onModus(e.target.checked ? "of" : "alle")} /> Vind één van de zoektermen (OF)</label>
-        <label className="zoek-scope"><input type="checkbox" checked={heleWoorden} onChange={(e) => onHeleWoorden?.(e.target.checked)} /> Alleen hele woorden</label>
         {!!normaliseer(query) && <span className="zoek-scope">{resultaatTekst(aantal)} · {modus === "of" ? "één van de zoektermen (OF)" : "alle zoektermen"}{heleWoorden ? " · hele woorden" : ""}</span>}
         {aantal > 0 && !!normaliseer(query) && <a href={`#${resultatenId}`} className="zoek-wis-filters zoek-naar-resultaten" onClick={(e) => { e.preventDefault(); focusResultaten(document); }}>Ga naar resultaten ({aantal})</a>}
+        <details className="zoek-filters"><summary className="zoek-filters-knop">Filters</summary>
+        <label className="zoek-scope"><input type="checkbox" checked={modus === "of"} onChange={(e) => onModus(e.target.checked ? "of" : "alle")} /> Vind één van de zoektermen (OF)</label>
+        <label className="zoek-scope"><input type="checkbox" checked={heleWoorden} onChange={(e) => onHeleWoorden?.(e.target.checked)} /> Alleen hele woorden</label>
         <ZoekExtra query={query} aantal={aantal} reset={`${modus}|${alleenKoppen}|${heleWoorden}`} tijdvenster={scope?.tijdvenster} />
         <label className="zoek-scope">Zoeken in <select value={alleenKoppen ? "koppen" : "alles"} onChange={(e) => onAlleenKoppen?.(e.target.value === "koppen")}><option value="alles">Alle velden</option><option value="koppen">Alleen koppen</option></select></label>
         {scope?.bron && (scope.bron.opties.length > 0 || scope.bron.gekozen) && <label className="zoek-scope">Bron <select value={scope.bron.gekozen} onChange={(e) => scope.bron!.onKies(e.target.value)}><option value="">Alle bronnen</option>{scope.bron.opties.map((o) => <option key={o.sleutel} value={o.sleutel}>{o.label} ({o.aantal})</option>)}</select>{scope.bron.gekozen && <button type="button" className="zoek-wis-filters" onClick={() => scope.bron!.onKies("")}>Wis bronkeuze</button>}</label>}
         {scope?.bron?.gewist && <span className="zoek-scope" role="status">Bron {scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht</span>}
+        </details>
         {!scope && <span id={hintId} className="zoek-scope">{uitsluitTip}</span>}
         {scope && <div id={scopeId} className="zoek-scope">
           <span>{scope.tekst}{scope.verborgen && query.trim() ? ` · ${verborgenTekst(scope.verborgen)}` : ""}</span>

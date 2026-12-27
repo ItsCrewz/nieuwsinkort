@@ -25,6 +25,7 @@ import { CAT_LABEL, rubriekTabId } from "./tabs";
 import { TabBriefing, kopKompact } from "./tabbriefing";
 import { viewHash, viewTitel } from "./route";
 import { LeegMelding } from "./leegmelding";
+import { bereidMeldingVoor } from "./melding";
 import { zetMeerVersie } from "./meer";
 import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, normaliseer, scopeTekst, zelfdeZoekselectie } from "./zoek";
 import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
@@ -106,6 +107,7 @@ export default function App() {
     [data, flt.f, flt.vorig, klok, videoKlok]
   );
   useEffect(() => volgGeluid(), []); // ook zonder open speler de voorkeur uit andere tabbladen volgen (#1039)
+  useEffect(() => bereidMeldingVoor(), []); // lege live-regio staat klaar vóór de eerste bewaarmelding (schermlezers)
   useVoorladen(vids, data?.gegenereerd, !!route.video); // thumbs vooraf in idle-tijd; video pas bij intentie (tab aanraken/focus)
   const [focusKey, setFocusKey] = useState<string | null>(null);
   useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)

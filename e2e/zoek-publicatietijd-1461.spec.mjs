@@ -16,6 +16,7 @@ test("zoeken begrenst publicatietijd, combineert bron en herstelt met toetsenbor
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();
   await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).fill("Testwoord");
+  await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   const groep = page.getByRole("group", { name: "Publicatietijd begrenzen" });
   const vanaf = groep.getByLabel("Vanaf");
   const tot = groep.getByLabel("Tot en met");
@@ -62,6 +63,7 @@ test("de tijdvelden zijn met het toetsenbord bereikbaar, in te vullen en te wiss
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();
   await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).fill("Testwoord");
+  await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   const groep = page.getByRole("group", { name: "Publicatietijd begrenzen" });
   const vanaf = groep.getByLabel("Vanaf"), tot = groep.getByLabel("Tot en met"), wis = groep.getByRole("button", { name: "Wis tijdvenster" });
   await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).focus();

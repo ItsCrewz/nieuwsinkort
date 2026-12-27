@@ -151,6 +151,8 @@ test("volgorde aanpassen met knoppen en toetsenbord blijft bewaard; eerste/laats
   await page.getByRole("button", { name: `${eerst[1]} omhoog verplaatsen` }).click();
   expect((await namen()).slice(0, 2)).toEqual([eerst[1], eerst[0]]);
   await expect(page.getByRole("status").filter({ hasText: "staat nu op plaats 1" })).toHaveCount(1);
+  // Wacht op de uiteindelijke focus van de verplaatsing hierboven (uitgestelde rAF in rubrieken.tsx): eerst daarna verder, anders kan die de volgende focus stelen.
+  await expect(page.locator(`.rub-rij[data-rub]`).first().locator(".rub-ster")).toBeFocused();
   // Alt+pijl op een rij werkt ook zonder aanpassen-modus
   await page.locator(".rub-rij").nth(2).locator(".rub-link").focus();
   await expect(page.locator(".rub-rij").nth(2).locator(".rub-link")).toBeFocused();

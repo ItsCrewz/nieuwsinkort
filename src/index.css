@@ -579,7 +579,7 @@ iframe.f-media{opacity:1}
 .redactie-keuze{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;margin-top:32px}
 .redactie-keuze button{min-height:44px;display:flex;gap:8px;align-items:center}
 .redactie-meer{margin:24px auto;display:flex}
-.redactie-kop{font-size:42px;margin-bottom:24px!important}
+.redactie-kop{font-size:var(--t-sectie);margin:var(--sp3) 0 var(--sp4)!important}
 .redactie-melding{padding:12px 0 20px;color:var(--soft)}
 .zweef{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:var(--z-nav);width:min(calc(100% - 32px),354px);height:64px;padding:0 var(--sp2);border-radius:32px;display:flex;justify-content:space-between;align-items:center;gap:var(--sp1);background:var(--bar);border:1px solid var(--line);border-top-color:var(--top);box-shadow:var(--float);backdrop-filter:blur(20px) saturate(1.6)}
 .zweef button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;border-radius:26px;color:var(--soft);font-size:var(--t-meta);font-weight:600;-webkit-tap-highlight-color:transparent}
@@ -626,8 +626,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   .redactie-raster > :not(.rij){--c:3}
   .held{min-height:480px}
   .snel{display:block}
-  /* Zoeken zit in de onderste navigatie; de kopknop blijft voor toetsenbord en schermlezer, maar zichtbaar alleen bij focus. */
-  body:has(.redactie) .zoek-knop:not(:focus-visible){opacity:0;pointer-events:none}
+  /* Zoeken zit in de onderste navigatie (ook voor toetsenbord en schermlezer); de kopknop is hier weg, dus niet focusbaar. */
+  body:has(.redactie) .zoek-knop{display:none}
   html[data-balk="weg"] .topbar{transform:translateY(-100%)}
   html[data-balk="weg"] .nf-tabs{transform:translateY(calc(-1 * var(--hh)))}
 }

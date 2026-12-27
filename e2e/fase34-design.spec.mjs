@@ -58,14 +58,17 @@ test("mobiel: compacte kopbalk, geen zoekknop bovenaan, zoeken via de onderste n
   await open(page, 390, 844);
   const kop = await page.locator(".topbar").boundingBox();
   expect(kop.height).toBeLessThanOrEqual(53);
-  // de kopknop is niet zichtbaar of klikbaar; hij blijft alleen voor toetsenbord en schermlezer in de DOM
-  expect(await page.locator(".zoek-knop").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+  // Fase 6: de kopknop is mobiel weg (display:none), dus ook niet via toetsenbord focusbaar; de onderste navigatie is de enige zoekingang
+  expect(await page.locator(".zoek-knop").evaluate((e) => getComputedStyle(e).display)).toBe("none");
   // permanent zichtbare iconen in de kop: alleen de leesinstellingen
   expect(await page.locator(".topbar .iconbtn:visible, .topbar .tema:visible").count()).toBe(0);
   await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Zoek in het nieuws" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".zoek-knop")).toBeFocused(); // focus keert terug
+  await expect(page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true })).toBeFocused(); // focus keert terug naar de zichtbare zoekingang
+  // toetsenbordgebruiker bereikt geen onzichtbare kopknop meer
+  await page.locator(".topbar a.brand").focus();
+  for (let i = 0; i < 12; i++) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => document.activeElement?.classList.contains("zoek-knop"))).toBe(false); }
 });
 
 test("desktop: zoekknop in de kop blijft zichtbaar", async ({ page }) => {

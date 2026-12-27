@@ -240,7 +240,8 @@ for (const [naam, breedte, hoogte] of [["mobiel", 390, 844], ["desktop", 1280, 8
     await expect(page.getByRole("button", { name: "Sluiten", exact: true })).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await invoer.press("Escape");
-    await expect(knop).toBeFocused();
+    // Fase 6 (#2612): mobiel is de kopknop weg; de focus keert terug naar Zoek in de onderste navigatie (desktop: de kopknop)
+    await expect(naam === "mobiel" ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : knop).toBeFocused();
     await expect(invoer).toBeHidden();
   });
 }
@@ -305,6 +306,7 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
   await expect(terug).toHaveCount(0);
   await knop.click();
   await invoer.fill("nieuws");
+  await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   await page.getByLabel("Vind één van de zoektermen (OF)").check();
   await terug.click();
   await expect(invoer).toBeFocused();

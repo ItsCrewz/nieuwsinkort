@@ -73,7 +73,12 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
     if (nieuw === volgorde) return;
     zet({ ...prefs, volgorde: verplaatsBewaard(prefs.volgorde, volgorde, id, d) }); // volledige opgeslagen lijst, ook rubrieken die nu leeg zijn
     setMelding(`${perId.get(id)?.label} staat nu op plaats ${nieuw.indexOf(id) + 1} van ${nieuw.length}`);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-rub="${id}"] .rub-${d < 0 ? "omhoog" : "omlaag"}:not(:disabled), [data-rub="${id}"] .rub-ster`)?.focus());
+    requestAnimationFrame(() => {
+      // Alleen de focus herstellen als die nog in deze rij (of nergens) staat: een gebruiker die al verder is gegaan, wordt niet teruggezet.
+      const nu = document.activeElement, rij = document.querySelector(`[data-rub="${id}"]`);
+      if (nu && nu !== document.body && !rij?.contains(nu)) return;
+      rij?.querySelector<HTMLElement>(`.rub-${d < 0 ? "omhoog" : "omlaag"}:not(:disabled), .rub-ster`)?.focus();
+    });
   };
   const ster = (id: string) => zet({ ...prefs, fav: wissel(prefs.fav, id) });
 
