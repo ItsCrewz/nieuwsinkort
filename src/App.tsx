@@ -70,13 +70,18 @@ function Footer() {
   );
 }
 
+// Alleen de klok als het van vandaag is, anders met datum: een terugval van weken oud mag nooit als "net" overkomen.
+const tijdLabel = (ms: number) => new Date(ms).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" }) === new Date().toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" })
+  ? new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })
+  : new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
+
 export default function App() {
   const { data: raw, error, offlineTijd, reload } = useData();
   zetMeerVersie(raw); // useData behoudt dezelfde referentie zolang de inhoud gelijk is (#1252)
   const laatstVerversd = useRef(0);
   // Rustige melding i.p.v. stil falen: bijwerken mislukt, of de AI-dagruimte is (bijna) op.
   const briefNote = [
-    error && raw ? `Bijwerken lukt even niet; je ziet het nieuws van de laatste keer${offlineTijd !== null ? ` (van ${new Date(offlineTijd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })})` : ""}.` : "",
+    error && raw ? `Bijwerken lukt even niet; je ziet het nieuws van de laatste keer${offlineTijd !== null ? ` (van ${tijdLabel(offlineTijd)})` : ""}.` : "",
     raw?.uur?.ai === "op" ? "Samenvatten lukt even niet meer vandaag (dagruimte op). Nieuwe berichten staan er wel, met de tekst van de bron." : "",
   ].filter(Boolean).join(" ");
   appStatus.uurActief = Date.now() - Date.parse((raw as any)?.uur?.gegenereerd || "") < 2.5 * 3600e3; // alleen als de uur-run recent draaide

@@ -29,7 +29,7 @@ const t = (name: string, fn: () => void | Promise<void>) => {
     assert.equal(r2.status, 304);
     assert.equal(r2.headers.get("ETag"), tag);
     assert.equal(r3.status, 200);
-    assert.match(r1.headers.get("Cache-Control") || "", /max-age=0, s-maxage=60, stale-while-revalidate=240/);
+    assert.match(r1.headers.get("Cache-Control") || "", /max-age=30, s-maxage=120, stale-while-revalidate=300/);
   });
   const hdr = readFileSync("public/_headers", "utf8");
   t("_headers: assets immutable, iconen en bronnen.json gecachet, CSP blijft", () => {
@@ -49,7 +49,7 @@ const t = (name: string, fn: () => void | Promise<void>) => {
     }
     assert.doesNotMatch(html + css, /jakarta|instrument[ -]?serif/i, "geen Jakarta/Instrument Serif meer");
     assert.match(css, /font-display:swap/);
-    assert.match(html, /window\.__vroegData = fetch\("\/data\.json", \{ cache: "no-cache" \}\)/);
+    assert.match(html, /window\.__vroegData = fetch\("\/data\.json", \{ signal: window\.__vroegAfbreek\.signal \}\)/);
   });
   t("laadvolgorde (#408): data.json-fetch eerst, dan de bundel, beide in de head", () => {
     const html = readFileSync("index.html", "utf8"), head = html.split("</head>")[0];

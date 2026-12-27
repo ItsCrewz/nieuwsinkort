@@ -1,9 +1,10 @@
+import { alsHead } from "../src/head";
 // /meer?k=<sleutel>: de extra tekst achter "Lees verder" voor één bericht (uur-Worker zet alles in KV "meer").
 // { uitleg?: string[], perBron?: {site,href,punten[]}[], uittreksel?: {site,href,alineas[]}[] }, 404 of 503.
 import { etag } from "../src/dagdata";
 import { herstelMeer } from "../src/afkap";
 interface KV { get(key: string, opts: { type: "json"; cacheTtl?: number }): Promise<any> }
-interface Ctx { request: Request; env: { NIEUWS?: KV } }
+interface Ctx { request: Request; env: { NIEUWS?: KV }; waitUntil?: (p: Promise<unknown>) => void }
 const HDR = { "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" };
 
 // De blob "meer" is honderden KB; KV geeft hem als JSON en elke parse kost CPU (Pages-limiet, #409).
@@ -29,20 +30,49 @@ async function leesMeer(kv: KV): Promise<any> {
   return p;
 }
 
-export const onRequestGet = async ({ request, env }: Ctx): Promise<Response> => {
+// Edgecache (H2, #2712): treffers en ook 404's per sleutel kort delen, zodat een ontbrekende sleutel niet bij elke hover de KV-blob raakt.
+const NIET_GEVONDEN_S = 30;
+const edge = () => { try { return (globalThis as any).caches?.default as Cache | undefined; } catch { return undefined; } };
+async function metEdge({ request, waitUntil }: Ctx, k: string, bouw: () => Promise<Response>): Promise<Response> {
+  const cache = edge();
+  if (!cache) return bouw();
+  const sleutel = new Request(`${new URL(request.url).origin}/meer?k=${encodeURIComponent(k)}`);
+  try {
+    const hit = await cache.match(sleutel);
+    if (hit) {
+      const tag = hit.headers.get("ETag");
+      if (tag && request.headers.get("If-None-Match")?.split(",").some((t) => t.trim() === tag)) return new Response(null, { status: 304, headers: hit.headers });
+      return hit;
+    }
+  } catch { console.error("meer: edgecache lezen mislukt"); }
+  const r = await bouw();
+  if (r.status === 200 || r.status === 404) {
+    const p = cache.put(sleutel, r.clone()).catch(() => console.error("meer: edgecache schrijven mislukt"));
+    if (waitUntil) waitUntil(p); else await p;
+  }
+  return r;
+}
+
+export const onRequestGet = async (ctx: Ctx): Promise<Response> => {
+  const { request, env } = ctx;
   const k = new URL(request.url).searchParams.get("k") || "";
   if (!k || k.length > 600 || !env.NIEUWS) return new Response('{"fout":"geen sleutel"}', { status: 400, headers: HDR });
+  return metEdge(ctx, k, () => meerAntwoord(request, env as { NIEUWS: KV }, k));
+};
+
+const meerAntwoord = async (request: Request, env: { NIEUWS: KV }, k: string): Promise<Response> => {
   let M: any = null;
   try { M = await leesMeer(env.NIEUWS); } catch {
     console.error("meer: fout bij KV-lezing");
     return new Response('{"fout":"tijdelijk niet beschikbaar"}', { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
   }
   const m0 = M?.items?.[k];
-  if (!m0) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": "no-store" } });
+  if (!m0) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${NIET_GEVONDEN_S}` } });
   // Inhoud onder dezelfde sleutel kan wijzigen (#840): de browser hervalideert altijd (ETag, 304) in plaats van 10 minuten oude tekst te tonen.
   const m = herstelMeer(m0); // al gepubliceerde, afgebroken tekst niet meer tonen (#2612)
   const body = JSON.stringify(m), tag = await etag(body);
-  const koppen = { ...HDR, ETag: tag, "Cache-Control": "public, max-age=0, must-revalidate" };
+  const koppen = { ...HDR, ETag: tag, "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" };
   if (request.headers.get("If-None-Match")?.split(",").some((t) => t.trim() === tag)) return new Response(null, { status: 304, headers: koppen });
   return new Response(body, { headers: koppen });
 };
+export const onRequestHead = (c: Parameters<typeof onRequestGet>[0]) => alsHead(onRequestGet, c);

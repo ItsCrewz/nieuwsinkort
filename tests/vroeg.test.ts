@@ -34,8 +34,8 @@ await t("vroeg: vastgelopen respons en body vallen terug, late antwoorden verand
   for (const body of [false, true]) {
     const laat = uitgesteld<any>();
     const vroeg = body ? Promise.resolve({ ok: true, json: () => laat.promise } as Response) : laat.promise;
-    const resultaat = laadData(vroeg, (async () => Response.json({ versie: "nieuw" })) as typeof fetch, 5);
-    assert.deepEqual(await resultaat, { versie: "nieuw" });
+    const resultaat = laadData(vroeg, (async (pad: any) => Response.json({ versie: String(pad).includes("statisch") ? "nieuw" : "live" })) as typeof fetch, 5);
+    assert.deepEqual(await resultaat, { versie: "nieuw" }, "time-out: de statische terugval, geen tweede live-aanvraag (C2)");
     laat.los(body ? { versie: "oud" } : Response.json({ versie: "oud" }));
     assert.deepEqual(await resultaat, { versie: "nieuw" });
   }

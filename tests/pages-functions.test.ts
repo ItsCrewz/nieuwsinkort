@@ -24,14 +24,14 @@ const headers = (r: Response, cache: string | null) => {
 
 let r = await data({ request: req("/data.json"), env });
 assert.equal(r.status, 200);
-headers(r, "public, max-age=0, s-maxage=60, stale-while-revalidate=240");
+headers(r, "public, max-age=30, s-maxage=120, stale-while-revalidate=300");
 assert.deepEqual((await r.json()).items, []);
 const etag = r.headers.get("etag");
 assert.ok(etag);
 r = await data({ request: req("/data.json", { headers: { "If-None-Match": etag } }), env });
 assert.equal(r.status, 304);
 assert.equal(await r.text(), "");
-headers(r, "public, max-age=0, s-maxage=60, stale-while-revalidate=240");
+headers(r, "public, max-age=30, s-maxage=120, stale-while-revalidate=300");
 inhoud.uur = { ...statisch, dag_samenvatting: "Uurnieuws." };
 inhoud["sv-klaar"] = { klaar: { video: { punten: ["Een punt"] } } };
 r = await data({ request: req("/data.json"), env });
@@ -51,11 +51,11 @@ r = await meer({ request: req("/meer?k=bericht"), env: {} });
 assert.equal(r.status, 400);
 r = await meer({ request: req("/meer?k=bericht"), env });
 assert.equal(r.status, 404);
-headers(r, "no-store");
+headers(r, "public, max-age=0, s-maxage=30");
 inhoud.meer = { items: { bericht: { uitleg: ["Extra tekst."] } } };
 r = await meer({ request: req("/meer?k=bericht"), env });
 assert.equal(r.status, 200);
-headers(r, "public, max-age=0, must-revalidate");
+headers(r, "public, max-age=0, s-maxage=60, must-revalidate");
 assert.deepEqual(await r.json(), { uitleg: ["Extra tekst."] });
 
 for (const pad of ["/samenvatting", "/samenvatting?id=!!", `/samenvatting?id=${"a".repeat(91)}`]) {

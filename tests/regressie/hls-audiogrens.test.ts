@@ -7,7 +7,7 @@ async function scenario(lengte: string | null, grootte: number, fout = false) {
   opslag.set("uur", JSON.stringify({ filmpjes: [{ href: "https://www.dumpert.nl/item/test", embed: "https://media.example/test.m3u8", titel: "Test", bron: "Test" }] }));
   let ai = 0, segmenten = 0, geannuleerd = false;
   const env: any = { NIEUWS: {
-    get: async (k: string, type: string) => type === "json" ? JSON.parse(opslag.get(k) || "null") : opslag.get(k) || null,
+    get: async (k: string, type: any) => (typeof type === "object" ? type.type : type) === "json" ? JSON.parse(opslag.get(k) || "null") : opslag.get(k) || null,
     put: async (k: string, v: string) => { opslag.set(k, v); }, delete: async (k: string) => { opslag.delete(k); },
   }, ASSETS: { fetch: async () => Response.json({}) }, AI: { run: async (model: string) => {
     ai++;

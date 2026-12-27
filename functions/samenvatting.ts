@@ -10,6 +10,7 @@
 // en `why` (interne foutteksten) alleen bij pre:true. Slot, reservering en uurteller zijn van de Durable Object
 // `Budget` (binding BUDGET_DO, atomair); ontbreekt die binding (lokaal/preview), dan het oudere KV-gedrag (een rem, geen garantie).
 // @ts-ignore - node:buffer via compatibility_flags nodejs_compat (snel, native base64)
+import { bearerGeldig } from "../src/bearer";
 import { Buffer } from "node:buffer";
 import { svSleutel, youtubeId } from "../src/slug";
 import { ams } from "../src/tijd";
@@ -42,9 +43,9 @@ export async function chat(ai: any, model: string, sys: string, user: string, ma
   return String(txt).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
 
-interface KV { get(key: string, type?: "json" | "text"): Promise<any>; put(key: string, v: string, o?: { expirationTtl?: number }): Promise<void>; delete(key: string): Promise<void> }
+interface KV { get(key: string, type?: "json" | "text" | { type: "json" | "text"; cacheTtl?: number }): Promise<any>; put(key: string, v: string, o?: { expirationTtl?: number }): Promise<void>; delete(key: string): Promise<void> }
 interface DO { idFromName(n: string): unknown; get(id: unknown): { fetch(url: string, init?: RequestInit): Promise<Response> } }
-interface Env { NIEUWS: KV; AI: any; GROQ_API_KEY?: string; BUDGET_DO?: DO; ASSETS: { fetch(req: Request | string): Promise<Response> }; BUDGET?: string; NEURON_FACTOR?: string; MODEL?: string; SMALL_MODEL?: string; LLM_TIMEOUT_MS?: string }
+interface Env { NIEUWS: KV; AI: any; GROQ_API_KEY?: string; BUDGET_DO?: DO; ASSETS: { fetch(req: Request | string): Promise<Response> }; BUDGET?: string; NEURON_FACTOR?: string; MODEL?: string; SMALL_MODEL?: string; LLM_TIMEOUT_MS?: string; RUN_KEY?: string }
 interface Ctx { request: Request; env: Env }
 
 const BUDGET_DEF = 9000;
@@ -182,7 +183,7 @@ async function vindVideo(env: Env, req: Request, id: string): Promise<{ v: any |
   if (!c || Date.now() - c.at >= 60e3) {
     const lists: any[] = [];
     let ok = true;
-    try { const H = await env.NIEUWS.get("uur", "json"); if (H) lists.push(...(H.filmpjes || []), ...(H.dumpert || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
+    try { const H = await env.NIEUWS.get("uur", { type: "json", cacheTtl: 60 }); if (H) lists.push(...(H.filmpjes || []), ...(H.dumpert || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
     try { const res = await env.ASSETS.fetch(new URL("/data.json", req.url).toString()); if (!res.ok) throw new Error("status"); const S: any = await res.json(); lists.push(...(S.filmpjes || []), ...(S.dumpert || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
     c = { at: Date.now(), lists, ok };
     if (ok) lijstCache.set(env.NIEUWS, c);
@@ -201,6 +202,9 @@ export const onRequestPost = async ({ request, env }: Ctx): Promise<Response> =>
   const id = String(body?.id || "");
   // pre = vooraf maken door de uur-Worker: strenger budget (marge voor nieuws + verzoeken), korter luisteren
   const pre = body?.pre === true;
+  // `why` (interne diagnose) alleen voor een geautoriseerde interne aanroep met dezelfde RUN_KEY als de uur-Worker (M3, #2712). Staat RUN_KEY niet op Pages, dan krijgt niemand `why`;
+  // de uur-Worker gebruikt `why` niet, dus de uitrol van Worker en Pages mag in willekeurige volgorde.
+  const magWhy = pre && await bearerGeldig(request, env.RUN_KEY);
   if (!/^[\w-]{3,90}$/.test(id)) return json({ ok: false, code: "onbekend", fout: MSG.onbekend }, 400);
   const key = svSleutel(id);
   const hit = await env.NIEUWS.get(key, "json").catch(() => { console.error("samenvatting: KV lezen mislukt"); return null; });
@@ -214,7 +218,7 @@ export const onRequestPost = async ({ request, env }: Ctx): Promise<Response> =>
   try { tok = await poort.claim(id); } catch { console.error("samenvatting: slot claimen mislukt"); return nietBeschikbaar(); }
   if (!tok) return json({ ok: false, code: "bezig", fout: MSG.bezig }, 409);
   try {
-    return await maak(env, poort, v, id, key, pre);
+    return await maak(env, poort, v, id, key, pre, magWhy);
   } catch (e) {
     if (e instanceof PoortFout) return nietBeschikbaar();
     throw e;
@@ -223,7 +227,7 @@ export const onRequestPost = async ({ request, env }: Ctx): Promise<Response> =>
   }
 };
 
-async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pre: boolean): Promise<Response> {
+async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pre: boolean, magWhy = false): Promise<Response> {
   // ---- budget (gedeeld met de uur-Worker)
   const BUDGET = +(env.BUDGET || BUDGET_DEF) / neuronFactor(env.NEURON_FACTOR); // marge: de echte teller kan hoger staan
   const A = ams();
@@ -250,8 +254,8 @@ async function maak(env: Env, poort: Poort, v: any, _id: string, key: string, pr
   const maxMp4 = pre ? (zuinig ? 4e6 : 8e6) : MAX_MP4;
 
   const u: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0 };
-  const why: string[] = []; // intern: alleen naar de client bij pre:true
-  const uit = (o: any, s = 200) => json(pre ? { ...o, why } : o, s);
+  const why: string[] = []; // intern: alleen naar een geautoriseerde pre:true-aanroep
+  const uit = (o: any, s = 200) => json(magWhy ? { ...o, why } : o, s);
   let reserved = 0; // vooraf weggeschreven schatting, wordt na afloop gecorrigeerd
   let tekst = "", bron = "", sec = 0;
   try {

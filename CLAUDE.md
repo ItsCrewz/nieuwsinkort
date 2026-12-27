@@ -54,7 +54,7 @@ Worker-endpoints `/run` en `/uur` vereisen `Authorization: Bearer <RUN_KEY>`; ze
 
 ## Caching
 
-`/data.json` hervalideert altijd: de client haalt hem op met `cache: "no-cache"` zonder `?t=`-cachebuster, `functions/data.json.ts` geeft een zwakke ETag en 304 bij `If-None-Match` en `Cache-Control: max-age=0, must-revalidate, stale-while-revalidate=300`. Geen lange `max-age` zetten: de uurdata moet direct vers zijn. `/assets/*` is immutable; `/bronnen.json` en iconen staan in `public/_headers`. `slim()` strip diagnosevelden uit de respons; voeg alleen velden toe als de client ze echt leest.
+`/data.json` hervalideert altijd: de client haalt hem op met `cache: "no-cache"` zonder `?t=`-cachebuster, `functions/data.json.ts` geeft een zwakke ETag en 304 bij `If-None-Match` en `Cache-Control: max-age=0, must-revalidate, stale-while-revalidate=300`. Geen lange `max-age` zetten: de uurdata moet direct vers zijn. `/assets/*` is immutable; `/bronnen.json` en iconen staan in `public/_headers`. `slim()` strip diagnosevelden uit de respons; voeg alleen velden toe als de client ze echt leest. Het publieke `/data.json` loopt via `dagdataEdge` (`caches.default`, sleutel per dag en variant, queryparameters genegeerd, 503's niet gecachet); interne aanroepers (`bericht`, `vandaag`, sitemaps) roepen `dagdata` rechtstreeks aan. `functions/_middleware.ts` vult HSTS/nosniff/Referrer-Policy aan op Function-responses; `RUN_KEY` op Pages (optioneel) geeft `why` bij `/samenvatting` met `pre:true`.
 
 ## Laadprestaties (#35)
 

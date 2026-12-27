@@ -1,3 +1,4 @@
+import { alsHead } from "../src/head";
 // Sitemap met de vaste pagina's en alle indexeerbare berichtpagina's van vandaag (zelfde URL's als /bericht/…); verlopen berichten vallen er vanzelf uit.
 import { artikelId, artikelPad, heeftArtikelId, indexeerbaar } from "../src/artikelid";
 import { dagdata } from "../src/dagdata";
@@ -7,7 +8,7 @@ import { GELDIG_TOT, nogGeldig, overzichtBeleid, cacheHit, datasetVerlopen } fro
 interface Env { NIEUWS?: { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }; ASSETS: { fetch(req: Request | string): Promise<Response> } }
 interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
 type CacheMetDefault = CacheStorage & { default?: Cache };
-const HDR = { "Content-Type": "application/xml; charset=utf-8", "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=86400" };
+const HDR = { "Content-Type": "application/xml; charset=utf-8", "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=604800" };
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const OVER_LASTMOD = "2026-11-04"; // /over is statisch: bij een inhoudelijke wijziging deze datum bijwerken
 type Item = { id?: string; kop: string; ruw?: boolean; cat?: string; t?: number | string; bronnen?: { href: string }[] };
@@ -46,3 +47,4 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {})); // best-effort: een mislukte cache-write verandert het antwoord niet
   return response;
 }
+export const onRequestHead = (c: Parameters<typeof onRequestGet>[0]) => alsHead(onRequestGet, c);

@@ -54,23 +54,24 @@ export function prefetchMeer(item: Item): Promise<Meer | null> {
   // Een vastgelopen aanvraag stopt na 10 s (#742), zodat een volgende poging kan herstellen.
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
-  type Uitslag = { m: Meer | null; fout: boolean };
+  type Uitslag = { m: Meer | null; fout: boolean; geen?: boolean };
   const timeout = new Promise<Uitslag>((resolve) => {
     timer = setTimeout(() => { controller.abort(); resolve({ m: null, fout: true }); }, 10000);
   });
-  const aanvraag: Promise<Uitslag> = fetch(`/meer?k=${encodeURIComponent(k)}`, { cache: "no-cache", signal: controller.signal })
+  const aanvraag: Promise<Uitslag> = fetch(`/meer?k=${encodeURIComponent(k)}`, { signal: controller.signal })
     .then(async (r): Promise<Uitslag> => {
-      if (r.status === 404) return { m: null, fout: false };
+      if (r.status === 404) return { m: null, fout: false, geen: true };
       if (!r.ok) return { m: null, fout: true };
       const data = await r.json() as unknown;
       return geldigMeer(data) ? { m: herstelMeer(data), fout: false } : { m: null, fout: true };
     })
     .catch((): Uitslag => ({ m: null, fout: true }));
-  nieuw.p = Promise.race([aanvraag, timeout]).then(({ m, fout }) => {
+  nieuw.p = Promise.race([aanvraag, timeout]).then(({ m, fout, geen }) => {
     clearTimeout(timer);
     nieuw.bezig = false;
     if (fout && !nieuw.data) mislukt.add(nieuw.p); // met een eerder geldig antwoord blijft dat staan
-    if (m) { nieuw.data = m; nieuw.at = Date.now(); nieuw.v = versie; } else if (!nieuw.data && meerCache.get(k) === nieuw) meerCache.delete(k);
+    // Een 404 (nog geen verdieping onder deze sleutel) blijft net als een treffer VERS ms (of tot een nieuwe dataversie) staan: geen nieuwe aanvraag per hover of klik (H2, #2712).
+    if (m) { nieuw.data = m; nieuw.at = Date.now(); nieuw.v = versie; } else if (geen && !nieuw.data) { nieuw.at = Date.now(); nieuw.v = versie; } else if (!nieuw.data && meerCache.get(k) === nieuw) meerCache.delete(k);
     if (meerCache.get(k) === nieuw) raak(k, nieuw); // alleen als deze aanvraag nog de actuele ingang is
     begrens(); // ook na afronding: bij een piek van lopende aanvragen blijft de cache anders te groot
     return m ?? nieuw.data;

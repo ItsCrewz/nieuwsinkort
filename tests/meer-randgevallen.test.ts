@@ -49,17 +49,17 @@ await t("KV-fout geeft 503 en na herstel is de inhoud beschikbaar", async () => 
     assert.deepEqual(await r.json(), { fout: "tijdelijk niet beschikbaar" });
     const herstel = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kv } });
     assert.equal(herstel.status, 200);
-    check(herstel, "public, max-age=0, must-revalidate");
+    check(herstel, "public, max-age=0, s-maxage=60, must-revalidate");
     assert.deepEqual(await herstel.json(), inhoud);
     assert.equal(reads, 2);
   } finally { console.error = err; }
 });
 
-await t("onbekende sleutel, lege KV en zonder items geven 404 met no-store", async () => {
+await t("onbekende sleutel, lege KV en zonder items geven 404 met korte s-maxage", async () => {
   for (const data of [{ items: { ander: { uitleg: ["x."] } } }, null, {}, { items: null }]) {
     const r = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kvMet(data) } });
     assert.equal(r.status, 404);
-    check(r, "no-store");
+    check(r, "public, max-age=0, s-maxage=30");
     assert.equal(r.headers.get("retry-after"), null);
     assert.deepEqual(await r.json(), { fout: "niet gevonden" });
   }
@@ -69,7 +69,7 @@ await t("bekende sleutel geeft 200 met hervalidatie en beveiligingsheaders", asy
   const m = { uitleg: ["Extra tekst."], perBron: [{ site: "a.nl", href: "https://a.nl/x", punten: ["p"] }] };
   const r = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kvMet({ items: { bericht: m } }) } });
   assert.equal(r.status, 200);
-  check(r, "public, max-age=0, must-revalidate");
+  check(r, "public, max-age=0, s-maxage=60, must-revalidate");
   assert.deepEqual(await r.json(), m);
 });
 

@@ -1,3 +1,4 @@
+import { alsHead } from "../src/head";
 // News-sitemap met de berichtpagina's van de huidige dag (zelfde bron en URL's als /bericht/…); verlopen berichten vallen er vanzelf uit.
 import { artikelPad, heeftArtikelId, indexeerbaar } from "../src/artikelid";
 import { dagdata } from "../src/dagdata";
@@ -66,3 +67,4 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {})); // best-effort: een mislukte cache-write verandert het antwoord niet
   return response;
 }
+export const onRequestHead = (c: Parameters<typeof onRequestGet>[0]) => alsHead(onRequestGet, c);

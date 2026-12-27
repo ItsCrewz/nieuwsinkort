@@ -35,7 +35,9 @@ async function start() {
   await act(async () => root.render(createElement(Component)));
   return { verzoeken, huidig: () => huidig, renders: () => renders, unmount: () => act(async () => root.unmount()) };
 }
-const datums: Record<string, string> = { nieuw: "2026-11-06T12:00:00Z", oud: "2026-11-06T11:00:00Z", hersteld: "2026-11-06T13:00:00Z", laat: "2026-11-06T14:00:00Z" };
+// Relatief aan nu: het client-pad behandelt verouderde antwoorden (niet van vandaag) als offline (C2, #2712); de onderlinge volgorde blijft gelijk.
+const minuten = (m: number) => new Date(Date.now() - m * 60e3).toISOString();
+const datums: Record<string, string> = { nieuw: minuten(4), oud: minuten(8), hersteld: minuten(2), laat: minuten(0) };
 const antwoord = (naam: string) => Response.json({ ...fixture, gegenereerd: datums[naam] });
 {
   const h = await start();
@@ -53,17 +55,17 @@ const antwoord = (naam: string) => Response.json({ ...fixture, gegenereerd: datu
   await act(async () => { tweede = h.huidig().reload(); });
   await act(async () => { h.verzoeken[1].resolve(antwoord("nieuw")); await tweede; });
   await act(async () => { h.verzoeken[0].reject(new Error("offline")); });
-  await act(async () => { h.verzoeken[2].reject(new Error("offline")); });
+  // C2 (#2712): met al zichtbare data volgt na een mislukte poging geen statische terugval meer (dus geen extra aanvraag)
+  assert.equal(h.verzoeken.length, 2);
   assert.equal(h.huidig().data?.gegenereerd, datums.nieuw);
   assert.equal(h.huidig().error, false);
   let derde!: Promise<unknown>;
   await act(async () => { derde = h.huidig().reload(); });
-  await act(async () => { h.verzoeken[3].reject(new Error("offline")); });
-  await act(async () => { h.verzoeken[4].reject(new Error("offline")); await derde; });
+  await act(async () => { h.verzoeken[2].reject(new Error("offline")); await derde; });
   assert.equal(h.huidig().error, true);
   let herstel!: Promise<unknown>;
   await act(async () => { herstel = h.huidig().reload(); });
-  await act(async () => { h.verzoeken[5].resolve(antwoord("hersteld")); await herstel; });
+  await act(async () => { h.verzoeken[3].resolve(antwoord("hersteld")); await herstel; });
   assert.equal(h.huidig().error, false);
   assert.equal(h.huidig().data?.gegenereerd, datums.hersteld);
   await h.unmount();

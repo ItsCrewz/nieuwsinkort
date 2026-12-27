@@ -13,7 +13,7 @@ const svOmgeving = () => {
   const calls: string[] = [];
   const env: any = {
     NIEUWS: {
-      get: async (k: string, ty?: string) => { await 0; const v = m.get(k); return v == null ? null : ty === "json" ? JSON.parse(v) : v; },
+      get: async (k: string, ty?: any) => { await 0; const v = m.get(k); return v == null ? null : (typeof ty === "object" ? ty.type : ty) === "json" ? JSON.parse(v) : v; },
       put: async (k: string, v: string) => { await 0; schrijf.push(k); m.set(k, v); },
       delete: async (k: string) => { m.delete(k); },
     },
@@ -44,7 +44,12 @@ const svOmgeving = () => {
 
     const b = svOmgeving();
     const pre: any = await (await b.post({ pre: true })).json();
-    assert.ok(Array.isArray(pre.why), "pre:true krijgt why wel");
+    assert.ok(!("why" in pre), "pre:true zonder autorisatie krijgt geen why (M3)");
+    const e2 = svOmgeving(); e2.env.RUN_KEY = "testsleutel";
+    const gezet: any = await (await svPost({ request: new Request("https://nieuwsinkort.test/samenvatting", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer testsleutel" }, body: JSON.stringify({ id: videoSlug({ titel: "Testfilmpje", href: "https://x.com/a/status/1", embed: "https://video.twimg.com/a.mp4", bron: "X" } as any), pre: true }) }), env: e2.env })).json();
+    assert.ok(Array.isArray(gezet.why), "pre:true met geldige RUN_KEY krijgt why wel");
+    const fout: any = await (await svPost({ request: new Request("https://nieuwsinkort.test/samenvatting", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer verkeerd" }, body: JSON.stringify({ id: videoSlug({ titel: "Testfilmpje", href: "https://x.com/a/status/1", embed: "https://video.twimg.com/a.mp4", bron: "X" } as any), pre: true }) }), env: svOmgeving().env })).json();
+    assert.ok(!("why" in fout));
 
     // uurrem: bij een volle teller geen AI
     const c = svOmgeving();

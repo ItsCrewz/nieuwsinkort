@@ -23,7 +23,7 @@ await t("meer dan 30 links worden na ontdubbelen afgekapt", () => {
   assert.deepEqual(begrensOg([links[0], links[0], ...links]), links.slice(0, 30));
 });
 
-await t("uur is afgerond voor state en meer, alarm wacht op beide", async () => {
+await t("meer is afgerond voor uur en state (H2), alarm wacht op beide", async () => {
   const acties: string[] = [];
   const vrijgeven: Record<string, () => void> = {};
   const run = schrijfRun({ put: async (key, value) => {
@@ -31,16 +31,16 @@ await t("uur is afgerond voor state en meer, alarm wacht op beide", async () => 
     assert.deepEqual(JSON.parse(value), { tijd: "2026-01-01T00:00:00.000Z", sleutel: key });
     await new Promise<void>((resolve) => { vrijgeven[key] = resolve; });
   } }, ...(["uur", "state", "meer"].map((sleutel) => ({ tijd: "2026-01-01T00:00:00.000Z", sleutel })) as [object, object, object]), async () => { acties.push("alarm"); });
-  assert.deepEqual(acties, ["uur"]);
+  assert.deepEqual(acties, ["meer"]);
+  vrijgeven.meer();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(acties, ["meer", "uur"]);
   vrijgeven.uur();
   await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.deepEqual(acties, ["uur", "state", "meer"]);
+  assert.deepEqual(acties, ["meer", "uur", "state"]);
   vrijgeven.state();
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.deepEqual(acties, ["uur", "state", "meer"]);
-  vrijgeven.meer();
   await run;
-  assert.deepEqual(acties, ["uur", "state", "meer", "alarm"]);
+  assert.deepEqual(acties, ["meer", "uur", "state", "alarm"]);
 });
 
 for (const sleutel of ["uur", "state", "meer"]) {
@@ -56,7 +56,8 @@ for (const sleutel of ["uur", "state", "meer"]) {
         if (key === sleutel) throw fout;
       } }, {}, {}, {}, async () => { acties.push("alarm"); });
     } finally { console.error = origineel; }
-    assert.deepEqual(acties, ["uur", "state", "meer", "alarm"]);
+    // mislukt `meer`, dan wordt `uur` niet gepubliceerd (geen verwijzingen naar ontbrekende tekst); state en alarm gaan door
+    assert.deepEqual(acties, sleutel === "meer" ? ["meer", "state", "alarm"] : ["meer", "uur", "state", "alarm"]);
     assert.deepEqual(fouten, [[`KV-schrijffout ${sleutel}`, fout]]);
   });
 }
@@ -99,7 +100,7 @@ await t("normaal pad: precies 3 KV-writes, 1 alarm, geen fouten", async () => {
   let alarmen = 0;
   const { uitkomst, fouten } = await vangFouten(() => schrijfRun({ put: async (key) => { puts.push(key); } }, {}, {}, {}, async () => { alarmen++; }));
   assert.equal(uitkomst, true);
-  assert.deepEqual(puts, ["uur", "state", "meer"]);
+  assert.deepEqual(puts, ["meer", "uur", "state"]);
   assert.equal(alarmen, 1);
   assert.equal(fouten.length, 0);
 });

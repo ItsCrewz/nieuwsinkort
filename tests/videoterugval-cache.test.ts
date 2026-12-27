@@ -79,21 +79,21 @@ try {
     const kv = tekst(data([]));
     let r = await draai("2026-07-01T09:58:00+02:00", kv);
     assert.equal((await r.json()).filmpjes.length, 1);
-    assert.equal(r.headers.get("cache-control"), "public, max-age=0, s-maxage=60, stale-while-revalidate=60");
+    assert.equal(r.headers.get("cache-control"), "public, max-age=30, s-maxage=120, stale-while-revalidate=0");
     r = await draai("2026-07-01T10:01:00+02:00", kv);
     assert.equal((await r.json()).filmpjes.length, 0);
-    assert.match(r.headers.get("cache-control")!, /s-maxage=60, stale-while-revalidate=240/);
+    assert.match(r.headers.get("cache-control")!, /s-maxage=120, stale-while-revalidate=300/);
   });
   await t("09:59:30: s-maxage en swr samen niet voorbij 10:00", async () => {
     const r = await draai("2026-07-01T09:59:30+02:00", tekst({ ...data([]), uniek: 1 })); // eigen tekst: geheugen van een eerdere test (klok loopt terug) niet hergebruiken
-    assert.equal(r.headers.get("cache-control"), "public, max-age=0, s-maxage=30, stale-while-revalidate=0");
+    assert.equal(r.headers.get("cache-control"), "public, max-age=30, s-maxage=30, stale-while-revalidate=0");
   });
   await t("304 krijgt ook de begrensde kop", async () => {
     const kv = tekst({ ...data([]), uniek: 2 });
     const r1 = await draai("2026-07-01T09:58:00+02:00", kv);
     const r2 = await draai("2026-07-01T09:58:30+02:00", kv, { "If-None-Match": r1.headers.get("etag")! });
     assert.equal(r2.status, 304);
-    assert.match(r2.headers.get("cache-control")!, /s-maxage=60, stale-while-revalidate=30/);
+    assert.match(r2.headers.get("cache-control")!, /max-age=30, s-maxage=90, stale-while-revalidate=0/);
   });
   await t("exact 10:00:00: geen gisteren-filmpjes uit de geheugencache", async () => {
     const kv = tekst({ ...data([]), uniek: 3 });
@@ -110,14 +110,14 @@ try {
       NIEUWS: { get: async (k: string) => { if (k === "data-vooraf") return null; if (k === "uur") { nu = iso("2026-07-01T10:00:01+02:00"); return uur; } return null; } } };
     const r = await dagdata({ request: new Request("https://site.test/data.json"), env } as any);
     assert.equal((await r.json()).filmpjes.length, 0);
-    assert.equal(r.headers.get("cache-control"), "public, max-age=0, s-maxage=60, stale-while-revalidate=240");
+    assert.equal(r.headers.get("cache-control"), "public, max-age=30, s-maxage=120, stale-while-revalidate=300");
   });
   await t("vandaag-video's blijven na 10:00; zonder terugval ongewijzigde kop", async () => {
     const kv = tekst(data([vandaagV]));
     const r = await draai("2026-07-01T10:45:00+02:00", kv);
     const j = await r.json();
     assert.deepEqual(j.filmpjes.map((v: any) => v.titel), ["Vandaag"]);
-    assert.equal(r.headers.get("cache-control"), "public, max-age=0, s-maxage=60, stale-while-revalidate=240");
+    assert.equal(r.headers.get("cache-control"), "public, max-age=30, s-maxage=120, stale-while-revalidate=300");
   });
 } finally { Date.now = origineel; }
 console.log(`${n} tests ok`);

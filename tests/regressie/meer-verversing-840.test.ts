@@ -10,7 +10,7 @@ const vraag = (h: Record<string, string> = {}) => meerGet({ request: new Request
 
 // server: ETag volgt de inhoud, 304 alleen bij gelijke inhoud
 let r = await vraag();
-assert.equal(r.headers.get("Cache-Control"), "public, max-age=0, must-revalidate");
+assert.equal(r.headers.get("Cache-Control"), "public, max-age=0, s-maxage=60, must-revalidate");
 const tag = r.headers.get("ETag")!;
 assert.ok(tag);
 assert.equal((await vraag({ "If-None-Match": tag })).status, 304);
@@ -26,7 +26,7 @@ let klok = nu0.call(Date), calls = 0, tekst = "oud.", stuk = false;
 Date.now = () => klok;
 globalThis.fetch = (async (_u: any, o: any) => {
   calls++;
-  assert.equal(o?.cache, "no-cache");
+  assert.equal(o?.cache, undefined, "geen no-cache meer (H3): ETag en s-maxage volstaan");
   if (stuk) throw new Error("netwerk");
   return new Response(JSON.stringify({ uitleg: [tekst] }));
 }) as any;

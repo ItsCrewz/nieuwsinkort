@@ -64,7 +64,7 @@ try {
     assert.equal(r.headers.get("Cache-Control"), "public, max-age=300, stale-while-revalidate=600");
     assert.equal(r.headers.get("Content-Type"), "application/vnd.apple.mpegurl");
     assert.equal(r.headers.get("ETag"), "\"e\"");
-    assert.equal(r.headers.get("Access-Control-Allow-Origin"), "*");
+    assert.equal(r.headers.get("Access-Control-Allow-Origin"), null, "geen CORS-open-deur (M1)");
     assert.equal(r.headers.get("X-Content-Type-Options"), "nosniff");
     assert.equal(aanroepen[0].url, `https://media.dumpert.nl/${LIJST}`);
     assert.equal(aanroepen[0].init.method, "GET");
@@ -73,7 +73,7 @@ try {
   });
 
   await t("videostuk: immutable en een jaar aan de rand", async () => {
-    mockFetch(() => new Response("bytes"));
+    mockFetch(() => new Response("bytes", { headers: { "content-type": "video/mp2t" } }));
     const r = await vraag(STUK);
     assert.equal(r.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
     assert.equal(aanroepen[0].init.cf.cacheTtlByStatus["200-299"], 31536000);
@@ -82,7 +82,7 @@ try {
   });
 
   await t("Range gaat door naar upstream; range-headers komen terug", async () => {
-    mockFetch(() => new Response("ab", { status: 206, headers: { "content-range": "bytes 0-1/10", "accept-ranges": "bytes", "content-length": "2", "set-cookie": "a=b" } }));
+    mockFetch(() => new Response("ab", { status: 206, headers: { "content-range": "bytes 0-1/10", "accept-ranges": "bytes", "content-length": "2", "content-type": "video/mp2t", "set-cookie": "a=b" } }));
     const r = await vraag(STUK, "GET", { Range: "bytes=0-1" });
     assert.equal(aanroepen[0].init.headers.Range, "bytes=0-1");
     assert.equal(r.status, 206);
@@ -104,7 +104,7 @@ try {
       const r = await vraag(LIJST);
       assert.equal(r.status, status);
       assert.equal(r.headers.get("Cache-Control"), "no-store");
-      assert.equal(r.headers.get("Access-Control-Allow-Origin"), "*");
+      assert.equal(r.headers.get("Access-Control-Allow-Origin"), null);
     }
   });
 } finally {

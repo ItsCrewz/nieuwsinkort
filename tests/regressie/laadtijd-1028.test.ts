@@ -27,18 +27,16 @@ try {
   await act(async () => { root.render(createElement(Proef)); await doorspoelen(); });
   await act(async () => { timers[0](); await doorspoelen(); });
   await act(async () => { timers[1](); await doorspoelen(); });
-  await act(async () => { timers[2](); await doorspoelen(); });
-  assert.equal(toestand.error, true, "na drie verlopen pogingen verschijnt de fouttoestand");
-  assert.equal(aanvragen.length, 2);
+  assert.equal(toestand.error, true, "na de verlopen vroege aanvraag en de verlopen terugval verschijnt de fouttoestand");
+  assert.equal(aanvragen.length, 1, "C2 (#2712): na een time-out geen tweede /data.json, alleen de statische terugval");
   await act(async () => { void toestand.reload(); await doorspoelen(); });
   const nieuw = { ...fixture, gegenereerd: new Date().toISOString(), dag_samenvatting: "Nieuwe gegevens." };
-  await act(async () => { aanvragen[2].los(Response.json(nieuw)); await doorspoelen(); });
+  await act(async () => { aanvragen[1].los(Response.json(nieuw)); await doorspoelen(); });
   assert.equal(toestand.error, false);
   assert.equal(toestand.data?.dag_samenvatting, "Nieuwe gegevens.");
   await act(async () => {
     vroeg.los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens." }));
     aanvragen[0].los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens." }));
-    aanvragen[1].los(Response.json({ ...nieuw, dag_samenvatting: "Oude gegevens." }));
     await doorspoelen();
   });
   assert.equal(toestand.data?.dag_samenvatting, "Nieuwe gegevens.");

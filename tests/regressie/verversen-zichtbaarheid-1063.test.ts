@@ -31,7 +31,11 @@ await act(async () => { void toestand.reload(); });
 assert.equal(aanvragen.length, 3, "handmatig verversen blijft mogelijk");
 dom.doc.visibilityState = "visible";
 await act(async () => { gebeurtenissen.dispatchEvent(new Event("visibilitychange")); });
-assert.equal(aanvragen.length, 4, "terugkeer start één aanvraag");
+assert.equal(aanvragen.length, 3, "terugkeer binnen de cooldown (H3, #2712) start geen aanvraag");
+const echtNu = Date.now;
+Date.now = () => echtNu() + 4 * 60e3;
+try { await act(async () => { gebeurtenissen.dispatchEvent(new Event("visibilitychange")); }); } finally { Date.now = echtNu; }
+assert.equal(aanvragen.length, 4, "na de cooldown start terugkeer één aanvraag");
 await act(async () => { aanvragen[3](antwoord("Actueel.")); });
 await act(async () => { aanvragen[0](antwoord("Verouderd.")); aanvragen[1](antwoord("Verouderd.")); aanvragen[2](antwoord("Verouderd.")); });
 assert.equal(toestand.data?.dag_samenvatting, "Actueel.", "late antwoorden worden genegeerd");

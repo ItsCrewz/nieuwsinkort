@@ -170,7 +170,7 @@ function sv(aiFoutMsg: string, extra: Record<string, string> = {}) {
   const video = { titel: "Testfilmpje", href: "https://x.com/a/status/1", embed: "https://video.twimg.com/a.mp4", bron: "X" };
   m.set("uur", JSON.stringify({ filmpjes: [video], dumpert: [] }));
   const NIEUWS = {
-    get: async (k: string, ty?: string) => { const v = m.get(k); return v == null ? null : ty === "json" ? JSON.parse(v) : v; },
+    get: async (k: string, ty?: any) => { const v = m.get(k); return v == null ? null : (typeof ty === "object" ? ty.type : ty) === "json" ? JSON.parse(v) : v; },
     put: async (k: string, v: string) => { m.set(k, v); },
     delete: async (k: string) => { m.delete(k); },
   };

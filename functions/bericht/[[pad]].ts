@@ -1,3 +1,4 @@
+import { alsHead } from "../../src/head";
 import { artikelId, artikelPad, heeftArtikelId, indexeerbaar, linkId, oudeLinkId, parsePad } from "../../src/artikelid";
 import { berichtHtml } from "../../src/berichthtml";
 import { dagdata, etag } from "../../src/dagdata";
@@ -10,12 +11,23 @@ interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void
 type CacheMetDefault = CacheStorage & { default?: Cache };
 const basis = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY", "Strict-Transport-Security": "max-age=604800" };
 const redirect = (status: number, locatie: string, cache: string) => new Response(null, { status, headers: { ...basis, Location: locatie, "Cache-Control": cache, ...(status === 302 ? { "X-Robots-Tag": "noindex" } : {}) } });
+// Nette 404 (M4, #2712): HTML met een weg terug naar de voorpagina i.p.v. kale tekst; nooit indexeren of cachen.
+const nietGevonden = () => new Response('<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Niet gevonden – Nieuws in het kort</title><style>body{font:1.1rem system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Niet gevonden</h1><p>Dit bericht bestaat niet (meer).</p><p><a href="/">Naar het nieuws van vandaag</a></p></main></body></html>', { status: 404, headers: { ...basis, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+const echteDatum = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const { request, env } = ctx;
   const start = Date.now();
   const u = new URL(request.url), pad = parsePad(u.pathname), nu = ams();
+  // Verlopen url met een korte of onvolledige slug (/bericht/<oude dag>/<iets>): gewoon naar de voorpagina, zoals bij een volledige oude url.
+  if (!pad) {
+    const kort = /^\/bericht\/(\d{4}-\d{2}-\d{2})(?:\/[^/]*)?\/?$/.exec(u.pathname);
+    if (kort && echteDatum(kort[1]) && kort[1] <= nu.iso) {
+      const gist = new Date(Date.UTC(nu.y, nu.m - 1, nu.d - 1)).toISOString().slice(0, 10);
+      if (kort[1] < gist || (kort[1] === gist && nu.h >= 6)) return redirect(301, `/${u.search}`, "public, max-age=86400");
+    }
+  }
   const geldig = pad && /^\d{4}-\d{2}-\d{2}$/.test(pad.dag) && !Number.isNaN(Date.parse(`${pad.dag}T00:00:00Z`)) && new Date(`${pad.dag}T00:00:00Z`).toISOString().slice(0, 10) === pad.dag;
-  if (!pad || !geldig || pad.dag > nu.iso) return new Response("Niet gevonden", { status: 404, headers: { ...basis, "Cache-Control": "no-store" } });
+  if (!pad || !geldig || pad.dag > nu.iso) return nietGevonden();
   const gisteren = new Date(Date.UTC(nu.y, nu.m - 1, nu.d - 1)).toISOString().slice(0, 10);
   if (pad.dag < gisteren || (pad.dag === gisteren && nu.h >= 6)) return redirect(301, `/${u.search}`, "public, max-age=86400");
   const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
@@ -65,3 +77,4 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (etagMatch(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers });
   return response;
 }
+export const onRequestHead = (c: Parameters<typeof onRequestGet>[0]) => alsHead(onRequestGet, c);

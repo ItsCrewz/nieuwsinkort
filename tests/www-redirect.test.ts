@@ -68,7 +68,7 @@ await t("preview-host: geen redirect, wel noindex en overige headers behouden", 
     const r = await onRequest({ request: new Request(u), next });
     assert.equal(r.status, 200, u);
     assert.equal(r.headers.get("x-robots-tag"), "noindex", u);
-    assert.equal(r.headers.get("strict-transport-security"), "max-age=1");
+    assert.equal(r.headers.get("strict-transport-security"), "max-age=604800", "HSTS overal gelijk (M5), ook als de Function een andere waarde gaf");
     assert.equal(r.headers.get("x-test"), "a");
     assert.equal(await r.text(), "ok");
   }

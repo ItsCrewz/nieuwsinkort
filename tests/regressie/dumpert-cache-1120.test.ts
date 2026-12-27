@@ -17,7 +17,7 @@ try {
         assert.equal(url, `https://media.dumpert.nl/${pad}`);
         assert.equal(opties?.method, methode);
         assert.equal((opties as RequestInit & { cf: { cacheTtlByStatus: Record<string, number> } }).cf.cacheTtlByStatus["200-299"], ttl);
-        return new Response(methode === "HEAD" ? null : "inhoud", { status: 200 });
+        return new Response(methode === "HEAD" ? null : "inhoud", { status: 200, headers: { "content-type": extensie.toLowerCase() === "ts" ? "video/mp2t" : "application/vnd.apple.mpegurl" } });
       }) as typeof fetch;
       const antwoord = await onRequest({ request: new Request(`https://nieuwsinkort.test/media/dumpert/${pad}`, { method: methode }), params: { path: pad } });
       assert.ok(aangeroepen);

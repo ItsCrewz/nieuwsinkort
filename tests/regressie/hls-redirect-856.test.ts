@@ -12,7 +12,7 @@ try {
     const verzoeken: string[] = [];
     const data = new Map<string, string>([["uur", JSON.stringify({ dumpert: [{ href: "https://www.dumpert.nl/item/test", embed: begin, titel: "Test", bron: "Test" }] })]]);
     const env: any = { NIEUWS: {
-      get: async (k: string, type: string) => type === "json" ? JSON.parse(data.get(k) || "null") : data.get(k) || null,
+      get: async (k: string, type: any) => (typeof type === "object" ? type.type : type) === "json" ? JSON.parse(data.get(k) || "null") : data.get(k) || null,
       put: async (k: string, v: string) => { data.set(k, v); }, delete: async (k: string) => { data.delete(k); },
     }, ASSETS: { fetch: async () => Response.json({}) }, AI: { run: async (model: string) => model.includes("whisper")
       ? { text: "Dit is een lange gesproken tekst over het nieuws van vandaag en andere belangrijke gebeurtenissen.", transcription_info: { duration: 10 } }
