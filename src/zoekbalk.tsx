@@ -46,6 +46,12 @@ export function navTekst(k: number, aantal: number, poging?: "eerste" | "laatste
   return poging === "eerste" ? "Eerste resultaat" : poging === "laatste" ? "Laatste resultaat" : `Resultaat ${k + 1} van ${aantal}`;
 }
 
+// Mobiel is de kopknop verborgen (display:none): de focus keert dan terug naar Zoek in de onderste navigatie, nooit naar een onzichtbare knop.
+function terugFocus(k: HTMLButtonElement | null) {
+  const zichtbaar = !k?.getClientRects || k.getClientRects().length > 0;
+  (zichtbaar ? k : document.querySelector<HTMLElement>("[data-zoek]") ?? k)?.focus();
+}
+
 export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; query: string; onChange: (query: string) => void; aantal: number; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope }) {
   const [open, setOpen] = useState(!!query);
   const formId = useId();
@@ -60,7 +66,7 @@ export function Zoekbalk({ query, onChange, aantal, invoer, scope, alleenKoppen 
   }, [open, query, aantal, scope?.tekst, verborgen, modus, alleenKoppen, heleWoorden]);
   const knop = useRef<HTMLButtonElement>(null);
   const focusBijOpenen = useRef(false);
-  const sluit = useCallback(() => { onChange(""); scope?.tijdvenster?.wijzig({}); setOpen(false); knop.current?.focus(); }, [onChange, scope]);
+  const sluit = useCallback(() => { onChange(""); scope?.tijdvenster?.wijzig({}); setOpen(false); terugFocus(knop.current); }, [onChange, scope]);
   useEffect(() => { if (open && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [open]);
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {

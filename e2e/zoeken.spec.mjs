@@ -240,7 +240,8 @@ for (const [naam, breedte, hoogte] of [["mobiel", 390, 844], ["desktop", 1280, 8
     await expect(page.getByRole("button", { name: "Sluiten", exact: true })).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await invoer.press("Escape");
-    await expect(knop).toBeFocused();
+    // Fase 6 (#2612): mobiel is de kopknop weg; de focus keert terug naar Zoek in de onderste navigatie (desktop: de kopknop)
+    await expect(naam === "mobiel" ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : knop).toBeFocused();
     await expect(invoer).toBeHidden();
   });
 }
