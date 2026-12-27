@@ -13,7 +13,7 @@ const pauze = () => new Promise<void>((r) => setTimeout(r, Math.random() * 3));
 // KV met vertraging bij elke bewerking, zodat gelijktijdige lezen-en-schrijven echt door elkaar lopen
 function nepKv(start: Record<string, string> = {}) {
   const m = new Map(Object.entries(start));
-  return { m, get: async (k: string, type?: string) => { await pauze(); const v = m.get(k) ?? null; return type === "json" ? (v ? JSON.parse(v) : null) : v; }, put: async (k: string, v: string) => { await pauze(); m.set(k, v); }, delete: async (k: string) => { m.delete(k); } };
+  return { m, get: async (k: string, type?: any) => { await pauze(); const v = m.get(k) ?? null; return (typeof type === "object" ? type.type : type) === "json" ? (v ? JSON.parse(v) : null) : v; }, put: async (k: string, v: string) => { await pauze(); m.set(k, v); }, delete: async (k: string) => { m.delete(k); } };
 }
 const teller = (tokens: number, calls = 1): LlmState[string] => ({ dag, calls, tokens, venster: [] });
 

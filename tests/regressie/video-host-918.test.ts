@@ -38,7 +38,7 @@ for (const veld of ["href", "embed"] as const) {
   const v = { ...video("https://ander.test/filmpje"), [veld]: `https://evil.test/?url=https://youtube.com/watch?v=${id}` };
   const data = new Map<string, string>([["uur", JSON.stringify({ filmpjes: [v] })]]);
   const env: any = { NIEUWS: {
-    get: async (k: string, type: string) => type === "json" ? JSON.parse(data.get(k) || "null") : data.get(k) || null,
+    get: async (k: string, type: any) => (typeof type === "object" ? type.type : type) === "json" ? JSON.parse(data.get(k) || "null") : data.get(k) || null,
     put: async (k: string, waarde: string) => { data.set(k, waarde); }, delete: async (k: string) => { data.delete(k); },
   }, ASSETS: { fetch: async () => Response.json({}) }, AI: { run: async () => { throw new Error("Onverwachte AI-aanroep"); } } };
   const origineel = globalThis.fetch;

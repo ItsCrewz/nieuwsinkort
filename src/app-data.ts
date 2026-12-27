@@ -7,10 +7,12 @@ import { zaaiSamenvattingen } from "./samenvattingcache";
 import { schoon } from "./schoon";
 import { valideer } from "./valideer";
 import { herindeel } from "./regio";
-import { laadData, neemVroegeData } from "./vroeg";
+import { dataVerouderd, isTerugval, laadData, neemVroegeData } from "./vroeg";
 import { bewaakGrens, heeftGisteren, kiesNieuweData, verwijderGisteren } from "./vandaag";
 
 export let afgewezenBerichten = 0;
+// Minimale tijd tussen twee verversingen door terugkeren naar het tabblad (H3, #2712); de 15-minutentimer en de knop "Opnieuw" blijven los daarvan werken.
+export const VIS_COOLDOWN_MS = 3 * 60e3;
 // ---------------------------------------------------------------- data + thema
 export function useData() {
   const volgnummer = useRef(0);
@@ -19,13 +21,24 @@ export function useData() {
   const [error, setError] = useState(false);
   const [offlineTijd, setOfflineTijd] = useState<number | null>(null);
   const heeftData = useRef(false);
+  const laatsteLoad = useRef(0);
   const load = useCallback(async () => {
     const aanvraag = ++volgnummer.current;
+    laatsteLoad.current = Date.now();
     try {
       let antwoord: unknown;
       let offline: number | null = null;
       try {
         antwoord = await laadData(neemVroegeData());
+        // C2 (#2712): een verouderde terugval (statische data van weken geleden) is geen "gelukt". Liever recentere offline data; anders de
+        // oude data tonen mét waarschuwing; met al zichtbare data blijft die staan.
+        if (isTerugval(antwoord) && dataVerouderd(antwoord)) {
+          if (heeftData.current) throw new Error("Verouderde data");
+          const bewaard = leesOffline();
+          const g = (d: unknown) => Date.parse((d as { gegenereerd?: string } | null)?.gegenereerd || "");
+          if (bewaard && !(g(bewaard.data) <= g(antwoord))) { antwoord = bewaard.data; offline = bewaard.tijd; }
+          else offline = Number.isFinite(g(antwoord)) ? g(antwoord) : Date.now();
+        }
       } catch (fout) {
         const bewaard = !heeftData.current && leesOffline();
         if (!bewaard) throw fout;
@@ -57,7 +70,7 @@ export function useData() {
   useEffect(() => {
     load();
     // ververs als je terugkomt op het tabblad, en elk kwartier
-    const onVis = () => document.visibilityState === "visible" && load();
+    const onVis = () => { if (document.visibilityState === "visible" && Date.now() - laatsteLoad.current >= VIS_COOLDOWN_MS) void load(); };
     document.addEventListener("visibilitychange", onVis);
     const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 15 * 60 * 1000);
     return () => {

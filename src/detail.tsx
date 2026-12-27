@@ -30,16 +30,12 @@ function monoOf(site: string) {
   return site.replace(/[^A-Za-z0-9]/g, "").slice(0, 2) || "•";
 }
 function SourceRow({ b, nr }: { b: Bron; nr?: string | null }) {
-  const [imgOk, setImgOk] = useState(true);
   const h = host(b.href);
   return (
     <li>
       <a className="srcrow" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">
-        <span className={imgOk && h ? "mono" : "mono m"} data-m={monoOf(b.site)} aria-hidden="true">
-          {imgOk && h ? (
-            <img src={`https://icons.duckduckgo.com/ip3/${h}.ico`} alt="" width={16} height={16} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImgOk(false)} />
-          ) : null}
-        </span>
+        {/* M2 (#2712): alleen een lokaal monogram; geen externe favicon-verzoeken (privacy, 404's, rate limits) vanuit de browser */}
+        <span className="mono m" data-m={monoOf(b.site)} aria-hidden="true" />
         <span className="s-title">{b.site}</span>
         <span className="s-out">{h}</span>
         <Icon name="ext" className="sm" />

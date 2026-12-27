@@ -10,7 +10,7 @@ const vraag = (h: Record<string, string> = {}) => meerGet({ request: new Request
 
 // server: ETag volgt de inhoud, 304 alleen bij gelijke inhoud
 let r = await vraag();
-assert.equal(r.headers.get("Cache-Control"), "public, max-age=0, must-revalidate");
+assert.equal(r.headers.get("Cache-Control"), "public, max-age=0, s-maxage=60, must-revalidate");
 const tag = r.headers.get("ETag")!;
 assert.ok(tag);
 assert.equal((await vraag({ "If-None-Match": tag })).status, 304);

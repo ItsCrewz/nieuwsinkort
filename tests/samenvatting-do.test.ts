@@ -13,7 +13,7 @@ function sv(binding: boolean) {
   const video = { titel: "Testfilmpje", href: "https://x.com/a/status/1", embed: "https://video.twimg.com/a.mp4", bron: "X" };
   m.set("uur", JSON.stringify({ filmpjes: [video], dumpert: [] }));
   const NIEUWS = {
-    get: async (k: string, ty?: string) => { await 0; const v = m.get(k); return v == null ? null : ty === "json" ? JSON.parse(v) : v; },
+    get: async (k: string, ty?: any) => { await 0; const v = m.get(k); return v == null ? null : (typeof ty === "object" ? ty.type : ty) === "json" ? JSON.parse(v) : v; },
     put: async (k: string, v: string) => { await 0; schrijf.push(k); m.set(k, v); },
     delete: async (k: string) => { m.delete(k); },
   };

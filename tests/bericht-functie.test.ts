@@ -44,7 +44,7 @@ const dag = "2026-11-04", pad = artikelPad(item, dag);
 try {
   // basisheaders en no-store op 404 en 503
   let r = await bezoek(maakEnv(), "/bericht/2026-11-04/kort-x");
-  assert.equal(r.status, 404); assert.equal(r.headers.get("cache-control"), "no-store"); basis(r, "404"); assert.equal(await r.text(), "Niet gevonden");
+  assert.equal(r.status, 404); assert.equal(r.headers.get("cache-control"), "no-store"); basis(r, "404"); assert.match(await r.text(), /Niet gevonden[\s\S]*href="\/"/); assert.match(r.headers.get("content-type") || "", /text\/html/);
   r = await bezoek(maakEnv(), "/bericht/2026-11-05/aaaaaaaa-x"); assert.equal(r.status, 404, "toekomst");
   r = await bezoek(maakEnv({ dag: "2026-11-03" }), pad);
   assert.equal(r.status, 503); assert.equal(r.headers.get("cache-control"), "no-store"); basis(r, "503"); assert.equal(await r.text(), "Data tijdelijk niet beschikbaar");

@@ -15,7 +15,7 @@ import { normaliseerOptioneel } from "./valideer";
 import { ontdubbelVerhalen, zelfdeVerhaal } from "./verhaaldubbel";
 interface KV { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }
 interface Env { NIEUWS?: KV; ASSETS: { fetch(req: Request | string): Promise<Response> } }
-interface Ctx { request: Request; env: Env }
+interface Ctx { request: Request; env: Env; waitUntil?: (p: Promise<unknown>) => void }
 
 const dag = (iso?: string) => {
   const t = iso ? Date.parse(iso) : Date.now();
@@ -289,4 +289,57 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   const tag = await etag(body), kop = kopMet(eind);
   if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
   return new Response(body, { headers: { ...kop, ETag: tag } });
+};
+
+// Edgecache (C1, #2712): Pages Functions worden niet vanzelf gecachet. Eén verwerkt antwoord per colo, per dag en per variant (statisch of live) voor
+// de duur van s-maxage (alleen het publieke /data.json; interne aanroepers van `dagdata` (bericht, vandaag, sitemaps) houden hun eigen cache); willekeurige queryparameters (cache-busting) delen dezelfde sleutel. Gelijktijdige missers delen één berekening per isolate.
+const lopendeBouw = new Map<string, Promise<{ status: number; body: string; headers: [string, string][] }>>();
+const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } | undefined => {
+  try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
+};
+const antwoord = (status: number, body: string | null, h: Headers | [string, string][]) => new Response(status === 304 || status === 204 ? null : body, { status, headers: h });
+
+export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => {
+  const { request } = ctx;
+  const cache = edgeCache();
+  if (!cache) return dagdata(ctx, video);
+  const u = new URL(request.url);
+  const variant = u.searchParams.has("statisch") ? "statisch" : "live";
+  const sleutelUrl = `${u.origin}/data.json?_ec=${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutel = new Request(sleutelUrl);
+  const inm = request.headers.get("If-None-Match");
+  const uitCache = (r: Response, body: string | null) => {
+    const tag = r.headers.get("ETag");
+    if (tag && etagPast(inm, tag)) { const h = new Headers(r.headers); return antwoord(304, null, h); }
+    return antwoord(r.status, body, new Headers(r.headers));
+  };
+  try {
+    const hit = await cache.match(sleutel);
+    if (hit) return uitCache(hit, await hit.text());
+  } catch { console.error("data.json: edgecache lezen mislukt"); }
+  let p = lopendeBouw.get(sleutelUrl), maker = false;
+  if (!p) {
+    maker = true;
+    // Zonder If-None-Match van deze bezoeker: de gedeelde berekening geeft altijd de volledige body.
+    const kaal = new Request(request.url, { method: "GET" });
+    p = (async () => {
+      const r = await dagdata({ ...ctx, request: kaal }, video);
+      const headers: [string, string][] = [];
+      r.headers.forEach((v, k) => { if (!(variant === "statisch" && r.status === 200 && k.toLowerCase() === "cache-control")) headers.push([k, v]); });
+      // de statische terugval (no-cache voor de browser) mag wel kort op de rand staan: juist bij een storm wordt hij massaal gevraagd
+      if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", "public, max-age=0, s-maxage=60"]);
+      return { status: r.status, body: await r.text(), headers };
+    })();
+    lopendeBouw.set(sleutelUrl, p);
+    const klaar = () => { if (lopendeBouw.get(sleutelUrl) === p) lopendeBouw.delete(sleutelUrl); };
+    p.then(klaar, klaar);
+  }
+  const g = await p;
+  const res = antwoord(g.status, g.body, g.headers);
+  // Alleen geslaagde antwoorden bewaren; een 503 (no-store) blijft ongecachet.
+  if (maker && g.status === 200 && !/no-store|no-cache|s-maxage=0\b/i.test(res.headers.get("Cache-Control") || "")) {
+    const opslaan = (async () => { try { await cache.put(sleutel, antwoord(200, g.body, g.headers)); } catch { console.error("data.json: edgecache schrijven mislukt"); } })();
+    if (ctx.waitUntil) ctx.waitUntil(opslaan); else await opslaan;
+  }
+  return uitCache(res, g.body);
 };

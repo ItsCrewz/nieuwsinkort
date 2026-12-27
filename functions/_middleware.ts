@@ -28,16 +28,31 @@ export const isPreview = (rawUrl: string): boolean => {
   try { const h = new URL(rawUrl).hostname.toLowerCase(); return h === PAGES || h.endsWith("." + PAGES); } catch { return false; } // ongeldige URL: niet de Pages-host
 };
 
+// Basisheaders (M5, #2712): `public/_headers` geldt niet voor Function-responses. Alleen aanvullen wat ontbreekt, nooit overschrijven
+// (strengere CSP's, zoals de sandbox van de beeldproxy, blijven staan). HSTS gelijk aan `_headers` (7 dagen, zonder includeSubDomains:
+// andere subdomeinen van nieuwsinkort.nl worden mogelijk niet door dit project bediend; langer of preload is een bewuste keuze voor later).
+export const BASIS_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=604800",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+export const metBasisHeaders = (r: Response, extra: Record<string, string> = {}): Response => {
+  const wens = { ...BASIS_HEADERS, ...extra };
+  const mist = Object.keys(wens).filter((k) => !r.headers.has(k));
+  if (!mist.length) return r;
+  const h = new Headers(r.headers);
+  for (const k of mist) h.set(k, wens[k]);
+  // body ongemoeid doorgeven (geen buffering); 101/websocket-antwoorden hebben geen kopieerbare status
+  if (r.status === 101) return r;
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+};
+
 export const onRequest = async ({ request, next }: Ctx): Promise<Response> => {
   const doel = wwwDoel(request.url, request.method);
   if (!doel) {
     const r = await next();
-    if (!isPreview(request.url)) return r;
-    // nieuwe Response: headers van doorgegeven (asset)responses kunnen onveranderlijk zijn
-    const h = new Headers(r.headers);
-    h.set("X-Robots-Tag", "noindex");
-    return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+    return metBasisHeaders(r, isPreview(request.url) ? { "X-Robots-Tag": "noindex" } : {});
   }
   const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
-  return new Response(null, { status, headers: { Location: doel, "X-Content-Type-Options": "nosniff" } });
+  return new Response(null, { status, headers: { Location: doel, "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": BASIS_HEADERS["Strict-Transport-Security"] } });
 };

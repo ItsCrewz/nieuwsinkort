@@ -31,7 +31,7 @@ export function volgorde(d: any): V[] {
 const sha1 = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** `vorig` = hash en tijd van de laatst geschreven `sv-klaar` (bewaart de Runner in DO-opslag); de nieuwe hash komt terug in `svKlaar`. */
-export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: string }, perAlarm: number, vorig?: { h: string; at: number } | null) {
+export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: string; RUN_KEY?: string }, perAlarm: number, vorig?: { h: string; at: number } | null) {
   const T0 = Date.now();
   const d: any = await (await haal(`${env.SITE}/data.json?vooraf=${T0}`, { timeout: 15000 })).json();
   const lijst = volgorde(d);
@@ -48,7 +48,7 @@ export async function vooraf(env: { NIEUWS: KVNamespace; SITE: string; BUDGET?: 
     if (Date.now() - T0 > PER_ALARM_MS) { stop = "tijd"; break; }
     calls++;
     try {
-      const r = await haal(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json" }, ua: UA_VOORAF, body: JSON.stringify({ id, pre: true }), timeout: 90000 });
+      const r = await haal(`${env.SITE}/samenvatting`, { method: "POST", headers: { "Content-Type": "application/json", ...(env.RUN_KEY ? { Authorization: `Bearer ${env.RUN_KEY}` } : {}) }, ua: UA_VOORAF, body: JSON.stringify({ id, pre: true }), timeout: 90000 });
       const j: any = await r.json().catch(() => { console.error("vooraf: samenvattingantwoord onleesbaar"); return {}; });
       neur += +j.neuronen || 0;
       if (j.ok) { gemaakt++; cache[ids.indexOf(id)] = j; }

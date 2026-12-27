@@ -51,7 +51,7 @@ export async function kvOpslaan(c: RunCtx) {
     const uurH = await hash(`${A.iso}\n${uurInhoudVandaag(out)}`), meerH = await hash(JSON.stringify({ datum: A.iso, items: meer }));
     // publicatie hooguit elke PUBLICEER_MIN_MS (en bij veel writes vandaag langzamer, zie publiceerInterval); hartslag blijft 50 minuten
     const kvDag = await leesKvDag(c.runner.ctx.storage, U), pubInt = publiceerInterval(kvDag);
-    const schrijfUur = moetPubliceren(ks.uur, uurH, now, pubInt), schrijfMeer = moetPubliceren(ks.meer, meerH, now, Math.max(pubInt, MEER_MIN_MS)), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
+    const schrijfUur = moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
     // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
     let voorafNieuw: { h: string; waarde: string } | null = null;
     if (stat) {
@@ -65,6 +65,9 @@ export async function kvOpslaan(c: RunCtx) {
         }
       } catch { console.error("data-vooraf berekenen mislukt"); }
     }
+    // H2 (#2712): `uur` en `data-vooraf` verwijzen naar sleutels in KV "meer"; die blob volgt de afgeremde cadans (MEER_MIN_MS), tenzij er gepubliceerd wordt
+    // terwijl hij gewijzigd is. Dan gaat hij in dezelfde run mee, voor data-vooraf (die als laatste wordt geschreven), zodat /meer geen 404 geeft op nieuwe sleutels.
+    const schrijfMeer = moetPubliceren(ks.meer, meerH, now, Math.max(pubInt, MEER_MIN_MS)) || (ks.meer?.h !== meerH && (schrijfUur || !!voorafNieuw));
     // vooraf meegeteld zodat de opgeslagen `uur`-metadata ze bevat (kvWritesRun = puts tot nu + de geplande eindschrijfacties)
     const gepland = [...(schrijfUur ? ["uur"] : []), ...(schrijfStateKv ? ["state"] : []), ...(schrijfMeer ? ["meer"] : []), ...(voorafNieuw ? ["data-vooraf"] : [])];
     out.meta.kvWritesRun = out.meta.kvWrites = tel.kvN() + gepland.length;
