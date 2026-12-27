@@ -7,7 +7,7 @@ import { zaaiSamenvattingen } from "./samenvattingcache";
 import { schoon } from "./schoon";
 import { valideer } from "./valideer";
 import { herindeel } from "./regio";
-import { laadData, laadTerugval, neemVroegeData } from "./vroeg";
+import { dataVerouderd, laadData, laadTerugval, neemVroegeData } from "./vroeg";
 import { bewaakGrens, heeftGisteren, kiesNieuweData, verwijderGisteren } from "./vandaag";
 
 export let afgewezenBerichten = 0;
@@ -38,6 +38,16 @@ export function useData() {
         if (bewaard) { antwoord = bewaard.data; offline = bewaard.tijd; }
         else {
           antwoord = await laadTerugval();
+          const g = Date.parse((antwoord as { gegenereerd?: string }).gegenereerd || "");
+          offline = Number.isFinite(g) ? g : Date.now();
+        }
+      }
+      // C2 (#2712, rework 2): ook een geslaagd live-antwoord kan verouderd zijn (bijv. ontbrekende KV-data, dan serveert de Function oude statische data).
+      // Dat telt als offline: niet bewaren als offlinekopie en wel de waarschuwing tonen; een recentere, nog actuele offlinekopie gaat voor.
+      if (offline === null && dataVerouderd(antwoord)) {
+        const bewaard = heeftData.current ? null : leesOffline();
+        if (bewaard && !dataVerouderd(bewaard.data)) { antwoord = bewaard.data; offline = bewaard.tijd; }
+        else {
           const g = Date.parse((antwoord as { gegenereerd?: string }).gegenereerd || "");
           offline = Number.isFinite(g) ? g : Date.now();
         }

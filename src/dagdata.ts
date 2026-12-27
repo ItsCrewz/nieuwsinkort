@@ -7,7 +7,7 @@ import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
-import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs } from "./vandaag";
+import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs, volgende6, dataVerouderd } from "./vandaag";
 import { herstelDag, schoon } from "./schoon";
 import { youtubeId } from "./slug";
 import { ams, midnight, vorigeDag } from "./tijd";
@@ -38,16 +38,18 @@ export function begrens<T>(p: Promise<T>, ms: number, bijTijd?: () => void): Pro
 const HDR = { "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300", "Access-Control-Allow-Origin": "*" };
 // Browser 30 s (H3, #2712: ETag/edge volstaan, geen no-cache meer), edge 120 s met 300 s achtergrondverversing (C1).
 // Gisteren-filmpjes verdwijnen om 10:00 en de dag wisselt om middernacht: max-age, s-maxage en swr samen lopen er nooit voorbij (#1047). `eind` = tijdstip van de eerste grens (of Infinity).
+// Ook 06:00 is een grens (rework 2): de vorige dag telt tot dan als actueel, daarna verdwijnen die berichten; caches mogen er niet overheen.
 const volgendeMiddernacht = (nu: number) => midnight(midnight(nu) + 36 * 3600e3);
+export const cacheGrens = (nu: number) => Math.min(volgendeMiddernacht(nu), volgende6(nu));
 const kopMet = (eind: number) => {
-  const nu = Date.now(), rest = Math.max(0, Math.floor((Math.min(eind, volgendeMiddernacht(nu)) - nu) / 1000));
+  const nu = Date.now(), rest = Math.max(0, Math.floor((Math.min(eind, cacheGrens(nu)) - nu) / 1000));
   const smax = Math.min(120, rest), ma = Math.min(30, smax);
   return { ...HDR, "Cache-Control": `public, max-age=${ma}, s-maxage=${smax}, stale-while-revalidate=${Math.min(300, rest - smax)}` };
 };
 
 /** `data-vooraf` (C1): tweede regel = ETag plus tot wanneer (ms) de al verwerkte body ongewijzigd uitgegeven mag worden: niet voorbij 10:00 (gisteren-video's), middernacht of een uur. Oude opslag zonder ` klaar=` blijft werken. */
 export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
-  let eind = Math.min(volgendeMiddernacht(nu), nu + 3600e3);
+  let eind = Math.min(cacheGrens(nu), nu + 3600e3);
   try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   return `${iso}\n${tag} klaar=${Math.floor(eind)}\n${body}`;
 }
@@ -237,7 +239,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             const data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
             const gefilterd = alleenVandaag(data, nu);
             const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}), ...(Array.isArray(data.dumpert) ? { dumpert: gefilterd.dumpert } : {}) }, nu));
-            g = voorafGeheugen = { vooraf, dag: vandaag, tot: nu + Math.min(30e3, videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: nu + videoCacheMs(gefilterd, nu) };
+            g = voorafGeheugen = { vooraf, dag: vandaag, tot: Math.min(nu + 30e3, cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: Math.min(cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)) };
           }
           const { body, tag } = g, kop = kopMet(g.eind);
           if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
@@ -305,7 +307,10 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
     eind = nuFilter + videoCacheMs(out, nuFilter);
   }
   const body = JSON.stringify(slim(metHoofdselectie(out, nuFilter)));
-  const tag = await etag(body), kop = kopMet(eind);
+  // C2 (#2712, rework 2): ontbreekt verse KV-data en is de statische data verouderd, dan geen stille 200: de header maakt dat herkenbaar (een 503 zou ook lokale/KV-loze setups breken);
+  // de client controleert de ouderdom zelf (`dataVerouderd`) en toont de waarschuwing.
+  const verouderd = dataVerouderd(out);
+  const tag = await etag(body), kop = { ...kopMet(eind), ...(verouderd ? { "X-Data-Verouderd": "1" } : {}) };
   if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
   return new Response(body, { headers: { ...kop, ETag: tag } });
 };
@@ -345,7 +350,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       const headers: [string, string][] = [];
       r.headers.forEach((v, k) => { if (!(variant === "statisch" && r.status === 200 && k.toLowerCase() === "cache-control")) headers.push([k, v]); });
       // de statische terugval (no-cache voor de browser) mag wel kort op de rand staan: juist bij een storm wordt hij massaal gevraagd
-      if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", "public, max-age=0, s-maxage=120"]);
+      if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", `public, max-age=0, s-maxage=${Math.max(0, Math.min(120, Math.floor((cacheGrens(Date.now()) - Date.now()) / 1000)))}`]);
       return { status: r.status, body: await r.text(), headers };
     })();
     lopendeBouw.set(sleutelUrl, p);

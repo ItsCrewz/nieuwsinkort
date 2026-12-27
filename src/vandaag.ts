@@ -83,6 +83,12 @@ export function volgende10(now: number): number {
   if (vandaag != null && vandaag > now) return vandaag;
   return amsTijdstip(midnight(now) + 36 * 3600e3, 10, 0) as number;
 }
+// Eerstvolgende 06:00 Amsterdam na `now`: tot dan geldt de vorige dag nog als actueel (zie `dataVerouderd`), daarna niet meer.
+export function volgende6(now: number): number {
+  const vandaag = amsTijdstip(now, 6, 0);
+  if (vandaag != null && vandaag > now) return vandaag;
+  return amsTijdstip(midnight(now) + 36 * 3600e3, 6, 0) as number;
+}
 export const heeftGisteren = (data: any) => ["filmpjes", "dumpert"].some((k) => Array.isArray(data?.[k]) && data[k].some((v: any) => v?.gisteren));
 // Hoe lang (ms) een respons met deze data gecachet mag blijven: zonder gisteren-video's onbegrensd, anders tot 10:00.
 export const videoCacheMs = (data: any, now: number) => heeftGisteren(data) ? volgende10(now) - now : Infinity;
@@ -111,4 +117,13 @@ export function bewaakGrens(ruim: () => void, o: GrensOmgeving = {}): () => void
   win?.addEventListener("focus", terug);
   tik();
   return () => { weg = true; if (id != null) clearT(id); doc?.removeEventListener("visibilitychange", terug); win?.removeEventListener("focus", terug); };
+}
+
+/** Verouderd = niet van vandaag (Amsterdam); gisteren telt tot 06:00 nog als actueel. Zonder geldige `gegenereerd` is data ook verouderd. */
+export function dataVerouderd(data: unknown, nu = Date.now()): boolean {
+  const g = typeof (data as { gegenereerd?: unknown } | null)?.gegenereerd === "string" ? Date.parse((data as { gegenereerd: string }).gegenereerd) : NaN;
+  if (!Number.isFinite(g)) return true;
+  const dag = ams(g).iso, vandaag = ams(nu);
+  if (dag === vandaag.iso) return false;
+  return !(vandaag.h < 6 && dag === ams(nu - 24 * 3600e3).iso);
 }

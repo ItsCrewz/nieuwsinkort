@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { zetNepDom } from "./hulp/nepdom";
 import { bewaarOffline, leesOffline } from "../src/offline-data";
 
-const data = { datum: "vandaag", gegenereerd: "2026-12-04T12:00:00Z", dag_samenvatting: "Bewaard nieuws.", items: [], filmpjes: [], dumpert: [] };
+const data = { datum: "vandaag", gegenereerd: new Date().toISOString(), dag_samenvatting: "Bewaard nieuws.", items: [], filmpjes: [], dumpert: [] };
 const dom = zetNepDom({ "/data.json": data });
 window.setInterval = (() => 1) as unknown as typeof window.setInterval;
 window.clearInterval = (() => {}) as typeof window.clearInterval;

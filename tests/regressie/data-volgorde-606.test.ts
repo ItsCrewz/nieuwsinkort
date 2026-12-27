@@ -35,7 +35,9 @@ async function start() {
   await act(async () => root.render(createElement(Component)));
   return { verzoeken, huidig: () => huidig, renders: () => renders, unmount: () => act(async () => root.unmount()) };
 }
-const datums: Record<string, string> = { nieuw: "2026-11-06T12:00:00Z", oud: "2026-11-06T11:00:00Z", hersteld: "2026-11-06T13:00:00Z", laat: "2026-11-06T14:00:00Z" };
+// Relatief aan nu: het client-pad behandelt verouderde antwoorden (niet van vandaag) als offline (C2, #2712); de onderlinge volgorde blijft gelijk.
+const minuten = (m: number) => new Date(Date.now() - m * 60e3).toISOString();
+const datums: Record<string, string> = { nieuw: minuten(4), oud: minuten(8), hersteld: minuten(2), laat: minuten(0) };
 const antwoord = (naam: string) => Response.json({ ...fixture, gegenereerd: datums[naam] });
 {
   const h = await start();

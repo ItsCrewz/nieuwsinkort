@@ -1,4 +1,3 @@
-import { ams } from "./tijd";
 // Vroege data.json-fetch: index.html start hem al tijdens het parsen (parallel aan het JS-bundel);
 // de eerste load() in useData neemt die promise over; latere verversingen halen zelf op (zonder no-cache: ETag en edgecache volstaan).
 export function neemVroegeData(w: { __vroegData?: Promise<Response> } = window as any): Promise<Response> | null {
@@ -74,12 +73,4 @@ export async function laadData(vroeg: Promise<Response> | null, ophalen: typeof 
     return laadTerugval(ophalen, tijd);
   }
 }
-
-/** Verouderd = niet van vandaag (Amsterdam); gisteren telt tot 06:00 nog als actueel. Zonder geldige `gegenereerd` is data ook verouderd. */
-export function dataVerouderd(data: unknown, nu = Date.now()): boolean {
-  const g = typeof (data as { gegenereerd?: unknown } | null)?.gegenereerd === "string" ? Date.parse((data as { gegenereerd: string }).gegenereerd) : NaN;
-  if (!Number.isFinite(g)) return true;
-  const dag = ams(g).iso, vandaag = ams(nu);
-  if (dag === vandaag.iso) return false;
-  return !(vandaag.h < 6 && dag === ams(nu - 24 * 3600e3).iso);
-}
+export { dataVerouderd } from "./vandaag";
