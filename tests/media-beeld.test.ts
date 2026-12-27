@@ -4,7 +4,8 @@ bronrechten.beeld.push("127.0.0.1", "EVIL.example", "IMAGES.CDN.NOS.NL", "cdn-7.
 import assert from "node:assert/strict";
 import { onRequest, acceptEmmer, uitgesloten, cacheSleutel, upstreamAccept } from "../functions/media/beeld/[[path]]";
 import { upstreamUrl } from "../functions/media/beeld/[[path]]";
-import { beeldViaProxy, beeldHostToegestaan, beeldProxyPad } from "../src/beeldhost";
+import { beeldViaProxy, beeldHostToegestaan, beeldProxyPad, zetBeeldEmmer } from "../src/beeldhost";
+import { haalEmmer } from "../functions/media/beeld/[[path]]";
 
 let n = 0;
 const t = async (name: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", name); };
@@ -474,6 +475,89 @@ await t("tijdslimiet: normaal beeld blijft 200 en de timer loopt niet door", asy
   assert.ok(calls[0].init.signal instanceof AbortSignal);
   await new Promise((res) => setTimeout(res, 60));
   assert.equal(calls[0].init.signal.aborted, false);
+});
+
+// #2712: formaatemmer in de URL (nik_f) maakt het antwoord publiek cachebaar zonder formaten te mengen.
+await t("nik_f: public + s-maxage, geen Vary, parameter niet upstream, query van de uitgever intact", async () => {
+  nepCache();
+  mock(jpg());
+  const r = await vraag("images.nu.nl/a.jpg?width=800&nik_f=webp", "GET", { accept: "image/avif,image/webp" });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("cache-control"), "public, max-age=86400, s-maxage=86400");
+  assert.equal(r.headers.get("vary"), null);
+  assert.equal(calls[0].url, "https://images.nu.nl/a.jpg?width=800");
+  assert.equal(calls[0].init.headers.Accept, upstreamAccept("webp", null));
+  mock(jpg());
+  await vraag("images.nu.nl/b.jpg?nik_f=basis");
+  assert.equal(calls[0].url, "https://images.nu.nl/b.jpg");
+  const h = await vraag("images.nu.nl/b.jpg?nik_f=basis", "HEAD");
+  assert.equal(h.headers.get("cache-control"), "public, max-age=86400, s-maxage=86400");
+  zonderCache();
+});
+await t("nik_f: twee emmers op dezelfde bron krijgen elk hun eigen formaat (Accept van de bezoeker telt niet)", async () => {
+  nepCache();
+  const upstream = (accept: string) => (accept.startsWith("image/avif") ? "avif" : accept.startsWith("image/webp") ? "webp" : "jpeg");
+  globalThis.fetch = (async (_u: any, init: any) => { const f = upstream(init.headers.Accept); return new Response(`bytes-${f}`, { headers: { "content-type": `image/${f}` } }); }) as any;
+  const acc = { accept: "image/avif,image/webp,*/*" };
+  for (let ronde = 0; ronde < 2; ronde++) { // tweede ronde komt uit de Cache API
+    for (const e of ["avif", "webp", "basis"] as const) {
+      const r = await vraag(`images.nu.nl/c.jpg?nik_f=${e}`, "GET", acc);
+      assert.equal(await r.text(), `bytes-${e === "basis" ? "jpeg" : e}`, `${e} ronde ${ronde}`);
+      assert.equal(r.headers.get("content-type"), `image/${e === "basis" ? "jpeg" : e}`);
+    }
+  }
+  // een bezoeker die avif uitsluit maar nik_f=avif in de URL heeft: antwoord hangt alleen van de URL af (geen bezoekerafhankelijke public cache)
+  const r = await vraag("images.nu.nl/c.jpg?nik_f=avif", "GET", { accept: "image/avif;q=0,image/webp" });
+  assert.equal(await r.text(), "bytes-avif");
+  zonderCache();
+});
+await t("nik_f: ongeldig of dubbel = oud gedrag (private, Accept-emmer), parameter altijd eruit", async () => {
+  for (const q of ["?nik_f=gif", "?nik_f=", "?nik_f", "?nik_f=avif&nik_f=webp", "?nik_f=WEBP"]) {
+    mock(jpg());
+    const r = await vraag(`images.nu.nl/d.jpg${q}`, "GET", { accept: "image/webp" });
+    assert.equal(r.headers.get("cache-control"), "private, max-age=86400", q);
+    assert.equal(r.headers.get("vary"), "Accept");
+    assert.equal(calls[0].url, "https://images.nu.nl/d.jpg", q);
+    assert.equal(calls[0].init.headers.Accept, upstreamAccept("webp", "image/webp"));
+  }
+  mock(jpg());
+  const z = await vraag("images.nu.nl/d.jpg", "GET", { accept: "image/webp" });
+  assert.equal(z.headers.get("cache-control"), "private, max-age=86400");
+  assert.deepEqual(haalEmmer("?a=1&nik_f=webp&b=2"), { emmer: "webp", zoek: "?a=1&b=2" });
+  assert.deepEqual(haalEmmer("?a=1"), { emmer: null, zoek: "?a=1" });
+  assert.deepEqual(haalEmmer(""), { emmer: null, zoek: "" });
+});
+await t("nik_f: SSRF-checks weigeren nog steeds, ook met emmer; fouten nooit public met emmer-antwoord", async () => {
+  mock(jpg());
+  for (const rest of ["evil.example/a.jpg?nik_f=webp", "images.nu.nl/..%2fa.jpg?nik_f=webp", "images.nu.nl/a%5cb.jpg?nik_f=webp", "images.nu.nl/a.jpg?x=\\evil&nik_f=webp", "images.nu.nl/?nik_f=webp", "www.linda.nl/andere/a.jpg?nik_f=webp"]) {
+    const r = await vraag(rest);
+    assert.equal(r.status, 404, rest);
+    assert.ok(!/s-maxage/.test(r.headers.get("cache-control") || ""), rest);
+  }
+  assert.equal(calls.length, 0);
+  mock(() => new Response("x", { status: 500 }));
+  const e = await vraag("images.nu.nl/e.jpg?nik_f=webp");
+  assert.equal(e.status, 502);
+  assert.equal(e.headers.get("cache-control"), "no-store");
+  mock(() => new Response("<html>", { headers: { "content-type": "text/html" } }));
+  const h = await vraag("images.nu.nl/e.jpg?nik_f=webp");
+  assert.equal(h.status, 415);
+  assert.equal(h.headers.get("cache-control"), "no-store");
+});
+await t("client: beeldViaProxy bevat de emmer; zonder detectie oude URL; onbekende URL ongewijzigd", () => {
+  try {
+    zetBeeldEmmer(null);
+    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg");
+    zetBeeldEmmer("webp");
+    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg?nik_f=webp");
+    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg?width=2400"), "/media/beeld/images.nu.nl/a.jpg?width=1200&nik_f=webp");
+    zetBeeldEmmer("basis");
+    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg?nik_f=basis");
+    assert.equal(beeldViaProxy("https://evil.example/a.jpg"), "https://evil.example/a.jpg");
+    assert.equal(beeldProxyPad("https://images.nu.nl/a.jpg", false), "/media/beeld/images.nu.nl/a.jpg"); // delen/og: nooit emmer
+    const geparsed = new URL(beeldViaProxy("https://images.nu.nl/a.jpg?width=800"), "https://x.nl");
+    assert.ok(upstreamUrl(geparsed.pathname.slice("/media/beeld/".length), haalEmmer(geparsed.search).zoek));
+  } finally { zetBeeldEmmer(undefined); }
 });
 
 console.log(`\n${n} tests ok`);

@@ -52,6 +52,24 @@ function kleinerQuery(u: URL, max = 1200): string {
 }
 
 /** Artikelbeeld via onze eigen /media/beeld-proxy (geen cookies van derden); onbekende of ongeldige URL's blijven staan. */
-export const beeldViaProxy = (src: string, breedte?: number): string => beeldProxyPad(src, true, breedte) ?? src;
+export const beeldViaProxy = (src: string, breedte?: number): string => {
+  const pad = beeldProxyPad(src, true, breedte);
+  if (!pad) return src;
+  const e = beeldEmmer();
+  return e ? `${pad}${pad.includes("?") ? "&" : "?"}nik_f=${e}` : pad;
+};
+// Formaatemmer in de URL (#2712) zodat /media/beeld/* publiek aan de rand cachebaar is zonder formaten te mengen.
+// Synchroon en zonder extra roundtrip: webp als de browser webp kan coderen (canvas), anders basis (jpeg/png/gif). Avif is niet synchroon
+// betrouwbaar te weten en wordt daarom niet aangeboden; nooit een formaat dat de browser niet kan. Zonder document (SSR/tests) of bij een fout: geen parameter (oud, private gedrag).
+let emmerKeuze: "webp" | "basis" | null | undefined;
+export function beeldEmmer(): "webp" | "basis" | null {
+  if (emmerKeuze !== undefined) return emmerKeuze;
+  try {
+    if (typeof document === "undefined") return null; // niet onthouden: een latere omgeving mag alsnog kiezen
+    emmerKeuze = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? "webp" : "basis";
+  } catch { emmerKeuze = null; /* canvas geblokkeerd: oud gedrag */ }
+  return emmerKeuze;
+}
+export const zetBeeldEmmer = (e: "webp" | "basis" | null | undefined) => { emmerKeuze = e; };
 /** Breedte (px) van de bron voor lijstminiaturen (88-116 css-px, tot 3x dichtheid); NOS/NU/NRC/AD/Volkskrant houden hun vaste maat. */
 export const THUMB_BREEDTE = 400;
