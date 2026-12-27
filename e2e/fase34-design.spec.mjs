@@ -234,3 +234,38 @@ test("reduced motion: kopbalk en navigatie bewegen zonder animatie", async ({ pa
   expect(await page.locator(".topbar").evaluate((e) => getComputedStyle(e).transitionDuration)).toMatch(/^0\.00?1?s$|^1e-05s$|^0s$/);
   expect(await page.locator(".zweef button").first().evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration))).toBeLessThan(0.01);
 });
+
+test("rubriekbalk: na verkleinen van desktop naar mobiel blijft de actieve rubriek (Sport) in beeld, zonder paginasprong", async ({ page }) => {
+  await open(page, 1363, 936, "light", "#/sport");
+  await expect(page.getByRole("tab", { name: "Sport", exact: true })).toHaveAttribute("aria-selected", "true");
+  await scrollNaar(page, 300);
+  const y = await page.evaluate(() => scrollY);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".tabs.horizontaal")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => { const r = document.querySelector(".seg-tabs"); const b = r.querySelector('[aria-selected="true"]').getBoundingClientRect(), a = r.getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1; })).toBe(true);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThanOrEqual(400);
+  // en weer terug: geen fouten, tab blijft geselecteerd
+  await page.setViewportSize({ width: 1363, height: 936 });
+  await expect(page.getByRole("tab", { name: "Sport", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("zoekformulier is gestileerd bij vroeg openen, ook zonder uitgesteld.css", async ({ page }) => {
+  await page.route((u) => /uitgesteld/.test(u), (route) => route.abort("failed")); // nooit geladen: alleen de kritieke CSS telt
+  await open(page, 390, 844);
+  await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }).click();
+  const veld = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
+  await expect(veld).toBeVisible();
+  const s = await page.evaluate(() => {
+    const f = getComputedStyle(document.querySelector(".zoek-formulier")), i = getComputedStyle(document.querySelector(".zoek-invoer"));
+    const st = document.querySelector(".zoek-status"), sb = st ? st.getBoundingClientRect() : null;
+    return { pos: f.position, disp: f.display, pad: f.paddingTop, rand: i.borderTopWidth, radius: i.borderTopLeftRadius, font: i.fontSize, status: sb ? [sb.width, sb.height] : null };
+  });
+  expect(s.pos).toBe("absolute");
+  expect(s.disp).toBe("flex");
+  expect(s.pad).toBe("10px");
+  expect(s.rand).toBe("1px");
+  expect(s.radius).toBe("8px");
+  expect(s.font).toBe("16px");
+  if (s.status) expect(s.status).toEqual([1, 1]);
+  await page.screenshot({ path: "/workspace/logs/orch/joey-2612/after-pr2/zoek-vroeg-zonder-uitgesteld.png" });
+});

@@ -297,7 +297,9 @@ test("terug uit een zoekresultaat herstelt de scrollpositie", async ({ page }) =
 test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
   await page.goto("#/");
-  const knop = page.getByRole("button", { name: "Zoeken", exact: true });
+  // Fase 4 (#2612): op mobiel (<=1020px) staat zoeken in de onderste navigatie; de kopknop is daar onzichtbaar.
+  const smal = (page.viewportSize()?.width ?? 1280) <= 1020;
+  const knop = smal ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : page.getByRole("button", { name: "Zoeken", exact: true });
   const terug = page.getByRole("button", { name: "Terug naar zoekveld" });
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await expect(terug).toHaveCount(0);
@@ -310,7 +312,7 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
   await expect(page.getByLabel("Vind één van de zoektermen (OF)")).toBeChecked();
   await knop.click();
   await expect(invoer).toBeHidden();
-  await expect(knop).toHaveAttribute("aria-expanded", "false");
+  if (!smal) await expect(knop).toHaveAttribute("aria-expanded", "false"); // de onderste navigatie heeft geen aria-expanded
   await knop.click();
   await expect(invoer).toHaveValue("");
 });

@@ -146,19 +146,27 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
     r.parentElement?.toggleAttribute("data-l", r.scrollLeft > 4);
     r.parentElement?.toggleAttribute("data-r", r.scrollLeft + r.clientWidth < r.scrollWidth - 4);
   }, [horizontaal]);
-  useLayoutEffect(() => {
+  const centreer = useCallback((gedrag: ScrollBehavior) => {
     const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
     const sel = r?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (r && sel && horizontaal) r.scrollTo({ left: Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2), behavior: rustig() ? "auto" : "smooth" });
+    if (r && sel && horizontaal) r.scrollTo({ left: Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2), behavior: gedrag });
     fade();
-  }, [view, horizontaal, fade]);
+  }, [horizontaal, fade]);
+  useLayoutEffect(() => centreer(rustig() ? "auto" : "smooth"), [view, centreer]);
   useEffect(() => {
     const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
-    if (!r || !window.ResizeObserver) return;
-    const ro = new ResizeObserver(fade);
-    ro.observe(r);
-    return () => ro.disconnect();
-  }, [fade]);
+    // Bij resize/draaien (desktop naar mobiel) blijft de actieve rubriek in beeld; direct, alleen de balk scrolt.
+    const na = () => centreer("auto");
+    window.addEventListener("resize", na);
+    window.addEventListener("orientationchange", na);
+    const ro = r && window.ResizeObserver ? new ResizeObserver(na) : null;
+    if (r) ro?.observe(r);
+    return () => {
+      window.removeEventListener("resize", na);
+      window.removeEventListener("orientationchange", na);
+      ro?.disconnect();
+    };
+  }, [centreer]);
 
   const label = (o: TabOpt) => horizontaal ? (o.value === "alles" ? "Voor jou" : o.label) : (fit.short ? o.short : o.label);
   return (
