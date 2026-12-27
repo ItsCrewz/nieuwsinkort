@@ -17,16 +17,6 @@ const ZIN = "In het noorden en westen is het wisselend bewolkt met af en toe een
 const LANG = { ...GEVULD, verwachting: ZIN.repeat(6).trim(), waarschuwing: "Code oranje: zware windstoten tot 100 km/u in de kustgebieden. " + ZIN.repeat(2).trim() };
 const STATEN = { gevuld: GEVULD, leeg: LEEG, lang: LANG };
 
-async function meet(page) {
-  return page.evaluate(() => {
-    const wx = document.querySelector(".wx");
-    const item = document.querySelector(".nc");
-    const kop = document.querySelector(".nc-head");
-    const top = (el) => el.offsetTop;
-    return { wx: Math.round(wx.getBoundingClientRect().height * 100) / 100, ph: wx.classList.contains("wx-ph"), item: top(item), kop: Math.round(kop.getBoundingClientRect().height * 100) / 100 };
-  });
-}
-
 async function open(page, weer, chunk) {
   const poort = Promise.withResolvers();
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort("blockedbyclient"));
@@ -42,6 +32,8 @@ async function open(page, weer, chunk) {
     if (chunk === "fout") await route.abort("failed"); else await route.continue();
   });
   await page.goto("#/");
+  // Het weerblok in de kop staat in de kaartfeed; de voorpagina (redactieweergave) heeft het alleen in de dichte "De dag in het kort".
+  await page.getByText("Lees kaart voor kaart").first().click();
   await expect(page.locator(".nc-title a").first()).toBeVisible();
   return poort;
 }

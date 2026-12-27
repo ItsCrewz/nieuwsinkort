@@ -55,7 +55,7 @@ try {
   assert.match(html, /Vandaag<\/dt><dd class="tnum">0° \/ –/);
   assert.match(html, /Neerslag<\/dt><dd class="tnum">0%/);
   assert.match(html, /Wind<\/dt><dd class="tnum">ZW 3/);
-  assert.match(html, /repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(html, /class="wx-days" style="--n:4"/);
   assert.match(html, /16 nov/);
   assert.equal((html.match(/class="day"/g) || []).length, 4);
   assert.doesNotMatch(html, /Vrijdag/);

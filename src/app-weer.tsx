@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Icon, type IconName } from "./icons";
 import { cap } from "./nieuws-hulp";
 import { dayDates } from "./tijd";
@@ -56,6 +57,8 @@ export function WeatherBox({ W, bionic }: { W?: Weer; bionic: boolean }) {
         <p className="wx-empty">Het weerbericht is er nu even niet. Kom straks nog eens kijken.</p>
       ) : (
         <>
+          <div className="wx-top">
+          <div className="wx-main">
           {heeftNu ? (
             <div className="wx-now">
               <span className="wx-temp tnum">{nu.temp}°</span>
@@ -78,18 +81,9 @@ export function WeatherBox({ W, bionic }: { W?: Weer; bionic: boolean }) {
               <BionicText text={W.verwachting} on={bionic} />
             </p>
           ) : null}
-          {stats.length ? (
-            <dl className="wx-stats">
-              {stats.map((s) => (
-                <div key={s.k}>
-                  <dt>{s.k}</dt>
-                  <dd className="tnum">{s.v}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
+          </div>
           {dagen.length ? (
-            <ol className="wx-days" style={{ gridTemplateColumns: `repeat(${Math.min(dagen.length, 4)},minmax(0,1fr))` }}>
+            <ol className="wx-days" style={{ "--n": Math.min(dagen.length, 4) } as CSSProperties}>
               {dagen.slice(0, 4).map((d, i) => {
                 const k = weatherKind(d.omschrijving);
                 const label = d.omschrijving || { sun: "Zonnig", rain: "Regen", partly: "Half bewolkt", cloud: "Bewolkt" }[k];
@@ -105,6 +99,17 @@ export function WeatherBox({ W, bionic }: { W?: Weer; bionic: boolean }) {
                 );
               })}
             </ol>
+          ) : null}
+          </div>
+          {stats.length ? (
+            <dl className="wx-stats" style={{ "--n": stats.length } as CSSProperties}>
+              {stats.map((s) => (
+                <div key={s.k}>
+                  <dt>{s.k}</dt>
+                  <dd className="tnum">{s.v}</dd>
+                </div>
+              ))}
+            </dl>
           ) : null}
         </>
       )}
