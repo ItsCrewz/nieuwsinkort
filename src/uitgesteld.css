@@ -218,32 +218,32 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 .brief-text.bn b{font-weight:600;color:var(--ink)}
 .brief-meta{font-size:0.8125rem;color:var(--muted)}
 
-.wx{display:flex;flex-direction:column;gap:16px;min-width:0;--wx-h:570px;height:var(--wx-h);overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--cl);border-radius:16px;padding:22px 22px 18px}
-.wx-ph{overflow:hidden}
-/* Vaste hoogte per breedte voor placeholder, kaart, leegstaat en fout. Past de inhoud (bijv. lange verwachting plus waarschuwing) niet, dan scrolt de kaart zelf: niets gaat verloren en de feed schuift niet. */
-@media (max-width:374px){.wx{--wx-h:620px}}
-@media (min-width:861px) and (max-width:1099px){.wx{--wx-h:630px}}
-@media (min-width:1100px){.wx{--wx-h:580px}}
+.wx{display:flex;flex-direction:column;gap:var(--sp4);min-width:0;padding:var(--sp4) 0 var(--sp5);border-top:1px solid var(--line)}
+.dagbrief .wx{padding-bottom:0}
+.wx-ph{min-height:420px}
+@media (min-width:861px){.wx{max-width:46rem}}
 .wx-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.wx-head .kicker{font-size:0.8125rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
 .wx-upd{font-size:0.8125rem;color:var(--muted)}
-.wx-now{display:flex;align-items:center;gap:18px}
-.wx-temp{font-size:4.5rem;line-height:.9;font-weight:500;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
-.wx-cond{display:flex;align-items:center;gap:10px;font-size:0.875rem;line-height:1.4;color:var(--i2)}
-.wx-icon{width:26px;height:26px;stroke-width:1.4;color:var(--muted)}
-.wx-text{font-size:0.90625rem;line-height:1.65;color:var(--i2)}
-.wx-stats{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:0.84375rem}
-.wx-stats div{display:flex;gap:6px}
-.wx-stats dt{color:var(--muted)}
-.wx-stats dd{font-weight:500}
-.wx-days{display:grid;gap:6px}
-.day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 2px 10px;text-align:center;min-width:0;border-radius:10px;background:var(--p)}
-:root[data-theme="dark"] .day{background:#1f1f1f}
-.day .dn{font-size:0.8125rem;font-weight:500}
-.day .dd{font-size:0.75rem;color:var(--muted);margin-bottom:4px}
-.day .ic{width:20px;height:20px;stroke-width:1.4;color:var(--muted)}
-.day .hl{font-size:0.8125rem;color:var(--muted);margin-top:4px}
-.day .hl b{color:var(--ink);font-weight:500;font-size:0.875rem}
-.wx-src{font-size:0.75rem;color:var(--muted)}
+.wx-now{display:flex;align-items:center;gap:var(--sp4)}
+.wx-temp{font-size:2.75rem;line-height:1;font-weight:600;letter-spacing:-.04em}
+.wx-cond{display:flex;align-items:center;gap:var(--sp3);font-size:0.9375rem;line-height:1.4;color:var(--ink)}
+.wx-icon{width:28px;height:28px;stroke-width:1.5;color:var(--muted);flex:none}
+.wx-cond .muted{font-size:0.8125rem;color:var(--muted)}
+.wx-text{font-size:1rem;line-height:1.6;color:var(--i2);max-width:62ch}
+.wx-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));border-top:1px solid var(--line);margin:0}
+.wx-stats div{display:flex;flex-direction:column;gap:2px;padding:var(--sp3) var(--sp3) var(--sp3) 0;border-bottom:1px solid var(--line)}
+.wx-stats dt{font-size:0.75rem;color:var(--muted)}
+.wx-stats dd{font-size:0.9375rem;font-weight:600;margin:0}
+.wx-days{display:grid;gap:0;margin:0;padding:0;list-style:none;border-bottom:1px solid var(--line)}
+.day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--sp3) 2px;text-align:center;min-width:0}
+.day + .day{border-left:1px solid var(--line)}
+.day .dn{font-size:0.8125rem;font-weight:600}
+.day .dd{font-size:0.75rem;color:var(--muted);margin-bottom:var(--sp1)}
+.day .ic{width:20px;height:20px;stroke-width:1.5;color:var(--muted)}
+.day .hl{font-size:0.8125rem;color:var(--muted);margin-top:var(--sp1)}
+.day .hl b{color:var(--ink);font-weight:600;font-size:0.875rem}
+.wx-src{font-size:0.75rem;color:var(--muted);padding-bottom:var(--sp3)}
 .wx-src a{text-decoration:underline;text-decoration-color:var(--rl);text-underline-offset:2px}
 @media (hover:hover){.wx-src a:hover{color:var(--ink)}}
 .wx-empty{font-size:0.875rem;color:var(--muted)}

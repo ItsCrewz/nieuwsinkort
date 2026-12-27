@@ -30,7 +30,7 @@ try {
   await act(async () => r1.render(createElement(Kaart, { W: weer, bionic: false })));
   const ruimte = c1.children[0];
   assert.equal(c1.children.length, 1);
-  assert.equal(ruimte.attrs.class, "wx wx-ph", "fallback draagt de vaste hoogte");
+  assert.equal(ruimte.attrs.class, "wx wx-ph", "fallback houdt een minimumhoogte");
   assert.equal(ruimte.attrs["aria-busy"], "true");
   assert.equal(ruimte.children.length, 0, "geen inhoud tijdens het laden");
   assert.equal(aanvragen, 1);
@@ -53,7 +53,7 @@ try {
   await act(async () => { pogingen[0].fout(new Error("chunk")); await pogingen[0].belofte.catch(() => {}); });
   const foutvak = c2.children[0];
   assert.equal(foutvak.attrs.role, "alert");
-  assert.equal(foutvak.attrs.class, "wx wx-ph", "foutuitkomst houdt dezelfde vaste hoogte");
+  assert.equal(foutvak.attrs.class, "wx wx-ph", "foutuitkomst houdt dezelfde minimumhoogte");
   assert.match(tekstVan(foutvak), /Dit onderdeel kon niet worden weergegeven/);
   assert.ok(logs.some((a) => a[0] === "CLIENT_WEER"));
   assert.equal(n, 1);

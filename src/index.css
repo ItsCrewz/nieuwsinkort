@@ -267,11 +267,9 @@ iframe.f-media{opacity:1}
   .seg > .more-wrap > .tab{width:100%;justify-content:center}
   .tab,.tab-m{padding:0 10px}
   .date{font-size:1.5rem}
-  .wx{padding:18px 16px 14px}
   .wrap{--g:12px}
   .front{padding-top:20px}
   .brief-text{font-size:1.09375rem}
-  .wx-temp{font-size:4rem}
   .lead{padding:28px var(--g)}
   .lead-sum{font-size:1rem}
   .row{padding:22px var(--g) 24px}
@@ -553,7 +551,6 @@ iframe.f-media{opacity:1}
 .kaart.geenbeeld:not(.kort,.rij) .verhaal-tekst::before{content:"";width:32px;height:3px;border-radius:2px;background:var(--accent)}
 .kaart.geenbeeld:not(.kort,.rij) h2{font-size:clamp(1.5rem,.7vw + 1.2rem,1.75rem)}
 .minuut{padding:var(--sp5);display:flex;flex-direction:column;gap:var(--sp4);background:#0F172A;color:#F8FAFC}
-.minuut > h2{font-size:var(--t-sectie);line-height:1.1}
 .minuut-stappen{display:flex;gap:6px}
 .minuut-stappen span{height:4px;border-radius:2px;background:#475569;flex:1}
 .minuut-stappen .aan{background:#FB7185}
@@ -562,10 +559,10 @@ iframe.f-media{opacity:1}
 .minuut .textbtn{display:flex;align-items:center;gap:8px;color:#F8FAFC}
 .minuut-voet{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;font-size:14px}
 .minuut .btn{background:#fff;color:#0F172A}
-.dagbrief{margin-top:var(--sp6);padding:var(--sp5)}
+.dagbrief{margin-top:var(--sp6);padding:var(--sp4) 0 var(--sp5);border-top:1px solid var(--line)}
 .dagbrief summary{cursor:pointer;font-weight:700;min-height:44px}
 .dagbrief p{color:var(--soft);line-height:1.6}
-.dagbrief .wx{margin-top:24px}
+.dagbrief .wx{margin-top:var(--sp5)}
 .redactie-keuze{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;margin-top:32px}
 .redactie-keuze button{min-height:44px;display:flex;gap:8px;align-items:center}
 .redactie-meer{margin:24px auto;display:flex}
@@ -655,7 +652,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 @media (min-width:1021px){.zweef{display:none}
   .minuut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;align-items:center;column-gap:var(--sp6);row-gap:var(--sp3)}
   .minuut-inhoud{grid-column:2;grid-row:1/3}
-  .minuut > h2,.minuut-stappen{grid-column:1}
+  .minuut-stappen{grid-column:1}
   .minuut > .textbtn,.minuut-voet{grid-column:3}
   .minuut > .textbtn{grid-row:2}
   .minuut > .textbtn{justify-self:end}

@@ -4,7 +4,7 @@ import type { Weer } from "./types";
 
 type Props = { W?: Weer; bionic: boolean };
 
-// Vaste hoogte (.wx-ph): fallback tijdens het laden én foutuitkomst, zodat de feed eronder niet verschuift.
+// Minimumhoogte (.wx-ph): fallback tijdens het laden én foutuitkomst, zodat de feed eronder niet verschuift.
 export function WeerRuimte() {
   return <section className="wx wx-ph" aria-busy="true" aria-label="Weer wordt geladen" />;
 }

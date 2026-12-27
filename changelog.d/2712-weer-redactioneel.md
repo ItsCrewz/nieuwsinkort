@@ -1,0 +1,1 @@
+- Weerblok herontworpen als rustige redactionele sectie met hairlines (geen donkere widgetkaart, geen vaste hoogte of interne scroll meer) en de kop "In 60 seconden bij" is verwijderd (#2712).
