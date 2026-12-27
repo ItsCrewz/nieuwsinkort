@@ -13,5 +13,7 @@ export function noodStijl(doc: Document = document): void {
 
 // try/await (geen .then op de import): Vite bundelt de CSS-preload in de import zelf; een laadfout moet buiten die aanroep worden afgevangen.
 export async function laadStijlen(): Promise<void> {
-  try { await import("./uitgesteld.css"); } catch { noodStijl(); }
+  try { await import("./uitgesteld.css"); } catch { noodStijl(); return; }
+  // Vites preload-cache resolvet ook na een eerdere laadfout (bijv. het idle-pad in main.tsx) zonder CSS: controleer of de link echt een sheet heeft.
+  for (const l of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) if (/uitgesteld/.test(l.href) && !l.sheet) { noodStijl(); break; }
 }

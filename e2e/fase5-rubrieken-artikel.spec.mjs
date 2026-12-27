@@ -95,6 +95,24 @@ test("deeplinks met mislukte uitgestelde CSS: pagina blijft zichtbaar en gestile
   expect(await geenOverflow(page)).toBe(true);
 });
 
+test("voorpagina, idle-CSS-fout, daarna navigatie naar Rubrieken en artikel: blijft gestileerd", async ({ page }) => {
+  await zet(page, 390, 844);
+  await page.route(/uitgesteld[^/]*\.css/, (r) => r.abort());
+  await page.goto("/");
+  await expect(page.locator(".nf-kaart, article").first()).toBeVisible();
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(2500); // idle-pad in main.tsx (timeout 1500 ms) heeft de mislukte import dan gedaan
+  await page.evaluate(() => { location.hash = "#/rubrieken"; });
+  await expect(page.locator(".rub-seg")).toBeVisible();
+  expect(await page.locator(".rub-pagina").evaluate((e) => getComputedStyle(e).display)).toBe("flex");
+  expect(await page.locator("style[data-noodstijl]").count()).toBe(1);
+  await page.evaluate((id) => { location.hash = `#/bericht/${id}`; }, MEER.id);
+  await expect(page.locator(".detail h1")).toBeVisible();
+  await expect(page.locator(".bronnen-balk")).toBeVisible();
+  expect(await page.locator(".bronnen-balk").evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
+  expect(await page.locator("style[data-noodstijl]").count()).toBe(1);
+});
+
 test("herordenen bewaart de volledige opgeslagen volgorde, ook van tijdelijk lege rubrieken", async ({ page }) => {
   await zet(page, 390, 844);
   await page.addInitScript(() => { if (!localStorage.getItem("nieuwsinkort-rubrieken")) localStorage.setItem("nieuwsinkort-rubrieken", JSON.stringify({ volgorde: ["nl", "politiek", "tech", "haarlem"], fav: [] })); });
@@ -135,6 +153,7 @@ test("volgorde aanpassen met knoppen en toetsenbord blijft bewaard; eerste/laats
   await expect(page.getByRole("status").filter({ hasText: "staat nu op plaats 1" })).toHaveCount(1);
   // Alt+pijl op een rij werkt ook zonder aanpassen-modus
   await page.locator(".rub-rij").nth(2).locator(".rub-link").focus();
+  await expect(page.locator(".rub-rij").nth(2).locator(".rub-link")).toBeFocused();
   await page.keyboard.press("Alt+ArrowUp");
   expect((await namen()).slice(0, 3)).toEqual([eerst[1], eerst[2], eerst[0]]);
   const na = await namen();
