@@ -1,0 +1,1 @@
+- Voorpagina: het blok "Snel bijgepraat" is verwijderd; op mobiel volgt "Verder vandaag" direct op het hoofdverhaal (#2712).

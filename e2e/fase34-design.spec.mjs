@@ -186,16 +186,16 @@ for (const [b, h] of [[390, 844], [1363, 936]]) test(`fallback zonder afbeelding
   expect(m.rijBreedte).toBeGreaterThan(0.95); // tekst gebruikt de volle breedte, geen scheve lege thumbnailplek
 });
 
-test("Snel bijgepraat: aanklikbare regels, tijd, laatste update en onderscheid belangrijk/recent", async ({ page }) => {
+test("Snel bijgepraat is weg: mobiel volgt Verder vandaag direct op het hoofdverhaal (#2712)", async ({ page }) => {
   await open(page, 390, 844);
-  const snel = page.getByRole("region", { name: "Snel bijgepraat" });
-  await expect(snel.locator("li")).toHaveCount(4);
-  await expect(snel.locator("header span")).toContainText("Stand");
-  expect(await snel.locator("li button").first().evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  expect(await snel.locator("li small").count()).toBeGreaterThan(0); // alleen berichten met 3+ bronnen krijgen de markering
-  expect(await snel.locator("li").evaluateAll((l) => l.some((e) => !e.querySelector("small")))).toBe(true);
-  await snel.locator("li button").first().click();
-  await expect(page.locator(".detail")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Snel bijgepraat" })).toHaveCount(0);
+  await expect(page.getByText("Snel bijgepraat")).toHaveCount(0);
+  await expect(page.locator(".snel")).toHaveCount(0);
+  const volgt = await page.evaluate(() => {
+    const bento = document.querySelector(".redactie .bento"), kop = [...document.querySelectorAll(".redactie h2.sectiekop")].find((h) => h.textContent === "Verder vandaag");
+    return !!bento && !!kop && bento.nextElementSibling === kop;
+  });
+  expect(volgt).toBe(true);
 });
 
 // ---------- Desktop en alle breedtes ----------

@@ -562,16 +562,6 @@ iframe.f-media{opacity:1}
 .minuut .textbtn{display:flex;align-items:center;gap:8px;color:#F8FAFC}
 .minuut-voet{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;font-size:14px}
 .minuut .btn{background:#fff;color:#0F172A}
-.snel{display:none;padding:var(--sp4);margin:var(--sp4) 0}
-.snel header{display:flex;align-items:center;justify-content:space-between;gap:var(--sp3)}
-.snel h2{font-size:var(--t-kop);font-weight:600;letter-spacing:-.02em}
-.snel header span{font-size:var(--t-meta);color:var(--soft)}
-.snel header span::before{content:"";display:inline-block;background:var(--accent);width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.snel li + li{border-top:1px solid var(--line)}
-.snel li button{display:flex;gap:var(--sp3);width:100%;min-height:44px;padding:10px 0;text-align:left;font-size:var(--t-tekst);line-height:1.4}
-.snel time{flex:none;width:2.75rem;padding-top:2px;color:var(--soft);font-size:var(--t-meta);font-variant-numeric:tabular-nums}
-.snel li span{font-weight:500}
-.snel li small{display:block;font-size:var(--t-meta);font-weight:600;color:var(--accent)}
 .dagbrief{margin-top:var(--sp6);padding:var(--sp5)}
 .dagbrief summary{cursor:pointer;font-weight:700;min-height:44px}
 .dagbrief p{color:var(--soft);line-height:1.6}
@@ -625,7 +615,6 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   .besproken{display:none}
   .redactie-raster > :not(.rij){--c:3}
   .held{min-height:480px}
-  .snel{display:block}
   /* Zoeken zit in de onderste navigatie (ook voor toetsenbord en schermlezer); de kopknop is hier weg, dus niet focusbaar. */
   body:has(.redactie) .zoek-knop{display:none}
   html[data-balk="weg"] .topbar{transform:translateY(-100%)}
@@ -639,7 +628,6 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   .held .verhaal-som{font-size:var(--t-tekst);line-height:1.5}
   .redactie-raster > *{grid-column:1/-1}
   .redactie-raster > :not(.rij){margin-bottom:var(--sp4)}
-  .snel{margin:var(--sp4) 0}
   .d-img.bl{height:208px;aspect-ratio:auto}
   .detail .back{margin-top:8px}
 }

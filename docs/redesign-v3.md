@@ -1,6 +1,6 @@
 # Nieuws in Kort v3
 
-De redactionele voorpagina volgt de v3-handoff van 25 december 2026: een fotofeature, Meest besproken op basis van het aantal bronnen, Snel bijgepraat op mobiel en een nieuwsraster met een handmatige briefing. Alle inhoud komt uit de bestaande data- en filterketen. Er worden geen nieuwsfeiten, foto's of populariteitscijfers toegevoegd.
+De redactionele voorpagina volgt de v3-handoff van 25 december 2026: een fotofeature, Meest besproken op basis van het aantal bronnen en een nieuwsraster met een handmatige briefing. Alle inhoud komt uit de bestaande data- en filterketen. Er worden geen nieuwsfeiten, foto's of populariteitscijfers toegevoegd.
 
 `src/redactie.tsx` wordt afzonderlijk geladen. De bestaande schermvullende kaartfeed blijft beschikbaar via **Lees kaart voor kaart**. Zoeken gebruikt dezelfde zoekselectie, bronfilters, tijdvensters, woordmarkeringen en resultaatnavigatie. Rubriekpills scrollen horizontaal en houden de bestaande pijltjestoetsbediening. Bron- en leesinstellingen en het filterblad zijn bereikbaar via het instellingenicoon. Het landelijke weer en de volledige dagsamenvatting staan in **De dag in het kort**.
 
