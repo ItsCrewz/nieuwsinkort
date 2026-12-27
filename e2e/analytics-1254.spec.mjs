@@ -1,6 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+// Een beacon zou na load worden toegevoegd. De Vite-devserver blijft onder belasting soms verzoeken afhandelen, dus "networkidle" kan
+// de volle testtimeout kosten: wacht begrensd op rust en controleer daarna altijd; de controle zelf blijft onverkort.
+async function rustig(page) {
+  await page.waitForLoadState("load");
+  await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {}); // timeout is hier geen fout: de assertie erna beslist
+}
+
 for (const modus of ["geblokkeerd", "stil"]) {
   test(`opt-out blijft behouden na navigatie en herladen bij opslag ${modus}`, async ({ page }) => {
     await page.addInitScript((m) => {
@@ -18,10 +25,10 @@ for (const modus of ["geblokkeerd", "stil"]) {
     await page.getByRole("link", { name: "Naar Nieuws in het kort" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect.poll(() => page.evaluate(() => window.name)).toBe("nik_nietmeten=1");
-    await page.waitForLoadState("networkidle"); // een beacon zou na load worden toegevoegd
+    await rustig(page);
     await expect(page.locator('script[src*="cloudflareinsights.com"], script[data-cf-beacon]')).toHaveCount(0);
     await page.reload();
-    await page.waitForLoadState("networkidle"); // een beacon zou na load worden toegevoegd
+    await rustig(page);
     await expect(page.locator('script[src*="cloudflareinsights.com"], script[data-cf-beacon]')).toHaveCount(0);
   });
 }

@@ -26,7 +26,8 @@ export default defineConfig({
     { name: "firefox", testMatch: ROOKSET, use: { ...devices["Desktop Firefox"] } },
     ...(process.env.PW_WEBKIT === "1" ? [
       { name: "webkit", testMatch: ROOKSET, use: { ...devices["Desktop Safari"] } },
-      { name: "iphone-15", testMatch: [...ROOKSET, ...AANRAKING], use: { ...devices["iPhone 15"] } },
+      // iphone-15: geen CDP-tests (WebKit kent newCDPSession niet); alleen bericht.spec uit de aanrakingsset.
+      { name: "iphone-15", testMatch: [...ROOKSET, "bericht.spec.mjs"], use: { ...devices["iPhone 15"] } },
     ] : []),
     { name: "pixel", testMatch: [...ROOKSET, ...AANRAKING], use: { ...devices["Pixel 7"], ...chrome } },
   ],

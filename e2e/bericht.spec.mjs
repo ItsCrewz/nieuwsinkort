@@ -88,13 +88,23 @@ test.describe("iPhone-emulatie", () => {
     await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
     await expect(page.locator("article.detail")).toHaveCount(0);
     await expect(page).toHaveURL(/\/#\/$/);
+    await expect(page.locator("article.verhaal h2.kop").first()).toBeVisible(); // overzicht met nieuwsinhoud
     await expect(page).toHaveTitle("Nieuwsinkort - Het nieuws van vandaag samengevat");
     await page.evaluate(() => { window.location.hash = "#/tech"; });
     await expect(page).toHaveTitle("Tech & AI · Nieuws in het kort");
     await page.evaluate(() => { window.location.hash = "#/bericht/onbekend"; });
     await expect(page).toHaveTitle("Nieuwsinkort - Het nieuws van vandaag samengevat");
-    // Bekend: een geldig ogend maar onbekend artikel-id toont op de achtergrond een leeg overzicht ("Geen berichten met deze filters"), geen lijst; zie rapport. Hier alleen: de app blijft heel en bruikbaar.
     await expect(page.locator(".topbar")).toBeVisible();
+  });
+
+  // Bekende app-bug: een geldig ogend maar onbekend artikel-id toont erachter een leeg overzicht ("Geen berichten met deze filters") in plaats van de nieuwslijst.
+  // Zodra de app dit herstelt, slaagt de test en geeft test.fail een fout: verwijder dan de test.fail-regel.
+  test("onbekend artikel-id toont nieuwsinhoud op de achtergrond", async ({ page }) => {
+    test.fail(true, "bekende app-bug: onbekend artikel-id toont leeg overzicht, geen nieuwsinhoud");
+    await serveer(page);
+    await page.goto("/#/bericht/onbekend");
+    await expect(page.locator(".topbar")).toBeVisible();
+    await expect(page.locator("article.verhaal h2.kop").first()).toBeVisible({ timeout: 5000 });
   });
 
   test("deel-icoon: SVG, vast en zichtbaar bij scrollen, tapdoel >= 44px", async ({ page }) => {
