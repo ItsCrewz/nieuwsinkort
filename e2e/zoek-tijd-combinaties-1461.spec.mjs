@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();
   await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).fill("Alpha");
+  await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   await page.getByLabel("Vanaf").fill("2026-10-28T10:00");
 });
 

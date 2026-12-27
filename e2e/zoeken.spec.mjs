@@ -306,6 +306,7 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
   await expect(terug).toHaveCount(0);
   await knop.click();
   await invoer.fill("nieuws");
+  await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   await page.getByLabel("Vind één van de zoektermen (OF)").check();
   await terug.click();
   await expect(invoer).toBeFocused();

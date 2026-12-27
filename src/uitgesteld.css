@@ -420,7 +420,11 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 
 /* ---------- Fase 6/7 (#2612): zoeken, bewaard, leesinstellingen, meldingen en micro-interacties ---------- */
 /* Zoekpaneel: zelfde kolom als de kopbalk, één invoerveld, 44px-doelen en eigen scroll als het hoger wordt dan het scherm. */
-.zoek-formulier{--zp:max(clamp(16px,2.5vw,36px),calc((100% - 1312px)/2 + clamp(16px,2.5vw,36px)));padding:var(--sp3) var(--zp) var(--sp4);gap:var(--sp1) var(--sp3);align-items:center;max-height:min(56dvh,calc(100dvh - var(--hh) - var(--sp5)));overflow-y:auto;overscroll-behavior:contain;box-shadow:0 20px 32px -24px rgba(15,23,42,.4)}
+.zoek-formulier{padding:var(--sp3) 0 var(--sp4);gap:var(--sp1) var(--sp3);align-items:center;position:static;max-height:min(45dvh,calc(100dvh - var(--hh) - var(--sp5)));overflow-y:auto;overscroll-behavior:contain;box-shadow:0 20px 32px -24px rgba(15,23,42,.4)}
+.zoek-filters{flex:1 0 100%}.zoek-filters-knop{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp2);font-size:.875rem;font-weight:500;cursor:pointer}
+html:has(.zoek-formulier) .app-feed:has(.redactie) .nf-tabs{position:static}
+@media (max-height:760px){.topbar:has(.zoek-formulier){position:static}} /* lage schermen: het paneel scrolt met de pagina mee i.p.v. de helft van het scherm vast te houden */
+.ctrls:has(.zoek-formulier){display:contents}.bar:has(.zoek-formulier){flex-wrap:wrap;height:auto;min-height:var(--hh)}.zoek-container:has(.zoek-formulier){flex:1 0 100%;order:9}
 .zoek-invoer{min-height:48px;padding:0 var(--sp4);border:1px solid var(--top);border-radius:var(--rad2);background:var(--card);transition:border-color var(--dur-2) var(--ease-standaard)}
 .zoek-invoer:focus-visible{border-color:var(--a);outline-offset:1px}
 .zoek-sluit{font-size:.9375rem;font-weight:500;color:var(--ink)}
@@ -465,8 +469,8 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 @keyframes bwpop{from{transform:scale(.72)}}
 @media (hover:hover){.bewaar:hover{color:var(--accent)}}
 /* Bevestiging (toast): boven de onderste navigatie, alleen opacity/transform. */
-.melding{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:var(--z-menu);max-width:calc(100% - 32px);padding:var(--sp3) var(--sp4);border-radius:var(--rad2);background:var(--on);color:var(--onink);font:500 .875rem/1.3 var(--sn);box-shadow:var(--float);opacity:0;transform:translate(-50%,8px);pointer-events:none;visibility:hidden;transition:opacity var(--dur-2) var(--ease-standaard),transform var(--dur-2) var(--ease-standaard),visibility 0s linear var(--dur-2)}
-.melding.zichtbaar{opacity:1;transform:translate(-50%,0);visibility:visible;transition-delay:0s}
+.melding{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:var(--z-menu);max-width:calc(100% - 32px);padding:var(--sp3) var(--sp4);border-radius:var(--rad2);background:var(--on);color:var(--onink);font:500 .875rem/1.3 var(--sn);box-shadow:var(--float);opacity:0;transform:translate(-50%,8px);pointer-events:none;transition:opacity var(--dur-2) var(--ease-standaard),transform var(--dur-2) var(--ease-standaard)}
+.melding.zichtbaar{opacity:1;transform:translate(-50%,0)}
 @media (min-width:1021px){.melding{bottom:var(--sp5)}}
 /* Onderste navigatie: één pil schuift naar het actieve item (transform), de kleur van het item volgt. */
 .zweef::before{content:"";position:absolute;z-index:-1;top:6px;left:var(--sp2);height:52px;width:calc((100% - 28px)/4);border-radius:26px;background:color-mix(in srgb,var(--accent) 12%,transparent);transform:translateX(calc(var(--i,0) * (100% + var(--sp1))));transition:transform var(--dur-3) var(--ease-in),opacity var(--dur-2) var(--ease-standaard)}

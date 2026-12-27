@@ -23,6 +23,7 @@ for (const [naam, filter] of gevallen) {
     await page.goto("/#/alles");
     await page.getByRole("button", { name: "Zoeken", exact: true }).click();
     await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).fill("Testwoord");
+    await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
     await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
     await page.getByLabel("Vanaf").fill("2026-10-28T11:20");
     await expect(page.locator(".zoek-status")).toContainText("1 resultaat");
@@ -46,6 +47,7 @@ test("publicatietijd met sortering oudste eerst", async ({ page }) => {
   await page.goto("/#/alles");
   await page.getByRole("button", { name: "Zoeken", exact: true }).click();
   await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).fill("Testwoord");
+  await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   await page.getByLabel("Vanaf").fill("2026-10-28T11:00");
   await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
   await expect(page.locator(".nf .nc").nth(0)).toHaveAttribute("aria-label", /Testwoord 1/);

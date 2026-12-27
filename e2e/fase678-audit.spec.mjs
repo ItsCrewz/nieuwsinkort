@@ -102,15 +102,43 @@ for (const [b, h] of VIEWPORTS) for (const thema of ["light", "dark"]) {
       expect(paneel.x).toBeGreaterThanOrEqual(-1);
       expect(paneel.x + paneel.width).toBeLessThanOrEqual(b + 1);
       expect(paneel.y + paneel.height).toBeLessThanOrEqual(h + 1);
-      for (const sel of [".zoek-sluit", ".zoek-scope input[type=checkbox]", ".zoek-invoer"]) {
-        const r = await page.locator(sel).first().boundingBox();
-        expect(Math.max(r.width, 44) >= 44 && r.height >= 20, sel).toBe(true);
+      // doelgrootte: breedte én hoogte >= 44 (het label is het tikdoel van een selectievakje)
+      await page.locator(".zoek-filters-knop").click();
+      for (const sel of [".zoek-sluit", ".zoek-filters-knop", ".zoek-invoer", ".zoek-scope:has(> input[type=checkbox])", ".zoek-scope select"]) {
+        for (const el of await page.locator(sel).all()) {
+          const r = await el.boundingBox();
+          expect(r.width, `${sel} breedte`).toBeGreaterThanOrEqual(44);
+          expect(r.height, `${sel} hoogte`).toBeGreaterThanOrEqual(44);
+        }
       }
-      expect((await page.locator(".zoek-sluit").boundingBox()).height).toBeGreaterThanOrEqual(44);
+      // echte bedekkingscontrole: het middelpunt van het doel is het doel zelf (of een kind) én het doel ligt niet onder het paneel
+      const raakbaar = (sel) => page.evaluate((q) => {
+        const el = document.querySelector(q); if (!el) return { bestaat: false };
+        el.scrollIntoView({ block: "center" });
+        const r = el.getBoundingClientRect(), p = document.querySelector(".zoek-formulier").getBoundingClientRect();
+        const midden = document.elementFromPoint(r.left + r.width / 2, Math.min(r.top + r.height / 2, innerHeight - 1));
+        return { bestaat: true, geraakt: !!midden && (el === midden || el.contains(midden)), overlapPaneel: r.top < p.bottom - 1 && r.bottom > p.top + 1 && r.left < p.right && r.right > p.left, binnenScherm: r.bottom > 0 && r.top < innerHeight, _d: `${midden?.tagName}.${midden?.className} top=${Math.round(r.top)} bottom=${Math.round(r.bottom)} paneel=${Math.round(p.bottom)} ih=${innerHeight}` };
+      }, sel);
+      await page.locator(".zoek-filters-knop").click(); // filters weer dicht
       await veld.fill("nummer 7");
       await expect(page.locator(".redactie-raster .verhaal")).toHaveCount(1);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const res = await raakbaar(".redactie-raster .verhaal h2");
+      expect(res, `resultaat bereikbaar en niet onder het paneel ${res._d}`).toMatchObject({ bestaat: true, geraakt: true, overlapPaneel: false, binnenScherm: true });
       await veld.fill("qqzzxxyy");
       await expect(page.getByText(/Niets gevonden voor/)).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const geen = await raakbaar(".zoek-leeg");
+      expect(geen, `geen-resultatenmelding bereikbaar en niet onder het paneel ${geen._d}`).toMatchObject({ bestaat: true, geraakt: true, overlapPaneel: false, binnenScherm: true });
+      // de knoppen van de lege staat zijn ook echt te raken
+      expect(await raakbaar(".zoek-leeg .zoek-wis")).toMatchObject({ geraakt: true, overlapPaneel: false });
+      // alle filterbediening is met open filters binnen het scherm te bereiken (niet afgeknipt)
+      await page.locator(".zoek-filters-knop").click();
+      const afgeknipt = await page.evaluate(() => { const f = document.querySelector(".zoek-formulier"), fr = f.getBoundingClientRect(); return [...f.querySelectorAll(".zoek-filters select, .zoek-filters label")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < fr.left - 1 || r.right > fr.right + 1); }).map((e) => e.textContent.slice(0, 20)); });
+      expect(afgeknipt, "geen afgeknipte filters (breedte)").toEqual([]);
+      const boven = await page.evaluate(() => { const f = document.querySelector(".zoek-formulier"); return f.scrollWidth <= f.clientWidth + 1; });
+      expect(boven, "paneel scrolt niet horizontaal").toBe(true);
+      await page.locator(".zoek-filters-knop").click();
       expect(await geenOverflow(page)).toBe(true);
       await page.keyboard.press("Escape");
       await expect(page.locator(".zoek-formulier")).toHaveCount(0);
