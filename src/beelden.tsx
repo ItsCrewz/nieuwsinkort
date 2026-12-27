@@ -4,7 +4,7 @@
 // Kapotte, piepkleine of banner-achtige plaatjes vallen stil weg; blijft er niets over, dan geen fotoblok.
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { bruikbareAfmeting } from "./beeld";
-import { THUMB_BREEDTE, beeldViaProxy } from "./beeldhost";
+import { THUMB_BREEDTE, beeldVarianten, beeldViaProxy } from "./beeldhost";
 import { scrollGedrag } from "./beweging";
 
 // ---------------------------------------------------------------- vooruit laden
@@ -27,6 +27,11 @@ export const bronUrl = (u: string, breedte?: number): string => {
   if (tot !== undefined && Date.now() < tot) return u;
   if (tot !== undefined) rechtstreeks.delete(u);
   return beeldViaProxy(u, breedte);
+};
+/** <source>-URL's voor <picture> (avif, webp); null bij rechtstreeks, niet-proxy of zonder document. */
+export const bronVarianten = (u: string, breedte?: number) => {
+  const tot = rechtstreeks.get(u);
+  return tot !== undefined && Date.now() < tot ? null : beeldVarianten(u, breedte);
 };
 export function naarRechtstreeks(u: string, huidig?: string | null): boolean {
   if (beeldViaProxy(u) === u || huidig === u) return false;
@@ -56,7 +61,7 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
       if (gelukt && src) bewaar(klaar, u, src);
       resolve();
     };
-    const laad = (src: string) => {
+    const laad = (src: string, v: ReturnType<typeof bronVarianten> = null) => {
       im = new Image();
       im.referrerPolicy = "no-referrer";
       im.decoding = "async";
@@ -67,16 +72,29 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
           laad(u);
         } else stop(false);
       };
-      if (im.decode) { im.src = src; im.decode().then(() => stop(true, src), fout); return; }
+      // Dezelfde keuze als de <img> in <picture>: de browser kiest avif/webp/basis zelf, dus precies één download en een cachehit voor de echte <img>.
+      if (v) {
+        try {
+          const pic = document.createElement("picture");
+          for (const [type, url] of [["image/avif", v.avif], ["image/webp", v.webp]] as const) {
+            const so = document.createElement("source");
+            so.type = type; so.srcset = url; pic.append(so);
+          }
+          pic.append(im);
+        } catch { /* geen DOM beschikbaar: dan de basis-URL zonder keuze */ }
+      }
+      // Negeerde de browser de <source>'s (losse <picture>), dan is de basis-URL geladen: niet als voorgeladen melden, de echte <picture> kiest zelf.
+      const gelukt = () => { const cs = im?.currentSrc ?? ""; stop(!v || !cs.includes("nik_f=basis"), src); };
+      if (im.decode) { im.src = src; im.decode().then(gelukt, fout); return; }
       // Zonder decode(): handlers vóór src (een snelle cachehit mag de gebeurtenis niet missen), en een al
       // voltooide afbeelding direct afhandelen.
-      im.onload = () => stop(true, src);
+      im.onload = gelukt;
       im.onerror = fout;
       im.src = src;
-      if (im.complete) { if (im.naturalWidth > 0) stop(true, src); else fout(); }
+      if (im.complete) { if (im.naturalWidth > 0) gelukt(); else fout(); }
     };
     timer = setTimeout(() => stop(false), 10000);
-    laad(bronUrl(u)); // zelfde URL als de <img src>, anders dubbele downloads
+    laad(bronUrl(u), bronVarianten(u)); // zelfde URL als de <img src>, anders dubbele downloads
   }).finally(() => { if (bezig.get(u) === p) bezig.delete(u); });
   bezig.set(u, p);
   return p;
@@ -84,8 +102,10 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
 function BeeldImg({ url, bijFout, breedte, ...props }: ComponentProps<"img"> & { url: string; bijFout: () => void; breedte?: number }) {
   const [src, setSrc] = useState(() => bronUrl(url, breedte));
   const [voorgeladen] = useState(() => klaar.get(url) === src);
-  return <img {...props} src={src} className={voorgeladen ? "in" : undefined}
+  const v = src === url ? null : bronVarianten(url, breedte); // picture: display:contents houdt de img-layout (.row-img img, .bl-slide img) ongewijzigd
+  const img = <img {...props} src={src} className={voorgeladen ? "in" : undefined}
     onError={() => { if (naarRechtstreeks(url, src)) setSrc(url); else bijFout(); }} />;
+  return v ? <picture style={{ display: "contents" }}><source type="image/avif" srcSet={v.avif} /><source type="image/webp" srcSet={v.webp} />{img}</picture> : img;
 }
 type Reg = { el: HTMLElement; wake: () => void; first: () => string | undefined; second: () => string | undefined };
 const regs = new Set<Reg>();

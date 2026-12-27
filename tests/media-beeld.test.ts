@@ -4,7 +4,7 @@ bronrechten.beeld.push("127.0.0.1", "EVIL.example", "IMAGES.CDN.NOS.NL", "cdn-7.
 import assert from "node:assert/strict";
 import { onRequest, acceptEmmer, uitgesloten, cacheSleutel, upstreamAccept } from "../functions/media/beeld/[[path]]";
 import { upstreamUrl } from "../functions/media/beeld/[[path]]";
-import { beeldViaProxy, beeldHostToegestaan, beeldProxyPad, zetBeeldEmmer } from "../src/beeldhost";
+import { beeldViaProxy, beeldVarianten, beeldHostToegestaan, beeldProxyPad } from "../src/beeldhost";
 import { haalEmmer } from "../functions/media/beeld/[[path]]";
 
 let n = 0;
@@ -544,20 +544,44 @@ await t("nik_f: SSRF-checks weigeren nog steeds, ook met emmer; fouten nooit pub
   assert.equal(h.status, 415);
   assert.equal(h.headers.get("cache-control"), "no-store");
 });
-await t("client: beeldViaProxy bevat de emmer; zonder detectie oude URL; onbekende URL ongewijzigd", () => {
+await t("client: <picture>-bronnen avif/webp/basis in eigen emmer; zonder document oude URL; onbekende URL ongewijzigd", () => {
+  const g = globalThis as { document?: unknown };
+  const oud = g.document;
   try {
-    zetBeeldEmmer(null);
-    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg");
-    zetBeeldEmmer("webp");
-    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg?nik_f=webp");
-    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg?width=2400"), "/media/beeld/images.nu.nl/a.jpg?width=1200&nik_f=webp");
-    zetBeeldEmmer("basis");
-    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg?nik_f=basis");
+    delete g.document;
+    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg"); // SSR/tests: oud, private gedrag
+    assert.equal(beeldVarianten("https://images.nu.nl/a.jpg"), null);
+    g.document = {};
+    assert.deepEqual(beeldVarianten("https://images.nu.nl/a.jpg?width=2400"), {
+      avif: "/media/beeld/images.nu.nl/a.jpg?width=1200&nik_f=avif", webp: "/media/beeld/images.nu.nl/a.jpg?width=1200&nik_f=webp", basis: "/media/beeld/images.nu.nl/a.jpg?width=1200&nik_f=basis" });
+    assert.equal(beeldViaProxy("https://images.nu.nl/a.jpg"), "/media/beeld/images.nu.nl/a.jpg?nik_f=basis"); // <img src>-terugval = basis
     assert.equal(beeldViaProxy("https://evil.example/a.jpg"), "https://evil.example/a.jpg");
+    assert.equal(beeldVarianten("https://evil.example/a.jpg"), null);
     assert.equal(beeldProxyPad("https://images.nu.nl/a.jpg", false), "/media/beeld/images.nu.nl/a.jpg"); // delen/og: nooit emmer
     const geparsed = new URL(beeldViaProxy("https://images.nu.nl/a.jpg?width=800"), "https://x.nl");
     assert.ok(upstreamUrl(geparsed.pathname.slice("/media/beeld/".length), haalEmmer(geparsed.search).zoek));
-  } finally { zetBeeldEmmer(undefined); }
+  } finally { if (oud === undefined) delete g.document; else g.document = oud; }
+});
+// Browserkeuze zoals <picture> die doet: eerste <source> waarvan het type wordt ondersteund, anders <img src>. Safari heeft webp (niet avif op oudere versies).
+const kies = (ondersteund: string[], v: NonNullable<ReturnType<typeof beeldVarianten>>) =>
+  ondersteund.includes("image/avif") ? v.avif : ondersteund.includes("image/webp") ? v.webp : v.basis;
+await t("browserkeuze: avif-browser avif, webp-browser (ook Safari zonder avif) webp, anders basis; elke URL valt in eigen cachebare emmer", async () => {
+  const g = globalThis as { document?: unknown }; const oud = g.document; g.document = {};
+  nepCache();
+  globalThis.fetch = (async () => new Response("x", { headers: { "content-type": "image/jpeg" } })) as any;
+  try {
+    const v = beeldVarianten("https://images.nu.nl/a.jpg")!;
+    assert.match(kies(["image/avif", "image/webp"], v), /nik_f=avif$/);
+    assert.match(kies(["image/webp"], v), /nik_f=webp$/); // Safari: geen terugval naar basis
+    assert.match(kies([], v), /nik_f=basis$/);
+    assert.equal(new Set([v.avif, v.webp, v.basis]).size, 3);
+    for (const [e, u] of [["avif", v.avif], ["webp", v.webp], ["basis", v.basis]] as const) {
+      const r = await vraag(u.slice("/media/beeld/".length), "GET", { accept: "image/*" });
+      assert.match(r.headers.get("cache-control") ?? "", /^public,.*s-maxage/);
+      assert.equal(r.headers.get("vary"), null);
+      assert.ok(e);
+    }
+  } finally { zonderCache(); if (oud === undefined) delete g.document; else g.document = oud; }
 });
 
 console.log(`\n${n} tests ok`);
