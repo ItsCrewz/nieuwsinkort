@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { parseHash, viewHash } from "../src/route";
+import { viewTitel } from "../src/route";
+import { CATS } from "../src/tabs";
 
 for (const hash of ["", "#/", "#/alles"]) {
   assert.deepEqual(parseHash(hash), { view: "alles", selected: null, video: null });
@@ -37,3 +39,11 @@ assert.equal(viewHash("filmpjes"), "#/filmpjes");
 assert.equal(viewHash("dumpert"), "#/dumpert");
 for (const v of ["nl", "f1", "tech", "filmpjes", "dumpert"] as const) assert.equal(parseHash(viewHash(v)).view, v);
 console.log("✓ Route-randgevallen");
+
+// ---- samengevoegd uit tests/viewtitel.test.ts (eigen scope) ----
+{
+assert.equal(viewTitel("alles"), "Nieuwsinkort - Het nieuws van vandaag samengevat");
+for (const cat of CATS) assert.equal(viewTitel(cat.id), `${cat.label} · Nieuws in het kort`);
+assert.equal(viewTitel("filmpjes"), "Filmpjes · Nieuws in het kort");
+assert.equal(viewTitel("dumpert"), "Dumpert · Nieuws in het kort");
+}

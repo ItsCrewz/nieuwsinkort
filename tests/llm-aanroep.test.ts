@@ -4,6 +4,9 @@ import { classificeer, llmTimeoutMs, LlmTimeout, metRetry, metTimeout, LLM_TIMEO
 import { chat, RATES } from "../worker/src/ai";
 import { chat as pagesChat } from "../functions/samenvatting";
 import type { Meting } from "../src/budget";
+import { nepWachttijd } from "./hulp/nepwachttijd";
+// De vaste retry-pauze van 1,5 s is nagebootst (de retry zelf loopt echt); bovenaan de test wordt gecontroleerd dat hij gevraagd is.
+const pauze = nepWachttijd(1500);
 
 let n = 0;
 const t = async (naam: string, fn: () => Promise<void> | void) => { await fn(); n++; console.log("✓", naam); };
@@ -179,3 +182,5 @@ await t("Whisper: metTimeout geeft een timeout en geen tweede call (nooit retry)
   assert.equal(k, 1);
 });
 console.log(`${n} tests ok`);
+pauze.herstel();
+assert.ok(pauze.gevraagd.length > 0 && pauze.gevraagd.every((ms) => ms === 1500), "de retry-pauze van 1500 ms is gevraagd");

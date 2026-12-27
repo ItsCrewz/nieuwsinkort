@@ -7,6 +7,9 @@ import { voorbereiden } from "../worker/src/run-voorbereiden";
 import { vooraf } from "../worker/src/vooraf";
 import { xFx, xSyndication } from "../worker/src/x";
 import { BR_UA, BR_UA_X, IG_UA, UA, UA_VOORAF } from "../worker/src/ua";
+import { nepWachttijd } from "./hulp/nepwachttijd";
+// De vaste retry-pauze van 1,5 s is nagebootst (de retry zelf loopt echt); bovenaan de test wordt gecontroleerd dat hij gevraagd is.
+const pauze = nepWachttijd(1500);
 
 type Opname = { url: string; method: string; headers: Record<string, string>; timeout: number | null; redirect: string | null; body: string | null };
 const opnames: Opname[] = [];
@@ -135,3 +138,5 @@ try {
   Date.now = oudeNow;
 }
 console.log(`\n${n} Worker-fetchgedrag-tests geslaagd`);
+pauze.herstel();
+assert.ok(pauze.gevraagd.length > 0 && pauze.gevraagd.every((ms) => ms === 1500), "de retry-pauze van 1500 ms is gevraagd");

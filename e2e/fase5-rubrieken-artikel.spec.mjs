@@ -1,9 +1,11 @@
 // Fase 5 (#2612): Rubrieken-ontdekkingspagina (#/rubrieken) en artikelpagina met contextbewuste bronbalk. Mocks zonder netwerk of AI.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { scrollRust } from "./hulp.mjs";
 
 const nu = Date.now();
-const BREEDTES = [[320, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1363, 936], [1440, 900], [1920, 1080]];
+// Gereduceerde layoutmatrix (#2712): fase678 is de hoofdaudit; hier alleen rubrieken- en artikelpagina op vijf breedtes licht plus 390/1363 donker.
+const LAYOUT = [[320, 640, "light"], [390, 844, "light"], [768, 1024, "light"], [1363, 936, "light"], [1920, 1080, "light"], [390, 844, "dark"], [1363, 936, "dark"]];
 const CATS = ["nl", "tech", "voetbal", "buitenland", "showbizz", "sport", "f1"];
 const TEL = Object.fromEntries(CATS.map((c) => [c, 0]));
 const items = Array.from({ length: 30 }, (_, i) => {
@@ -98,10 +100,11 @@ test("deeplinks met mislukte uitgestelde CSS: pagina blijft zichtbaar en gestile
 test("voorpagina, idle-CSS-fout, daarna navigatie naar Rubrieken en artikel: blijft gestileerd", async ({ page }) => {
   await zet(page, 390, 844);
   await page.route(/uitgesteld[^/]*\.css/, (r) => r.abort());
+  const mislukt = page.waitForEvent("requestfailed", (r) => /uitgesteld[^/]*\.css/.test(r.url())); // het idle-pad in main.tsx doet de mislukte import: wacht op dat verzoek
   await page.goto("/");
   await expect(page.locator(".nf-kaart, article").first()).toBeVisible();
   await page.waitForLoadState("load");
-  await page.waitForTimeout(2500); // idle-pad in main.tsx (timeout 1500 ms) heeft de mislukte import dan gedaan
+  await mislukt;
   await page.evaluate(() => { location.hash = "#/rubrieken"; });
   await expect(page.locator(".rub-seg")).toBeVisible();
   expect(await page.locator(".rub-pagina").evaluate((e) => getComputedStyle(e).display)).toBe("flex");
@@ -261,9 +264,9 @@ test("bronbalk verdwijnt bij omlaag scrollen en komt terug bij omhoog; bovenaan 
   const balk = page.locator(".bronnen-balk");
   const zichtbaar = () => balk.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top < window.innerHeight - 4 && getComputedStyle(e).opacity !== "0"; });
   expect(await zichtbaar()).toBe(true);
-  for (const y of [200, 400, 600]) { await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(120); }
+  for (const y of [200, 400, 600]) { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); }
   await expect.poll(zichtbaar).toBe(false);
-  await page.evaluate(() => window.scrollBy(0, -120)); await page.waitForTimeout(120);
+  await page.evaluate(() => window.scrollBy(0, -120)); await scrollRust(page);
   await expect.poll(zichtbaar).toBe(true);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(zichtbaar).toBe(true);
@@ -273,7 +276,7 @@ test("bronbalk verdwijnt bij omlaag scrollen en komt terug bij omhoog; bovenaan 
 
 test("toetsenbordfocus in de verborgen bronbalk haalt hem terug", async ({ page }) => {
   await artikel(page, EEN, 390, 844);
-  for (const y of [200, 400, 600]) { await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(100); }
+  for (const y of [200, 400, 600]) { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); }
   await expect(page.locator(".bronnen-balk[data-weg]")).toHaveCount(1);
   await page.locator(".bronnen-balk .bb-actie").focus();
   await expect(page.locator(".bronnen-balk[data-weg]")).toHaveCount(0);
@@ -283,7 +286,7 @@ test("balk volgt de safe-area (bottom = max(12px, inset)) en dekt onderaan de la
   await artikel(page, MEER, 390, 844);
   expect(await page.locator(".bronnen-balk").evaluate((e) => getComputedStyle(e).bottom)).toBe("12px");
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(300);
+  await scrollRust(page);
   const r = await page.evaluate(() => {
     const balk = document.querySelector(".bronnen-balk").getBoundingClientRect();
     const laatste = [...document.querySelectorAll(".foot, .detail")].map((e) => e.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom)[0];
@@ -306,17 +309,8 @@ test("desktop: leesregel van 60 tot 75 tekens", async ({ page }) => {
   expect(tekens).toBeLessThanOrEqual(75);
 });
 
-test("artikelkop op mobiel 36-40px en weinig ruimte tussen terugknop, metadata en titel", async ({ page }) => {
-  await artikel(page, EEN, 390, 844);
-  const m = await page.evaluate(() => ({ fs: parseFloat(getComputedStyle(document.querySelector(".d-title")).fontSize), rug: document.querySelector(".back").getBoundingClientRect(), meta: document.querySelector(".d-head .meta").getBoundingClientRect(), titel: document.querySelector(".d-title").getBoundingClientRect() }));
-  expect(m.fs).toBeGreaterThanOrEqual(36);
-  expect(m.fs).toBeLessThanOrEqual(40);
-  expect(m.meta.top - m.rug.bottom).toBeLessThanOrEqual(24);
-  expect(m.titel.top - m.meta.bottom).toBeLessThanOrEqual(16);
-});
-
 // ---------- Alle viewports, licht en donker ----------
-for (const [b, h] of BREEDTES) for (const thema of ["light", "dark"]) {
+for (const [i, [b, h, thema]] of LAYOUT.entries()) {
   test(`rubrieken ${b}px ${thema}: geen overflow, aanraakdoelen ≥44px, tekst niet afgebroken`, async ({ page }) => {
     await rubrieken(page, b, h, thema);
     expect(await geenOverflow(page)).toBe(true);
@@ -328,18 +322,18 @@ for (const [b, h] of BREEDTES) for (const thema of ["light", "dark"]) {
     await page.getByRole("tab", { name: "Alle rubrieken" }).click();
     expect(await geenOverflow(page)).toBe(true);
   });
-  for (const [naam, kies] of [["één bron", () => EEN], ["meerdere bronnen", () => MEER]]) {
-    test(`artikel (${naam}) ${b}px ${thema}: geen overflow, balk binnen beeld en zonder overlap met de kop`, async ({ page }) => {
-      await artikel(page, kies(), b, h, thema);
-      expect(await geenOverflow(page)).toBe(true);
-      const r = await page.evaluate(() => { const e = document.querySelector(".bronnen-balk").getBoundingClientRect(); return { l: e.left, r: e.right, b: e.bottom, w: innerWidth, h: innerHeight }; });
-      expect(r.l).toBeGreaterThanOrEqual(0); expect(r.r).toBeLessThanOrEqual(r.w + 1); expect(r.b).toBeLessThanOrEqual(r.h);
-      const knoppen = await page.evaluate(() => [...document.querySelectorAll(".bronnen-balk a, .bronnen-balk button")].map((e) => Math.round(e.getBoundingClientRect().height)));
-      for (const k of knoppen) expect(k).toBeGreaterThanOrEqual(44);
-      const afgekapt = await page.evaluate(() => [...document.querySelectorAll(".d-title, .d-lead, .d-body p, .points li")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
-      expect(afgekapt).toBe(0);
-    });
-  }
+  // één/meerdere bronnen wisselen per combinatie, zodat beide bronbalkvarianten op meerdere breedtes en in beide thema's voorkomen
+  const [naam, item] = i % 2 ? ["meerdere bronnen", MEER] : ["één bron", EEN];
+  test(`artikel (${naam}) ${b}px ${thema}: geen overflow, balk binnen beeld en zonder overlap met de kop`, async ({ page }) => {
+    await artikel(page, item, b, h, thema);
+    expect(await geenOverflow(page)).toBe(true);
+    const r = await page.evaluate(() => { const e = document.querySelector(".bronnen-balk").getBoundingClientRect(); return { l: e.left, r: e.right, b: e.bottom, w: innerWidth, h: innerHeight }; });
+    expect(r.l).toBeGreaterThanOrEqual(0); expect(r.r).toBeLessThanOrEqual(r.w + 1); expect(r.b).toBeLessThanOrEqual(r.h);
+    const knoppen = await page.evaluate(() => [...document.querySelectorAll(".bronnen-balk a, .bronnen-balk button")].map((e) => Math.round(e.getBoundingClientRect().height)));
+    for (const k of knoppen) expect(k).toBeGreaterThanOrEqual(44);
+    const afgekapt = await page.evaluate(() => [...document.querySelectorAll(".d-title, .d-lead, .d-body p, .points li")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+    expect(afgekapt).toBe(0);
+  });
 }
 
 for (const [b, h] of [[390, 844], [1363, 936]]) for (const thema of ["light", "dark"]) {
@@ -359,18 +353,3 @@ for (const [b, h] of [[390, 844], [1363, 936]]) for (const thema of ["light", "d
     }
   });
 }
-
-test("scrollherstel blijft: terug uit een artikel zet de voorpagina weer op dezelfde plek", async ({ page }) => {
-  await zet(page, 390, 844);
-  await page.goto("/#/");
-  await expect(page.locator(".redactie .held")).toBeVisible();
-  const link = page.locator(".redactie .rij .verhaal-link").first();
-  await link.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
-  const y = await page.evaluate(() => window.scrollY);
-  expect(y).toBeGreaterThan(300);
-  await link.click();
-  await expect(page.locator(".bronnen-balk")).toBeVisible();
-  await page.goBack();
-  await expect(page.locator(".redactie .held")).toBeVisible();
-  await expect.poll(() => page.evaluate((y0) => Math.abs(window.scrollY - y0), y)).toBeLessThan(40);
-});

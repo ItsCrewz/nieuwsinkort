@@ -176,3 +176,80 @@ t("decodeTeller: een falende browserteller laat de waakhond zonder teller doorga
   assert.equal(frames, null);
   assert.equal(speel(new FrameGezondheid(), 0, 20000, { frames: () => frames }).b, "ok");
 });
+
+// ---- samengevoegd uit tests/regressie/1155-mediaklok.test.ts (eigen scope) ----
+{
+const tik = (now: number, currentTime: number, frames = 5): FrameTik => ({
+  now, currentTime, frames, paused: false, hidden: false, seeking: false, ended: false,
+  seekRecent: false, videoWidth: 720, readyState: 4,
+});
+
+for (const [naam, tijd] of [["loop", 0.1], ["sprong", 30]] as const) {
+  const meting = new FrameGezondheid();
+  assert.equal(meting.tik(tik(0, 8)), "ok");
+  assert.equal(meting.tik(tik(2000, 10)), "ok");
+  assert.equal(meting.tik(tik(2500, tijd)), "ok", naam);
+  assert.equal(meting.tik(tik(3000, tijd + 0.5)), "ok", naam);
+  assert.equal(meting.tik(tik(4500, tijd + 2)), "ok", naam);
+  assert.equal(meting.tik(tik(5000, tijd + 2.5)), "frame-vast", naam);
+}
+
+// Ook de controle op een ontbrekend eerste beeld krijgt een nieuw venster.
+const eerste = new FrameGezondheid();
+assert.equal(eerste.tik(tik(0, 8, 0)), "ok");
+assert.equal(eerste.tik(tik(4000, 10, 0)), "ok");
+assert.equal(eerste.tik(tik(5000, 0.1, 0)), "ok");
+assert.equal(eerste.tik(tik(9500, 4.6, 0)), "ok");
+assert.equal(eerste.tik(tik(10000, 5.1, 0)), "geen-eerste-frame");
+
+console.log("✓ mediakloksprongen resetten de beeldmeting; echte stilstand blijft herkenbaar");
+}
+
+// ---- samengevoegd uit tests/regressie/1233-ongeldige-beeldteller.test.ts (eigen scope) ----
+{
+for (const ongeldig of [NaN, Infinity, -Infinity, -1]) {
+  assert.equal(decodeTeller({ getVideoPlaybackQuality: () => ({ totalVideoFrames: ongeldig }), webkitDecodedFrameCount: 4 }), 4);
+  assert.equal(decodeTeller({ getVideoPlaybackQuality: () => ({ totalVideoFrames: ongeldig }), webkitDecodedFrameCount: ongeldig }), null);
+  const stand = { gepresenteerd: ongeldig, gedecodeerd: 4, rvfc: true, decode: true };
+  assert.equal(frameTellerBron(stand), "decode");
+  assert.equal(frameTeller(stand), 4);
+  assert.equal(frameTeller({ ...stand, gepresenteerd: 2, gedecodeerd: ongeldig }), 2);
+  assert.equal(frameTeller({ ...stand, gedecodeerd: ongeldig }), null);
+  assert.equal(frameTeller({ ...stand, gepresenteerd: 0, gedecodeerd: ongeldig }), 0);
+
+  const fg = new FrameGezondheid();
+  const tik = (now: number, frames: number): FrameTik => ({ now, currentTime: now / 1000, frames, bron: "decode", paused: false, hidden: false, seeking: false, ended: false, seekRecent: false, videoWidth: 720, readyState: 4 });
+  assert.equal(fg.tik(tik(0, 5)), "ok");
+  for (let now = 500; now <= 6000; now += 500) assert.equal(fg.tik(tik(now, ongeldig)), "ok");
+  assert.equal(fg.tik(tik(6500, 5)), "ok");
+  for (let now = 7000; now < 9000; now += 500) assert.equal(fg.tik(tik(now, 5)), "ok");
+  assert.equal(fg.tik(tik(9000, 5)), "frame-vast");
+}
+}
+
+// ---- samengevoegd uit tests/regressie/956-framekwaliteit.test.ts (eigen scope) ----
+{
+// Browserdubbel: de kwaliteits-API kan bestaan zonder dat deze voor de bron werkt.
+const video = { getVideoPlaybackQuality: (): { totalVideoFrames: number } => { throw new Error("niet beschikbaar"); }, webkitDecodedFrameCount: 4 };
+assert.equal(decodeTeller(video), 4);
+assert.equal(decodeTeller({ getVideoPlaybackQuality: video.getVideoPlaybackQuality }), null);
+for (const ongeldig of [NaN, Infinity, -Infinity, -1]) {
+  assert.equal(decodeTeller({ getVideoPlaybackQuality: () => ({ totalVideoFrames: ongeldig }), webkitDecodedFrameCount: 4 }), 4);
+  assert.equal(decodeTeller({ webkitDecodedFrameCount: ongeldig }), null);
+}
+assert.equal(decodeTeller({ getVideoPlaybackQuality: () => ({ totalVideoFrames: 0 }), webkitDecodedFrameCount: 4 }), 0);
+
+function bewaak(teller: (now: number) => number | null) {
+  const bewaking = new FrameGezondheid();
+  let besluit = "ok";
+  for (let now = 0; now <= 3000; now += 500) {
+    besluit = bewaking.tik({ now, currentTime: now / 1000, frames: teller(now), bron: "decode", paused: false,
+      hidden: false, seeking: false, ended: false, seekRecent: false, videoWidth: 720, readyState: 4 });
+    if (besluit !== "ok") break;
+  }
+  return besluit;
+}
+assert.equal(bewaak(() => decodeTeller(video)), "frame-vast");
+assert.equal(bewaak(() => decodeTeller({ getVideoPlaybackQuality: video.getVideoPlaybackQuality })), "ok");
+assert.equal(bewaak((now) => decodeTeller({ getVideoPlaybackQuality: () => ({ totalVideoFrames: now + 1 }), webkitDecodedFrameCount: 4 })), "ok");
+}

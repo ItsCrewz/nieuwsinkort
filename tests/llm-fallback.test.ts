@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { chat, summarize, type Usage } from "../worker/src/ai";
 import { keten, type Aanbieder, type LlmState } from "../worker/src/llm";
 import { llmCode, budgetTier, kiesModel } from "../worker/src/llmfout";
+import { nepWachttijd } from "./hulp/nepwachttijd";
+// De vaste retry-pauze van 1,5 s is nagebootst (de retry zelf loopt echt); bovenaan de test wordt gecontroleerd dat hij gevraagd is.
+const pauze = nepWachttijd(1500);
 
 let n = 0;
 const t = async (naam: string, fn: () => Promise<void> | void) => { logs.length = 0; await fn(); n++; console.log("✓", naam); };
@@ -177,3 +180,5 @@ try {
   globalThis.fetch = echteFetch;
 }
 console.log(`llm-fallback: ${n} tests geslaagd`);
+pauze.herstel();
+assert.ok(pauze.gevraagd.length > 0 && pauze.gevraagd.every((ms) => ms === 1500), "de retry-pauze van 1500 ms is gevraagd");

@@ -13,7 +13,7 @@ test("suggesties volgen de zoekscope en zijn met het toetsenbord te kiezen", asy
     await route.fulfill({ json: data });
   });
   await page.goto("#/");
-  await page.getByRole("button", { name: "Zoeken", exact: true }).click();
+  await ((page.viewportSize()?.width ?? 1280) <= 1020 ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : page.getByRole("button", { name: "Zoeken", exact: true })).click();
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await invoer.fill("verkiezngen nederland");
   const groep = page.getByRole("group", { name: "Zoeksuggesties" });
@@ -23,7 +23,7 @@ test("suggesties volgen de zoekscope en zijn met het toetsenbord te kiezen", asy
   await page.keyboard.press("Enter");
   await expect(invoer).toHaveValue("Verkiezingen nederland");
   await expect(invoer).toBeFocused();
-  await expect(page.locator(".nc-title").filter({ hasText: "Verkiezingen in Nederland" }).first()).toBeVisible();
+  await expect(page.locator("article.verhaal h2").filter({ hasText: "Verkiezingen in Nederland" }).first()).toBeVisible();
 
   await invoer.fill("verkiezingen frankrjik");
   await expect(groep).toHaveCount(0);
@@ -34,5 +34,5 @@ test("suggesties volgen de zoekscope en zijn met het toetsenbord te kiezen", asy
   await page.keyboard.press("Enter");
   await expect(invoer).toHaveValue("verkiezingen Frankrijk");
   await expect(invoer).toBeFocused();
-  await expect(page.locator(".nc-title").filter({ hasText: "Verkiezingen in Frankrijk" }).first()).toBeVisible();
+  await expect(page.locator("article.verhaal h2").filter({ hasText: "Verkiezingen in Frankrijk" }).first()).toBeVisible();
 });

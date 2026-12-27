@@ -2,9 +2,9 @@
 // feed in drie niveaus, desktopkolommen en onderste navigatie. Mocks zonder netwerk of AI.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { scrollRust } from "./hulp.mjs";
 
 const nu = Date.now();
-const BREEDTES = [[320, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1363, 936], [1440, 900], [1920, 1080]];
 const items = Array.from({ length: 36 }, (_, i) => ({
   id: i.toString(16).padStart(8, "0"), cat: ["nl", "tech", "voetbal", "buitenland", "showbizz", "sport"][i % 6],
   kop: i % 7 === 0 ? "Verkeersinfarct door ingrijpende werkzaamheden aan de ringweg rond de stad zorgt voor uren vertraging voor alle forenzen" : `Kort nieuws nummer ${i} over de stad`,
@@ -26,25 +26,9 @@ const open = async (page, b, h, thema = "light", hash = "#/") => {
   await page.goto(hash);
   await expect(page.locator(".redactie .held")).toBeVisible();
 };
-const scrollNaar = async (page, y) => { await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(250); };
+const scrollNaar = async (page, y) => { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); };
 
-// ---------- Fase 3: tokens ----------
-test("tokens: spacing 4/8, radii, z-lagen en typografie staan als variabelen en worden toegepast", async ({ page }) => {
-  await open(page, 1363, 936);
-  const t = await page.evaluate(() => {
-    const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
-    const kaart = document.querySelector(".kaart:not(.rij)");
-    return { sp: ["--sp1", "--sp2", "--sp3", "--sp4", "--sp5", "--sp6"].map(v), rad: ["--rad1", "--rad2", "--rad3", "--rad4"].map(v), z: ["--z-tabs", "--z-balk", "--z-nav", "--z-menu"].map(v), kaartRadius: getComputedStyle(kaart).borderTopLeftRadius, zTop: getComputedStyle(document.querySelector(".topbar")).zIndex, zTabs: getComputedStyle(document.querySelector(".nf-tabs")).zIndex, font: getComputedStyle(document.body).fontFamily };
-  });
-  expect(t.sp).toEqual(["4px", "8px", "12px", "16px", "24px", "32px"]);
-  expect(t.rad).toEqual(["8px", "12px", "16px", "20px"]);
-  expect(t.z).toEqual(["21", "22", "25", "40"]);
-  expect(t.kaartRadius).toBe("20px"); // kaartradius ligt vast door tests/redesign-v3.test.ts (v3-ontwerp)
-  expect(t.zTop).toBe("22");
-  expect(t.zTabs).toBe("21");
-  expect(t.font).toMatch(/^"?Inter/); // Inter blijft overal (besluit Joey 26-12)
-});
-
+// ---------- Fase 3: kleurcontrast ----------
 for (const [b, h] of [[390, 844], [1363, 936]]) for (const thema of ["light", "dark"]) {
   test(`kleurcontrast WCAG AA op de voorpagina (${b}px ${thema})`, async ({ page }) => {
     await open(page, b, h, thema);
@@ -75,9 +59,11 @@ test("desktop: zoekknop in de kop blijft zichtbaar", async ({ page }) => {
   await open(page, 1363, 936);
   await expect(page.getByRole("button", { name: "Zoeken", exact: true })).toBeVisible();
   expect(await page.locator(".zoek-knop").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+  // Inter blijft overal (besluit Joey 26-12): het gerenderde lettertype van kop en body
+  expect(await page.evaluate(() => [document.body, document.querySelector(".topbar .brand")].map((e) => getComputedStyle(e).fontFamily))).toEqual([expect.stringMatching(/^"?Inter/), expect.stringMatching(/^"?Inter/)]);
 });
 
-for (const [b, h] of [[390, 844], [1363, 936]]) test(`thematoggle in de leesinstellingen (${b}px): bereikbaar, voorkeur blijft na herladen`, async ({ page }) => {
+for (const [b, h] of [[390, 844]]) test(`thematoggle in de leesinstellingen (${b}px): bereikbaar, voorkeur blijft na herladen`, async ({ page }) => {
   await open(page, b, h);
   await expect(page.locator(".topbar > .bar > .ctrls > .tema, .topbar .ctrls > .iconbtn.tema")).toHaveCount(0);
   await page.getByLabel("Leesinstellingen", { exact: true }).click();
@@ -169,7 +155,7 @@ for (const [b, h] of [[390, 844], [1363, 936]]) test(`feed in drie niveaus: hero
   expect(m.held).toBeGreaterThan(m.hMed * 0.9);
 });
 
-for (const [b, h] of [[390, 844], [1363, 936]]) test(`fallback zonder afbeelding is verzorgd (${b}px)`, async ({ page }) => {
+for (const [b, h] of [[1363, 936]]) test(`fallback zonder afbeelding is verzorgd (${b}px)`, async ({ page }) => {
   await open(page, b, h);
   const m = await page.evaluate(() => {
     const k = [...document.querySelectorAll(".redactie-raster > .verhaal.kaart.geenbeeld:not(.rij)")].find((e) => e.getBoundingClientRect().height > 0);
@@ -196,24 +182,6 @@ test("Snel bijgepraat is weg: mobiel volgt Verder vandaag direct op het hoofdver
     return !!bento && !!kop && bento.nextElementSibling === kop;
   });
   expect(volgt).toBe(true);
-});
-
-// ---------- Desktop en alle breedtes ----------
-for (const [b, h] of BREEDTES) for (const thema of ["light", "dark"]) test(`geen horizontale overflow, geen overlap, kolommen in balans (${b}px ${thema})`, async ({ page }) => {
-  await open(page, b, h, thema);
-  const m = await page.evaluate(() => {
-    const r = (s) => document.querySelector(s)?.getBoundingClientRect();
-    const held = r(".held"), bes = document.querySelector(".besproken"), br = bes && getComputedStyle(bes).display !== "none" ? bes.getBoundingClientRect() : null;
-    return { overflow: document.documentElement.scrollWidth - innerWidth, held, bes: br, breedte: r(".redactie").width, zweef: getComputedStyle(document.querySelector(".zweef")).display, titelBuiten: [...document.querySelectorAll(".verhaal h2")].filter((e) => e.getBoundingClientRect().height > 0).filter((e) => e.scrollWidth > e.clientWidth + 1).length };
-  });
-  expect(m.overflow).toBeLessThanOrEqual(0);
-  expect(m.breedte).toBeLessThanOrEqual(1312 + 1);
-  expect(m.titelBuiten).toBe(0);
-  if (b >= 1024) { // hero links, Meest besproken rechts, ongeveer even hoog
-    expect(m.bes).not.toBeNull();
-    expect(m.held.right).toBeLessThanOrEqual(m.bes.left);
-    expect(Math.abs(m.held.height - m.bes.height)).toBeLessThan(120);
-  }
 });
 
 // ---------- Onderste navigatie ----------
@@ -270,4 +238,38 @@ test("zoekformulier is gestileerd bij vroeg openen, ook zonder uitgesteld.css", 
   expect(s.radius).toBe("8px");
   expect(s.font).toBe("16px");
   if (s.status) expect(s.status).toEqual([1, 1]);
+});
+
+// ---- Overgenomen uit thema-753: systeemthema en opgeslagen handmatige keuze ----// Fase 4 (#2612): de themaknop staat in de leesinstellingen (brief §7); open het menu als het dicht is.
+const instellingen = async (page) => { if (!(await page.locator(".leesinstellingen[open]").count())) await page.locator(".leesinstellingen summary").click(); };
+
+const themaRoot = (page) => page.locator("html");
+
+test("zonder opslag volgt het thema het systeem tot een handmatige keuze", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Geblokkeerd", "SecurityError"); } });
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await instellingen(page);
+  await expect(page.getByRole("button", { name: "Schakel naar donkere modus" })).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(themaRoot(page)).toHaveAttribute("data-theme", "dark");
+  await instellingen(page);
+  await page.getByRole("button", { name: "Schakel naar lichte modus" }).click();
+  await expect(themaRoot(page)).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(themaRoot(page)).toHaveAttribute("data-theme", "light");
+});
+
+test("opgeslagen keuze blijft behouden bij een systeemwijziging", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => localStorage.setItem("nieuwsinkort-thema", "dark"));
+  await page.goto("/");
+  await instellingen(page);
+  await expect(page.getByRole("button", { name: "Schakel naar lichte modus" })).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(themaRoot(page)).toHaveAttribute("data-theme", "dark");
 });

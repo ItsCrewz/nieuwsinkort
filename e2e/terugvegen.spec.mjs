@@ -1,9 +1,9 @@
 import { test, expect, devices } from "@playwright/test";
+import { ARTIKEL } from "./hulp.mjs";
 
 // Terugvegen in een artikel (iPhone-emulatie, echte aanraakgebeurtenissen via CDP). Fixture-data, externe verzoeken geblokkeerd.
 // Lokaal zonder Playwright-chromium: PW_CHROME=/usr/bin/google-chrome.
-// eslint-disable-next-line no-empty-pattern
-test.beforeEach(({}, info) => { test.skip(info.project.name !== "chromium", "alleen het chromium-project"); });
+// Draait alleen in het chromium-project (CDP-aanraking; zie playwright.config.mjs).
 const { defaultBrowserType: _d, ...iphone } = devices["iPhone 15"];
 test.use({ ...iphone, launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
 
@@ -19,9 +19,9 @@ async function openArtikel(page) {
   await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) => route.abort("blockedbyclient"));
   await page.goto("#/");
-  const kop = page.locator(".nc-title a").nth(2);
+  const kop = page.locator(ARTIKEL).filter({ visible: true }).nth(2);
   await kop.scrollIntoViewIfNeeded();
-  await page.evaluate(() => { window.positie583 = document.querySelector(".nf").scrollTop; });
+  await page.evaluate(() => { window.positie583 = window.scrollY; });
   await expect(kop).toBeVisible();
   await kop.click();
   await expect(page.locator("article.detail")).toBeVisible();
@@ -46,8 +46,8 @@ test("veeg naar rechts sluit het artikel", async ({ page }) => {
   const g = await veeg(page, [60, y], [300, y + 10]);
   await g.eind();
   await expect(page.locator("article.detail")).toHaveCount(0);
-  await expect(page.locator(".nc-title a").nth(2)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector(".nf").scrollTop - window.positie583))).toBeLessThan(3);
+  await expect(page.locator(ARTIKEL).filter({ visible: true }).nth(2)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Math.abs(window.scrollY - window.positie583))).toBeLessThan(3);
 });
 
 test("korte veeg veert terug en laat het artikel staan", async ({ page }) => {
@@ -60,25 +60,17 @@ test("korte veeg veert terug en laat het artikel staan", async ({ page }) => {
   await expect(page.locator("article.detail")).toBeVisible();
 });
 
-test("veeg vanaf de linkerrand wordt genegeerd (iOS-randgebaar)", async ({ page }) => {
+test("genegeerde gebaren: linkerrand (iOS), verticaal scrollen, buiten het artikel, deelknop en uitgesloten kind doen niets", async ({ page }) => {
   await openArtikel(page);
   const y = await startY(page);
-  const g = await veeg(page, [5, y], [300, y + 5]);
+  const rand = await veeg(page, [5, y], [300, y + 5]);
   expect(await page.locator("article.detail").evaluate((e) => e.style.transform)).toBe("");
-  await g.eind();
+  await rand.eind();
   await expect(page.locator("article.detail")).toBeVisible();
-});
-
-test("verticaal scrollen sluit het artikel niet", async ({ page }) => {
-  await openArtikel(page);
-  const g = await veeg(page, [200, 600], [230, 200]);
-  await g.eind();
+  const vert = await veeg(page, [200, 600], [230, 200]);
+  await vert.eind();
   await expect(page.locator("article.detail")).toBeVisible();
   expect(await page.locator("article.detail").evaluate((e) => e.style.transform)).toBe("");
-});
-
-test("een veeg buiten het artikel, op het deelportaal of op een uitgesloten kind doet niets", async ({ page }) => {
-  await openArtikel(page);
   await page.evaluate(() => {
     const buiten = document.createElement("div");
     buiten.id = "veeg-buiten";
@@ -109,8 +101,8 @@ test("reduced motion: terugvegen sluit zonder animatie en herstelt de feed", asy
   expect(await page.locator("article.detail").evaluate((e) => e.style.transition)).toBe("none");
   await g.eind();
   await expect(page.locator("article.detail")).toHaveCount(0);
-  await expect(page.locator(".nc-title a").nth(2)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector(".nf").scrollTop - window.positie583))).toBeLessThan(3);
+  await expect(page.locator(ARTIKEL).filter({ visible: true }).nth(2)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Math.abs(window.scrollY - window.positie583))).toBeLessThan(3);
 });
 
 test("reduced motion: terugvegen bij behouden vergroting", async ({ page }) => {

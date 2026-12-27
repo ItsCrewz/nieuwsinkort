@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { frames, naVenster, positieStil } from "./hulp.mjs";
 
 // Geluid bij doorscrollen (#437) op fixtures; nooit productie. Alle externe verzoeken geblokkeerd, data.json en media gestubd.
 // Alleen Chromium: het WebKit-beleid wordt nagebootst met een autoplay-shim (per element ontgrendeld, 5 s na een gebaar).
@@ -74,7 +75,7 @@ const swipe = async (page) => {
   const cdp = await page.context().newCDPSession(page);
   const x = 195, y0 = 650, y1 = 150;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0 }] });
-  for (let k = 1; k <= 10; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y0 + (y1 - y0) * k / 10 }] }); await page.waitForTimeout(16); }
+  for (let k = 1; k <= 10; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y0 + (y1 - y0) * k / 10 }] }); await frames(page, 1); }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 };
@@ -83,18 +84,23 @@ const actief = (page) => page.evaluate(() => {
   const v = sl?.querySelector("video");
   return { i: Number(sl?.dataset.i), yt: !!sl?.querySelector("iframe.f-yt"), muted: v?.muted, paused: v?.paused, knop: document.querySelector(".f-sound")?.getAttribute("aria-label"), shim: window.__wk.splice(0) };
 });
-const naSwipe = async (page, i) => { await swipe(page); await expect.poll(async () => (await actief(page)).i, { timeout: 8000 }).toBe(i); await page.waitForTimeout(600); };
+// Staat van de actieve slide zonder de autoplay-shimlog te legen (die leest alleen `actief`).
+const staat = (page) => page.evaluate(() => { const sl = document.querySelector('.fslide[aria-current="true"]'); const v = sl?.querySelector("video"); return { muted: v?.muted, paused: v?.paused, knop: document.querySelector(".f-sound")?.getAttribute("aria-label") }; });
+const verwacht = (page, deel) => expect.poll(() => staat(page), { timeout: 8000 }).toMatchObject(deel);
+// Na een swipe: wacht op de nieuwe slide en op de lopende overgang (geen vaste pauze).
+const naSwipe = async (page, i) => { await swipe(page); await expect.poll(async () => (await actief(page)).i, { timeout: 8000 }).toBe(i); await positieStil(page, '.fslide[aria-current="true"]'); };
 
 test("Dumpert: na de tik blijft het geluid aan bij doorswipen", async ({ page }) => {
   const fouten = await start(page, "dumpert");
   await page.touchscreen.tap(195, 450);
-  await page.waitForTimeout(800);
+  await verwacht(page, { muted: false });
   for (let i = 1; i <= 4; i++) {
     await naSwipe(page, i);
-    const s = await actief(page);
-    expect(s.muted, `slide ${i}`).toBe(false);
-    expect(s.paused, `slide ${i}`).toBe(false);
-    expect(s.knop).toBe("Geluid uit");
+    await verwacht(page, { muted: false, paused: false, knop: "Geluid uit" });
+    // Videopool: nooit meer dan 3 video-elementen en hooguit 2 met een bron (#50).
+    const t = await page.evaluate(() => ({ alle: document.querySelectorAll("video").length, metBron: [...document.querySelectorAll("video")].filter((v) => v.getAttribute("src")).length }));
+    expect(t.alle, `pool slide ${i}`).toBeLessThanOrEqual(3);
+    expect(t.metBron, `bronnen slide ${i}`).toBeLessThanOrEqual(2);
   }
   expect(fouten).toEqual([]);
 });
@@ -102,87 +108,52 @@ test("Dumpert: na de tik blijft het geluid aan bij doorswipen", async ({ page })
 test("Instagram → YouTube (geblokkeerd) → Instagram: native slide heeft weer geluid", async ({ page }) => {
   await start(page, "filmpjes");
   await page.touchscreen.tap(195, 450);
-  await page.waitForTimeout(800);
-  expect((await actief(page)).muted).toBe(false);
+  await verwacht(page, { muted: false });
   await naSwipe(page, 1);
   await expect.poll(async () => (await actief(page)).knop, { timeout: 8000 }).toBe("Tik in de video voor geluid");
   await naSwipe(page, 2);
-  const s = await actief(page);
-  expect(s.yt).toBe(false);
-  expect(s.muted).toBe(false);
-  expect(s.paused).toBe(false);
-  expect(s.knop).toBe("Geluid uit");
+  expect((await actief(page)).yt).toBe(false);
+  await verwacht(page, { muted: false, paused: false, knop: "Geluid uit" });
 });
 
 test("de eerste geluidstik pauzeert de video niet, de tweede wel", async ({ page }) => {
   await start(page, "dumpert");
   expect((await actief(page)).muted).toBe(true);
   await page.touchscreen.tap(195, 450);
-  await page.waitForTimeout(900);
-  let s = await actief(page);
-  expect(s.muted).toBe(false);
-  expect(s.paused).toBe(false);
-  await page.waitForTimeout(800);
+  await verwacht(page, { muted: false, paused: false });
+  await naVenster(page, 800); // de app negeert een tik binnen 700 ms na het aanzetten van geluid
   await page.touchscreen.tap(195, 450);
-  await page.waitForTimeout(300);
-  expect((await actief(page)).paused).toBe(true);
+  await verwacht(page, { paused: true });
 });
 
-test("de knop zet het geluid vóór de eerste tik niet uit", async ({ page }) => {
+test("de knop zet het geluid vóór de eerste tik niet uit; een echte muisklik schakelt aan en uit (#446)", async ({ page }) => {
   await start(page, "dumpert");
   expect((await actief(page)).knop).toBe("Tik voor geluid");
   await page.locator(".f-sound").tap();
-  await page.waitForTimeout(500);
-  const s = await actief(page);
-  expect(s.muted).toBe(false);
-  expect(s.knop).toBe("Geluid uit");
+  await verwacht(page, { muted: false, knop: "Geluid uit" });
   expect(await page.evaluate(() => localStorage.getItem("nieuwsinkort-geluid"))).not.toBe("0");
-});
-
-test("een echte muisklik op de knop zet het geluid aan, de tweede klik uit (#446)", async ({ page }) => {
-  await start(page, "dumpert");
-  expect((await actief(page)).knop).toBe("Tik voor geluid");
   const klik = async () => {
+    await naVenster(page, 1100); // spookklikvenster van de app na een eerdere geluidsactie
     const b = await page.locator(".f-sound svg").boundingBox();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await page.waitForTimeout(500);
   };
   await klik();
-  let s = await actief(page);
-  expect(s.muted).toBe(false);
-  expect(s.knop).toBe("Geluid uit");
-  expect(await page.evaluate(() => localStorage.getItem("nieuwsinkort-geluid"))).not.toBe("0");
-  await page.waitForTimeout(700);
-  await klik();
-  s = await actief(page);
-  expect(s.knop).toBe("Tik voor geluid");
+  await verwacht(page, { knop: "Tik voor geluid" });
   expect(await page.evaluate(() => localStorage.getItem("nieuwsinkort-geluid"))).toBe("0");
+  await klik();
+  await verwacht(page, { muted: false, knop: "Geluid uit" });
+  expect(await page.evaluate(() => localStorage.getItem("nieuwsinkort-geluid"))).not.toBe("0");
 });
 
 test("herladen met een oude tikvlag: gedempt start zonder NotAllowedError", async ({ page }) => {
   const fouten = await start(page, "dumpert", { oudeTik: true });
-  await page.waitForTimeout(1500);
+  await verwacht(page, { muted: true, paused: false, knop: "Tik voor geluid" });
   const s = await actief(page);
-  expect(s.muted).toBe(true);
-  expect(s.paused).toBe(false);
-  expect(s.knop).toBe("Tik voor geluid");
   expect(s.shim).toEqual([]);
   expect(await page.locator("video[data-autoplay-blokkade]").count()).toBe(0);
   await page.touchscreen.tap(195, 450);
-  await page.waitForTimeout(800);
-  expect((await actief(page)).muted).toBe(false);
+  await verwacht(page, { muted: false });
   expect(fouten).toEqual([]);
-});
-
-test("pool blijft 3 video's en alleen actief + volgende hebben een bron", async ({ page }) => {
-  await start(page, "dumpert");
-  await page.touchscreen.tap(195, 450);
-  for (let i = 0; i <= 4; i++) {
-    if (i) await naSwipe(page, i);
-    const t = await page.evaluate(() => ({ alle: document.querySelectorAll("video").length, metBron: [...document.querySelectorAll("video")].filter((v) => v.getAttribute("src")).length }));
-    expect(t.alle).toBeLessThanOrEqual(3);
-    expect(t.metBron).toBeLessThanOrEqual(2);
-  }
 });
 
 test("de volgende video speelt vanzelf na een swipe (#51)", async ({ page }) => {

@@ -6,7 +6,7 @@ import { artikelPad } from "../../src/artikelid";
 
 const item = JSON.parse(readFileSync("tests/regressie/fixtures/artikel-bronnen-829.json", "utf8"));
 const dag = "2026-11-04", gegenereerd = `${dag}T09:00:00Z`;
-const items = Array.from({ length: 1201 }, (_, i) => ({ ...item, kop: `Bericht ${i}`, t: Date.parse(gegenereerd), bronnen: [{ href: `https://nos.nl/artikel/${i}` }] }));
+const items = Array.from({ length: 1201 }, (_, i) => ({ ...item, kop: `Bericht ${i}`, ai: `Eigen samenvatting ${i}.`, samenvatting: `Eigen tekst ${i}.`, punten: [], t: Date.parse(gegenereerd), bronnen: [{ href: `https://nos.nl/artikel/${i}` }] }));
 const oudeTijd = Date.now, oudeCache = Object.getOwnPropertyDescriptor(globalThis, "caches");
 let nu = Date.parse("2026-11-04T22:59:30Z"), body = JSON.stringify({ gegenereerd, items: [...items, { ...items[0], ruw: true }, { ...items[0], t: null }, items[0]] });
 const opslag = new Map<string, Response>(), wachten: Promise<unknown>[] = [];

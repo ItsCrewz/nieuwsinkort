@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("filmpjespaneel verwijst naar het gekozen tabblad", async ({ page }) => {
+test("filmpjespaneel verwijst naar het gekozen tabblad, ook met de pijltoetsen", async ({ page }) => {
   await page.goto("/#/filmpjes");
   const tabs = page.getByRole("tablist", { name: "Soort filmpjes" }).getByRole("tab");
   await expect(tabs).toHaveCount(2);
@@ -36,13 +36,6 @@ test("filmpjespaneel verwijst naar het gekozen tabblad", async ({ page }) => {
     await expect(paneel).toHaveAttribute("role", "tabpanel");
     await expect(paneel).toHaveAttribute("aria-labelledby", id);
   }
-});
-
-test("pijltoetsen wisselen van tabblad en het paneel volgt", async ({ page }) => {
-  await page.goto("/#/filmpjes");
-  const tabs = page.getByRole("tablist", { name: "Soort filmpjes" }).getByRole("tab");
-  await expect(tabs).toHaveCount(2);
-  const paneel = page.locator("#video-paneel");
   await tabs.first().click();
   await expect(tabs.first()).toBeFocused();
   const eerste = await tabs.first().getAttribute("id");

@@ -10,8 +10,9 @@ test.beforeAll(async () => {
   ({ artikelId } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`));
 });
 
-for (const meerdere of [false, true]) {
-  test(`bronlinks en toetsenbord bij ${meerdere ? "meerdere" : "één"} verwijzingen`, async ({ page }) => {
+test("bronlinks en toetsenbord bij één en bij meerdere verwijzingen", async ({ context }) => {
+  for (const meerdere of [false, true]) {
+    const page = await context.newPage(); // verse pagina: data.json wordt maar één keer opgehaald
     await page.clock.setFixedTime(nu);
     const bronnen = meerdere ? [
       { site: "NOS", href: "https://nos.nl/een" },
@@ -45,5 +46,6 @@ for (const meerdere of [false, true]) {
     await links.first().focus();
     for (let i = 1; i < aantal; i++) { await page.keyboard.press("Tab"); await expect(links.nth(i)).toBeFocused(); }
     for (let i = aantal - 2; i >= 0; i--) { await page.keyboard.press("Shift+Tab"); await expect(links.nth(i)).toBeFocused(); }
-  });
-}
+    await page.close();
+  }
+});

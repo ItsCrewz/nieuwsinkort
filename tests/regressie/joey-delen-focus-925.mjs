@@ -22,6 +22,8 @@ export function testDelenFocus(serveer, artikelid, item) {
     await page.keyboard.press("Tab");
     await expect(invoer).not.toBeFocused();
     const focusNaTab = await page.evaluateHandle(() => document.activeElement);
+    // Focus-lezen staat in de leesinstellingen (#2612): klap het menu open zonder de focus te verplaatsen.
+    await page.evaluate(() => { document.querySelector(".leesinstellingen").open = true; });
     const schakelaar = page.getByRole("switch", { name: "Focus-lezen" });
     await schakelaar.evaluate((el) => el.click());
     await expect(schakelaar).toHaveAttribute("aria-checked", "true");

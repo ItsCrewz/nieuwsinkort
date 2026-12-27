@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { openKaartFeed } from "./hulp.mjs";
 
 const voorbeeld = JSON.parse(readFileSync("tests/regressie/fixtures/nieuws-676.json", "utf8"));
-for (const ontbreekt of [["IntersectionObserver"], ["ResizeObserver"], ["IntersectionObserver", "ResizeObserver"]]) {
+// Eén terugvalgeval (beide observers ontbreken); de losse varianten staan in tests/beelden-zonder-observer.test.ts.
+for (const ontbreekt of [["IntersectionObserver", "ResizeObserver"]]) {
   test(`nieuwskaarten zonder ${ontbreekt.join(" en ")}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 600 });
     await page.addInitScript((namen) => { for (const naam of namen) window[naam] = undefined; }, ontbreekt);
@@ -16,7 +18,7 @@ for (const ontbreekt of [["IntersectionObserver"], ["ResizeObserver"], ["Interse
     });
     const fouten = [];
     page.on("pageerror", (fout) => fouten.push(fout.message));
-    await page.goto("#/");
+    await openKaartFeed(page);
     const kaarten = page.locator(".nf .nc");
     await expect(kaarten).toHaveCount(12);
     await expect(kaarten.nth(0).locator(".nc-title")).toBeVisible();

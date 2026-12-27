@@ -28,9 +28,10 @@ for (const modus of ["besparing", "zonder-api"]) test(`beeldverzoeken bij ${modu
     await expect.poll(() => verzoeken.includes("/0-1.svg") && verzoeken.includes("/1-0.svg")).toBe(true);
     return;
   }
-  await page.waitForTimeout(400);
+  await page.waitForLoadState("networkidle"); // alle toegestane beeldverzoeken zijn dan klaar; extra verzoeken zouden in de lijst staan
   expect(verzoeken.sort()).toEqual(["/0-0.svg", "/thumb-zichtbaar.svg"].sort());
   expect(verzoeken).not.toContain("/thumb-verder.svg");
+  await page.locator(".bl.multi").first().hover(); // de pijlen verschijnen alleen bij hover (index.css)
   await page.getByRole("button", { name: "Volgende foto" }).first().click();
   await expect.poll(() => verzoeken.includes("/0-1.svg")).toBe(true);
   expect(verzoeken).not.toContain("/0-2.svg");

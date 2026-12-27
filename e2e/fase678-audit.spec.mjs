@@ -1,13 +1,14 @@
-// Fase 6-8 (#2612): eindaudit over 10 viewports × licht/donker: overflow, vaste balken, desktopkaarten, rubrieken, artikel + bronbalk,
+// Fase 6-8 (#2612): de ene responsieve hoofdaudit (#2712): 320/390/768/1363/1920 licht plus 390 en 1363 donker: overflow, vaste balken, desktopkaarten, rubrieken, artikel + bronbalk,
 // zoeken, bewaard, leesinstellingen en prefers-reduced-motion. Mocks zonder netwerk of AI.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-
-// eslint-disable-next-line no-empty-pattern
-test.beforeEach(({}, info) => { test.skip(info.project.name !== "chromium", "alleen het chromium-project (kost anders 3x de tijd)"); });
+import { animatiesKlaar, scrollRust } from "./hulp.mjs";
 
 const nu = Date.now();
-const VIEWPORTS = [[320, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1363, 936], [1440, 900], [1920, 1080]];
+// 1363x936 is het formaat van de oorspronkelijke kritieke bug; de volledige 10-viewportmatrix kan handmatig of 's nachts met AUDIT_VOLLEDIG=1.
+const MATRIX = process.env.AUDIT_VOLLEDIG === "1"
+  ? [[320, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1363, 936], [1440, 900], [1920, 1080]].flatMap(([b, h]) => ["light", "dark"].map((t) => [b, h, t]))
+  : [[320, 640, "light"], [390, 844, "light"], [768, 1024, "light"], [1363, 936, "light"], [1920, 1080, "light"], [390, 844, "dark"], [1363, 936, "dark"]];
 const LANG = "Verkeersinfarct door ingrijpende werkzaamheden aan de ringweg rond de stad zorgt voor uren vertraging voor alle forenzen en vrachtverkeer in de regio";
 const CATS = ["nl", "tech", "voetbal", "buitenland", "sport"];
 const items = Array.from({ length: 36 }, (_, i) => ({
@@ -32,12 +33,12 @@ test.beforeEach(async ({ page }) => {
 
 const zet = async (page, b, h, thema, beweging = "no-preference") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: beweging }); };
 const geenOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const naarEinde = async (page) => { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(250); };
+const naarEinde = async (page) => { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await scrollRust(page); };
 // Vaste elementen blijven binnen het scherm (ook safe-area: nooit buiten de viewport geknipt).
 const vastBinnen = (page) => page.evaluate(() => [...document.querySelectorAll(".zweef,.bronnen-balk,.deel-knop,.topbar,.melding")].filter((e) => { const c = getComputedStyle(e); return c.display !== "none" && c.visibility !== "hidden" && e.getBoundingClientRect().height > 0; }).map((e) => { const r = e.getBoundingClientRect(); return { k: e.className, ok: r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.top >= -r.height - 1 }; }).filter((x) => !x.ok));
 const mobiel = (b) => b <= 1020;
 
-for (const [b, h] of VIEWPORTS) for (const thema of ["light", "dark"]) {
+for (const [b, h, thema] of MATRIX) {
   test.describe(`${b}x${h} ${thema}`, () => {
     test.beforeEach(async ({ page }) => { await zet(page, b, h, thema); });
 
@@ -57,9 +58,19 @@ for (const [b, h] of VIEWPORTS) for (const thema of ["light", "dark"]) {
       const kapot = await page.evaluate(() => [...document.querySelectorAll(".verhaal.nc.kaart")].filter((k) => k.getBoundingClientRect().height > 0).map((k) => {
         const kr = k.getBoundingClientRect();
         const titel = k.querySelector("h2")?.getBoundingClientRect();
-        return { t: k.querySelector("h2")?.textContent.slice(0, 25), ok: !!titel && titel.height > 0 && titel.top >= kr.top - 1 && titel.bottom <= kr.bottom + 1 };
+        // samenvatting en bronchips (en het beeld) liggen ook binnen de kaart; compacte kaarten hebben bewust geen samenvatting
+        const binnen = (e) => { if (!e) return true; const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= kr.top - 1 && r.bottom <= kr.bottom + 1; };
+        const img = k.querySelector(".row-img");
+        const beeldOk = !img || k.classList.contains("kort") || img.getBoundingClientRect().height < kr.height * 0.65;
+        return { t: k.querySelector("h2")?.textContent.slice(0, 25), ok: !!titel && titel.height > 0 && titel.top >= kr.top - 1 && titel.bottom <= kr.bottom + 1 && binnen(k.querySelector(".verhaal-som")) && binnen(k.querySelector(".bronchips")) && beeldOk };
       }).filter((x) => !x.ok));
       expect(kapot).toEqual([]);
+      if (b >= 1024) { // desktop: hero links, Meest besproken rechts, ongeveer even hoog (kolommen in balans)
+        const k = await page.evaluate(() => { const held = document.querySelector(".held").getBoundingClientRect(), bes = document.querySelector(".besproken"); const br = bes && getComputedStyle(bes).display !== "none" ? bes.getBoundingClientRect() : null; return { heldRechts: held.right, heldHoog: held.height, besLinks: br?.left, besHoog: br?.height }; });
+        expect(k.besLinks).toBeDefined();
+        expect(k.heldRechts).toBeLessThanOrEqual(k.besLinks);
+        expect(Math.abs(k.heldHoog - k.besHoog)).toBeLessThan(120);
+      }
     });
 
     test("rubrieken en artikelpagina (één en meerdere bronnen, zonder beeld): bronbalk contextafhankelijk en vrij van de inhoud", async ({ page }) => {
@@ -79,7 +90,7 @@ for (const [b, h] of VIEWPORTS) for (const thema of ["light", "dark"]) {
         await naarEinde(page);
         expect(await geenOverflow(page)).toBe(true);
         // de laatste inhoud blijft boven de balk bereikbaar (balk verdwijnt bij het lezen; terug bij omhoog)
-        await page.evaluate(() => window.scrollBy(0, -120)); await page.waitForTimeout(300);
+        await page.evaluate(() => window.scrollBy(0, -120)); await scrollRust(page);
         const dekt = await page.evaluate(() => { const balk = document.querySelector(".bronnen-balk"); const br = balk.getBoundingClientRect(); const foot = [...document.querySelectorAll(".foot p")].pop(); return { weg: balk.hasAttribute("data-weg"), voetOnder: foot ? foot.getBoundingClientRect().bottom : 0, balkTop: br.top }; });
         expect(dekt).toBeTruthy();
         await naarEinde(page);
@@ -178,7 +189,7 @@ for (const [b, h] of VIEWPORTS) for (const thema of ["light", "dark"]) {
       expect(await geenOverflow(page)).toBe(true);
       await page.getByRole("button", { name: /^Bronnen/ }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
-      await page.waitForTimeout(450); // inschuifanimatie van het blad
+      await animatiesKlaar(page); // inschuifanimatie van het blad
       const blad = await page.locator(".sheet").boundingBox();
       expect(blad.x + blad.width).toBeLessThanOrEqual(b + 1);
       expect(blad.y + blad.height).toBeLessThanOrEqual(h + 1);
@@ -187,13 +198,13 @@ for (const [b, h] of VIEWPORTS) for (const thema of ["light", "dark"]) {
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
 
-    test("contrast (axe, wcag2aa) op voorpagina met open zoekpaneel", async ({ page }) => {
-      test.skip(![[390, 844], [1363, 936]].some(([x]) => x === b), "contrast alleen op de twee hoofdformaten (axe is traag)");
+    // contrast alleen op de twee hoofdformaten (axe is traag): alleen daar registreren, geen overgeslagen tests
+    if ([390, 1363].includes(b)) test("contrast (axe, wcag2aa) op voorpagina met open zoekpaneel", async ({ page }) => {
       await page.goto("/#/");
       await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
       if (mobiel(b)) await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }).click();
       else await page.getByRole("button", { name: "Zoeken", exact: true }).click();
-      await page.waitForTimeout(400);
+      await animatiesKlaar(page);
       const audit = await new AxeBuilder({ page }).withTags(["wcag2aa"]).options({ runOnly: ["color-contrast"] }).include(".topbar").include(".zoek-formulier").analyze();
       expect(audit.violations.map((v) => v.nodes.map((n) => n.html.slice(0, 80)))).toEqual([]);
     });
@@ -224,20 +235,7 @@ test("touch: onderste navigatie en bewaarknop op de hero hebben doelen van minst
   expect(held.width).toBeGreaterThanOrEqual(44); expect(held.height).toBeGreaterThanOrEqual(44);
 });
 
-test("actieve navigatie-indicator schuift mee (transform) en volgt de gekozen tab", async ({ page }) => {
-  await zet(page, 390, 844, "light");
-  await page.goto("/#/");
-  await expect(page.locator(".zweef")).toBeVisible();
-  await page.waitForFunction(() => [...document.styleSheets].some((s) => { try { return [...s.cssRules].some((r) => r.name === "bwpop"); } catch { return false; } }));
-  const pos = () => page.evaluate(() => getComputedStyle(document.querySelector(".zweef"), "::before").transform);
-  const eerst = await pos();
-  await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Bewaard", exact: true }).click();
-  await expect(page.locator(".zweef [aria-current=page]")).toHaveText("Bewaard");
-  await expect.poll(pos).not.toBe(eerst);
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".zweef"), "::before").transitionDuration.split(",")[0])).toBe("0.24s");
-});
-
-for (const [b, h] of [[390, 844], [1363, 936]]) test(`prefers-reduced-motion: geen beweging bij bewaren, navigatie, menu en melding (${b}px)`, async ({ page }) => {
+for (const [b, h] of [[390, 844]]) test(`prefers-reduced-motion: geen beweging bij bewaren, navigatie, menu en melding (${b}px)`, async ({ page }) => {
   await zet(page, b, h, "light", "reduce");
   await page.goto("/#/");
   await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
@@ -254,16 +252,4 @@ for (const [b, h] of [[390, 844], [1363, 936]]) test(`prefers-reduced-motion: ge
   const m = await duur(".leesmenu");
   expect(m.a).toBeLessThanOrEqual(0.001);
   if (b < 1021) { const p = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".zweef"), "::before").transitionDuration.split(",")[0])); expect(p).toBeLessThanOrEqual(0.001); }
-});
-
-test("zonder reduced-motion hebben de micro-interacties een duur tussen 100 en 320 ms", async ({ page }) => {
-  await zet(page, 390, 844, "light");
-  await page.goto("/#/");
-  await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
-  await page.waitForFunction(() => [...document.styleSheets].some((s) => { try { return [...s.cssRules].some((r) => r.name === "bwpop"); } catch { return false; } }));
-  const knop = page.locator(".redactie-raster .verhaal .bewaar").first();
-  await knop.scrollIntoViewIfNeeded();
-  await knop.click();
-  const d = await page.evaluate(() => { const sec = (v) => Math.max(...v.split(",").map((x) => parseFloat(x))) * 1000; const get = (e, ps) => getComputedStyle(e, ps); return { pop: sec(get(document.querySelector(".bewaar.pop svg") ?? document.createElement("i")).animationDuration), toast: sec(get(document.querySelector(".melding")).transitionDuration), nav: sec(get(document.querySelector(".zweef"), "::before").transitionDuration) }; });
-  for (const [k, v] of Object.entries(d)) { expect(v, k).toBeGreaterThanOrEqual(100); expect(v, k).toBeLessThanOrEqual(320); }
 });

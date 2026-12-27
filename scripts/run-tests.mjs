@@ -1,8 +1,18 @@
+// Draait elk tests/**/*.test.ts als eigen Node-proces (procesisolatie, want veel tests vervangen globals).
+// Bestanden lopen in een begrensde pool (TEST_WORKERS, standaard 4); de uitvoer per bestand wordt gebundeld
+// geprint zodra het klaar is. Tests die een eigen vite-build of git-repo draaien lopen daarna serieel.
+// TEST_TIMINGS=<pad> schrijft de tijd per bestand als JSON; een argument filtert op (deel van) het pad.
 import { build } from "esbuild";
-import { readdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+
+const SERIEEL = new Set([
+  "tests/build-assets.test.ts",
+  "tests/css-kritiek.test.ts",
+  "tests/deploy-integriteit.test.ts",
+]);
 
 async function testbestanden(map) {
   const items = await readdir(map, { withFileTypes: true });
@@ -10,34 +20,65 @@ async function testbestanden(map) {
     ? testbestanden(join(map, item.name))
     : item.name.endsWith(".test.ts") ? [join(map, item.name)] : []))).flat().sort();
 }
-const bestanden = await testbestanden("tests");
+
+const filters = process.argv.slice(2);
+const alle = (await testbestanden("tests")).filter((b) => !filters.length || filters.some((f) => b.includes(f)));
+const gevraagd = Number(process.env.TEST_WORKERS);
+const werkers = Math.max(1, Math.min(gevraagd > 0 ? gevraagd : 4, availableParallelism()));
 const tijdelijk = await mkdtemp(join(tmpdir(), "nieuwsinkort-tests-"));
+const resultaten = [];
 let mislukt = false;
-try {
-  for (const bestand of bestanden) {
-    console.log(`\n${bestand}`);
-    const uitvoer = join(tijdelijk, `${bestanden.indexOf(bestand)}.mjs`);
+
+async function draai(bestand, nr) {
+  const start = performance.now();
+  {
+    let uitvoer = "";
+    let geslaagd = false;
     try {
+      const bundel = join(tijdelijk, `${nr}.mjs`);
       await build({
         entryPoints: [bestand],
         bundle: true,
         platform: "node",
         format: "esm",
         alias: { "cloudflare:workers": "./tests/worker-mock.ts" },
-        outfile: uitvoer,
+        outfile: bundel,
         logLevel: "warning",
       });
-      const resultaat = spawnSync(process.execPath, [uitvoer], { stdio: "inherit" });
-      if (resultaat.error || resultaat.status !== 0) {
-        if (resultaat.error) console.error(resultaat.error);
-        mislukt = true;
-      }
+      const kind = spawn(process.execPath, [bundel], { stdio: ["ignore", "pipe", "pipe"] });
+      kind.stdout.on("data", (d) => { uitvoer += d; });
+      kind.stderr.on("data", (d) => { uitvoer += d; });
+      await new Promise((ok) => {
+        kind.on("error", (f) => { uitvoer += `${f}\n`; ok(); });
+        kind.on("close", (code) => { geslaagd = code === 0; if (!geslaagd) uitvoer += `Afgesloten met code ${code}\n`; ok(); });
+      });
     } catch (fout) {
-      console.error(`Bundelen van ${bestand} mislukt:`, fout);
-      mislukt = true;
+      uitvoer += `Bundelen van ${bestand} mislukt: ${fout?.message ?? fout}\n`;
     }
+    const sec = (performance.now() - start) / 1000;
+    resultaten.push({ bestand, sec, geslaagd });
+    if (!geslaagd) mislukt = true;
+    // Eén write per bestand houdt de uitvoer van parallelle tests leesbaar.
+    process.stdout.write(`\n${bestand}\n${uitvoer}${uitvoer && !uitvoer.endsWith("\n") ? "\n" : ""}${geslaagd ? "" : "MISLUKT: "}${bestand} ${sec.toFixed(2)} s\n`);
   }
+}
+
+const start = performance.now();
+try {
+  const parallel = alle.filter((b) => !SERIEEL.has(b));
+  let volgende = 0;
+  await Promise.all(Array.from({ length: werkers }, async () => {
+    while (volgende < parallel.length) { const i = volgende++; await draai(parallel[i], i); }
+  }));
+  for (const [i, b] of alle.filter((x) => SERIEEL.has(x)).entries()) await draai(b, parallel.length + i);
 } finally {
   await rm(tijdelijk, { recursive: true, force: true });
 }
-if (mislukt) process.exitCode = 1;
+const totaal = (performance.now() - start) / 1000;
+const traagst = [...resultaten].sort((a, b) => b.sec - a.sec).slice(0, 10);
+console.log(`\n${resultaten.length} testbestanden in ${totaal.toFixed(1)} s (${werkers} werkers). Traagste:`);
+for (const r of traagst) console.log(`  ${r.sec.toFixed(2)} s  ${r.bestand}`);
+const gefaald = resultaten.filter((r) => !r.geslaagd);
+if (gefaald.length) console.log(`\n${gefaald.length} bestand(en) mislukt:\n${gefaald.map((r) => `  ${r.bestand}`).join("\n")}`);
+if (process.env.TEST_TIMINGS) await writeFile(process.env.TEST_TIMINGS, JSON.stringify(Object.fromEntries(resultaten.sort((a, b) => a.bestand.localeCompare(b.bestand)).map((r) => [r.bestand, +r.sec.toFixed(3)])), null, 1));
+if (mislukt || !resultaten.length) process.exitCode = 1;

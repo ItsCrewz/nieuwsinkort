@@ -22,8 +22,9 @@ export function testDeelactie(serveer, artikelid, item) {
       // Laat de belofte en de daaropvolgende React-render verwerken.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
-    await expect(page.getByText("Kopieer handmatig")).toBeVisible();
-    await expect(page.getByText("Link gekopieerd")).toHaveCount(0);
+    // De zichtbare toast (aria-hidden) en de live-regio melden dezelfde tekst: controleer de toast, niet beide.
+    await expect(page.locator(".deel-melding")).toContainText("Kopieer handmatig");
+    await expect(page.locator(".deel-melding")).not.toContainText("Link gekopieerd");
     await page.evaluate((id) => { window.location.hash = `#/bericht/${id}`; }, artikelid().artikelId(item));
     await expect(page.locator(".d-title")).toHaveText(item.kop);
     await expect(page.getByRole("textbox", { name: "Link om handmatig te kopiëren" })).toHaveCount(0);

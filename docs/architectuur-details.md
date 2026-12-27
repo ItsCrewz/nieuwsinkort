@@ -81,7 +81,7 @@ Terugvegen onderbroken (#590): `useTerugvegen` (`src/terugvegen.ts`) bewaart de 
 Bronnenfilter en tabbladen (#662): `useSourceFilter` (`src/sources.ts`) leest de opslag opnieuw bij een storage-event voor de filtersleutel én bij `key === null` (`localStorage.clear()` in een ander tabblad); andere sleutels laten het filter ongemoeid. Lege of onleesbare opslag geeft een leeg filter. Tests: `tests/sources-hooks.test.ts`.
 Bij gedeelde artikelpagina’s bevat `article:published_time` alleen een geldige publicatietijd uit het bericht, omgezet naar ISO-formaat. Ontbreekt die tijd, dan ontbreekt ook deze meta-tag.
 
-Bij nieuwe berichtdata behoudt de fotocarrousel de actieve foto op URL; ontbreekt die, dan kiest hij de eerste foto en past hij de scrollpositie aan.
+Bij een gewijzigde fotolijst (nieuwe berichtdata) zet de fotocarrousel scrollpositie, zichtbare foto, stip en schermlezermelding terug naar de eerste foto (#1097; dit verving het behouden van de actieve foto uit #721).
 Het bronnenfilter beperkt ook brongebonden extra artikeltekst uit `/meer`: de detailweergave vergelijkt artikel-URL's met de actieve bronnen, ook wanneer het filter tijdens het lezen verandert. Algemene uitleg blijft beschikbaar. Zonder filter blijft de bestaande weergave behouden (#691).
 
 Een uitgestelde sluiting of terugveeranimatie bij terugvegen wordt bij een nieuwe aanraking en bij opruimen geannuleerd, zodat navigatie geen later scherm sluit (#658; `tests/regressie/terugvegen-navigatie-658.test.ts`).
@@ -90,7 +90,7 @@ SEO artikelen (#779): `/bericht/…` bevat de volledige tekst in HTML (kop, AI-t
 
 De gedeelde beeldselectie in `src/beeld.ts` wordt door frontend en uur-Worker gebruikt. Een los URL-onderdeel `logo`, placeholders, een kale bestandsnaam `pixel` met extensie, uitgesloten formaten en volgens de URL kleine beelden vallen af; een nieuwsfoto met `pixel` in een langere bestandsnaam blijft behouden; `logo` binnen een langer woord blijft toegestaan.
 
-Bij een zoekopdracht zonder resultaten zet “Wis zoekopdracht” de focus terug in het lege zoekveld; de zoekbalk blijft open. De toetsenbordroute staat in `e2e/zoekfocus-769.spec.mjs`.
+Bij een zoekopdracht zonder resultaten zet “Wis zoekopdracht” de focus terug in het lege zoekveld; de zoekbalk blijft open. De toetsenbordroute staat in `e2e/zoeken.spec.mjs`.
 
 De nieuwsfeed bewaart per rubriek in sessionStorage het zichtbare artikel en de offset. Bij nieuwe artikelen blijft dat anker staan en verschijnt een melding; ontbreekt het artikel, dan volgt het eerstvolgende oudere bekende artikel.
 
@@ -116,7 +116,7 @@ Zoektijdvenster (#1461): `src/zoek-tijdvenster.ts` begrenst zoekresultaten optio
 
 Bundelbudget: de velden en de resultaatnavigatie staan samen in de losse chunk `src/zoek-extra.tsx`, die `ZoekFormulier` bij openen laadt; de filterfunctie komt via die chunk in de App-staat (`ZoekTijd.pas`), zodat de hoofdbundel niet groeit. Mislukt het laden, dan werkt het formulier zonder die onderdelen verder.
 
-De browsertest `e2e/zoek-publicatietijd-1461.spec.mjs` controleert de App met vaste klok en afgevangen netwerk, inclusief bronkeuze, aantallen, foutstatus en invoer en wissen met toetsenbord. `e2e/zoek-tijd-combinaties-1461.spec.mjs` controleert afzonderlijk de combinatie met zoekopties (koppen, hele woorden en OF); `e2e/zoek-tijd-overige-filters-1461.spec.mjs` controleert rubriek, regio, video, meerdere bronnen, relatieve tijd en sortering. De browser controleert toegankelijke namen en de statusregio; dit vervangt geen handmatige schermlezertest. Zonder tijdvensterimplementatie ontbreken de velden en falen de interacties en daaropvolgende controles.
+De browsertest `e2e/zoek-publicatietijd-1461.spec.mjs` controleert de App met vaste klok en afgevangen netwerk, inclusief bronkeuze, aantallen, foutstatus, invoer en wissen met toetsenbord, plus de combinatie met regio en relatieve tijd. De combinaties met zoekopties (koppen, hele woorden en OF) en met rubriek, regio, video, meerdere bronnen, relatieve tijd en sortering staan als unit-tests in `tests/zoek-tijdvenster.test.ts`. De browser controleert toegankelijke namen en de statusregio; dit vervangt geen handmatige schermlezertest. Zonder tijdvensterimplementatie ontbreken de velden en falen de interacties en daaropvolgende controles.
 
 De themahook staat in `src/app-thema.ts`; `App.tsx` gebruikt dezelfde hook voor de themawissel.
 

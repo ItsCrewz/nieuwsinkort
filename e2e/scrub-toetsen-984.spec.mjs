@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { frames } from "./hulp.mjs";
 import { readFileSync } from "node:fs";
 
 test.use({ hasTouch: true });
@@ -30,7 +31,7 @@ test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", 
   await slider.focus();
   for (const [toets, positie, tekst] of [["ArrowUp", 15, "0:15"], ["ArrowDown", 10, "0:10"], ["End", 60, "1:00"], ["Home", 0, "0:00"], ["ArrowRight", 5, "0:05"], ["ArrowLeft", 0, "0:00"]]) {
     await page.keyboard.press(toets);
-    await page.waitForTimeout(100);
+    await frames(page, 3); // een verkeerde slidewissel zou binnen enkele frames zichtbaar zijn
     await expect(actief).toHaveAttribute("data-i", "0");
     await expect.poll(() => actief.locator("video").evaluate((v) => v.currentTime)).toBeCloseTo(positie === 60 ? 59.75 : positie, 0);
     await expect(slider).toHaveAttribute("aria-valuenow", String(Math.round(positie / 60 * 100)));
@@ -38,7 +39,7 @@ test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", 
   }
   for (const toets of ["PageUp", "PageDown"]) {
     await page.keyboard.press(toets);
-    await page.waitForTimeout(100);
+    await frames(page, 3); // een verkeerde slidewissel zou binnen enkele frames zichtbaar zijn
     await expect(actief).toHaveAttribute("data-i", "0");
   }
   // Laat de gebeurtenis ook langs de globale handler lopen, ondanks stopPropagation van Scrub.

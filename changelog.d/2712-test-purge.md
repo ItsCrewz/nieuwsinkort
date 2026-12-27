@@ -1,0 +1,1 @@
+- Testsuite opgeschoond (#2712): `npm test` draait bestanden parallel in een pool van 4 (`TEST_WORKERS`) met tijd per bestand, de zeven traagste unit-tests zijn van wachttijden ontdaan, verouderde en dubbele unit- en browsertests zijn samengevoegd of verwijderd, en de Playwright-suite is ingekort en gerepareerd.

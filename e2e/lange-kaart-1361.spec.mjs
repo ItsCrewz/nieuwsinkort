@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { openKaartFeed, positieStil } from "./hulp.mjs";
 
 const voorbeeld = JSON.parse(readFileSync("tests/regressie/fixtures/nieuws-676.json", "utf8"));
-for (const zoom of [1, 2]) {
+// Alleen de 200%-zoomvariant: toetsenbordlezen bij normale zoom staat al in de kaartfeed-tests (kritiek-2612).
+for (const zoom of [2]) {
   test(`lange kaart met toetsen lezen bij ${zoom * 100}%`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 600 });
     await page.route("**/data.json*", async (route) => {
@@ -13,13 +15,14 @@ for (const zoom of [1, 2]) {
       await route.fulfill({ response, json: data });
     });
     if (zoom === 2) await page.addInitScript(() => { document.documentElement.style.zoom = "2"; });
-    await page.goto("#/");
+    await openKaartFeed(page); // de kaartfeed is optioneel: "Lees kaart voor kaart"
     const kaarten = page.locator(".nf .nc");
     const inhoud = kaarten.nth(0).locator(".nc-in");
-    await expect(inhoud).toHaveClass(/fit-scroll/);
+    // Kaarten worden pas gepast als ze binnen drie schermhoogtes komen (app-kaart.tsx, meetNabij): eerst naar de kaart, dan pas fit-scroll verwachten.
     await kaarten.nth(0).scrollIntoViewIfNeeded();
+    await expect(inhoud).toHaveClass(/fit-scroll/);
     await expect.poll(() => kaarten.nth(0).evaluate((el) => Math.abs(el.offsetTop - el.parentElement.scrollTop) < 3)).toBe(true);
-    await page.waitForTimeout(300);
+    await positieStil(page, ".nf .nc");
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => inhoud.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await expect.poll(() => kaarten.nth(0).evaluate((el) => Math.abs(el.offsetTop - el.parentElement.scrollTop) < 3)).toBe(true);

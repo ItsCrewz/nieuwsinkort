@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ARTIKEL, openKaartFeed } from "./hulp.mjs";
 
 test("mobiele zoom op foto en navigatie laat bediening bereikbaar", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
@@ -163,9 +164,8 @@ async function veeg(cdp, y, van, naar) {
 async function zetApp(page) {
   await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
   await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
-  await page.goto("/#/");
+  await openKaartFeed(page, "/#/"); // de foto's staan in de optionele kaartfeed
   if (process.env.PINCH_MUTATIE) await page.addStyleTag({ content: process.env.PINCH_MUTATIE });
-  await expect(page.locator(".nf .nc-title a").first()).toBeVisible();
   return page.context().newCDPSession(page);
 }
 const nfTop = (page) => page.evaluate(() => document.querySelector(".nf").scrollTop);
@@ -263,15 +263,112 @@ test("tabs en topbar bedienbaar bij behouden vergroting", async ({ page, browser
   expect(await pinchOp(page, cdp, ".tabs")).toBeGreaterThan(1);
   expect(await schaal(page)).toBeGreaterThan(1);
   const gekozen = () => page.locator('.tabs [role="tab"][aria-selected="true"]').textContent();
-  expect(await gekozen()).toBe("Home");
-  const knop = page.locator('button[aria-label="Focus-lezen"]');
-  await expect(knop).toHaveAttribute("aria-checked", "false");
-  await paneNaar(page, cdp, 'button[aria-label="Focus-lezen"]');
-  await tik(page, cdp, 'button[aria-label="Focus-lezen"]');
-  await expect(knop).toHaveAttribute("aria-checked", "true");
+  expect(await gekozen()).toBe("Voor jou");
+  // Fase 4 (#2612): de topbar-bediening is nu het menu Leesinstellingen (Focus-lezen zit daarin). Open en sluit het met echte tikken.
+  await paneNaar(page, cdp, ".leesinstellingen summary");
+  await tik(page, cdp, ".leesinstellingen summary");
+  await expect(page.locator(".leesinstellingen[open]")).toHaveCount(1);
   expect(await schaal(page)).toBeGreaterThan(1);
-  await paneNaar(page, cdp, '.tabs [role="tab"]:nth-child(2)');
-  await tik(page, cdp, '.tabs [role="tab"]:nth-child(2)');
-  await expect.poll(gekozen).toBe("NL");
+  await tik(page, cdp, ".leesinstellingen summary");
+  await expect(page.locator(".leesinstellingen[open]")).toHaveCount(0);
   expect(await schaal(page)).toBeGreaterThan(1);
+  // De rubriekbalk scrolt horizontaal; kies een rubriek die na de pinch al in de zichtbare viewport staat (niet de actieve) en tik erop.
+  const doel = await page.evaluate(() => {
+    const v = visualViewport;
+    const tab = [...document.querySelectorAll('.tabs [role="tab"]')].find((t) => { const r = t.getBoundingClientRect(); const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; return t.getAttribute("aria-selected") !== "true" && x > v.offsetLeft + 4 && x < v.offsetLeft + v.width - 4 && y > v.offsetTop && y < v.offsetTop + v.height; });
+    if (!tab) return null;
+    tab.setAttribute("data-pinch-doel", "1");
+    return tab.textContent;
+  });
+  expect(doel, "er staat een niet-actieve rubriek in beeld").toBeTruthy();
+  await paneNaar(page, cdp, '[data-pinch-doel="1"]');
+  await tik(page, cdp, '[data-pinch-doel="1"]');
+  await expect.poll(gekozen).toBe(doel);
+  expect(await schaal(page)).toBeGreaterThan(1);
+});
+
+// ---- Overgenomen uit pinch-zoom (videofeed) ----
+test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName !== "chromium" || !isMobile, "Chromium mobiele aanraakemulatie vereist");
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
+  await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
+  const tijd = Date.parse("2026-01-15T12:00:00Z");
+  const items = Array.from({ length: 3 }, (_, n) => ({ titel: `Testfilmpje ${n}`, ai: "", bron: "Dumpert", href: `https://www.dumpert.nl/item/${n}_abc`, embed: `https://media.test/${n}.mp4`, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: tijd - n * 60000 }));
+  await page.route("**/data.json*", (route) => route.fulfill({ json: { gegenereerd: new Date(tijd).toISOString(), datum: "15 januari 2026", dag_samenvatting: "", weer: {}, items: [], dumpert: items, filmpjes: [] } }));
+  await page.goto("/#/dumpert");
+  await page.locator(".vcard-open").first().tap();
+  const feed = page.locator(".feed");
+  await expect(feed).toHaveCSS("touch-action", /pinch-zoom/);
+  await expect(feed).toBeVisible();
+  if (process.env.PINCH_ZONDER_FIX === "1") await feed.evaluate((el) => { el.style.touchAction = "pan-y"; });
+  const cdp = await page.context().newCDPSession(page);
+  async function pinch() {
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    const box = await feed.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const punten = (d) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(10) });
+    for (let d = 15; d <= 100; d += 5) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(d) });
+    const tijdens = await page.evaluate(() => visualViewport.scale);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return { tijdens, na: await page.evaluate(() => visualViewport.scale) };
+  }
+  const zoom = await pinch();
+  expect(zoom.tijdens).toBeGreaterThan(1);
+  expect(zoom.na).toBeGreaterThan(1);
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  const scroller = page.locator(".feed-scroll");
+  const viewport = await page.evaluate(() => ({ width: visualViewport.width, height: visualViewport.height }));
+  const x = viewport.width / 2;
+  const y = viewport.height * 0.8;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let d = 30; d <= viewport.height * 0.65; d += 10) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - d }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await feed.evaluate((el) => { el.style.touchAction = "pan-y"; });
+  expect(await pinch()).toEqual({ tijdens: 1, na: 1 });
+});
+
+// ---- Overgenomen uit zoom-artikel-1462 ----
+test("artikel blijft open tijdens pinch en pan bij vergroting", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName !== "chromium" || !isMobile, "mobiele Chromium-emulatie vereist");
+  await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) => route.abort());
+  await page.goto("/#/");
+  await page.locator(ARTIKEL).first().click();
+  const artikel = page.locator("article.detail");
+  await expect(artikel).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const rect = await artikel.boundingBox();
+  const y = Math.max(100, Math.min(rect.y + 100, 400));
+  const punten = (d) => [{ x: 180 - d, y, id: 1 }, { x: 180 + d, y, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: punten(10) });
+  for (let d = 15; d <= 100; d += 5) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: punten(d) });
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await expect(artikel).toBeVisible();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  // Vang elke tijdelijke veeg op: de klasse `veegt` mag nooit verschijnen terwijl de pagina vergroot is.
+  await page.evaluate(() => {
+    window.__veegt = 0;
+    new MutationObserver(() => { if (document.querySelector("article.detail.veegt")) window.__veegt++; })
+      .observe(document.querySelector("article.detail"), { attributes: true, attributeFilter: ["class"] });
+  });
+  // Pan meerdere keren naar rechts tot de visuele viewport de linkerrand raakt; daar levert de browser de aanraakbeweging volledig door.
+  for (let ronde = 0; ronde < 4; ronde++) {
+    // Begin op lopende tekst (kop of lead): knoppen en links starten bewust geen veeg.
+    const py = await page.evaluate(() => {
+      for (let y = 20; y < 390; y += 10) if (document.elementFromPoint(40, y)?.closest("article.detail .d-title, article.detail .d-lead")) return y;
+      return 0;
+    });
+    if (!py) break; // artikel is al weg: de asserties hieronder melden dat
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 40, y: py }] });
+    for (let x = 60; x <= 400; x += 20) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: py }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  expect(await page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  expect(await page.evaluate(() => window.__veegt)).toBe(0);
+  await expect(artikel).toBeVisible();
+  await expect(artikel).not.toHaveClass(/veegt/);
 });
