@@ -267,5 +267,4 @@ test("zoekformulier is gestileerd bij vroeg openen, ook zonder uitgesteld.css", 
   expect(s.radius).toBe("8px");
   expect(s.font).toBe("16px");
   if (s.status) expect(s.status).toEqual([1, 1]);
-  await page.screenshot({ path: "/workspace/logs/orch/joey-2612/after-pr2/zoek-vroeg-zonder-uitgesteld.png" });
 });
