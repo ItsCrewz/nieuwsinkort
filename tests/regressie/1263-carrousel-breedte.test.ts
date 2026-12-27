@@ -13,9 +13,10 @@ g.MessageChannel = class {
 g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
 g.cancelAnimationFrame = (n: number) => clearTimeout(n);
 g.Image = class { decode() { return Promise.resolve(); } }; // preloadBeeld
-let wijzigBreedte: () => void;
+let wijzigBreedte: (breedte: number) => void;
 class TestResizeObserver {
-  constructor(callback: () => void) { wijzigBreedte = callback; }
+  // De component leest de breedte uit de entry (contentRect), niet uit een synchrone clientWidth-read (#2712).
+  constructor(callback: (e: unknown[]) => void) { wijzigBreedte = (breedte) => callback([{ contentRect: { width: breedte } }]); }
   observe() {}
   disconnect() {}
 }
@@ -95,13 +96,13 @@ for (const reduced of [false, true]) {
   const c = await toon(urls);
   // Eerste meting, daarna een foto selecteren door te scrollen.
   c.track().clientWidth = 100;
-  wijzigBreedte!();
+  wijzigBreedte!(100);
   await c.scrollNaar(1);
   assert.equal(c.teller(), "Foto 2 van 3");
   for (const breedte of [180, 0, 80]) {
     c.track().clientWidth = breedte;
     // Een scrollgebeurtenis kan al vóór de ResizeObserver binnenkomen.
-    await act(async () => { props(c.track()).onScroll(); wijzigBreedte!(); await new Promise((r) => setTimeout(r, 5)); });
+    await act(async () => { props(c.track()).onScroll(); wijzigBreedte!(breedte); await new Promise((r) => setTimeout(r, 5)); });
     if (breedte) assert.equal(c.track().scrollLeft, breedte);
     assert.equal(c.teller(), "Foto 2 van 3");
     assert.deepEqual(c.stippen(), ["", "on", ""]);

@@ -92,6 +92,8 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   const cache: Cache | undefined = (globalThis as { caches?: { default?: Cache } }).caches?.default;
   // Naar de bezoeker `private`: de gedeelde zone-randcache keyt op URL en negeert Vary, dus de eerste bezoeker bepaalde het formaat voor iedereen.
   // In de Cache API (emmer in de sleutel) blijft `public` staan, want die laag slaat `private` niet op.
+  // #2712: bewust niet `public`/s-maxage: Cloudflare houdt bij Vary alleen rekening met Accept-Encoding (en Vary for images), dus één URL zou avif/webp/basis mengen.
+  // Publiek cachen kan pas veilig als het formaat in de URL zit; een redirect per beeld eet de winst op en de client kent zijn formaat niet synchroon.
   const metVary = (h: Headers) => { h.set("Vary", "Accept"); h.set("Cache-Control", `private, max-age=${TTL}`); return h; };
   if (cache) {
     let hit: Response | undefined;

@@ -4,7 +4,7 @@
 // Kapotte, piepkleine of banner-achtige plaatjes vallen stil weg; blijft er niets over, dan geen fotoblok.
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { bruikbareAfmeting } from "./beeld";
-import { beeldViaProxy } from "./beeldhost";
+import { THUMB_BREEDTE, beeldViaProxy } from "./beeldhost";
 import { scrollGedrag } from "./beweging";
 
 // ---------------------------------------------------------------- vooruit laden
@@ -22,11 +22,11 @@ function bewaar<T>(m: Map<string, T>, sleutel: string, waarde: T) {
   while (m.size > MAX_BEELD_ADMIN) m.delete(m.keys().next().value as string);
 }
 export const aantalBeeldAdmin = () => ({ klaar: klaar.size, rechtstreeks: rechtstreeks.size, bezig: bezig.size });
-export const bronUrl = (u: string): string => {
+export const bronUrl = (u: string, breedte?: number): string => {
   const tot = rechtstreeks.get(u);
   if (tot !== undefined && Date.now() < tot) return u;
   if (tot !== undefined) rechtstreeks.delete(u);
-  return beeldViaProxy(u);
+  return beeldViaProxy(u, breedte);
 };
 export function naarRechtstreeks(u: string, huidig?: string | null): boolean {
   if (beeldViaProxy(u) === u || huidig === u) return false;
@@ -81,8 +81,8 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
   bezig.set(u, p);
   return p;
 }
-function BeeldImg({ url, bijFout, ...props }: ComponentProps<"img"> & { url: string; bijFout: () => void }) {
-  const [src, setSrc] = useState(() => bronUrl(url));
+function BeeldImg({ url, bijFout, breedte, ...props }: ComponentProps<"img"> & { url: string; bijFout: () => void; breedte?: number }) {
+  const [src, setSrc] = useState(() => bronUrl(url, breedte));
   const [voorgeladen] = useState(() => klaar.get(url) === src);
   return <img {...props} src={src} className={voorgeladen ? "in" : undefined}
     onError={() => { if (naarRechtstreeks(url, src)) setSrc(url); else bijFout(); }} />;
@@ -170,6 +170,26 @@ function register(r: Reg) {
   return () => { regs.delete(r); zichtbaar.delete(r); ordered = null; visIO?.unobserve(r.el); };
 }
 
+// Gedeelde observer voor Thumb (per scrollcontainer één): buiten het scherm blijft de <img> weg tot de miniatuur binnen 300px komt.
+// Root = .nf zodra aanwezig, want rootMargin werkt bij een impliciete root niet door een scrollende voorouder heen.
+const nabijIO = new WeakMap<object, IntersectionObserver>();
+const nabijCb = new WeakMap<Element, () => void>();
+const GEEN_ROOT = {};
+function volgNabij(el: HTMLElement, wek: () => void): () => void {
+  const root = el.closest?.<HTMLElement>(".nf") ?? null;
+  const sleutel = root ?? GEEN_ROOT;
+  let io = nabijIO.get(sleutel);
+  if (!io) {
+    io = new window.IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) { const cb = nabijCb.get(e.target); if (cb) { nabijCb.delete(e.target); io!.unobserve(e.target); cb(); } }
+    }, { root, rootMargin: "300px 0px" });
+    nabijIO.set(sleutel, io);
+  }
+  nabijCb.set(el, wek);
+  io.observe(el);
+  return () => { nabijCb.delete(el); io!.unobserve(el); };
+}
+
 /** Actieve index na verwijderen van de foto op `weg`: eerdere foto weg schuift mee, actieve/laatste weg klemt binnen de lijst. */
 export function indexNaVerwijderen(i: number, weg: number, nieuweLengte: number): number {
   const n = weg < i ? i - 1 : i;
@@ -187,6 +207,7 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
   const [list, setList] = useState(urls);
   const [i, setI] = useState(0);
   const zichtbare = list.slice(0, 6);
+  const multi = zichtbare.length > 1; // bij één foto is er niets om te scrollen: geen observer en geen scrollLeft-writes (forced layout)
   const instructieId = useId();
   const track = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -240,18 +261,21 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
   const trackBreedte = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = track.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    trackBreedte.current = el.clientWidth;
-    const observer = new ResizeObserver(() => {
-      const breedte = el.clientWidth;
+    if (!multi || !el || typeof ResizeObserver === "undefined") return;
+    // Breedte uit de observer-entry (geen synchrone clientWidth-read); de eerste melding legt alleen de beginbreedte vast,
+    // want bij mount staat de scrollpositie al goed. Afgerond zoals clientWidth, zodat onScroll dezelfde waarde vergelijkt.
+    const observer = new ResizeObserver((entries) => {
+      const breedte = Math.round(entries[entries.length - 1].contentRect.width);
       if (breedte === trackBreedte.current) return;
+      const eerste = trackBreedte.current === null;
       trackBreedte.current = breedte;
+      if (eerste) return;
       cancelAnimationFrame(raf.current);
       if (breedte) el.scrollLeft = iRef.current * breedte;
     });
     observer.observe(el);
     return () => { observer.disconnect(); trackBreedte.current = null; };
-  }, [list.length > 0]);
+  }, [multi]);
   const vorigeUrls = useRef(urls);
   useLayoutEffect(() => {
     if (vorigeUrls.current.length === urls.length && vorigeUrls.current.every((url, k) => url === urls[k])) return;
@@ -260,13 +284,16 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
     doel.current = null;
     // Track direct op de juiste foto zetten (breekt ook een lopende smooth-scroll af), niet pas na de volgende render.
     const el = track.current;
-    if (el) el.scrollLeft = 0;
+    if (el && multi) el.scrollLeft = 0; // één foto staat al op 0
     setList(urls);
     setI(0);
   }, [urls]);
+  const lijstGemount = useRef(false);
   useLayoutEffect(() => {
+    const eerste = !lijstGemount.current;
+    lijstGemount.current = true;
     const el = track.current;
-    if (el) el.scrollLeft = i * el.clientWidth;
+    if (el && multi && !(eerste && i === 0)) el.scrollLeft = i * el.clientWidth; // bij mount staat de track al op 0
   }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
   listRef.current = list;
   iRef.current = i;
@@ -285,7 +312,7 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
   // Na verwijderen de track weer op de actieve foto zetten (scroll-snap schuift anders mee naar een buurfoto).
   useEffect(() => {
     const el = track.current;
-    if (el && el.clientWidth && list.length > 1 && Math.round(el.scrollLeft / el.clientWidth) !== i) el.scrollLeft = i * el.clientWidth;
+    if (el && list.length > 1 && el.clientWidth && Math.round(el.scrollLeft / el.clientWidth) !== i) el.scrollLeft = i * el.clientWidth;
   }, [list.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = useCallback(() => {
     const t = track.current;
@@ -306,7 +333,6 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
     el.scrollTo({ left: n * el.clientWidth, behavior: scrollGedrag() });
   };
   if (!list.length) return null;
-  const multi = zichtbare.length > 1;
   return (
     <div ref={box} className={`bl ${multi ? "multi" : ""} ${className}`} aria-roledescription={multi ? "fotocarrousel" : undefined}>
       <div
@@ -385,7 +411,14 @@ export const Thumb = memo(function Thumb({ urls }: { urls: string[] }) {
   const [k, setK] = useThumbIndex(urls);
   const [bespaar, setBespaar] = useState(bespaarData);
   const [inBeeld, setInBeeld] = useState(false);
+  const [near, setNear] = useState(false); // eenmaal near blijft near: geladen miniaturen verdwijnen niet bij terugscrollen
   const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (near || bespaar || !el) return; // databesparing heeft hierboven een eigen observer (alleen in beeld)
+    if (typeof window === "undefined" || !window.IntersectionObserver) { setNear(true); return; } // zonder observer: zoals voorheen alles laden
+    return volgNabij(el, () => setNear(true));
+  }, [near, bespaar, Boolean(urls[k])]);
   useEffect(() => {
     const v = verbinding();
     const wijzig = () => setBespaar(bespaarData());
@@ -404,7 +437,7 @@ export const Thumb = memo(function Thumb({ urls }: { urls: string[] }) {
   if (!u) return null;
   return (
     <span ref={box} className={`row-img ${urls.length - k > 1 ? "multi" : ""}`} aria-hidden="true">
-      {toonBeeld(bespaar, inBeeld, true, true, true) && <BeeldImg key={u} url={u} bijFout={() => setK(k + 1)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+      {toonBeeld(bespaar, inBeeld, near, true, true) && <BeeldImg key={u} url={u} breedte={THUMB_BREEDTE} bijFout={() => setK(k + 1)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
         onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth < 160 || im.naturalHeight < 100 || im.naturalWidth / im.naturalHeight > 4) setK(k + 1); else im.classList.add("in"); }} />}
     </span>
   );
