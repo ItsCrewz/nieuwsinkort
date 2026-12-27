@@ -1,12 +1,11 @@
 // Rubriekenpagina (#2612 fase 5): Mijn rubrieken (eigen volgorde), Alle rubrieken (ontdekken, gegroepeerd) en Favorieten.
-// Eigen lazy chunk; de stijlen staan in uitgesteld.css, dat als afhankelijkheid meekomt, zodat #/rubrieken zonder flits laadt.
+// Eigen lazy chunk; de stijlen staan in uitgesteld.css; redactie.tsx wacht erop via laadStijlen (met noodstijl bij een laadfout).
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import "./uitgesteld.css";
 import type { Data, View } from "./types";
 import { CATS, tabToets } from "./tabs";
 import { viewHash } from "./route";
 import { Icon } from "./icons";
-import { leesGezien, leesRubriekPrefs, markeerGezien, rubriekVolgorde, schrijfRubriekPrefs, verplaats, wissel, type RubriekPrefs } from "./rubriekprefs";
+import { leesGezien, leesRubriekPrefs, markeerGezien, rubriekVolgorde, schrijfRubriekPrefs, verplaats, verplaatsBewaard, wissel, type RubriekPrefs } from "./rubriekprefs";
 
 // Lijniconen (24x24, stroke currentColor, naar Lucide); kleuren = ingetogen accent per rubriek, licht en donker.
 const PADEN: Record<string, ReactNode> = {
@@ -72,7 +71,7 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
   const beweeg = (id: string, d: -1 | 1) => {
     const nieuw = verplaats(volgorde, id, d);
     if (nieuw === volgorde) return;
-    zet({ ...prefs, volgorde: nieuw });
+    zet({ ...prefs, volgorde: verplaatsBewaard(prefs.volgorde, volgorde, id, d) }); // volledige opgeslagen lijst, ook rubrieken die nu leeg zijn
     setMelding(`${perId.get(id)?.label} staat nu op plaats ${nieuw.indexOf(id) + 1} van ${nieuw.length}`);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-rub="${id}"] .rub-${d < 0 ? "omhoog" : "omlaag"}:not(:disabled), [data-rub="${id}"] .rub-ster`)?.focus());
   };

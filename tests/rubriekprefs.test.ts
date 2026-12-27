@@ -1,7 +1,7 @@
 // Rubriekenpagina (#2612 fase 5): route, volgorde, favorieten en "gezien" zonder DOM. Draai: npm test
 import assert from "node:assert/strict";
 import { parseHash, viewHash } from "../src/route";
-import { leesGezien, leesRubriekPrefs, markeerGezien, rubriekVolgorde, schrijfRubriekPrefs, verplaats, wissel } from "../src/rubriekprefs";
+import { leesGezien, leesRubriekPrefs, markeerGezien, rubriekVolgorde, schrijfRubriekPrefs, verplaats, verplaatsBewaard, wissel } from "../src/rubriekprefs";
 
 const t = (naam: string, fn: () => void) => { fn(); console.log("✓", naam); };
 const opslag = (start: Record<string, string> = {}) => { const m = new Map(Object.entries(start)); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
@@ -44,4 +44,17 @@ t("gezien: per rubriek bewaard, ongeldige waarden genegeerd", () => {
   assert.deepEqual(leesGezien(o), { nl: 1000, tech: 2000 });
   assert.deepEqual(leesGezien(opslag({ "nieuwsinkort-rubrieken-gezien": '{"nl":"x","tech":5}' })), { tech: 5 });
   assert.deepEqual(leesGezien(opslag({ "nieuwsinkort-rubrieken-gezien": "null" })), {});
+});
+
+t("verplaatsBewaard: tijdelijk lege rubrieken houden hun opgeslagen plek", () => {
+  const opgeslagen = ["a", "politiek", "b", "c", "dumpert"];
+  assert.deepEqual(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "c", -1), ["a", "politiek", "c", "b", "dumpert"]);
+  assert.deepEqual(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "a", 1), ["b", "politiek", "a", "c", "dumpert"]);
+  // niets te verplaatsen: opgeslagen lijst ongewijzigd (zelfde array)
+  assert.equal(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "a", -1), opgeslagen);
+  // zichtbare rubrieken die nog niet zijn opgeslagen komen achteraan; verborgen blijft staan
+  assert.deepEqual(verplaatsBewaard(["x"], ["a", "b"], "b", -1), ["x", "b", "a"]);
+  // na terugkeer van de lege rubriek staat hij weer op zijn plek
+  const na = verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "c", -1);
+  assert.deepEqual(rubriekVolgorde(["a", "politiek", "b", "c", "dumpert"], na), ["a", "politiek", "c", "b", "dumpert"]);
 });

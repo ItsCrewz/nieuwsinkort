@@ -8,3 +8,4 @@ type ExecutionContext = any;
 declare module "cloudflare:workers" {
   export class DurableObject<E = any> { constructor(ctx: any, env: E); ctx: { storage: { get<T = unknown>(k: string): Promise<T | undefined>; put(k: string, v: any): Promise<void>; put(entries: Record<string, any>): Promise<void>; [m: string]: any }; [m: string]: any }; env: E; }
 }
+declare module "*.css";

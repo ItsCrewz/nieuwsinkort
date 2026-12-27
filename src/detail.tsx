@@ -2,7 +2,6 @@ import { BewaarKnop } from "./bewaar-knop";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import "./uitgesteld.css"; // stijlen van de artikelpagina en bronbalk: komen met deze chunk mee, dus ook bij een deeplink zonder flits
 import type { Bron, Item } from "./types";
 import { BionicText, host } from "./ui";
 import { createPortal, flushSync } from "react-dom";
@@ -201,15 +200,16 @@ function BronBalk({ item, url, bronnen }: { item: Item; url: string; bronnen: Br
   useBalkVerberg(ref);
   const een = bronnen.length === 1 ? bronnen[0] : null;
   const namen = bronnen.slice(0, 3).map((b) => b.site).join(" · ") + (bronnen.length > 3 ? ` +${bronnen.length - 3}` : "");
-  return createPortal(
+  const balk = (
     <nav ref={ref} className={`bronnen-balk bronbalk app modal-root${bronnen.length ? "" : " alleen-delen"}`} aria-label={bronnen.length ? "Bron en delen" : "Delen"}>
       {bronnen.length ? <span className="bb-tekst"><strong>{een ? een.site : bronnenTekst(bronnen.length)}</strong><small>{een ? "Bron" : namen}</small></span> : null}
-      {een ? <a className="btn bb-actie" href={veiligeUrl(een.href)} target="_blank" rel="noopener noreferrer">Lees origineel<Icon name="ext" className="sm" /><span className="sr-only"> bij {een.site} (opent in nieuw tabblad)</span></a> : null}
+      {een ? <a className="btn bb-actie" href={veiligeUrl(een.href)} target="_blank" rel="noopener noreferrer">Lees origineel<Icon name="ext" className="sm" /><span className="sr-only"> bij {een.site}</span><span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
       {bronnen.length > 1 ? <button type="button" className="btn bb-actie" aria-controls="artikel-bronnen" onClick={() => { const el = document.getElementById("artikel-bronnen"); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }}>Vergelijk bronnen</button> : null}
       <DeelBlok key={url} item={item} url={url} />
-    </nav>,
-    document.body,
+    </nav>
   );
+  // Serverrender (tests, geen document): inline, zodat de deelknop er is; in de browser buiten .shell, zie hierboven.
+  return typeof document === "undefined" ? balk : createPortal(balk, document.body);
 }
 
 export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
@@ -235,7 +235,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
   });
   return (
     <article className={`detail cat-${item.cat}`} ref={artRef}>
-      {typeof document === "undefined" ? null : <BronBalk item={item} url={url} bronnen={bronnen} />}
+      <BronBalk item={item} url={url} bronnen={bronnen} />
       <button type="button" className="back" onClick={() => onBack()}>
         <Icon name="back" className="sm" />
         Terug naar het nieuws

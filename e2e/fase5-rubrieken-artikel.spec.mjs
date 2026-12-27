@@ -78,6 +78,35 @@ test("geen ongestileerde flits bij een deeplink: de stijlen zijn er zodra de pag
   expect(await page.evaluate(() => window.__eerste)).toMatchObject({ ".bronnen-balk": "fixed", ".d-kort": "3px" });
 });
 
+test("deeplinks met mislukte uitgestelde CSS: pagina blijft zichtbaar en gestileerd (noodstijl)", async ({ page }) => {
+  await zet(page, 390, 844);
+  await page.route(/uitgesteld[^/]*\.css/, (r) => r.abort());
+  await page.goto("/#/rubrieken");
+  await expect(page.locator(".rub-seg")).toBeVisible();
+  await expect(page.locator(".rub-rij").first()).toBeVisible();
+  expect(await page.locator(".rub-pagina").evaluate((e) => getComputedStyle(e).display)).toBe("flex");
+  expect(await page.locator("style[data-noodstijl]").count()).toBe(1);
+  await page.goto("about:blank");
+  await page.goto(`/#/bericht/${MEER.id}`);
+  await expect(page.locator(".detail h1")).toBeVisible();
+  await expect(page.locator(".bronnen-balk")).toBeVisible();
+  expect(await page.locator(".bronnen-balk").evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
+  await expect(page.locator(".bronnen-balk").getByRole("button", { name: "Vergelijk bronnen" })).toBeVisible();
+  expect(await geenOverflow(page)).toBe(true);
+});
+
+test("herordenen bewaart de volledige opgeslagen volgorde, ook van tijdelijk lege rubrieken", async ({ page }) => {
+  await zet(page, 390, 844);
+  await page.addInitScript(() => { if (!localStorage.getItem("nieuwsinkort-rubrieken")) localStorage.setItem("nieuwsinkort-rubrieken", JSON.stringify({ volgorde: ["nl", "politiek", "tech", "haarlem"], fav: [] })); });
+  await page.goto("/#/rubrieken");
+  await expect(page.locator(".rub-rij").first()).toBeVisible();
+  await expect(page.locator('.rub-rij[data-rub="politiek"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Volgorde aanpassen" }).click();
+  await page.locator('[data-rub="tech"] .rub-omhoog').click();
+  const opgeslagen = await page.evaluate(() => JSON.parse(localStorage.getItem("nieuwsinkort-rubrieken")).volgorde);
+  expect(opgeslagen.slice(0, 4)).toEqual(["tech", "politiek", "nl", "haarlem"]);
+});
+
 test("favorieten: ster zet vast, blijft na herladen en staat onder Favorieten; leeg-staat zonder favorieten", async ({ page }) => {
   await rubrieken(page);
   await page.getByRole("tab", { name: "Favorieten" }).click();

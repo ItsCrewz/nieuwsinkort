@@ -30,6 +30,15 @@ export function verplaats(l: string[], id: string, d: -1 | 1): string[] {
   const n = [...l]; [n[i], n[j]] = [n[j], n[i]];
   return n;
 }
+/** Verplaats binnen de zichtbare volgorde en bewaar de volledige opgeslagen lijst: tijdelijk lege rubrieken houden hun plek. */
+export function verplaatsBewaard(opgeslagen: string[], zichtbaar: string[], id: string, d: -1 | 1): string[] {
+  const nieuw = verplaats(zichtbaar, id, d);
+  if (nieuw === zichtbaar) return opgeslagen;
+  const zicht = new Set(zichtbaar);
+  const basis = [...new Set([...opgeslagen, ...zichtbaar])];
+  let n = 0;
+  return basis.map((x) => (zicht.has(x) ? nieuw[n++] : x));
+}
 export const wissel = (l: string[], id: string): string[] => l.includes(id) ? l.filter((x) => x !== id) : [...l, id];
 
 export function leesGezien(o: Opslag | null = opslag()): GezienMap {

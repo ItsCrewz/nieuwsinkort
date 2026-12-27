@@ -105,3 +105,9 @@ console.log("Detail: machineleesbare publicatietijd en terugval geslaagd");
   assert.doesNotMatch(lijst(toon({ ...basis, bronnen: [{ site: "", href: "https://a.nl/1" }, { site: "", href: "https://a.nl/2" }] })), /verwijzing/);
 }
 console.log("Detail: herhaalde bronnamen onderscheidbaar geslaagd");
+
+// Serverrender: de bronbalk met deelknop staat er precies één keer (geen portal zonder document, geen dubbele knop).
+assert.equal((html.match(/class="bronnen-balk /g) ?? []).length, 1);
+assert.equal((html.match(/class="deel-knop/g) ?? []).length, 1);
+assert.match(html, /Vergelijk bronnen/);
+console.log("Detail: server-render met bronbalk en één deelknop geslaagd");

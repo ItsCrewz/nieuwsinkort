@@ -9,6 +9,7 @@ import { pickLead, sortItems } from "./nieuws-hulp";
 import { fotos } from "./leesverder";
 import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
 import { laadDetail, ArtikelDetail } from "./app-detail";
+import { laadStijlen } from "./stijlen";
 import { bewaarId } from "./bewaard";
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { WeerKaart } from "./weer-kaart";
@@ -52,8 +53,8 @@ function Minuut({ items, bionic, onOpen }: { items: Item[]; bionic: boolean; onO
   </section>;
 }
 
-// Eigen chunk (met de uitgestelde CSS als afhankelijkheid): de hoofdbundel en kritieke CSS blijven onder budget en #/rubrieken heeft geen ongestileerde flits.
-const Rubrieken = lazy(() => import("./rubrieken"));
+// Eigen chunk; laadStijlen wacht op de uitgestelde CSS (noodstijl bij een fout): de hoofdbundel en kritieke CSS blijven onder budget en #/rubrieken heeft geen ongestileerde flits.
+const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()]).then(([m]) => m));
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart (daarna de briefing), de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
