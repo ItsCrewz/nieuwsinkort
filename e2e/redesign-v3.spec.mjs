@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import "../tests/regressie/1561-rubriekpillen.mjs";
+// Fase 4 (#2612): de themaknop staat in de leesinstellingen (brief §7); open het menu als het dicht is.
+const instellingen = async (page) => { if (!(await page.locator(".leesinstellingen[open]").count())) await page.locator(".leesinstellingen summary").click(); };
 
 const basis = { beeld: "https://images.cdn.nos.nl/image/2512/1200x800.jpg", cat: "nl", ai: "Treinen rijden weer, maar reizigers moeten rekening houden met vertraging.", samenvatting: "Het herstel duurt nog enkele dagen. Bekijk voor vertrek de reisplanner.", punten: ["Het treinverkeer wordt stap voor stap hervat.", "Reizigers kunnen de actuele vertrektijden in de reisplanner bekijken."], tijd: "12:30", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "RTL Nieuws", href: "https://rtl.nl/nieuws/1" }] };
 test.beforeEach(async ({ page }) => {
@@ -11,11 +13,13 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".redactie .held")).toBeVisible();
 });
 
-test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async ({ page }) => {
+test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async ({ page, isMobile }) => {
   const fouten = [];
   page.on("pageerror", (e) => fouten.push(e.message));
+  await instellingen(page);
   await page.getByRole("button", { name: "Schakel naar donkere modus" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await instellingen(page);
   await page.getByRole("button", { name: "Schakel naar lichte modus" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const bewaren = page.locator(".held .bewaar");
@@ -46,7 +50,8 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   await page.getByRole("tab", { name: "Tech & AI", exact: true }).click();
   await expect(page).toHaveURL(/#\/tech$/);
   await expect(page.locator(".held h2")).toContainText("technologie");
-  await page.getByRole("button", { name: "Zoeken", exact: true }).click();
+  // Fase 4 (#2612, brief §7): op mobiel staat zoeken alleen nog in de onderste navigatie (geen dubbele zoekknop bovenaan).
+  await (isMobile ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : page.getByRole("button", { name: "Zoeken", exact: true })).click();
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await expect(invoer).toBeFocused();
   await invoer.fill("reizigers 3");

@@ -139,13 +139,34 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
     };
   }, [open]);
 
+  // Horizontale balk: actieve rubriek in het midden (alleen de balk scrolt, nooit de pagina) en een fade waar nog meer staat.
+  const fade = useCallback(() => {
+    const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
+    if (!r || !horizontaal) return;
+    r.parentElement?.toggleAttribute("data-l", r.scrollLeft > 4);
+    r.parentElement?.toggleAttribute("data-r", r.scrollLeft + r.clientWidth < r.scrollWidth - 4);
+  }, [horizontaal]);
+  useLayoutEffect(() => {
+    const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
+    const sel = r?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (r && sel && horizontaal) r.scrollTo({ left: Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2), behavior: rustig() ? "auto" : "smooth" });
+    fade();
+  }, [view, horizontaal, fade]);
+  useEffect(() => {
+    const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
+    if (!r || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(fade);
+    ro.observe(r);
+    return () => ro.disconnect();
+  }, [fade]);
+
   const label = (o: TabOpt) => horizontaal ? (o.value === "alles" ? "Voor jou" : o.label) : (fit.short ? o.short : o.label);
   return (
     <nav className={`tabs${horizontaal ? " horizontaal" : ""}`} aria-label="Rubrieken">
       <div className="tabs-in" ref={wrapRef}>
         <div className="seg" ref={listRef}>
           <span className="seg-ind" ref={indRef} aria-hidden="true" />
-          <div className="seg-tabs" role="tablist" aria-label="Rubrieken">
+          <div className="seg-tabs" role="tablist" aria-label="Rubrieken" onScroll={fade}>
           {shown.map((o) => (
             <button
               key={o.value}
@@ -159,7 +180,6 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
               tabIndex={view === o.value ? 0 : -1}
               onKeyDown={tabToets}
               onClick={(e) => {
-                if (horizontaal) e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                 place(e.currentTarget, true); // meteen bewegen, de inhoud volgt
                 onChange(o.value);
               }}
