@@ -27,6 +27,8 @@ test("een opnieuw geopende video toont de beschikbaar gekomen samenvatting", asy
   const id = "yt-OojWxAiS5ew";
   let nieuw = false;
   let aanvragen = 0;
+  // Terugkeren naar het tabblad ververst pas na VIS_COOLDOWN_MS (3 min, H3 #2712): de paginaklok schuift gecontroleerd op in plaats van te wachten.
+  await page.addInitScript(() => { const nu = Date.now.bind(Date); window.__klokVerschuiving = 0; Date.now = () => nu() + window.__klokVerschuiving; });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
   await page.route("**/data.json*", async (route) => {
     const response = await route.fetch();
@@ -46,7 +48,7 @@ test("een opnieuw geopende video toont de beschikbaar gekomen samenvatting", asy
   const naEerste = aanvragen; // de devserver (StrictMode) mag de eerste aanvraag dubbel doen
   nieuw = true;
   const verversing = page.waitForResponse((r) => r.url().includes("/data.json") && r.ok());
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.evaluate(() => { window.__klokVerschuiving = 4 * 60e3; document.dispatchEvent(new Event("visibilitychange")); });
   await verversing;
   await page.goto("#/");
   await openBlad(page);
