@@ -40,7 +40,7 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   await expect(page.locator(".d-title")).toHaveText(titel);
   await expect(page.locator(".detail .bewaar svg")).toBeInViewport();
   expect((await page.locator(".detail .bewaar").boundingBox()).height).toBeLessThanOrEqual(56);
-  await page.getByRole("button", { name: "Vergelijk", exact: true }).click();
+  await page.getByRole("button", { name: "Vergelijk bronnen", exact: true }).click();
   await expect(page.locator("#artikel-bronnen")).toBeFocused();
   await expect(page.getByRole("heading", { name: "Bronnen vergelijken" })).toBeVisible();
   const artikelAudit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -77,7 +77,7 @@ for (const thema of ["light", "dark"]) test(`v3: ${thema}, contrast en toetsenbo
   if (isMobile) {
     await page.getByRole("button", { name: "Rubrieken", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Jouw rubrieken" })).toBeVisible();
-    await page.locator(".rubriek-raster").getByRole("link", { name: "Tech & AI" }).click();
+    await page.locator(".rub-pagina").getByRole("link", { name: "Tech & AI" }).click();
     await expect(page).toHaveURL(/#\/tech$/);
     await expect(page.locator(".zweef")).toBeVisible();
     await expect.poll(async () => { const vak = await page.locator(".zweef").boundingBox(); return vak ? vak.y + vak.height : Infinity; }).toBeLessThanOrEqual(page.viewportSize().height);

@@ -362,3 +362,58 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 /* "Meer"-menu: opent pas na een klik. */
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:180px;max-width:calc(100vw - 32px);padding:6px;border-radius:14px;background:var(--pp);box-shadow:var(--ps);display:flex;flex-direction:column;transform-origin:100% 0}
 .menu-item{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:9px;font-size:0.9375rem;font-weight:500;color:var(--ink)}
+
+/* Rubrieken (#2612 fase 5): ontdekkingspagina; kleuraccent per rubriek via --rc (licht) en --rcd (donker). */
+.rub-pagina{max-width:720px;display:flex;flex-direction:column;gap:var(--sp4)}
+.rub-intro{color:var(--muted);max-width:46ch}
+.rub-seg{display:flex;gap:2px;padding:var(--sp1);border-radius:var(--rad3);background:var(--seg)}
+.rub-seg button{flex:1;min-height:44px;padding:0 var(--sp2);border-radius:var(--rad2);font-size:.875rem;font-weight:600;line-height:1.2;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;text-wrap:balance;transition:background-color var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard)}
+.rub-seg [aria-selected="true"]{background:var(--seg-on);color:var(--ink);box-shadow:var(--ss)}
+.rub-teller{min-width:20px;padding:0 6px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-size:.75rem}
+.rub-kop{display:flex;align-items:center;justify-content:space-between;gap:var(--sp3);margin-top:var(--sp2)}
+.rub-kop h2,.rub-groep h2{font-size:var(--t-kop);font-weight:600;letter-spacing:-.02em}
+.rub-kop .textbtn{min-height:44px;min-width:44px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.rub-lijst{display:flex;flex-direction:column}
+.rub-rij{display:flex;align-items:center;gap:var(--sp1);border-bottom:1px solid var(--line)}
+.rub-rij:last-child{border-bottom:0}
+.rub-link{flex:1;min-width:0;display:flex;align-items:center;gap:var(--sp3);padding:var(--sp3) 0;min-height:64px}
+.rub-pict{--c:var(--rc);flex:none;width:44px;height:44px;border-radius:var(--rad2);display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+:root[data-theme="dark"] .rub-pict{--c:var(--rcd)}
+.rub-pict svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.rub-tekst{flex:1;min-width:0;display:flex;flex-direction:column}
+.rub-naam{font-weight:600;font-size:1.0625rem;line-height:1.3;overflow-wrap:anywhere}
+.rub-aantal{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp2);font-size:var(--t-meta);color:var(--muted)}
+.rub-nieuw{padding:0 var(--sp2);border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-weight:600}
+.rub-pijl{flex:none;color:var(--muted)}
+.bewerk .rub-pijl{display:none}
+.rub-ster,.rub-volgorde button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+.rub-ster[aria-pressed="true"]{color:var(--accent)}
+.rub-volgorde{display:flex}
+.rub-volgorde button:disabled{opacity:.3;cursor:default}
+.rub-hint{font-size:var(--t-meta);color:var(--muted)}
+.rub-groep{display:flex;flex-direction:column;gap:var(--sp3);margin-top:var(--sp2)}
+.rub-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--sp3)}
+.rub-kaart{position:relative;border:1px solid var(--line);border-radius:var(--rad3);background:var(--card)}
+.rub-kaart .rub-link{padding:var(--sp3) 52px var(--sp3) var(--sp3);min-height:68px}
+.rub-kaart .rub-ster{position:absolute;top:50%;right:var(--sp1);translate:0 -50%}
+.rub-leeg{display:flex;flex-direction:column;align-items:center;gap:var(--sp2);padding:var(--sp6) var(--sp4);text-align:center;color:var(--muted)}
+.rub-leeg strong{color:var(--ink)}
+.rub-leeg .ic{width:32px;height:32px}
+@media (hover:hover){.rub-kaart:hover{background:var(--tint)}.rub-ster:hover,.rub-volgorde button:hover:not(:disabled){color:var(--ink)}.rub-link:hover .rub-naam{text-decoration:underline;text-underline-offset:3px}}
+
+/* Artikelpagina (#2612 fase 5): contextbewuste bronbalk met deelknop; weg bij omlaag scrollen, terug bij omhoog (data-weg). */
+.bronnen-balk{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:var(--z-nav);display:flex;align-items:center;gap:var(--sp2);width:min(calc(100% - 32px),520px);padding:var(--sp2) var(--sp2) var(--sp2) var(--sp4);border:1px solid var(--line);border-radius:var(--rad4);background:var(--bar);box-shadow:var(--float);backdrop-filter:blur(20px) saturate(1.6);transition:transform var(--dur-3) var(--ease-standaard),opacity var(--dur-3) var(--ease-standaard)}
+.bronnen-balk[data-weg]{transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom)));opacity:0;pointer-events:none}
+.app.bronnen-balk{background:var(--bar)}
+.bronnen-balk.alleen-delen{width:auto;padding:var(--sp1);border-radius:var(--rad4)}
+.bb-tekst{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.bb-tekst strong{font-size:.9375rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bb-tekst small{font-size:var(--t-meta);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bronnen-balk .bb-actie{flex:none;min-height:44px;padding:0 var(--sp4);border-radius:var(--rad3);background:var(--on);color:var(--onink);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:.875rem;white-space:nowrap}
+.bronnen-balk .deel-knop{position:static;flex:none;width:44px;height:44px;box-shadow:none;background:transparent;border:0;color:var(--ink)}
+.bronnen-balk .deel-melding{position:absolute;right:0;bottom:calc(100% + var(--sp2))}
+.bronnen-balk .deel-invoer{position:absolute;left:0;right:0;bottom:calc(100% + var(--sp2));margin:0}
+.d-bronnen{scroll-margin-top:calc(var(--hh) + var(--sp4))}
+@media (max-width:360px){.bronnen-balk .bb-actie{padding:0 var(--sp3)}.bb-tekst small{display:none}}
+@media (min-width:1021px){.bronnen-balk:not(.alleen-delen){width:min(calc(100% - 32px),720px)}} /* desktop: balk even breed als de artikelkolom (.detail, 720px) */
+@media (prefers-reduced-motion:reduce){.bronnen-balk{transition:none}}

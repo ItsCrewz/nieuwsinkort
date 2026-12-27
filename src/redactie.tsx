@@ -4,7 +4,7 @@ import type { Data, Item, View } from "./types";
 import { Beelden, Thumb } from "./beelden";
 import { BionicText } from "./ui";
 import { Icon, type IconName } from "./icons";
-import { CAT_LABEL, tabOpties } from "./tabs";
+import { CAT_LABEL } from "./tabs";
 import { pickLead, sortItems } from "./nieuws-hulp";
 import { fotos } from "./leesverder";
 import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
@@ -13,9 +13,8 @@ import { bewaarId } from "./bewaard";
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { WeerKaart } from "./weer-kaart";
 import { ams } from "./tijd";
-import { viewHash } from "./route";
 import { resultatenId } from "./zoekbalk";
-import { Suspense } from "react";
+import { Suspense, lazy } from "react";
 import { createPortal } from "react-dom";
 
 function BronChips({ item }: { item: Item }) {
@@ -53,11 +52,13 @@ function Minuut({ items, bionic, onOpen }: { items: Item[]; bionic: boolean; onO
   </section>;
 }
 
+// Eigen chunk (met de uitgestelde CSS als afhankelijkheid): de hoofdbundel en kritieke CSS blijven onder budget en #/rubrieken heeft geen ongestileerde flits.
+const Rubrieken = lazy(() => import("./rubrieken"));
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart (daarna de briefing), de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
-export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false }: { items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean }) {
-  const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">("vandaag");
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false }: { items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
+  const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : "vandaag");
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
   // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
   const sleutel = `${view}|${zoekterm}`;
@@ -73,6 +74,10 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     return i > 0 ? [s[i], ...s.filter((_, n) => n !== i)] : s;
   }, [items, keepOrder]);
   useEffect(() => { if (vorige.current === sleutel) return; vorige.current = sleutel; setModus("vandaag"); setLimiet(LIMIET); setOpenBewaard(null); }, [sleutel]); // niet bij het (her)monteren
+  // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
+  useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
+  useEffect(() => { if (zoekterm.trim() && modus === "rubrieken") { window.location.hash = "#/"; setModus("vandaag"); } }, [zoekterm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const desktop = typeof matchMedia === "function" && matchMedia("(min-width:1021px)").matches; // onderste navigatie ontbreekt op desktop: daar een link naar de pagina
   const kies = (m: typeof modus) => { setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); };
   const bewaard = lijst.find((b) => bewaarId(b.item) === openBewaard);
   const zoek = () => document.querySelector<HTMLButtonElement>(".zoek-knop")?.click();
@@ -99,13 +104,18 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     const n = id ? [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].find((el) => el.getClientRects().length > 0) : null;
     (n?.querySelector<HTMLElement>("a[href]") ?? n ?? kop.current)?.focus({ preventScroll: true });
   }, [bewaard]);
-  const tab = (m: typeof modus, label: string, icon: IconName) => <button type="button" aria-current={modus === m ? "page" : undefined} onClick={() => { if (m === "vandaag" && view !== "alles") window.location.hash = "#/"; kies(m); }}><Icon name={icon} /><span>{label}</span></button>;
+  const tab = (m: typeof modus, label: string, icon: IconName) => <button type="button" aria-current={modus === m ? "page" : undefined} onClick={() => {
+    // De hash volgt de pagina: #/rubrieken voor Rubrieken, anders terug naar de voorpagina (als je daar niet al bent).
+    if (m === "rubrieken") window.location.hash = "#/rubrieken";
+    else if (view !== "alles" ? m === "vandaag" : rubrieken) window.location.hash = "#/";
+    kies(m);
+  }}><Icon name={icon} /><span>{label}</span></button>;
   return <>
     {modus === "feed" ? <><div className="redactie-terug"><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Terug naar overzicht</button></div>{children}</> : <div className="redactie">
       {bewaard ? <Suspense fallback={<p role="status">Bericht laden…</p>}><ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{modus === "bewaard" ? "Bewaard voor later" : modus === "rubrieken" ? "Jouw rubrieken" : view === "alles" ? "Vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL]}</h1>
       {note && <p className="redactie-melding" role="status">{note}</p>}
-      {modus === "rubrieken" ? <div className="rubriek-raster">{tabOpties(data.items, view).map((opt) => <a className="kaart" key={opt.id} href={viewHash(opt.value)} onClick={() => kies("vandaag")}>{opt.label}<Icon name="next" /></a>)}</div> : <>
+      {modus === "rubrieken" ? <Suspense fallback={<p className="redactie-laden" role="status">Rubrieken laden…</p>}><Rubrieken data={data} view={view} onKies={() => kies("vandaag")} /></Suspense> : <>
       {modus === "vandaag" && !zoekterm.trim() && lead ? <>
         <div className="bento"><Verhaal item={lead} hero bionic={bionic} dag={dag} onOpen={onOpen} /><section className="besproken" aria-label="Meest besproken"><h2>Meest besproken</h2>{besproken.map((it) => <Verhaal key={bewaarId(it)} item={it} compact bionic={bionic} dag={dag} onOpen={onOpen} />)}</section></div>
         <section className="snel kaart" aria-label="Snel bijgepraat"><header><h2>Snel bijgepraat</h2><span>Stand {data.gegenereerd ? new Date(data.gegenereerd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }) : "vandaag"}</span></header><ul>{[...sorted].sort((a, b) => (b.t ?? 0) - (a.t ?? 0)).slice(0, 4).map((it) => <li key={bewaarId(it)}><button type="button" onClick={() => onOpen(bewaarId(it))}><time>{it.tijd}</time><span>{it.kop}{it.bronnen.length >= 3 && <small>{it.bronnen.length} bronnen</small>}</span></button></li>)}</ul></section>
@@ -115,7 +125,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
         <details className="dagbrief kaart"><summary>De dag in het kort</summary><p><BionicText text={data.dag_samenvatting} on={bionic} /></p><WeerKaart W={data.weer} bionic={bionic} /></details>
       </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} />) : modus === "bewaard" ? <p className="empty">Nog niets bewaard. Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p> : empty}</div>}
       </>}
-      <div className="redactie-keuze"><button className="textbtn" type="button" onClick={() => kies("feed")}>Lees kaart voor kaart <Icon name="next" /></button><button type="button" className="textbtn" onClick={() => kies(modus === "bewaard" ? "vandaag" : "bewaard")}>{modus === "bewaard" ? "Vandaag" : "Bewaarde berichten"}</button></div>
+      <div className="redactie-keuze">{modus !== "rubrieken" && <button className="textbtn" type="button" onClick={() => kies("feed")}>Lees kaart voor kaart <Icon name="next" /></button>}{desktop && modus !== "rubrieken" && <a className="textbtn" href="#/rubrieken">Alle rubrieken</a>}{modus !== "rubrieken" && <button type="button" className="textbtn" onClick={() => kies(modus === "bewaard" ? "vandaag" : "bewaard")}>{modus === "bewaard" ? "Vandaag" : "Bewaarde berichten"}</button>}</div>
       </>}
       {footer}
     </div>}
