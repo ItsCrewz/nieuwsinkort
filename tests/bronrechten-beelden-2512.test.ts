@@ -1,5 +1,6 @@
 // Uitgeversbeelden weer aan (25-12-2026): bronrechten.beeld, fotos() en de beeldproxy; afgekeurde feedbeelden starten de og:image-fallback;
 // parseSitemap leest <image:loc>. Zonder netwerk (fetch- en Fetcher-mocks).
+import "./hulp/lange-timers";
 import assert from "node:assert/strict";
 import { bronrechten, rechtVoorHost } from "../src/bronrechten";
 import { fotos } from "../src/leesverder";

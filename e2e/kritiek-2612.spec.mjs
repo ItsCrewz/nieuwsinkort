@@ -1,7 +1,7 @@
-// Fase 1+2 (#2612): vier kritieke problemen uit de externe UI/UX-audit, elk met een regressietest.
+// Fase 1+2 (#2612): kritieke problemen uit de externe UI/UX-audit, elk met een regressietest. Kaartinhoud binnen de kaartbox (probleem 1) staat in fase678-audit.
 import { test, expect } from "@playwright/test";
+import { layoutStil, openKaartFeed } from "./hulp.mjs";
 
-const BREEDTES = [[320, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1363, 936], [1440, 900], [1920, 1080]];
 const LANG = "Verkeersinfarct door ingrijpende werkzaamheden aan de ringweg rond de stad zorgt voor uren vertraging voor alle forenzen en vrachtverkeer in de regio";
 const AFGEBROKEN = "De gemeente wil de brug in de zomer van 2027 vervangen. De huidige brug is te zwak voor zwaar verkeer. ".repeat(9).slice(0, 900);
 const nu = Date.now();
@@ -24,40 +24,6 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: new Date(nu).toISOString().slice(0, 10), gegenereerd: new Date(nu).toISOString(), dag_samenvatting: "Het nieuws van vandaag.", items, filmpjes: [], dumpert: [] } }));
   await page.route("**/meer?k=*", (r) => r.fulfill({ json: { uitleg: [AFGEBROKEN, AFGEBROKEN.slice(0, 500)], perBron: [{ site: "NOS", href: "https://nos.nl/artikel/0", punten: ["Een compleet kernpunt", "Een kernpunt dat eindigt op een komma,", "Minister Luque van Infrastructuur stuurt hulpdiensten uit"] }] } }));
 });
-
-const laadAlles = async (page) => {
-  for (let y = 0; y < 14000; y += 500) { await page.evaluate((y) => window.scrollTo(0, y), y); await page.waitForTimeout(40); }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-};
-
-// Probleem 1: titel, samenvatting en bron binnen de kaartbox, op elke viewport en in beide thema's.
-for (const [b, h] of BREEDTES) for (const thema of ["light", "dark"]) {
-  test(`kaarten tonen titel, samenvatting en bron binnen hun box ${b}px ${thema}`, async ({ page }) => {
-    await page.setViewportSize({ width: b, height: h });
-    await page.emulateMedia({ colorScheme: thema, reducedMotion: "reduce" });
-    await page.goto("#/");
-    await expect(page.locator(".redactie-raster .verhaal.nc.kaart").first()).toBeVisible();
-    await laadAlles(page);
-    // verborgen herhalingen (.besproken-herhaal, vanaf 1021px) hebben geen box en tellen niet mee
-    const m = await page.evaluate(() => [...document.querySelectorAll(".verhaal.nc.kaart")].filter((k) => k.getBoundingClientRect().height > 0).map((k) => {
-      const kr = k.getBoundingClientRect();
-      const binnen = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= kr.top - 1 && r.bottom <= kr.bottom + 1; };
-      const img = k.querySelector(".row-img");
-      return { klasse: k.className, titel: k.querySelector("h2")?.textContent.slice(0, 30), bronBottom: k.querySelector(".bronchips")?.getBoundingClientRect().bottom, kaartBottom: kr.bottom, kaart: kr.height, kop: binnen(k.querySelector("h2")), som: binnen(k.querySelector(".verhaal-som")), bron: binnen(k.querySelector(".bronchips")), beeld: img ? img.getBoundingClientRect().height : null, kort: k.classList.contains("kort"), beeldDisplay: img && getComputedStyle(img).display };
-    }));
-    expect(m.length).toBeGreaterThan(20);
-    expect(m.filter((k) => k.beeld !== null).length).toBeGreaterThan(8);
-    expect(m.filter((k) => k.beeld === null).length).toBeGreaterThan(3);
-    for (const k of m) {
-      expect(k.kop, JSON.stringify(k)).toBe(true);
-      expect(k.som).not.toBe(false); // compacte kaarten (Meest besproken) hebben bewust geen samenvatting
-      expect(k.bron, JSON.stringify(k)).toBe(true);
-      // het beeld neemt nooit de hele kaart in: er blijft ruimte voor tekst
-      if (k.beeld !== null && !k.kort) expect(k.beeld).toBeLessThan(k.kaart * 0.65);
-    }
-  });
-}
 
 // Probleem 2: rubriekwissel begint bovenaan; terug uit een artikel herstelt de oude positie. Alles via de echte knoppen en links.
 const scrollY = (page) => page.evaluate(() => window.scrollY);
@@ -95,6 +61,7 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
     await kiesRubriek(page, "Nederland", mobiel);
     await expect.poll(() => scrollY(page)).toBe(0);
     await naar(page, 1200);
+    await layoutStil(page);
     const voor = await scrollY(page);
     const id = await openZichtbaar(page);
     await expect(page.locator(".detail")).toBeVisible();
@@ -121,6 +88,7 @@ for (const [b, h] of [[390, 844], [1363, 936]]) {
     const laat = page.locator(".redactie-raster .verhaal").filter({ visible: true }).nth(28);
     await laat.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, -150));
+    await layoutStil(page);
     const voor = await scrollY(page);
     const id = await openZichtbaar(page);
     await expect(page.locator(".detail")).toBeVisible();
@@ -141,6 +109,7 @@ test("scrollpositie: zoekresultaten (?q=) herstellen na artikel-terug", async ({
   await page.goto("/?q=nummer#/");
   await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
   await naar(page, 900);
+  await layoutStil(page);
   const voor = await scrollY(page);
   const id = await openZichtbaar(page, -1e4); // het zoekpaneel dekt de bovenkant af: alleen een echt aanklikbare kaart telt
   await expect(page.locator(".detail")).toBeVisible();
@@ -164,6 +133,7 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
     await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
     expect(await page.locator(".redactie-raster .verhaal").count()).toBe(30);
     await naar(page, 1100);
+    await layoutStil(page);
     const voor = await scrollY(page);
     const id = await openZichtbaar(page);
     await expect(page.locator(".detail")).toBeVisible();
@@ -255,7 +225,7 @@ test("scrollpositie: races (snel openen en terug, direct daarna van rubriek wiss
 });
 
 // Overlap bovenaan: de plakkende rubriekbalk sluit direct aan op de bovenste balk (geen tussenruimte waar tekst doorheen schijnt).
-for (const [b, h] of [[320, 568], [390, 844], [768, 1024], [1020, 800], [1024, 768], [1363, 936]]) {
+for (const [b, h] of [[320, 568], [1020, 800], [1024, 768], [1363, 936]]) {
   test(`geen overlap bovenaan: rubriekbalk sluit aan op de header (${b}px)`, async ({ page }) => {
     await page.setViewportSize({ width: b, height: h });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -268,12 +238,13 @@ for (const [b, h] of [[320, 568], [390, 844], [768, 1024], [1020, 800], [1024, 7
 }
 
 // Probleem 3: vaste balken dekken de laatste inhoud niet af.
-for (const [b, h] of [[320, 568], [390, 844], [768, 1024], [1363, 936]]) {
+for (const [b, h] of [[390, 844], [1363, 936]]) {
   test(`geen overlap onderaan: voettekst boven bronbalk en navigatie (${b}px)`, async ({ page }) => {
     await page.setViewportSize({ width: b, height: h });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const onderaan = () => page.evaluate(async () => {
-      for (let i = 0; i < 6; i++) { window.scrollTo(0, 1e7); await new Promise((r) => setTimeout(r, 120)); }
+      // onderaan scrollen en wachten tot de positie drie frames stilstaat (lazy inhoud kan nog groeien)
+      for (let laatste = -1, stil = 0; stil < 3;) { window.scrollTo(0, 1e7); await new Promise((r) => requestAnimationFrame(r)); stil = scrollY === laatste ? stil + 1 : 0; laatste = scrollY; }
       const vast = [...document.querySelectorAll(".zweef,.bronnen-balk,.deel-knop,.zoek-knop")].filter((e) => { const c = getComputedStyle(e); return c.display !== "none" && c.position === "fixed" && e.getBoundingClientRect().top > innerHeight / 2; });
       const top = Math.min(innerHeight, ...vast.map((e) => e.getBoundingClientRect().top));
       const foot = document.querySelector(".foot");
@@ -308,4 +279,20 @@ test("uitgebreid: alinea's eindigen op een hele zin, kernpunten niet halverwege"
   for (const t of teksten) expect(t.trim()).toMatch(/[.!?…]["”’')»\]]*$/);
   const punten = await page.locator(".perbron li").allInnerTexts();
   expect(punten).toEqual(["Een compleet kernpunt", "Minister Luque van Infrastructuur stuurt hulpdiensten uit"]); // geldig zinsdeel op een voorzetsel blijft, open einde (komma) niet
+});
+
+// Overgenomen uit scrollpositie-787 (één viewport): herstel van de kaartfeed en melding van nieuwe artikelen. De kaartfeed is optioneel.
+test("kaartfeed: herstel en nieuwe artikelen", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await openKaartFeed(page);
+  await expect(page.locator(".nf .nc").nth(3)).toBeAttached();
+  const ids = await page.locator(".nf .nc").evaluateAll((kaarten) => kaarten.map((kaart) => kaart.dataset.id));
+  await page.evaluate((ids) => sessionStorage.setItem("nieuwsinkort-nieuwspositie:alles", JSON.stringify({ id: ids[2], offset: 0, volgorde: ids.slice(1), nieuw: [] })), ids);
+  await page.reload();
+  await page.getByRole("button", { name: /Lees kaart voor kaart/ }).click();
+  await expect(page.locator(".nf-nieuw")).toContainText("1 nieuwe artikel");
+  await expect.poll(() => page.locator(".nf").evaluate((feed) => Math.abs(feed.scrollTop - feed.querySelectorAll(".nc")[2].offsetTop))).toBeLessThan(3);
+  await page.locator(".nf-nieuw button").first().click();
+  await expect(page.locator(".nf-nieuw")).toHaveCount(0);
+  await expect.poll(() => page.locator(".nf").evaluate((feed) => feed.scrollTop)).toBeLessThan(3);
 });

@@ -1,5 +1,5 @@
 // #639: één beeld geeft geen tabstop of bediening; laadfout 2→1 verplaatst focus; een andere foto die wegvalt reset de carrousel niet.
-// Nagebootste DOM-elementen (zoals foutgrens.test.ts); de echte toetsenbordvolgorde staat in e2e/beelden-639.spec.mjs.
+// Nagebootste DOM-elementen (zoals foutgrens.test.ts); de echte toetsenbordvolgorde staat in e2e/beelden.spec.mjs.
 import assert from "node:assert/strict";
 import { act, createElement } from "react";
 import { Beelden, Thumb } from "../src/beelden";

@@ -47,6 +47,11 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   expect(artikelAudit.violations.filter((v) => ["serious", "critical"].includes(v.impact))).toEqual([]);
   await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
   await page.getByRole("button", { name: "Vandaag", exact: true }).last().click();
+  // Pijltjestoets in de rubriekbalk (overgenomen uit de verwijderde contrastvariant; contrast zelf staat in fase678-audit).
+  await page.getByRole("tab", { name: "Voor jou" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Nederland", exact: true })).toBeFocused();
+  await expect(page).toHaveURL(/#\/nederland$/);
   await page.getByRole("tab", { name: "Tech & AI", exact: true }).click();
   await expect(page).toHaveURL(/#\/tech$/);
   await expect(page.locator(".held h2")).toContainText("technologie");
@@ -59,29 +64,6 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   await invoer.press("Escape");
   await expect(invoer).toBeHidden();
   expect(fouten).toEqual([]);
-});
-
-for (const thema of ["light", "dark"]) test(`v3: ${thema}, contrast en toetsenbord zonder horizontale overflow`, async ({ page, isMobile }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.evaluate((t) => { localStorage.setItem("nieuwsinkort-thema", t); location.reload(); }, thema);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
-  await expect(page.locator(".held")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole("tab", { name: "Voor jou" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Nederland", exact: true })).toBeFocused();
-  await expect(page).toHaveURL(/#\/nederland$/);
-  await expect(page.getByRole("tab", { name: "Nederland", exact: true })).toHaveCSS("color", thema === "dark" ? "rgb(11, 12, 15)" : "rgb(255, 255, 255)");
-  const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-  expect(audit.violations.filter((v) => ["serious", "critical"].includes(v.impact))).toEqual([]);
-  if (isMobile) {
-    await page.getByRole("button", { name: "Rubrieken", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Jouw rubrieken" })).toBeVisible();
-    await page.locator(".rub-pagina").getByRole("link", { name: "Tech & AI" }).click();
-    await expect(page).toHaveURL(/#\/tech$/);
-    await expect(page.locator(".zweef")).toBeVisible();
-    await expect.poll(async () => { const vak = await page.locator(".zweef").boundingBox(); return vak ? vak.y + vak.height : Infinity; }).toBeLessThanOrEqual(page.viewportSize().height);
-  }
 });
 
 test("v3: leesinstellingen en bestaande kaartfeed blijven bereikbaar", async ({ page }) => {

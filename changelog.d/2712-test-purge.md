@@ -1,0 +1,2 @@
+- Testsuite opgeschoond (#2712): `npm test` draait bestanden parallel in een pool van 4 (`TEST_WORKERS`) met tijd per bestand, de zeven traagste unit-tests zijn van wachttijden ontdaan, verouderde en dubbele unit- en browsertests zijn samengevoegd of verwijderd, en de Playwright-suite is ingekort en gerepareerd.
+- Reviewfixes testopschoning: nieuwsinhoud-controle bij onbekend artikel-id hersteld (bekende app-bug apart met `test.fail`), CDP-test trekken-verversen niet meer op WebKit `iphone-15`, flaky `networkidle` in analytics-opt-out-test begrensd.

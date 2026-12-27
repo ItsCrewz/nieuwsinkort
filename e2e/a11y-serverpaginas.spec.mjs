@@ -36,18 +36,36 @@ async function serveer(page) {
   return artikelid.artikelPad(item, dag);
 }
 
+// Bekende app-bug (WCAG 2.5.3, label-content-name-mismatch): de merklink .brand heeft aria-label "Nieuws in het kort, naar de voorpagina",
+// maar de zichtbare tekst is "Nieuws in Kort." (src/app-topbar.tsx). Alleen die ene overtreding op alleen dat element wordt hieronder
+// uit de hoofdtest gefilterd en apart bewaakt met test.fail; alle andere serious/critical-overtredingen laten de test falen.
+const BEKEND = (v, n) => v.id === "label-content-name-mismatch" && n.target.join(" ") === ".brand";
+const analyseer = async (page) => {
+  const resultaat = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  return resultaat.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+};
+const open = async (page, schema, naam) => {
+  await page.emulateMedia({ colorScheme: schema });
+  const pad = await serveer(page);
+  await page.goto(naam === "vandaag" ? "/vandaag" : pad);
+  await expect(page.locator(naam === "vandaag" ? "h1" : "article.detail .d-lead")).toBeVisible();
+  // wacht tot entree-animaties klaar zijn: axe meet anders tussenkleuren (fade) als contrastfout
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+};
+
 for (const schema of ["light", "dark"]) {
   for (const naam of ["vandaag", "bericht"]) {
-    test(`${naam} (${schema}): 0 serious/critical`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: schema });
-      const pad = await serveer(page);
-      await page.goto(naam === "vandaag" ? "/vandaag" : pad);
-      await expect(page.locator(naam === "vandaag" ? "h1" : "article.detail .d-lead")).toBeVisible();
-      // wacht tot entree-animaties klaar zijn: axe meet anders tussenkleuren (fade) als contrastfout
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
-      const resultaat = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-      const ernstig = resultaat.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    test(`${naam} (${schema}): 0 serious/critical (op de bekende .brand-overtreding na)`, async ({ page }) => {
+      await open(page, schema, naam);
+      const ernstig = (await analyseer(page)).map((v) => ({ ...v, nodes: v.nodes.filter((n) => !BEKEND(v, n)) })).filter((v) => v.nodes.length);
       expect(ernstig.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     });
   }
+  // Moet falen zolang de bug bestaat (test.fail); slaagt hij ooit, dan is de bug opgelost en moeten deze test en de BEKEND-uitzondering weg.
+  test(`bericht (${schema}): merklink .brand heeft een toegankelijke naam die de zichtbare tekst bevat (bekende bug)`, async ({ page }) => {
+    test.fail(true, "Bekende app-bug: aria-label van .brand bevat de zichtbare tekst 'Nieuws in Kort.' niet (WCAG 2.5.3)");
+    await open(page, schema, "bericht");
+    const ernstig = (await analyseer(page)).flatMap((v) => v.nodes.filter((n) => BEKEND(v, n)).map(() => v.id));
+    expect(ernstig).toEqual([]);
+  });
 }

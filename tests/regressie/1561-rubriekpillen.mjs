@@ -16,8 +16,9 @@ test.describe("v3: regressie #1561 rubriekpillen", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
   });
 
-  for (const breedte of [1200, 1280, 1366, 1440, 1600, 1920]) {
-    for (const thema of ["light", "dark"]) {
+  // Vier combinaties dekken de gemelde botsing (1200 en 1366 licht, 1280 en 1920 donker).
+  for (const [breedte, thema] of [[1200, "light"], [1366, "light"], [1280, "dark"], [1920, "dark"]]) {
+    {
       test(`${breedte}px ${thema}: alle pillen vrij, klik en toetsenbord bereikbaar`, async ({ page, isMobile }) => {
         test.skip(isMobile, "Desktopregressie; mobiele v3-tests staan in de hoofdsuite.");
         await page.setViewportSize({ width: breedte, height: 900 });

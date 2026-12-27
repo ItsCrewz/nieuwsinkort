@@ -13,6 +13,8 @@ const cf = (...antwoorden: (string | Error)[]) => {
   const ai = { n: 0, run: async () => { const a = antwoorden[Math.min(ai.n++, antwoorden.length - 1)]; if (a instanceof Error) throw a; return { response: a }; } };
   return ai;
 };
+// Nepklok: backoff en wachttijden kosten geen echte tijd, de keten rekent ze wel mee.
+const fakeWacht = () => { let nu = Date.parse(`${dag}T10:00:00Z`); return { totaal: 0, nu: () => nu, slaap: async (ms: number) => { nu += ms; } }; };
 const origineel = globalThis.fetch;
 let groqCalls: any[] = [];
 const groqAntwoord = (...antwoorden: (string | number)[]) => {
@@ -35,7 +37,7 @@ try {
   });
   await t("aanroep-fout: Groq-HTTP-fout na Cloudflare-fout geeft bron groq", async () => {
     groqAntwoord(500);
-    const u = usage({ sleutel: "geheim-sleutel", wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "geheim-sleutel", wacht: fakeWacht() });
     await assert.rejects(summarize(cf(new Error("kapot")) as any, "m", items, u), (e) => { telAanroepFout(u, e); return true; });
     assert.equal(u.laatsteFout?.bron, "groq");
     assert.equal(u.laatsteFout?.bericht, "AI-aanbieder HTTP 500");
@@ -74,7 +76,7 @@ try {
   await t("terugval: onbruikbaar Cloudflare-antwoord gaat één keer naar Groq", async () => {
     groqAntwoord(goed);
     const ai = cf("kapot");
-    const u = usage({ sleutel: "k", wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "k", wacht: fakeWacht() });
     const res = await summarize(ai as any, "m", items, u);
     assert.equal(res.size, 2);
     assert.equal(ai.n, 1, "geen extra Cloudflare-aanroep");
@@ -84,7 +86,7 @@ try {
   await t("terugval: ook bij leeg Cloudflare-antwoord (verdiep)", async () => {
     groqAntwoord(JSON.stringify({ items: [{ id: 1, uitleg: ["Een lange alinea met genoeg tekst. ".repeat(10)], perBron: [] }] }));
     const ai = cf("");
-    const u = usage({ sleutel: "k", wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "k", wacht: fakeWacht() });
     const res = await verdiep(ai as any, "m", [{ id: 1, kop: "k", kort: "k", bronnen: [{ site: "Bron", tekst: "t" }] }], u);
     assert.equal(res.size, 1);
     assert.deepEqual([ai.n, groqCalls.length, u.terugval, u.terugvalGroq, u.fails], [1, 1, 1, 1, 0]);
@@ -92,7 +94,7 @@ try {
   await t("terugval: Groq ook onbruikbaar = één output-fout, geen lus", async () => {
     groqAntwoord("ook kapot");
     const ai = cf("kapot");
-    const u = usage({ sleutel: "k", wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "k", wacht: fakeWacht() });
     assert.equal((await summarize(ai as any, "m", items, u)).size, 0);
     assert.equal(ai.n, 1);
     assert.equal(groqCalls.length, 1);
@@ -101,7 +103,7 @@ try {
   });
   await t("terugval: keten faalt zelf = aanroep-fout en de run gaat door", async () => {
     groqAntwoord(500);
-    const u = usage({ sleutel: "k", wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "k", wacht: fakeWacht() });
     assert.equal((await summarize(cf("kapot") as any, "m", items, u)).size, 0);
     assert.equal(groqCalls.length, 6, "elk Groq-model maximaal twee pogingen, geen tweede ronde");
     assert.deepEqual([u.terugval, u.fails, u.fAanroep, u.fOutput || 0], [1, 1, 1, 0]);
@@ -111,14 +113,14 @@ try {
     groqAntwoord(goed);
     const op: LlmState = {};
     for (const m of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]) op[`groq:${m}`] = { dag, calls: 5, tokens: 199900, venster: [] };
-    const u = usage({ sleutel: "k", state: op, wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "k", state: op, wacht: fakeWacht() });
     assert.equal((await summarize(cf("kapot") as any, "m", items, u)).size, 0);
     assert.equal(groqCalls.length, 0);
     assert.deepEqual([u.terugval || 0, u.fails, u.fOutput], [0, 1, 1]);
   });
   await t("geen tweede poging als het antwoord al van Groq kwam", async () => {
     groqAntwoord("kapot");
-    const u = usage({ sleutel: "k", groqEerst: true, wacht: { totaal: 0 } });
+    const u = usage({ sleutel: "k", groqEerst: true, wacht: fakeWacht() });
     assert.equal((await verdiep(cf("x") as any, "m", [{ id: 1, kop: "k", kort: "k", bronnen: [{ site: "Bron", tekst: "t" }] }], u)).size, 0);
     assert.equal(groqCalls.length, 1);
     assert.deepEqual([u.terugval || 0, u.fOutput], [0, 1]);

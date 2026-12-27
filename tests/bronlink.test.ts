@@ -37,3 +37,14 @@ t("isNL: ongeldige links tellen niet mee", () => {
 });
 
 console.log(`\n${n} tests geslaagd`);
+
+// ---- samengevoegd uit tests/regressie/1072-bron-afsluitende-punt.test.ts (eigen scope) ----
+{
+for (const href of ["https://voorbeeld.nl/artikel", "https://voorbeeld.nl./artikel", "https://VOORBEELD.NL./artikel"]) {
+  assert.equal(hostVan(href), "voorbeeld.nl");
+  assert.equal(isNL({ c: [{ href }] }), true);
+}
+assert.equal(isNL({ c: [{ href: "https://voorbeeld.com./artikel" }] }), false);
+assert.equal(isNL({ c: [{ href: "/ongeldig" }, { href: "https://voorbeeld.nl./artikel" }] }), true);
+assert.equal(isNL({ c: [{ href: "ongeldig" }] }), false);
+}
