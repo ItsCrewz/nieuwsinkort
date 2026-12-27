@@ -372,3 +372,11 @@ De losse Python-pipeline en de Worker lezen Dumpert via dezelfde RSS-feed van Du
 Voor de briefing is `text-wrap: pretty` verwijderd; de browser gebruikt daardoor de standaardregelafbreking. De gemeten LCP-waarden overlappen, zodat eventuele winst onzeker blijft en stabielere metingen nodig zijn (#295).
 
 De offline test `tests/compliance-bronnen.test.ts` bewaakt verboden bronpatronen in de bronlijst, feeds, Worker, Functions en frontend. Bestaande actieve verwijzingen staan begrensd als uitzonderingen in de test; de eerder uitgestelde pipelinebestanden zijn opgenomen na afronding van de vervolgissues (#130).
+
+## Ontwerptokens en navigatie (Fase 3/4, #2612)
+
+`src/index.css` bevat bovenaan `:root` de tokens: spacing `--sp1…--sp6` (4/8 px-ritme), radii `--rad1…--rad4` (kaarten 20 px, vastgelegd door `tests/redesign-v3.test.ts`), lagen `--z-tabs`/`--z-balk`/`--z-nav`/`--z-menu`, typografie `--t-meta`/`--t-tekst`/`--t-kop`/`--t-sectie`/`--t-held` (Inter, `clamp()`) en de kopbalkhoogte `--hh` (52/68/76 px). Gebruik deze in plaats van losse getallen. Kleuren en schaduwen blijven de bestaande `--ink`, `--soft`, `--card`, `--accent`, `--shadow`, `--float` (licht en donker, contrast bewaakt door `tests/contrast.test.ts` en axe in `e2e/fase34-design.spec.mjs`).
+
+Mobiele kopbalk (`≤1020px`): `useKopVerberg` in `src/app-topbar.tsx` zet `data-balk="weg"` op `<html>` bij omlaag scrollen; CSS verschuift `.topbar` en `.nf-tabs` met `transform` (geen layout). Een open leesmenu, focus in de kop of een hashwijziging toont de balk weer. De themaknop staat in de leesinstellingen; de zoekknop bovenaan is op mobiel onzichtbaar (alleen focus toont hem) omdat de onderste navigatie "Zoek" heeft. Rubriekbalk: `Tabs` zet `data-l`/`data-r` op `.seg` voor de fade (CSS-masker) en scrolt alleen de balk naar de actieve rubriek.
+
+Feed in drie niveaus (`src/redactie.tsx`): hero, `MEDIUM` (3) middelgrote kaarten, de briefing (`Minuut`) en daarna compacte regels (`.rij`, zonder samenvatting). Alles staat in één 6-koloms `.redactie-raster` (kaart = 2 kolommen, regel = 3, briefing = 6); verhalen zonder afbeelding krijgen `geenbeeld` (accentstreep, groter kopje, volle tekstbreedte).

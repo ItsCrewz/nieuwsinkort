@@ -3,6 +3,38 @@ import type { Theme } from "./app-thema";
 import { FocusSwitch } from "./ui";
 import { Icon } from "./icons";
 
+// Kopbalk weg bij omlaag scrollen, terug bij omhoog (alleen een attribuut op <html>: transform in CSS, dus geen layout-sprong).
+function useKopVerberg() {
+  useEffect(() => {
+    const el = document.documentElement;
+    let y0 = window.scrollY, wacht = 0;
+    const loop = () => {
+      wacht = 0;
+      const y = Math.max(0, window.scrollY), d = y - y0;
+      if (y < 80 || d < -6 || document.querySelector(".leesinstellingen[open]")) delete el.dataset.balk;
+      else if (d > 6) el.dataset.balk = "weg";
+      if (Math.abs(d) > 6) y0 = y;
+    };
+    const scroll = () => { wacht ||= requestAnimationFrame(loop); };
+    const toon = (e: Event) => { if ((e.target as Element).closest?.(".topbar,.nf-tabs")) delete el.dataset.balk; };
+    const reset = () => { delete el.dataset.balk; y0 = window.scrollY; };
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("hashchange", reset);
+    document.addEventListener("focusin", toon);
+    // Een open leesmenu sluit bij een tik ernaast (anders blijft de kopbalk eeuwig staan).
+    const buiten = (e: PointerEvent) => { const d = document.querySelector<HTMLDetailsElement>(".leesinstellingen[open]"); if (d && !d.contains(e.target as Node)) d.open = false; };
+    document.addEventListener("pointerdown", buiten);
+    return () => {
+      document.removeEventListener("pointerdown", buiten);
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("hashchange", reset);
+      document.removeEventListener("focusin", toon);
+      cancelAnimationFrame(wacht);
+      delete el.dataset.balk;
+    };
+  }, []);
+}
+
 export function TopBar({
   theme,
   onTheme,
@@ -25,6 +57,7 @@ export function TopBar({
   const vorigFiltered = useRef(filtered);
   const pop = vorigFiltered.current !== filtered;
   useEffect(() => { vorigFiltered.current = filtered; });
+  useKopVerberg();
   return (
     <header className="topbar">
       <div className="bar">
@@ -42,6 +75,10 @@ export function TopBar({
         <div className="ctrls">
           <button type="button" className="briefing-knop" onClick={() => window.dispatchEvent(new Event("nk-briefing"))}>Ochtendbriefing</button>
           <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
+          <button type="button" className="srcbtn tema" data-actief={theme} aria-label={theme === "dark" ? "Schakel naar lichte modus" : "Schakel naar donkere modus"} onClick={onTheme}>
+            <span className="tm"><Icon name="sun" className="tm-zon" /><Icon name="moon" className="tm-maan" /></span>
+            <span className="srcbtn-l">{theme === "dark" ? "Lichte modus" : "Donkere modus"}</span>
+          </button>
           <FocusSwitch value={bionic} onChange={onBionic} />
           <button
             type="button"
@@ -58,10 +95,6 @@ export function TopBar({
           {zoeken && <button type="button" className="srcbtn" onClick={() => document.querySelector<HTMLButtonElement>(".fpill")?.click()}><Icon name="sliders" />Filters</button>}
           </div></details>
           {zoeken}
-          <button type="button" className="iconbtn tema" data-actief={theme} aria-label={theme === "dark" ? "Schakel naar lichte modus" : "Schakel naar donkere modus"} onClick={onTheme}>
-            <Icon name="sun" className="tm-zon" />
-            <Icon name="moon" className="tm-maan" />
-          </button>
         </div>
       </div>
     </header>

@@ -193,6 +193,9 @@ export async function kort(c: RunCtx) {
     }
 }
 
+/** Opgeslagen AI-weertekst alleen hele zinnen; onherstelbaar (herstelTekst = "") dan blijft de KNMI-verwachting staan (#2612). */
+export const opgeslagenWeer = (bewaard: string | undefined, knmi: string): string => (bewaard && herstelTekst(bewaard)) || knmi;
+
 export async function weer(c: RunCtx) {
     const { A, R, aiFoutAf, cfStand, dOut, env, fv, modelNu, now, opslag, polHref, runBudget, st, tier, usage, ytIds, ytKanaalBlokkades } = c;
     // ---- weer
@@ -205,7 +208,7 @@ export async function weer(c: RunCtx) {
         await cfStand();
       }
       if (st.weerTxt && isPromptEcho(st.weerTxt)) { st.weerTxt = undefined; st.weerHash = undefined; } // eerder bewaarde prompt-echo (#378) niet hergebruiken
-      if (st.weerHash === wh && st.weerTxt) W.weer.verwachting = herstelTekst(st.weerTxt); // idem: ook uit de opslag alleen hele zinnen
+      if (st.weerHash === wh && st.weerTxt) W.weer.verwachting = opgeslagenWeer(st.weerTxt, W.weer.verwachting); // idem: ook uit de opslag alleen hele zinnen, nooit lege tekst over de KNMI-verwachting
     }
 
     const ytGeblokkeerd = ytBlokkades(ytIds, ytKanaalBlokkades, st.ytEmbed!);

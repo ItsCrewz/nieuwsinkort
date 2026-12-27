@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+// Fase 4 (#2612): de themaknop staat in de leesinstellingen (brief §7); open het menu als het dicht is.
+const instellingen = async (page) => { if (!(await page.locator(".leesinstellingen[open]").count())) await page.locator(".leesinstellingen summary").click(); };
 
 // Beweging (#536): kaart-entree in de feed. De LCP-kaart (eerste kaart / briefing-kop) animeert nooit; reduced motion zet alles uit.
 // Fixture-data, externe verzoeken geblokkeerd. Lokaal zonder Playwright-chromium: PW_CHROME=/usr/bin/google-chrome.
@@ -198,11 +200,14 @@ test("reduced motion: thema wisselt direct, theme-color volgt, geen lopende anim
   await blokkeer(page);
   await page.goto("#/");
   await expect(page.locator(".nc-title a").first()).toBeVisible();
+  await instellingen(page);
   await page.getByRole("button", { name: "Schakel naar donkere modus" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.locator('meta[name="theme-color"]').first().getAttribute("content")).toBe("#0f0f0f");
+  await instellingen(page);
   await expect(page.getByRole("button", { name: "Schakel naar lichte modus" })).toBeVisible();
   expect(await traag(page)).toEqual([]);
+  await instellingen(page);
   await page.getByRole("button", { name: "Schakel naar lichte modus" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.locator('meta[name="theme-color"]').first().getAttribute("content")).toBe("#ffffff");
@@ -212,6 +217,7 @@ test("thema-knop: alleen het actieve icoon is zichtbaar, in licht en donker", as
   await blokkeer(page);
   await page.goto("#/");
   for (const [naam, zichtbaar] of [["Schakel naar donkere modus", ".tm-maan"], ["Schakel naar lichte modus", ".tm-zon"]]) {
+    await instellingen(page);
     const knop = page.getByRole("button", { name: naam });
     await expect(knop).toBeVisible();
     await expect.poll(() => knop.locator(zichtbaar).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
@@ -281,6 +287,7 @@ for (const thema of ["light", "dark"]) {
     await expect(page.getByRole("switch", { name: "Focus-lezen" })).toHaveAttribute("aria-checked", "true");
     await expect(page.locator(".nc-title a").first()).toBeVisible();
     const volgende = thema === "light" ? ["Schakel naar donkere modus", ".tm-maan"] : ["Schakel naar lichte modus", ".tm-zon"];
+    await instellingen(page);
     await expect.poll(() => page.getByRole("button", { name: volgende[0] }).locator(volgende[1]).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     await page.waitForTimeout(400);
     await naarKaart(page, 2);

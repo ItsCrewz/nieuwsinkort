@@ -321,3 +321,44 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 
 /* Een geselecteerde pil wisselt tekst en achtergrond tegelijk, ook bij snelle tabwissels. */
 .tabs.horizontaal .tab{transition-property:transform}
+
+/* Fase 3/4: kopbalk, rubriekbalk en onderste navigatie bewegen met transform/kleur; prefers-reduced-motion nult de --dur-tokens. */
+.topbar,.nf-tabs{transition:transform var(--dur-3) var(--ease-standaard)}
+.zweef button{transition:background-color var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard),transform var(--dur-1) var(--ease-standaard)}
+.zweef button:active{transform:scale(.97)}
+.rij,.kaart{transition:background-color var(--dur-2) var(--ease-standaard)}
+@media (hover:hover){.rij:hover{background:var(--h)}}
+/* Hover-regels (geen eerste paint nodig); .tab:hover blijft in index.css vanwege de volgorde met de actieve tab. */
+@media (hover:hover){.brand:hover .mark{transform:rotate(-6deg)}}
+@media (hover:hover){.iconbtn:hover{background:var(--h);color:var(--ink)}}
+@media (hover:hover){.focus:hover{color:var(--ink)}}
+@media (hover:hover){.srcbtn:hover{background:var(--h);color:var(--ink)}}
+@media (hover:hover){.menu-item:hover{background:var(--h)}}
+@media (hover:hover){.textbtn:hover{text-decoration:underline;text-underline-offset:3px}}
+@media (hover:hover){.btn:hover{opacity:.88}}
+@media (hover:hover){.back:hover{color:var(--ink)}}
+@media (hover:hover){.srcrow:hover{background:var(--h)}}
+@media (hover:hover){.srcrow:hover .s-title{text-decoration:underline;text-underline-offset:3px}}
+@media (hover:hover){.f-btn:hover{opacity:.86}}
+@media (hover:hover){.f-scrub:hover .f-bar{transform:scaleY(.667)}}
+@media (hover:hover){.nc-title a:hover{opacity:.75}}
+@media (hover:hover){.btn.ghost:hover{opacity:1;background:var(--h)}}
+@media (hover:hover){.nf-btn:hover{color:var(--ink)}}
+/* Zoekformulier (rest): resultaten- en filterstijlen; formulier zelf staat in index.css. */
+/* Footer-merk en print: onder de vouw / alleen bij afdrukken. */
+.foot-brand{display:inline-flex;align-items:center;gap:8px;font-size:0.875rem;font-weight:600;color:var(--ink)}
+.foot-brand .mark{width:20px;height:20px;padding:0 4px;border-radius:6px;gap:2px}
+.foot-brand .mark i{height:2px}
+.foot p{max-width:560px}
+@media print{.zweef,.bewaar,.bronnen-balk,.redactie-keuze{display:none}}
+.zoek-leeg{padding:24px;text-align:center;overflow-wrap:anywhere}
+.zoek-wis{display:block;margin:auto;color:var(--a)}
+.zoek-wis-filters{min-height:44px;padding:0 8px;color:var(--a);border-radius:8px}
+.zoek-wis-filters:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.zoek-nav{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.zoek-nav [aria-disabled="true"]{opacity:.55}
+.zoek-naar-resultaten{display:inline-flex;align-items:center;text-decoration:underline}
+.zoek-wis-filters:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+/* "Meer"-menu: opent pas na een klik. */
+.menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:180px;max-width:calc(100vw - 32px);padding:6px;border-radius:14px;background:var(--pp);box-shadow:var(--ps);display:flex;flex-direction:column;transform-origin:100% 0}
+.menu-item{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:9px;font-size:0.9375rem;font-weight:500;color:var(--ink)}
