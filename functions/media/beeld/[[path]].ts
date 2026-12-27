@@ -59,6 +59,11 @@ export const uitgesloten = (accept: string | null, type: string): boolean =>
     const [naam, ...params] = deel.split(";").map((x) => x.trim());
     return naam === type.split(";")[0].trim().toLowerCase() && params.some((x) => /^q\s*=\s*0*(\.0*)?$/.test(x));
   });
+// Past het formaat van het antwoord bij de gevraagde emmer? basis: geen avif/webp; webp: geen avif; avif: alles (zodat een openbaar gecachete URL nooit een formaat krijgt dat de browser niet kan).
+export const typePastBijEmmer = (emmer: Emmer, type: string): boolean => {
+  const t = type.split(";")[0].trim().toLowerCase();
+  return emmer === "avif" || (t !== "image/avif" && (emmer === "webp" || t !== "image/webp"));
+};
 export const acceptEmmer = (accept: string | null): Emmer => (accepteert(accept || "", "image/avif") ? "avif" : accepteert(accept || "", "image/webp") ? "webp" : "basis");
 // Upstream-Accept van de emmer zonder formaten die de bezoeker uitsloot (q=0); anders levert de uitgever een formaat dat we daarna afwijzen.
 export const upstreamAccept = (emmer: Emmer, accept: string | null): string => ACCEPT[emmer].split(",").filter((t) => !uitgesloten(accept, t)).join(",");
@@ -71,8 +76,11 @@ export const EMMER_PARAM = "nik_f";
 export function haalEmmer(search: string): { emmer: Emmer | null; zoek: string } {
   if (!search.startsWith("?")) return { emmer: null, zoek: search };
   const delen = search.slice(1).split("&"), waarden: string[] = [], rest: string[] = [];
+  // Alleen naam en waarde van deze ene parameter worden gedecodeerd (nik%5Ff telt ook); de rest van de query blijft ruw voor de SSRF-padchecks.
+  const ontcijfer = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
   for (const d of delen) {
-    if (d === EMMER_PARAM || d.startsWith(`${EMMER_PARAM}=`)) waarden.push(d.slice(EMMER_PARAM.length + 1));
+    const k = d.indexOf("="), naam = ontcijfer(k < 0 ? d : d.slice(0, k));
+    if (naam === EMMER_PARAM) waarden.push(k < 0 ? "" : ontcijfer(d.slice(k + 1)));
     else rest.push(d);
   }
   const w = waarden[0];
@@ -105,7 +113,7 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   const accept = request.headers.get("accept");
   // Emmer in de URL: het antwoord hangt dan alleen van de URL af (niet van de Accept van de bezoeker) en is publiek cachebaar aan de rand.
   const emmer = urlEmmer ?? acceptEmmer(accept);
-  const uitgeslotenVoor = (type: string) => urlEmmer === null && uitgesloten(accept, type);
+  const uitgeslotenVoor = (type: string) => urlEmmer === null ? uitgesloten(accept, type) : !typePastBijEmmer(urlEmmer, type);
   const accUp = urlEmmer ? ACCEPT[urlEmmer] : upstreamAccept(emmer, accept);
   const sleutel = new Request(cacheSleutel(emmer, doel));
   const cache: Cache | undefined = (globalThis as { caches?: { default?: Cache } }).caches?.default;
@@ -121,7 +129,10 @@ export const onRequest = async ({ request, waitUntil, timeoutMs }: Ctx): Promise
   if (cache) {
     let hit: Response | undefined;
     try { hit = await cache.match(sleutel); } catch { /* cachefout: gewoon upstream */ }
-    if (hit && uitgeslotenVoor(hit.headers.get("content-type") || "")) { weg(hit); hit = undefined; }
+    if (hit && uitgeslotenVoor(hit.headers.get("content-type") || "")) {
+      weg(hit); hit = undefined;
+      if (urlEmmer) { try { await cache.delete(sleutel); } catch { /* best-effort: foute entry opruimen */ } } // eerder fout opgeslagen: niet blijven serveren
+    }
     if (hit) {
       const headers = metVary(new Headers(hit.headers));
       const nietGewijzigd = ongewijzigd(request.headers, headers);

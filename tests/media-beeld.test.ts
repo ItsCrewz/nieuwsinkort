@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { onRequest, acceptEmmer, uitgesloten, cacheSleutel, upstreamAccept } from "../functions/media/beeld/[[path]]";
 import { upstreamUrl } from "../functions/media/beeld/[[path]]";
 import { beeldViaProxy, beeldVarianten, beeldHostToegestaan, beeldProxyPad } from "../src/beeldhost";
-import { haalEmmer } from "../functions/media/beeld/[[path]]";
+import { haalEmmer, typePastBijEmmer } from "../functions/media/beeld/[[path]]";
 
 let n = 0;
 const t = async (name: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", name); };
@@ -187,7 +187,7 @@ await t("client en server delen dezelfde allowlist (één module)", () => {
 // Nep-Cache API (Node heeft geen caches.default): sleutel = URL van het Request.
 const nepCache = () => {
   const m = new Map<string, Response>();
-  const c = { m, async match(k: Request) { const r = m.get(k.url); return r ? r.clone() : undefined; }, async put(k: Request, r: Response) { m.set(k.url, new Response(await r.arrayBuffer(), { status: r.status, headers: r.headers })); } };
+  const c = { m, async match(k: Request) { const r = m.get(k.url); return r ? r.clone() : undefined; }, async put(k: Request, r: Response) { m.set(k.url, new Response(await r.arrayBuffer(), { status: r.status, headers: r.headers })); }, async delete(k: Request) { return m.delete(k.url); } };
   (globalThis as any).caches = { default: c };
   return c;
 };
@@ -526,6 +526,46 @@ await t("nik_f: ongeldig of dubbel = oud gedrag (private, Accept-emmer), paramet
   assert.deepEqual(haalEmmer("?a=1&nik_f=webp&b=2"), { emmer: "webp", zoek: "?a=1&b=2" });
   assert.deepEqual(haalEmmer("?a=1"), { emmer: null, zoek: "?a=1" });
   assert.deepEqual(haalEmmer(""), { emmer: null, zoek: "" });
+});
+// Review ronde 1 (codex-2) P1: het formaat van het antwoord moet bij de emmer in de URL passen, vóór serveren én vóór opslaan.
+await t("nik_f: upstream-type dat niet bij de emmer past = 415 no-store, nooit opgeslagen", async () => {
+  assert.deepEqual([["basis", "image/avif"], ["basis", "image/webp"], ["webp", "image/avif"]].map(([e, ty]) => typePastBijEmmer(e as any, ty)), [false, false, false]);
+  assert.ok(typePastBijEmmer("basis", "image/jpeg") && typePastBijEmmer("webp", "image/webp") && typePastBijEmmer("avif", "image/webp"));
+  const c = nepCache();
+  for (const [e, ty] of [["basis", "image/avif"], ["basis", "image/webp"], ["webp", "image/avif"]]) {
+    globalThis.fetch = (async () => new Response("x", { headers: { "content-type": ty } })) as any;
+    const r = await vraag(`images.nu.nl/f-${e}.jpg?nik_f=${e}`);
+    assert.equal(r.status, 415, `${e} ${ty}`);
+    assert.equal(r.headers.get("cache-control"), "no-store");
+  }
+  assert.equal(c.m.size, 0);
+  zonderCache();
+});
+await t("nik_f: eerder fout opgeslagen cachehit wordt niet geserveerd en opgeruimd", async () => {
+  const c = nepCache();
+  const doel = new URL("https://images.nu.nl/g.jpg");
+  c.m.set(cacheSleutel("basis", doel), new Response("avifbytes", { headers: { "content-type": "image/avif" } }));
+  mock(jpg());
+  const r = await vraag("images.nu.nl/g.jpg?nik_f=basis");
+  assert.equal(r.headers.get("content-type"), "image/jpeg");
+  assert.equal(await r.text(), "jpgbytes");
+  assert.equal(calls.length, 1);
+  zonderCache();
+});
+// P2: gecodeerde parameternaam wordt ook herkend en komt nooit upstream.
+await t("nik_f: gecodeerde naam (nik%5Ff) telt als parameter, dubbel = oud gedrag, niets upstream", async () => {
+  assert.deepEqual(haalEmmer("?nik%5Ff=webp&nik_f=basis"), { emmer: null, zoek: "" });
+  assert.deepEqual(haalEmmer("?a=1&nik%5ff=webp"), { emmer: "webp", zoek: "?a=1" });
+  assert.deepEqual(haalEmmer("?%6Eik_f=basis&b=2"), { emmer: "basis", zoek: "?b=2" });
+  assert.deepEqual(haalEmmer("?nik%5Ff&x=%zz"), { emmer: null, zoek: "?x=%zz" });
+  for (const q of ["?nik%5Ff=webp&nik_f=basis", "?nik%5Ff=webp", "?nik_f=basis&%6Eik%5Ff=avif"]) {
+    mock(jpg());
+    await vraag(`images.nu.nl/h.jpg${q}`, "GET", { accept: "image/webp" });
+    assert.ok(!/nik/i.test(calls[0].url), `${q} -> ${calls[0].url}`);
+  }
+  mock(jpg());
+  const r = await vraag("images.nu.nl/h.jpg?nik%5Ff=webp&nik_f=basis", "GET", { accept: "image/webp" });
+  assert.equal(r.headers.get("cache-control"), "private, max-age=86400");
 });
 await t("nik_f: SSRF-checks weigeren nog steeds, ook met emmer; fouten nooit public met emmer-antwoord", async () => {
   mock(jpg());
