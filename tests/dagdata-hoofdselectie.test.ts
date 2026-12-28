@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { berekenBody, metHoofdselectie } from "../src/dagdata";
 
 const items = JSON.parse(readFileSync("tests/fixtures/hoofdselectie.json", "utf8"));
+// Deze test gaat over gecontroleerde, gepubliceerde berichten.
+for (const i of items) if (i && typeof i === "object") i.geverifieerd = true;
 const nu = Date.parse("2025-11-05T14:00:00Z");
 const data = { items, datum: "2025-11-05" };
 const uit = metHoofdselectie(data, nu);

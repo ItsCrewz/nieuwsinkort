@@ -194,18 +194,18 @@ await t("M1: ontbrekend/afwijkend Content-Type en vastlopende body", async () =>
 await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of oud formaat valt terug op verwerken", async () => {
   winkel.clear();
   const nuMs = Date.now(), eind = nuMs + 30 * 60e3;
-  const geen = { get: async (k: string) => (k === "data-vooraf" ? `${dag}\n${tag} klaar=${eind}\n${body}` : null) };
+  const geen = { get: async (k: string) => (k === "data-vooraf" ? `${dag}\n${tag} klaar=${eind} v=2\n${body}` : null) };
   const e1 = { ASSETS: { fetch: async () => { throw new Error("niet nodig"); } }, NIEUWS: geen };
   const r = await vraag("/data.json?x=1", {}, e1);
   assert.equal(r.status, 200); assert.equal(r.headers.get("etag"), tag); assert.equal(await r.text(), body);
   assert.match(r.headers.get("cache-control") || "", /^public, max-age=30, s-maxage=120, stale-while-revalidate=300$/);
   // voorafTekst schrijft de grens mee: zonder gisteren-video's maximaal een uur, nooit voorbij middernacht
   const tekst = voorafTekst(dag, tag, body, nuMs), kop = tekst.split("\n")[1];
-  assert.match(kop, /^W\/"[0-9a-f]{40}" klaar=\d+$/);
-  assert.ok(Number(kop.split("klaar=")[1]) <= nuMs + 3600e3);
+  assert.match(kop, /^W\/"[0-9a-f]{40}" klaar=\d+ v=2$/);
+  assert.ok(Number(kop.split("klaar=")[1].split(" ")[0]) <= nuMs + 3600e3);
   // verlopen `klaar`: de Function verwerkt zelf (zelfde body, ETag opnieuw berekend)
   winkel.clear();
-  const e2 = { ...e1, NIEUWS: { get: async (k: string) => (k === "data-vooraf" ? `${dag}\n${tag} klaar=${nuMs - 1}\n${body}` : null) } };
+  const e2 = { ...e1, NIEUWS: { get: async (k: string) => (k === "data-vooraf" ? `${dag}\n${tag} klaar=${nuMs - 1} v=2\n${body}` : null) } };
   const r2 = await vraag("/data.json", {}, e2); assert.equal(r2.status, 200); assert.ok((await r2.json()).hoofdselectie);
 });
 
@@ -213,7 +213,7 @@ await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond verve
   winkel.clear();
   let versie = 1, bouwen = 0;
   const wacht: Promise<unknown>[] = [];
-  const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; return `${dag}\n${tag} klaar=${Date.now() + 1e6}\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
+  const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; return `${dag}\n${tag} klaar=${Date.now() + 1e6} v=2\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
   const e = { ASSETS: env.ASSETS, NIEUWS: kv };
   const req = () => ({ request: new Request("https://nieuwsinkort.nl/data.json"), env: e, waitUntil: (p: Promise<unknown>) => { wacht.push(p); } });
   const echteNow = Date.now; let klok = echteNow();

@@ -5,8 +5,10 @@
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
 import { artikelId } from "./artikelid";
+import { overzichtMerk } from "./overzicht-merk";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
+import { veiligePublicatie, veiligeOverzichten, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs, volgende6, dataVerouderd } from "./vandaag";
@@ -53,7 +55,7 @@ const kopMet = (eind: number) => {
 export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
   let eind = Math.min(cacheGrens(nu), nu + 3600e3);
   try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
-  return `${iso}\n${tag} klaar=${Math.floor(eind)}\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -65,7 +67,20 @@ function itemIntrekkingen(d: any): string[] {
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
-  const data = corrigeerData(data0); // hotfix #2812: bestaande KV-data meteen corrigeren
+  // Controleer de markering vóór de vertrouwde hotfix en neem die daarna over voor de gecorrigeerde tekst.
+  const voorCorrectie: any = veiligeOverzichten(data0);
+  const naCorrectie: any = corrigeerData(voorCorrectie); // hotfix #2812: bestaande KV-data meteen corrigeren
+  let gecorrigeerd = naCorrectie;
+  if (naCorrectie !== voorCorrectie && naCorrectie && typeof naCorrectie === "object") {
+    gecorrigeerd = { ...naCorrectie };
+    if (typeof voorCorrectie.dag_samenvatting === "string" && voorCorrectie.dag_samenvatting && typeof gecorrigeerd.dag_samenvatting === "string") {
+      gecorrigeerd.dag_samenvatting_geverifieerd = overzichtMerk(gecorrigeerd.dag_samenvatting);
+    }
+    if (voorCorrectie.tab_samenvatting && gecorrigeerd.tab_samenvatting && typeof gecorrigeerd.tab_samenvatting === "object") {
+      gecorrigeerd.tab_samenvatting = Object.fromEntries(Object.entries(gecorrigeerd.tab_samenvatting).map(([k, v]: [string, any]) => [k, v && typeof v.tekst === "string" ? { ...v, geverifieerd: overzichtMerk(v.tekst) } : v]));
+    }
+  }
+  const data = veiligePublicatie(gecorrigeerd) as typeof data0;
   const rawItems = Array.isArray(data?.items) ? data.items : [];
   const d0 = data as any;
   const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
@@ -115,10 +130,10 @@ export function merge(S: any, H: any) {
     return !id || !geblokkeerd.has(id);
   };
   const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine: any[] = (base.items || []).filter(magPubliceren).map(schoonPubItem);
+  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem);
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = alleenVandaag(H, nu).items.filter(magPubliceren).map(schoonPubItem);
+  const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem);
   const nieuw = uurItems.filter((i: any) => {
     const uurLinks = links(i);
     const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
@@ -136,6 +151,13 @@ export function merge(S: any, H: any) {
       const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
       const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+      // Een gecontroleerde Worker-versie vervangt een terugval; een nieuwere terugval vervangt een verouderde samenvatting.
+      if (bestaand.alleenLink || i.alleenLink) {
+        const kies = hNieuwer ? i : (bestaand.geverifieerd === true ? bestaand : i.geverifieerd === true ? i : bestaand);
+        routine[n] = { ...kies, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+        sLinks[n] = gezien;
+        continue;
+      }
       const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
       const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
       if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer"]) {
@@ -146,7 +168,10 @@ export function merge(S: any, H: any) {
         if (bruikbaar && (!heeftOud || (hNieuwer && (!i.ruw || bestaand.ruw)))) samen[veld] = waarde;
       }
       if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
-      routine[n] = samen;
+      if (hNieuwer && i.bijgewerkt && i.geverifieerd === true) {
+        // Bij een gecontroleerde bronwijziging de hele nieuwe samenvatting overnemen.
+        routine[n] = { ...i, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+      } else routine[n] = samen;
       sLinks[n] = gezien;
     }
     return false;
@@ -187,12 +212,14 @@ export function merge(S: any, H: any) {
   // "Lees verder": ook berichten van de routine krijgen hun extra tekst (sleutel = eerste bron met tekst in KV "meer")
   const mk = new Map<string, string>((Array.isArray(meerKeys) ? meerKeys : []).filter((k: unknown): k is string => typeof k === "string").map((k: string) => [norm(k), k]));
   const metMeer = (i: any) => {
+    if (i.alleenLink) return i;
     if (i.meer || !mk.size) return i;
     const k = (i.bronnen || []).map((b: any) => norm(b.href)).find((x: string) => mk.has(x));
     return k ? { ...i, meer: mk.get(k) } : i;
   };
   // Rubriektekst per rubriek van de recentste bron; ontbrekende rubrieken vallen terug op de andere.
-  const [tabNieuw, tabOud] = hNieuwer ? [H.tab_samenvatting, base.tab_samenvatting] : [base.tab_samenvatting, H.tab_samenvatting];
+  const Hveilig: any = veiligeOverzichten(H), baseVeilig: any = veiligeOverzichten(base);
+  const [tabNieuw, tabOud] = hNieuwer ? [Hveilig.tab_samenvatting, baseVeilig.tab_samenvatting] : [baseVeilig.tab_samenvatting, Hveilig.tab_samenvatting];
   const isObj = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
   const tabSam = isObj(tabNieuw) || isObj(tabOud) ? { ...(isObj(tabOud) ? tabOud : {}) } : undefined;
   if (tabSam && isObj(tabNieuw)) for (const [rubriek, samenvatting] of Object.entries(tabNieuw)) {
@@ -216,7 +243,10 @@ export function merge(S: any, H: any) {
     ...((Array.isArray(S?.ingetrokken) || Array.isArray(H.ingetrokken) || itemIntrekkingen(S).length || itemIntrekkingen(H).length) ? { ingetrokken: [...(Array.isArray(S?.ingetrokken) ? S.ingetrokken : []), ...(Array.isArray(H.ingetrokken) ? H.ingetrokken : []), ...itemIntrekkingen(S), ...itemIntrekkingen(H)] } : {}),
     ...((Array.isArray(S?.bewaardeCorrecties) || Array.isArray(H.bewaardeCorrecties)) ? { bewaardeCorrecties: (hNieuwer ? [S, H] : [H, S]).flatMap((d: any) => Array.isArray(d?.bewaardeCorrecties) ? d.bewaardeCorrecties : []) } : {}),
     datum: H.datum || base.datum,
-    dag_samenvatting: (hNieuwer && H.dag_samenvatting) || base.dag_samenvatting || H.dag_samenvatting || "",
+    ...(() => {
+      const gekozen = [hNieuwer ? Hveilig : null, baseVeilig, Hveilig].find((d: any) => d && d.dag_samenvatting);
+      return gekozen ? { dag_samenvatting: gekozen.dag_samenvatting, dag_samenvatting_geverifieerd: gekozen.dag_samenvatting_geverifieerd } : { dag_samenvatting: "" };
+    })(),
     tab_samenvatting: tabSam,
     weer: weer ? { ...weer, verwachting: weer.verwachting || "" } : undefined,
     items: ontdubbelVerhalen([...nieuw.map(metMeer), ...routineItems], new Set(routineItems)),
@@ -247,7 +277,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+)$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -261,7 +291,14 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
           }
           let g = voorafGeheugen;
           if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
-            const data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
+            let data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
+            // Oude kant-en-klare data bevat geen oorspronkelijke koppen; KV "uur" bewaart die wel.
+            if (mistOorspronkelijkeKop(data)) {
+              try {
+                const uur = await begrens(env.NIEUWS!.get("uur", kvOpt("json")), wacht.kv);
+                data = metOorspronkelijkeKoppen(data, uur);
+              } catch { console.error("data.json: oorspronkelijke koppen ophalen mislukt"); }
+            }
             const gefilterd = alleenVandaag(data, nu);
             const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}), ...(Array.isArray(data.dumpert) ? { dumpert: gefilterd.dumpert } : {}) }, nu));
             g = voorafGeheugen = { vooraf, dag: vandaag, tot: Math.min(nu + 30e3, cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: Math.min(cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)) };
@@ -356,7 +393,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

@@ -7,6 +7,8 @@ import type { Item } from "../../src/types";
 
 type Kaart = Item & { feitContext?: string[]; uur?: boolean };
 const fx: { items: Kaart[]; groepen: { naam: string; ids: string[] }[]; gegenereerd: string } = JSON.parse(readFileSync("tests/fixtures/joey/dagontdubbel-2512.json", "utf8"));
+// Deze test gaat over gecontroleerde, gepubliceerde berichten.
+for (const i of fx.items) i.geverifieerd = true;
 const label = (id: string) => fx.groepen.find((g) => g.ids.includes(id))?.naam || id;
 const items = fx.items;
 const origineel = JSON.stringify(items);
@@ -28,7 +30,7 @@ for (const groep of fx.groepen) {
     assert.equal(ontdubbelVerhalen(volgorde).length, 1, `${groep.naam}: ook via de bestaande dagmerge`);
   }
 }
-const kaart = (kop: string, samenvatting = "", extra: Partial<Kaart> = {}): Kaart => ({ cat: "nl", kop, ai: "", samenvatting, tijd: "08:00", t: items[0].t, punten: [], bronnen: [{ site: "Test", href: `https://test.nl/${encodeURIComponent(kop)}` }], ...extra });
+const kaart = (kop: string, samenvatting = "", extra: Partial<Kaart> = {}): Kaart => ({ geverifieerd: true, cat: "nl", kop, ai: "", samenvatting, tijd: "08:00", t: items[0].t, punten: [], bronnen: [{ site: "Test", href: `https://test.nl/${encodeURIComponent(kop)}` }], ...extra });
 const los = (a: Kaart, b: Kaart) => {
   assert.equal(ontdubbelDag([a, b]).length, 2, `${a.kop} / ${b.kop}`);
   assert.equal(ontdubbelDag([b, a]).length, 2);

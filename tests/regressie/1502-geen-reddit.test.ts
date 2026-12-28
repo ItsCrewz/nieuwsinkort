@@ -42,9 +42,9 @@ async function volledigeRun(config: unknown, routineItems: unknown[] = []) {
   } finally { globalThis.fetch = oudeFetch; Date.now = oudeNu; }
 }
 await volledigeRun(bronnen, [
-  { kop: "Oud Reddit bericht", ai: "Oude tekst", bronnen: [{ href: "https://www.reddit.com/r/test" }] },
-  { kop: "Oud kort bericht", ai: "Oude tekst", bronnen: [{ href: "https://redd.it/test" }] },
-  { kop: "Gewoon bericht", ai: "Gewone tekst", bronnen: [{ href: "https://voorbeeld.nl/artikel" }] },
+  { geverifieerd: true, kop: "Oud Reddit bericht", ai: "Oude tekst", bronnen: [{ href: "https://www.reddit.com/r/test" }] },
+  { geverifieerd: true, kop: "Oud kort bericht", ai: "Oude tekst", bronnen: [{ href: "https://redd.it/test" }] },
+  { geverifieerd: true, kop: "Gewoon bericht", ai: "Gewone tekst", bronnen: [{ href: "https://voorbeeld.nl/artikel" }] },
 ]);
 for (const domein of ["www.reddit.com", "redd.it"]) {
   const foutieveBronnen = structuredClone(bronnen);

@@ -8,6 +8,7 @@ import { BR_URL, KNMI_VERW } from "../worker/src/weer";
 import { leesState, moetSchrijven, uurInhoud, splitState, schrijfState, kvStateWint, herstelBasis, onvolledigMelding, ruimOg, HARTSLAG_MS, OG_MAX, DEEL_MAX } from "../worker/src/opslag";
 import { uurSleutel } from "../worker/src/runslot";
 import type { LlmState } from "../worker/src/llm";
+import { verificatieMerk } from "../worker/src/verificatie";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 let n = 0;
@@ -37,7 +38,19 @@ const bronnen = { groepen: [{ id: "nl", bronnen: [{ id: "nu", naam: "NU.nl", fee
 /** Eén Runner met nep-KV, nep-opslag en nep-Fetchers; `feed` bepaalt wat de feed op dit moment levert. */
 function harnas(opties: { kvStart?: Record<string, string>; groepen?: any[] } = {}) {
   const kv = nepKv(), opslag = nepOpslag();
-  for (const [k, v] of Object.entries(opties.kvStart || {})) kv.m.set(k, v);
+  for (const [k, v] of Object.entries(opties.kvStart || {})) {
+    // Deze opslagtests gaan uit van reeds gecontroleerde samenvattingen; de migratie van oude caches staat in 2812-review-cache.
+    if (k === "state") {
+      const state = JSON.parse(v);
+      for (const s of Object.values(state.sums || {}) as any[]) {
+        if (s && typeof s.kop === "string" && typeof s.ai === "string") {
+          s.geverifieerd = verificatieMerk(s);
+          s.bronVersie = { rss: {}, art: {} };
+        }
+      }
+      kv.m.set(k, JSON.stringify(state));
+    } else kv.m.set(k, v);
+  }
   const feed: { entries: any[]; br: any; knmi: string | null; extra: Record<string, any[]> } = { entries: [], br: null, knmi: null, extra: {} };
   const ogJobs: string[] = [];
   const env: any = {
@@ -261,7 +274,9 @@ try {
     const uur = JSON.parse(h.kv.m.get("uur")!);
     const na1 = aiCalls;
     assert.ok(na1 >= 1, "AI is gebruikt");
-    assert.equal(uur.items.length, 0, "afgekeurde AI-som publiceert geen ruw-kaart (#2512)");
+    assert.equal(uur.items.length, 1, "afgekeurde AI-som valt terug op neutrale link");
+    assert.equal(uur.items[0].alleenLink, true);
+    assert.equal(uur.items[0].ai, "Lees bij NU.nl");
     assert.deepEqual(JSON.parse(h.opslag.m.get("st:sums") as string), {}, "geen som bewaard");
     assert.equal(Object.keys(JSON.parse(h.opslag.m.get("st:rest") as string).somAfgekeurd).length, 1);
     assert.equal(uur.meta.somOpgegeven, 1);
@@ -275,7 +290,7 @@ try {
     const feeds = titels.map((_, i) => ({ id: "b" + i, naam: "Bron" + i, feeds: [{ url: `https://b${i}.test/rss` }] }));
     const h = harnas({ groepen: [{ id: "nl", bronnen: feeds }] });
     let aiCalls = 0;
-    h.env.AI = { run: async () => { aiCalls++; return { response: JSON.stringify({ items: [{ id: 1, kop: "Café in centrum Zwolle verwoest", ai: titels[4] + ".", samenvatting: "Een grote brand heeft vanochtend een oud café in het centrum van Zwolle verwoest. De brandweer was lang bezig met blussen.", punten: [] }] }) }; } };
+    h.env.AI = { run: async (_m: string, o: any) => { aiCalls++; const u = String(o?.messages?.[1]?.content || ""); if (u.includes("Te controleren:\n")) { const arr = JSON.parse(u.slice(u.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }) }; } return { response: JSON.stringify({ items: [{ id: 1, kop: "Café in centrum Zwolle verwoest", ai: titels[4] + ".", samenvatting: "Een grote brand heeft vanochtend een oud café in het centrum van Zwolle verwoest. De brandweer was lang bezig met blussen.", punten: [] }] }) }; } };
     titels.forEach((t, i) => { h.feed.extra[`https://b${i}.test/rss`] = [{ t, l: `https://b${i}.test/nieuws/${i}`, s: "De betrokkenen geven vandaag meer uitleg over het onderwerp en verwachten binnenkort verdere ontwikkelingen.", d: T0 - 20 * MIN }]; });
     await h.run(0);
     const na1 = aiCalls;
@@ -566,7 +581,10 @@ try {
     assert.equal(kvStateWint({ neuronDag: dag, neurons: 400, stAt: 5 }, { neuronDag: dag, neurons: 400, stAt: 6 }), true);
   });
 
-  const sumsVan = (kop: string, at: number) => ({ x1: { kop, ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at } });
+  const sumsVan = (kop: string, at: number) => {
+    const s = { kop, ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at };
+    return { x1: { ...s, geverifieerd: verificatieMerk(s), bronVersie: { rss: {}, art: {} } } };
+  };
 
   await t("halve DO-write (st:rest ja, st:sums faalt): volgende run kiest de KV-state, behoudt sums en llm, geen dubbele AI-calls; DO daarna compleet met st:at", async () => {
     const dag = "2026-11-02", link = "https://nu.test/binnenland/een", echt = console.error, fouten: string[] = [];

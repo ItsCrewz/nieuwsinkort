@@ -8,10 +8,10 @@ const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
   const dag = "2026-11-04";
-  const a = { kop: "Rook & <vuur>", ai: "Korte uitleg over rook en vuur.", cat: "nl", bronnen: [{ href: "https://nos.nl/a" }] };
-  const b = { kop: "Wereldnieuws", ai: "Korte uitleg over wereldnieuws.", cat: "buitenland", bronnen: [{ href: "https://nos.nl/b" }] };
-  const ruw = { kop: "Ruw", cat: "nl", ruw: true, bronnen: [{ href: "https://nos.nl/r" }] };
-  const pol = { kop: "Partij", cat: "politiek", bronnen: [{ href: "https://nos.nl/p" }] };
+  const a = { geverifieerd: true, kop: "Rook & <vuur>", ai: "Korte uitleg over rook en vuur.", cat: "nl", bronnen: [{ href: "https://nos.nl/a" }] };
+  const b = { geverifieerd: true, kop: "Wereldnieuws", ai: "Korte uitleg over wereldnieuws.", cat: "buitenland", bronnen: [{ href: "https://nos.nl/b" }] };
+  const ruw = { geverifieerd: true, kop: "Ruw", cat: "nl", ruw: true, bronnen: [{ href: "https://nos.nl/r" }] };
+  const pol = { geverifieerd: true, kop: "Partij", cat: "politiek", bronnen: [{ href: "https://nos.nl/p" }] };
   const html = vandaagHtml([a, b, ruw, pol], dag);
   assert.ok(html.includes(`<a href="${artikelPad(a, dag)}">Rook &amp; &lt;vuur&gt;</a>`), "link = artikelpad, kop escaped");
   assert.ok(html.includes("<h1>Nieuws van vandaag</h1>") && html.includes("<h2>Nederland</h2>") && html.includes("<h2>Buitenland</h2>"));
@@ -19,7 +19,7 @@ try {
   assert.ok(vandaagHtml([], dag).includes("nog geen berichten"), "lege dag");
   assert.equal((html.match(/<link rel="canonical"/g) || []).length, 1);
 
-  const veel = Array.from({ length: 201 }, (_, i) => ({ kop: `Bericht ${i}`, cat: "nl", bronnen: [{ href: `https://nos.nl/${i}` }] }));
+  const veel = Array.from({ length: 201 }, (_, i) => ({ geverifieerd: true, kop: `Bericht ${i}`, cat: "nl", bronnen: [{ href: `https://nos.nl/${i}` }] }));
   const groot = vandaagHtml([...veel, ruw, pol], dag);
   for (const item of veel) assert.ok(groot.includes(`<a href="${artikelPad(item, dag)}">${item.kop}</a>`), `link naar ${item.kop}`);
   assert.equal((groot.match(/<li>/g) || []).length, 201);

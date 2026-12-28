@@ -1,3 +1,4 @@
+import { overzichtMerk } from "../../src/overzicht-merk";
 import assert from "node:assert/strict";
 import { merge } from "../../src/dagdata";
 
@@ -6,8 +7,8 @@ const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
   const basis = { items: [], filmpjes: [], dumpert: [] };
-  const S = { ...basis, gegenereerd: "2026-11-04T09:00:00Z", weer: { nu: { temp: 12 }, dagen: [{ dag: "do" }], verwachting: "routine" }, tab_samenvatting: { nl: { tekst: "r nl" }, tech: { tekst: "r tech" } } };
-  const H = { ...basis, gegenereerd: "2026-11-04T10:00:00Z", weer: { nu: { temp: 9 } }, tab_samenvatting: { nl: { tekst: "u nl" } } };
+  const S = { ...basis, gegenereerd: "2026-11-04T09:00:00Z", weer: { nu: { temp: 12 }, dagen: [{ dag: "do" }], verwachting: "routine" }, tab_samenvatting: { nl: { tekst: "r nl", geverifieerd: overzichtMerk("r nl") }, tech: { tekst: "r tech", geverifieerd: overzichtMerk("r tech") } } };
+  const H = { ...basis, gegenereerd: "2026-11-04T10:00:00Z", weer: { nu: { temp: 9 } }, tab_samenvatting: { nl: { tekst: "u nl", geverifieerd: overzichtMerk("u nl") } } };
   const nieuwUur: any = merge(S, H);
   assert.deepEqual(nieuwUur.weer, { nu: { temp: 9 }, dagen: [{ dag: "do" }], verwachting: "routine" });
   assert.equal(nieuwUur.tab_samenvatting.nl.tekst, "u nl");

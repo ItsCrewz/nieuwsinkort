@@ -1,5 +1,6 @@
 import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
 import { controleerSom, vageKop } from "./somcheck";
+import { verifieerSommen } from "./verificatie";
 import { stripBronvermelding } from "../../src/bronvermelding";
 import { heleTekst, kapOpZin, puntKlaar } from "../../src/afkap";
 
@@ -14,7 +15,7 @@ export { RATES };
 export type AiBron = "cloudflare" | "groq" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -153,7 +154,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
 }
 
 export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string };
-export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[] };
+export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
 function leesSommen(txt: string, items: In[]): Map<number, Sum> {
@@ -207,6 +208,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
     `- "samenvatting": 2 tot 3 korte zinnen met de belangrijkste feiten\n- "punten": hooguit 2 korte kernpunten (elk max 12 woorden), alleen feiten die nog niet in de samenvatting staan; anders een lege lijst\n` +
     `Alleen wat letterlijk in titel of tekst staat: geen interpretatie, gevolgen of oorzaken. De nieuwsbron is nooit verkoper, aanbieder of kanaal. Onduidelijke afkortingen (zoals GCC) neutraal overnemen, niet uitleggen. Liever tegenwoordige tijd en actieve vorm ("is", niet "wordt"). Te dunne tekst: schrijf kort wat er staat; gok niet.\n` +
     `VERBODEN: "staat beschreven op", "is te vinden op", "is te lezen op", "houdt een liveblog", "is live te volgen", "X punten en Y reacties", "het artikel staat", "het artikel beschrijft". Schrijf NOOIT over het artikel of de bron zelf. Schrijf GEEN overzichtssamenvatting van een top-10 of ranglijst alsof één item het nieuwsfeit is. Neem getallen en rangnummers exact over uit de tekst. Bij een ingekorte lijst alleen de zichtbare rangnummers noemen, nooit ontbrekende posities invullen.\n` +
+    `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). Politie/OM: een verdachte is geen dader, noem geen namen van verdachten; neem bij getuigenoproepen en vermissingen telefoonnummers en omschrijvingen exact over. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
     `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
     JSON.stringify(lijst.map((i) => ({ id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst })));
   // kleine modellen: geen JSON-modus (niet overal ondersteund), wel JSON vragen en eruit vissen
@@ -231,14 +233,129 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
   for (const id of slecht) if (!goed.has(id)) { afgekeurd?.add(id); u.somOpgegeven = (u.somOpgegeven || 0) + 1; }
   return goed;
 }
+
+/** Verplichte samenvatting + tweelaags controle (somcheck + AI-feitencontrole). Maximaal 1 herpoging met strengere instructie; bij 2x afkeur -> afgekeurd, bij uitval van de controle zelf -> controleUitval (altijd fail-closed naar neutrale link). */
+export async function summarizeMetVerificatie(
+  ai: Ai,
+  model: string,
+  items: In[],
+  u: Usage,
+  opties?: { afgekeurd?: Set<number>; controleUitval?: Set<number>; bestaand?: Map<number, Sum> }
+): Promise<Map<number, Sum>> {
+  const afgekeurd = opties?.afgekeurd;
+  const controleUitval = opties?.controleUitval;
+  const sys = STIJL + " Antwoord alleen met geldige JSON, zonder uitleg of markdown.";
+  const basisPrompt = (lijst: In[], redenen?: Map<number, string>) =>
+    `Vat elk bericht samen in nieuwsstijl. Geef per bericht:\n- "kop": nieuwskop, liefst 6 tot 10 woorden: wie of wat (waar) plus de kern of uitkomst, niet alleen wie praat. Schrijf concreet, zonder vaag oordeel. Geen vraag, uitroepteken of clickbait\n- "ai": 1 of 2 korte zinnen met de kern en de data, plaatsen, adressen en namen uit de tekst. Nooit "Dit is belangrijk" of "Dit gaat over". Herhaal de kop niet. Noem het belangrijkste getal in "ai" of "samenvatting"\n` +
+    `- "samenvatting": 2 tot 3 korte zinnen met de belangrijkste feiten\n- "punten": hooguit 2 korte kernpunten (elk max 12 woorden), alleen feiten die nog niet in de samenvatting staan; anders een lege lijst\n` +
+    `Alleen wat letterlijk in titel of tekst staat: geen interpretatie, gevolgen of oorzaken. De nieuwsbron is nooit verkoper, aanbieder of kanaal. Onduidelijke afkortingen neutraal overnemen, niet uitleggen. Te dunne tekst: schrijf kort wat er staat; gok niet.\n` +
+    `VERBODEN: "staat beschreven op", "is te vinden op", "is te lezen op", "houdt een liveblog", "is live te volgen", "X punten en Y reacties", "het artikel staat", "het artikel beschrijft". Schrijf NOOIT over het artikel of de bron zelf. Neem getallen en rangnummers exact over uit de tekst.\n` +
+    `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). Politie/OM: een verdachte is geen dader, noem geen namen van verdachten; neem bij getuigenoproepen en vermissingen telefoonnummers en omschrijvingen exact over. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
+    (redenen && redenen.size
+      ? "STRENGE HERPOGING: de vorige samenvatting is afgekeurd. Herstel exact de genoemde fouten, blijf 100% bij de brontekst, neem elk nummer en telefoonnummer letterlijk over en schrijf elke bewering expliciet toe aan de bron.\n" +
+        "Afkeuringsredenen per id: " + JSON.stringify(Object.fromEntries(redenen)) + "\n"
+      : "") +
+    `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
+    JSON.stringify(lijst.map((i) => ({ id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst })));
+
+  const small = /llama-3\.2-[13]b/.test(model);
+  const tokens = (n: number) => (small ? 150 : 180) * n + 80;
+  const goed = new Map<number, Sum>();
+  const herpogingRedenen = new Map<number, string>();
+
+  // Poging 1: bestaande, nog niet gecontroleerde caches eerst als zodanig controleren.
+  const bestaand = opties?.bestaand;
+  let res1: Map<number, Sum>;
+  if (bestaand?.size) {
+    res1 = new Map();
+    for (const i of items) {
+      const s = bestaand.get(i.id);
+      if (s) res1.set(i.id, { kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: Array.isArray(s.punten) ? s.punten : [] });
+    }
+    const nieuw = items.filter((i) => !bestaand.has(i.id));
+    if (nieuw.length) {
+      const gegenereerd = await jsonStap(ai, model, sys, basisPrompt(nieuw), tokens(nieuw.length), u, !small, (txt) => leesSommen(txt, nieuw));
+      for (const [id, s] of gegenereerd) res1.set(id, s);
+    }
+  } else res1 = await jsonStap(ai, model, sys, basisPrompt(items), tokens(items.length), u, !small, (txt) => leesSommen(txt, items));
+  const kandidaten1: { id: number; bron: In; som: Sum }[] = [];
+  for (const [id, s] of res1) {
+    const bron = items.find((i) => i.id === id);
+    if (!bron) continue;
+    const c = controleerSom(s, `${bron.titels.join(" ")} ${bron.tekst}`);
+    if (c.ok) kandidaten1.push({ id, bron, som: c.som });
+    else herpogingRedenen.set(id, c.reden);
+  }
+
+  // Verplichte AI-verificatie op poging 1 (fail-closed bij uitval)
+  if (kandidaten1.length) {
+    const v1 = await verifieerSommen(ai, model, kandidaten1, u);
+    if (v1.status === "fout") {
+      for (const k of kandidaten1) controleUitval?.add(k.id);
+      // Ook items die laag 1 al faalden kunnen zonder werkende verificatie niet veilig gepubliceerd worden.
+      for (const id of herpogingRedenen.keys()) controleUitval?.add(id);
+      return goed;
+    }
+    for (const k of kandidaten1) {
+      const o = v1.oordelen.get(k.id);
+      if (!o) controleUitval?.add(k.id);
+      else if (o.ok) goed.set(k.id, k.som);
+      else { u.verifAfgekeurd = (u.verifAfgekeurd || 0) + 1; herpogingRedenen.set(k.id, o.reden || "feitencontrole afgekeurd"); }
+    }
+  }
+
+  if (!herpogingRedenen.size) return goed;
+  u.somAfgekeurd = (u.somAfgekeurd || 0) + herpogingRedenen.size;
+  const opnieuw = items.filter((i) => herpogingRedenen.has(i.id));
+  const retryPrompt = basisPrompt(opnieuw, herpogingRedenen);
+  const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
+  const magExtern = !!(u.llm && ruimteVoor(externe(u), u.llm.state, v));
+  const magCf = !!(ai && u.llm?.cloudflare !== false);
+  if (magExtern || magCf) {
+    u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
+    try {
+      const tweedeTxt = await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, magExtern);
+      const tweede = afgekaptNul(u, (txt) => leesSommen(txt, opnieuw), tweedeTxt);
+      const kandidaten2: { id: number; bron: In; som: Sum }[] = [];
+      for (const [id, s] of tweede) {
+        const bron = opnieuw.find((i) => i.id === id);
+        if (!bron) continue;
+        const c = controleerSom(s, `${bron.titels.join(" ")} ${bron.tekst}`);
+        if (c.ok) kandidaten2.push({ id, bron, som: c.som });
+      }
+      if (kandidaten2.length) {
+        const v2 = await verifieerSommen(ai, model, kandidaten2, u);
+        if (v2.status === "fout") {
+          for (const k of kandidaten2) controleUitval?.add(k.id);
+        } else {
+          for (const k of kandidaten2) {
+            const o = v2.oordelen.get(k.id);
+            if (!o) controleUitval?.add(k.id);
+            else if (o.ok) goed.set(k.id, k.som);
+            else u.verifAfgekeurd = (u.verifAfgekeurd || 0) + 1;
+          }
+        }
+      }
+    } catch (e) { telAanroepFout(u, e); }
+  }
+
+  for (const id of herpogingRedenen.keys()) {
+    if (!goed.has(id) && !controleUitval?.has(id)) {
+      afgekeurd?.add(id);
+      u.somOpgegeven = (u.somOpgegeven || 0) + 1;
+    }
+  }
+  return goed;
+}
 const str = (x: any, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 // Hele zinnen binnen n tekens (#2612): nooit een harde knip midden in een woord of zin.
 const zin = (x: any, n: number) => kapOpZin(str(x, 100000), n);
 
-export async function inHetKort(ai: Ai, model: string, lines: string[], u: Usage): Promise<string> {
+export async function inHetKort(ai: Ai, model: string, lines: string[], u: Usage, reden?: string): Promise<string> {
   const sys = STIJL + " Geef alleen de tekst zelf, geen kopje, geen opsomming.";
   const user =
     "Schrijf 'In het kort': een helder overzicht van het nieuws van vandaag in 3 tot 4 korte zinnen (samen max 90 woorden), als één alinea. " +
+    (reden ? "STRENGE HERPOGING: het vorige overzicht is afgekeurd: " + reden + ". Blijf 100% bij de berichten, neem elk nummer letterlijk over en schrijf beweringen expliciet toe aan de bron. " : "") +
     "Begin met het grootste nieuws. Noem kort ook iets uit Haarlem, tech en showbizz als dat erbij staat. Verzin niets.\n\nBerichten (rubriek: kop — samenvatting):\n" +
     lines.join("\n");
   const t = await chat(ai, model, sys, user, 260, u);

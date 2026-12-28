@@ -4,6 +4,8 @@ import { dagdata } from "../../src/dagdata";
 
 // Een bestaand bericht uit live data; de inhoud moet bij vooraf-data intact blijven.
 const fixture = JSON.parse(readFileSync("tests/fixtures/joey/dubbel-borsato-1305.json", "utf8"));
+// Deze test gaat over gecontroleerde, gepubliceerde berichten.
+for (const i of fixture.items) i.geverifieerd = true;
 const artikel = fixture.items[0];
 const klok = Date.now;
 const scenarios = [

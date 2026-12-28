@@ -10,7 +10,7 @@ const csp = /Content-Security-Policy: (.+)/.exec(readFileSync("public/_headers",
 const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
-  const item = { beelden: ["https://images.pubble.cloud/worker/jpg/quick/1920/2229725/648e3015/content/2026/11/1d8096c1-467a-4ef5-917b-d970306e659c"], kop: "Nieuws <script>", ai: "Een eigen samenvatting.", samenvatting: "Meer nieuws.", t: Date.now(), bronnen: [{ site: "Bron <script>", href: "https://bron.nl/a" }, { site: "kwaad", href: "javascript:alert(1)" }] };
+  const item = { geverifieerd: true, beelden: ["https://images.pubble.cloud/worker/jpg/quick/1920/2229725/648e3015/content/2026/11/1d8096c1-467a-4ef5-917b-d970306e659c"], kop: "Nieuws <script>", ai: "Een eigen samenvatting.", samenvatting: "Meer nieuws.", t: Date.now(), bronnen: [{ site: "Bron <script>", href: "https://bron.nl/a" }, { site: "kwaad", href: "javascript:alert(1)" }] };
   const dag = "2026-11-04", pad = artikelPad(item, dag), html = berichtHtml(sjabloon, item, dag);
   assert.ok(html.includes("&lt;script&gt;")); assert.ok(!html.includes("javascript:alert"));
   assert.ok(html.includes(`https://nieuwsinkort.nl${pad}`)); assert.ok(html.includes('property="og:image"'));

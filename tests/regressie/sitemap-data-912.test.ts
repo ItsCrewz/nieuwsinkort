@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { onRequestGet } from "../../functions/sitemap-nieuws.xml";
 
 const item = JSON.parse(readFileSync("tests/regressie/fixtures/artikel-bronnen-829.json", "utf8"));
+// Deze test gaat over gecontroleerde, gepubliceerde berichten.
+(item as any).geverifieerd = true;
 const gegenereerd = "2026-11-04T10:00:00Z";
 const geldig = JSON.stringify({ gegenereerd, items: [{ ...item, t: Date.parse("2026-11-04T09:00:00Z") }] });
 const invoer = ["{", JSON.stringify({ items: [] }), JSON.stringify({ gegenereerd: "ongeldig", items: [] }), JSON.stringify({ gegenereerd }), JSON.stringify({ gegenereerd, items: null })];

@@ -28,6 +28,7 @@ function harnas(opties: { budget?: string; vidNeuronen?: number; aiUsage?: Recor
   const ai = { run: async (_m: string, inv: any) => {
     const user: string = inv.messages[1].content;
     const usage = opties.aiUsage ? { usage: opties.aiUsage } : {};
+    if (user.includes("Te controleren:\n")) { const arr = JSON.parse(user.slice(user.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }), ...usage }; }
     if (user.includes("Vat elk bericht samen")) {
       calls.samen++;
       const items = JSON.parse(user.slice(user.indexOf("Berichten:\n") + 11));

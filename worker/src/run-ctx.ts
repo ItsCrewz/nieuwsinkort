@@ -55,6 +55,9 @@ export interface RunCtx {
   buitenL: Set<string>;
   clusters: Cluster[];
   statItems: any[];
+  routineClusters?: { k: Cluster; items: any[]; zonderFeed?: boolean }[];
+  routineOvergenomen?: Map<string, any[]>;
+  kortGeverifieerd?: string;
   nCovered: number;
   opgegeven: (k: Cluster) => boolean;
   sumOf: (k: Cluster) => (Sum & { at: number; }) | null;
@@ -68,6 +71,12 @@ export interface RunCtx {
   todo: Cluster[];
   artVooraf: Map<string, string>;
   jinaGebruikt?: number;
+  controleUitval?: Set<string>;
+  herzienClusters?: Set<string>;
+  artikelGewijzigd?: Set<string>;
+  herberekenTodo?: () => void;
+  wachtendeCache?: (k: Cluster) => boolean;
+  bronTekstVan?: (k: Cluster) => string;
   leesVid: () => Promise<number>;
   vidN: number;
   used: () => number;

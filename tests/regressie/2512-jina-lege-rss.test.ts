@@ -50,6 +50,7 @@ const env: any = {
   AI: {
     run: async (_m: string, opts: any) => {
       const user = String(opts?.messages?.[1]?.content || "");
+      if (user.includes("Te controleren:\n")) { const arr = JSON.parse(user.slice(user.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }) }; }
       aiPrompts.push(user);
       const m = user.match(/Berichten:\n(\[[\s\S]*\])/);
       const lijst = JSON.parse(m![1]) as { id: number; titel: string; tekst: string }[];
@@ -79,8 +80,8 @@ await samenvattingen(c as RunCtx);
 assert.equal(c.todo.length, 3, "alle lege-RSS-clusters bereiken de Jina-fase vóór bruikbareInvoer()");
 
 await voorafArtikels(c as RunCtx);
-assert.deepEqual(jinaAangeroepen, [vkUrl], "alleen de niet-gecachete Jina-host wordt via Jina opgehaald");
-assert.equal(c.jinaGebruikt, 1, "gedeelde Jina-teller bijgewerkt");
+assert.deepEqual(jinaAangeroepen, [vkUrl, trouwUrl, trouwUrl], "nieuw artikel via Jina; bestaande cache periodiek ververst, bij mislukking via Jina");
+assert.equal(c.jinaGebruikt, 2, "gedeelde Jina-teller bijgewerkt");
 assert.ok((c.artVooraf.get("volkskrant.nl/nieuws/klimaatplan-2030") || "").includes("CO2-uitstoot"), "Jina-tekst staat in artVooraf");
 assert.ok((c.artVooraf.get("trouw.nl/binnenland/cached-artikel") || "").includes("huurwoningen"), "bestaande artikelcache staat in artVooraf");
 

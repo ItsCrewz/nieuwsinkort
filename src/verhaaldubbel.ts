@@ -97,6 +97,13 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
       if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
       return kaart;
     }
+    if (g.some((i) => (i as any).alleenLink)) {
+      const kies = [...g].sort((a, b) => Number(!!(a as any).alleenLink) - Number(!!(b as any).alleenLink)
+        || (b.bronnen?.length || 0) - (a.bronnen?.length || 0))[0];
+      const kaart = { ...kies, bronnen: eenPerUitgever([kies, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6) };
+      if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
+      return kaart;
+    }
     const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     const bronnen = eenPerUitgever([hoofd, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6);
     const routine = g.find((x) => routineItems.has(x));

@@ -7,7 +7,7 @@ import type { Item } from "../src/types";
 import { merge } from "../src/dagdata";
 import { normLink } from "../worker/src/cluster";
 import { valideer } from "../src/valideer";
-const a = { kop: "Een café", bronnen: [{ href: "https://www.example.nl/a?utm_source=feed" }] };
+const a = { geverifieerd: true, kop: "Een café", bronnen: [{ href: "https://www.example.nl/a?utm_source=feed" }] };
 assert.equal(artikelId(a), linkId("http://example.nl/a"));
 assert.equal(artikelId({ ...a, id: linkId(a.bronnen[0].href), bronnen: [{ href: "https://example.nl/b" }] }), artikelId(a));
 assert.equal(artikelSlug("Één café!"), "een-cafe");
@@ -65,7 +65,7 @@ assert.equal(artikelId(bronloos), "");
 // ---- samengevoegd uit tests/regressie/queryparameters-707.test.ts (eigen scope) ----
 {
 const nu = new Date().toISOString();
-const item = (kop: string, href: string) => ({ kop, ai: "Korte uitleg bij het nieuwsbericht.", cat: "nl", t: Date.now(), bronnen: [{ href }] });
+const item = (kop: string, href: string) => ({ geverifieerd: true, kop, ai: "Korte uitleg bij het nieuwsbericht.", cat: "nl", t: Date.now(), bronnen: [{ href }] });
 const een = "https://voorbeeld.nl/artikel?id=1&utm_source=rss";
 const twee = "https://voorbeeld.nl/artikel?id=2&fbclid=abc";
 const sleutel = normLink(een);

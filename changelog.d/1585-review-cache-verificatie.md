@@ -1,0 +1,3 @@
+- Controleer bestaande samenvattingen vóór publicatie, herken ontkenningen in bronwijzigingen en haal bestaande artikelteksten periodiek opnieuw op (#1585).
+- Publiceer ook vanuit opgeslagen dagdata alleen gecontroleerde samenvattingen, controleer alarmnummers per zinsdeel en verdeel het verversen van artikelen over kleinere batches (#1585).
+- Controleer ook dag- en taboverzichten, verwerk bronwijzigingen bij routineartikelen en houd alle artikelen samen binnen het maximum per run (#1585).

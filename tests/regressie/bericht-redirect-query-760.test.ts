@@ -9,6 +9,8 @@ Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
   const dag = "2026-11-04";
   const fixture = JSON.parse(readFileSync("public/data.json", "utf8"));
+  // Deze test gaat over gecontroleerde, gepubliceerde berichten.
+  for (const i of fixture.items) i.geverifieerd = true;
   const bron = fixture.items.find((i: any) => i.bronnen?.[0]?.href);
   assert.ok(bron);
   const item = { ...bron, id: linkId("https://voorbeeld.nl/ander-anker") };

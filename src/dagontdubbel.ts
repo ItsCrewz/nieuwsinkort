@@ -238,6 +238,14 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   });
   const beelden = [...new Set(volgorde.flatMap((i) => [...(i.beelden || []), ...(i.beeld ? [i.beeld] : [])]))];
   const beeld = volgorde.map((i) => i.beeld).find(goedBeeld) || beelden.find(goedBeeld) || hoofd.beeld;
+  if (leden.some((i) => (i as any).alleenLink)) {
+    // Terugval en samenvatting niet vermengen: één samenhangende kaart, bij voorkeur gecontroleerd.
+    const kies = [...leden].sort((a, b) => Number(!!(a as any).alleenLink) - Number(!!(b as any).alleenLink)
+      || (b.bronnen?.length || 0) - (a.bronnen?.length || 0))[0];
+    const uit: any = { ...kies, bronnen: [...(kies.bronnen || []), ...bronnen.filter((b) => !(kies.bronnen || []).some((x) => normLink(x.href) === normLink(b.href)))],
+      ...(beeld ? { beeld } : {}), ...(beelden.length ? { beelden } : {}) };
+    return uit as T;
+  }
   const beste = [...volgorde].sort((a, b) => Number(!!a.ruw) - Number(!!b.ruw) || (b.samenvatting?.length || 0) - (a.samenvatting?.length || 0))[0];
   const contexten = leden.map(context);
   const snijpunt = new Set(contexten.reduce((a: string[], b: string[]) => a.filter((v) => b.includes(v))));

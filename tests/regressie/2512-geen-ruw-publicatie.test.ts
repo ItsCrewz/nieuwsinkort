@@ -7,7 +7,7 @@ import { fotos as runFotos } from "../../worker/src/run-media";
 import type { RunCtx } from "../../worker/src/run-ctx";
 
 const nu = Date.parse("2026-12-25T12:00:00Z");
-const goedItem = {
+const goedItem = { geverifieerd: true,
   id: "ok1", cat: "nl", kop: "Kabinet presenteert nieuwe begroting",
   ai: "Ministers maken vandaag extra geld vrij voor onderwijs en openbaar vervoer.",
   samenvatting: "Het kabinet presenteert de begroting voor volgend jaar met investeringen in scholen en spoorwegen.",
@@ -55,10 +55,13 @@ assert.equal(c.statItems[0].id, "ok1");
 
 await samenvattingen(c as RunCtx);
 await runItems(c as RunCtx);
-assert.equal(c.shown.length, 0, "budgetuitputting, AI-afkeur en politiek zonder samenvatting worden niet getoond");
+assert.equal(c.shown.length, 1, "alleen afgekeurd cluster valt terug op neutrale link; budgetuitputting en politiek blijven verborgen");
 
 await runFotos(c as RunCtx);
-assert.equal(c.items.length, 0, "fotos() publiceert geen ruw:true kaarten");
+assert.equal(c.items.length, 1, "afgekeurd cluster valt terug op neutrale Lees bij-kaart, nooit ruw:true");
+assert.equal(c.items[0].alleenLink, true);
+assert.equal(c.items[0].ai, "Lees bij NOS");
+assert.ok(!c.items[0].ruw);
 
 // 3. /data.json: merge(), metHoofdselectie() en berekenBody() sluiten oudere ruw:true / meta-items uit
 const ruwOud = { ...goedItem, id: "ruw1", kop: "Oude ruwe kaart uit cache", ruw: true, bronnen: [{ site: "AD", href: "https://ad.nl/ruw1" }] };

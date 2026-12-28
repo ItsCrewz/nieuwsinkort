@@ -1,0 +1,1 @@
+- Oude bewaarde berichten zonder verificatiemarkering tonen een bronverwijzing in lijst, detail en kaartfeed. Bewaren en synchroniseren behouden de controlemarkering, leesknop en bijwerktijd (#1585).

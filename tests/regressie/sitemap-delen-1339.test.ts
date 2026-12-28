@@ -5,6 +5,8 @@ import { onRequestGet } from "../../functions/sitemap-nieuws.xml";
 import { artikelPad } from "../../src/artikelid";
 
 const item = JSON.parse(readFileSync("tests/regressie/fixtures/artikel-bronnen-829.json", "utf8"));
+// Deze test gaat over gecontroleerde, gepubliceerde berichten.
+(item as any).geverifieerd = true;
 const dag = "2026-11-04", gegenereerd = `${dag}T09:00:00Z`;
 const items = Array.from({ length: 1201 }, (_, i) => ({ ...item, kop: `Bericht ${i}`, ai: `Eigen samenvatting ${i}.`, samenvatting: `Eigen tekst ${i}.`, punten: [], t: Date.parse(gegenereerd), bronnen: [{ href: `https://nos.nl/artikel/${i}` }] }));
 const oudeTijd = Date.now, oudeCache = Object.getOwnPropertyDescriptor(globalThis, "caches");
