@@ -25,12 +25,12 @@ console.log("✓ v3: bladwijzers bewaren de inhoud en dag, begrenzen opslag en v
 const items = Array.from({ length: 10 }, (_, i) => ({ ...item, id: i.toString(16).padStart(8, "0"), kop: `${item.kop} ${i}` }));
 const data: Data = { datum: dag, gegenereerd: `${dag}T12:00:00Z`, dag_samenvatting: "De dag in het kort.", items, filmpjes: [], dumpert: [], weer: { plaats: "Nederland", bijgewerkt: "", verwachting: "", waarschuwing: "", dagen: [], bronnen: [] } };
 const html = renderToStaticMarkup(createElement(Redactie, { data, items, view: "alles", bionic: false, onOpen() {}, keepOrder: true, zoekterm: "", children: "Kaartfeed", footer: "Voettekst" }));
-for (const tekst of ["bento", "held", "Meest besproken", "Verder vandaag", "Kort overzicht van de belangrijkste berichten", "Lees kaart voor kaart", "Bewaarde berichten", "Bewaar bericht"]) assert.ok(html.includes(tekst), tekst);
+for (const tekst of ["bento", "held", "Meest besproken", "Verder vandaag", "Lees kaart voor kaart", "Bewaarde berichten", "Bewaar bericht"]) assert.ok(html.includes(tekst), tekst);
 assert.ok(!html.includes("Snel bijgepraat") && !html.includes("class=\"snel"), "Snel bijgepraat is weg");
 assert.match(html, /href="#\/bericht\/00000000"/);
 assert.doesNotMatch(html, />Kaartfeed</, "de optionele kaartfeed mount pas na een bewuste keuze");
 assert.doesNotMatch(html, /60 seconden/i, "geen 'In 60 seconden bij' meer in de UI");
-assert.match(html, /aria-label="Kort overzicht van de belangrijkste berichten"/);
+assert.doesNotMatch(html, /Kort overzicht van de belangrijkste berichten|class="minuut|id="ochtendbriefing"/, "Minuut-banner is weg");
 assert.doesNotMatch(html, /class="dagbrief kaart"/, "dagbrief is een rustige sectie, geen kaart");
 console.log("✓ v3: redactionele voorpagina gebruikt echte items, artikel-id’s, bronvermelding, briefing en bladwijzerknoppen");
 

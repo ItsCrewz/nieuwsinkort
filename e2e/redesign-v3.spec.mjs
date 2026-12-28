@@ -81,3 +81,13 @@ test("v3: leesinstellingen en bestaande kaartfeed blijven bereikbaar", async ({ 
   await page.getByRole("button", { name: "Terug naar overzicht" }).click();
   await expect(page.locator(".held")).toBeVisible();
 });
+
+// #2812: briefingknop, ⌘K-hint (ook als ::after) en Minuut-banner zijn weg.
+test("#2812: geen Ochtendbriefing-knop, ⌘K-hint of Minuut-banner", async ({ page }) => {
+  await expect(page.getByRole("button", { name: /briefing/i })).toHaveCount(0);
+  await expect(page.locator(".briefing-knop, .minuut, #ochtendbriefing")).toHaveCount(0);
+  await expect(page.getByText(/\d van \d|Lees het bericht/)).toHaveCount(0);
+  const hint = await page.evaluate(() => { const k = document.querySelector(".zoek-knop"); return k ? getComputedStyle(k, "::after").content + k.textContent : ""; });
+  expect(hint).not.toMatch(/⌘|Ctrl|\bK\b/);
+  await expect(page.locator("kbd")).toHaveCount(0);
+});

@@ -73,7 +73,6 @@ export function TopBar({
           Nieuws in Kort<span className="brand-punt" aria-hidden="true">.</span>
         </a>
         <div className="ctrls">
-          <button type="button" className="briefing-knop" onClick={() => window.dispatchEvent(new Event("nk-briefing"))}>Ochtendbriefing</button>
           <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
           <button type="button" className="srcbtn tema" data-actief={theme} aria-label={theme === "dark" ? "Schakel naar lichte modus" : "Schakel naar donkere modus"} onClick={onTheme}>
             <span className="tm"><Icon name="sun" className="tm-zon" /><Icon name="moon" className="tm-maan" /></span>
