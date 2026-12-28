@@ -79,7 +79,7 @@ await samenvattingen(c as RunCtx);
 assert.equal(c.todo.length, 3, "alle lege-RSS-clusters bereiken de artikelfase vóór bruikbareInvoer()");
 
 await voorafArtikels(c as RunCtx);
-assert.deepEqual(jinaAangeroepen, [vkUrl], "alleen het niet-gecachete toegestane artikel wordt direct opgehaald");
+assert.deepEqual([...jinaAangeroepen].sort(), [vkUrl, anderUrl].sort(), "alleen niet-gecachete artikelen worden vóór de AI direct gecontroleerd");
 assert.equal(c.jinaGebruikt, 0, "geen Jina gebruikt");
 assert.ok((c.artVooraf.get("androidplanet.nl/nieuws/klimaatplan-2030") || "").includes("CO2-uitstoot"), "Jina-tekst staat in artVooraf");
 assert.ok((c.artVooraf.get("iculture.nl/binnenland/cached-artikel") || "").includes("huurwoningen"), "bestaande artikelcache staat in artVooraf");

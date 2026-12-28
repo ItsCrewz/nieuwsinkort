@@ -2,6 +2,7 @@
 // waarden als voorheen (vastgelegd in tests/worker-fetch-gedrag.test.ts). `extern: true` loopt via `externeFetch`,
 // dat elk redirectdoel controleert (en zelf `redirect: "manual"` zet); zonder `extern` is het een gewone fetch.
 import { externeFetch } from "./url";
+import { neemVerzoek, type VerzoekBudget } from "./subrequests";
 
 export interface HaalOpties {
   ua?: string;
@@ -15,6 +16,7 @@ export interface HaalOpties {
   body?: string;
   extern?: boolean;
   weigerRedirect?: (url: string) => boolean;
+  verzoekBudget?: VerzoekBudget;
 }
 
 export function haal(url: string, o: HaalOpties = {}): Promise<Response> {
@@ -28,5 +30,7 @@ export function haal(url: string, o: HaalOpties = {}): Promise<Response> {
   if (o.body !== undefined) init.body = o.body;
   if (o.timeout !== undefined) init.signal = AbortSignal.timeout(o.timeout);
   if (o.redirect) init.redirect = o.redirect;
-  return o.extern ? externeFetch(url, init, o.weigerRedirect) : fetch(url, init);
+  if (o.extern) return externeFetch(url, init, o.weigerRedirect, o.verzoekBudget);
+  neemVerzoek(o.verzoekBudget);
+  return fetch(url, init);
 }

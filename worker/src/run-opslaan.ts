@@ -47,6 +47,8 @@ export async function wegschrijven(c: RunCtx) {
       (out.meta as any).bronterugval = overzicht;
       (out as any).bronterugval = overzicht;
     } catch { console.error("bronterugval: meting opslaan mislukt"); }
+    const dynamisch = Object.keys(st.bronGeblokkeerd || {});
+    if (dynamisch.length) (out as any).bronnenGeblokkeerd = dynamisch;
     (out as any).broncontrole = 1;
     (out as any).broncontroleData = 1;
     // De inhoudshash volgt uitsluitend de oorspronkelijke selectie van vandaag.

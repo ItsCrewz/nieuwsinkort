@@ -1,5 +1,6 @@
 import { haal } from "./haal";
 import { UA } from "./ua";
+import { BUDGET_OP, type VerzoekBudget } from "./subrequests";
 
 type Regel = { allow: boolean; pad: string };
 type Groep = { agents: string[]; regels: Regel[]; signalen: string[] };
@@ -59,20 +60,21 @@ const cache = new Map<string, { at: number; p: Promise<string | RobotsUitkomst> 
 
 export function wisRobotsCache() { cache.clear(); }
 
-export async function controleerRobots(url: string): Promise<RobotsUitkomst> {
+export async function controleerRobots(url: string, verzoekBudget?: VerzoekBudget): Promise<RobotsUitkomst> {
   const u = new URL(url), origin = u.origin;
   let c = cache.get(origin);
   if (!c || Date.now() - c.at > 6 * 3600e3) {
     if (cache.size >= 300) cache.clear();
     const p = (async (): Promise<string | RobotsUitkomst> => {
       try {
-        const r = await haal(origin + "/robots.txt", { ua: UA, accept: "text/plain", timeout: 5000, extern: true });
+        const r = await haal(origin + "/robots.txt", { ua: UA, accept: "text/plain", timeout: 5000, extern: true, verzoekBudget });
         if (r.ok) return (await r.text()).slice(0, 500000);
         await r.body?.cancel().catch(() => {});
         if (r.status === 404 || r.status === 410) return "";
         // Robotsbestand niet beschikbaar: geen artikel ophalen. De RSS-feed zelf kan nog toegestaan zijn.
         return { artikel: false, bron: true, reden: `robots.txt HTTP ${r.status}` };
-      } catch {
+      } catch (e: any) {
+        if (e?.message === BUDGET_OP) return { artikel: false, bron: true, reden: BUDGET_OP };
         return { artikel: false, bron: true, reden: "robots.txt niet bereikbaar" };
       }
     })();
@@ -81,6 +83,10 @@ export async function controleerRobots(url: string): Promise<RobotsUitkomst> {
   }
   const v = await c.p;
   if (typeof v !== "string") {
+    if (v.reden === BUDGET_OP) {
+      if (cache.get(origin) === c) cache.delete(origin);
+      throw new Error(BUDGET_OP);
+    }
     // Tijdelijke fouten niet zes uur onthouden.
     if (Date.now() - c.at > 10 * 60e3) cache.delete(origin);
     return v;

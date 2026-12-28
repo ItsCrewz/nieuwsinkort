@@ -1,3 +1,4 @@
+import { normLink } from "./linknorm";
 // Uitgevers die directe toegang weigeren of AI-gebruik/scraping niet toestaan (controle 28-12-2026).
 // Hun links blijven staan; hun tekst is geen feitenbron.
 export const GEEN_TEKST = [
@@ -50,6 +51,27 @@ export function maakAlleenLink<T>(item: T): T {
   const uit: any = { ...i, ...neutraleInhoud(eerste), bronnen: bronnen.map((b: any) => ({ site: b.site, href: b.href, ...(bekendeBlokkade(b.href) || b.alleenLink ? { alleenLink: true } : {}) })) };
   for (const k of ["meer", "beelden", "beeld", "dagDelen", "feitContext", "video", "videos"]) delete uit[k];
   return uit as T;
+}
+
+/** Pas later ontdekte blokkades ook toe op statische routinekaarten. */
+export function trekBronnenIn<T>(data: T, links: string[]): T {
+  const d: any = data;
+  if (!d || !Array.isArray(d.items) || !links.length) return data;
+  const geblokkeerd = new Set(links);
+  let veranderd = false;
+  const items = d.items.map((i: any) => {
+    if (!i || i.alleenLink || !Array.isArray(i.bronnen)) return i;
+    const nieuw = i.bronnen.filter((b: any) => b && typeof b.href === "string" && !b.alleenLink && geblokkeerd.has(normLink(b.href)));
+    if (!nieuw.length) return i;
+    veranderd = true;
+    const geraakt = !Array.isArray(i.feiten) || i.feiten.some((l: string) => geblokkeerd.has(l));
+    const bronnen = i.bronnen.map((b: any) => nieuw.includes(b) ? { site: b.site, href: b.href, alleenLink: true } : b);
+    if (geraakt) return maakAlleenLink({ ...i, bronnen: [...bronnen.filter((b: any) => b?.alleenLink), ...bronnen.filter((b: any) => !b?.alleenLink)] });
+    return { ...i, broncontrole: 1, bronnen };
+  });
+  if (!veranderd) return data;
+  const veilig = items.filter((i: any) => i && !i.alleenLink && !i.ruw && typeof i.ai === "string" && i.ai);
+  return { ...d, items, dag_samenvatting: veilig.slice(0, 3).map((i: any) => i.ai).join(" "), tab_samenvatting: {} };
 }
 
 /** Oude opgeslagen kaarten zonder broncontrole niet meer met mogelijk niet-toegestane tekst serveren. */

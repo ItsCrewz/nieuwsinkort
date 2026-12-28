@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
-import { runJob, runArtJ } from "../../worker/src/ophalen";
+import { Fetcher, runJob, runArtJ } from "../../worker/src/ophalen";
 import { wisRobotsCache, leesRobots } from "../../worker/src/robots";
 import { samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
 import { fotos } from "../../worker/src/run-media";
@@ -300,6 +300,103 @@ async function draai(c: any) {
   Date.now = () => morgen.c.now; const body = JSON.parse(await berekenBody(null, morgen.c.out, null, morgen.c.now));
   assert.deepEqual(body.bronterugval, morgen.c.out.bronterugval, "meting is openbaar uitleesbaar via data.json");
   console.log("✓ dagelijkse meting zonder dubbeltelling, over middernacht en via data.json");
+}
+
+// 7. Gewone bronnen worden vóór de AI gecontroleerd.
+{
+  Date.now = () => now;
+  const n = nos();
+  const { c, prompts, jobs } = context([n, primair()], { blok: { [n.href]: "betaalmuur" } });
+  c.clusters = [{ key: normLink(n.href), cat: "nl", c: [n], tok: new Set<string>(), tokS: new Set<string>(), leden: [] }];
+  await draai(c);
+  assert.ok(jobs.some((j) => j.kind === "art" && j.url === n.href));
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].bron, "Rijksoverheid");
+  assert.ok(!JSON.stringify(prompts).includes("Volgens het kabinet"), "betaalde RSS-tekst bereikt de AI niet");
+
+  const alleen = context([nos()], { blok: { [n.href]: "robots.txt" } });
+  await draai(alleen.c);
+  assert.equal(alleen.prompts.length, 0);
+  assert.equal(alleen.c.items[0].ai, "Lees bij NOS");
+  console.log("✓ gewone bron vóór de AI gecontroleerd, daarna terugval");
+}
+
+// 8. Later ontdekte blokkade werkt door in verdieping en statische routinekaarten.
+{
+  const n = nos();
+  const { c } = context([n]);
+  await draai(c);
+  const item = c.items[0];
+  const routine = structuredClone(item);
+  delete c.st.art[normLink(n.href)];
+  c.env.FETCHER.get = () => ({ fetch: async (_u: string, init: any) => { const js = JSON.parse(init.body).jobs; return Response.json(js.map((j: any) => ({ url: j.url, ok: false, status: 403, ms: 1, err: "betaalmuur", geblokkeerd: true, json: [] }))); } });
+  c.items = [];
+  c.statItems = [routine];
+  c.leesVid = async () => 0;
+  c.runsLeft = 1;
+  const ai: string[] = [];
+  c.env.AI.run = async (_m: string, o: any) => { ai.push(JSON.stringify(o)); return { response: "{}" }; };
+  await leesVerder(c);
+  assert.equal(c.statItems[0].alleenLink, true);
+  assert.equal(c.mc.length, 0);
+  assert.deepEqual(c.meer, {});
+  assert.equal(ai.length, 0);
+  const body = JSON.parse(await berekenBody(
+    { gegenereerd: new Date(now).toISOString(), items: [item], dag_samenvatting: item.ai },
+    { gegenereerd: new Date(now).toISOString(), items: [], bronnenGeblokkeerd: [normLink(n.href)] },
+    null, now));
+  assert.equal(body.items[0].alleenLink, true);
+  assert.ok(!JSON.stringify(body).includes(item.ai));
+
+  // Gemengde kaart: één bron valt later af, de andere blijft toegestaan.
+  const a = cand("NOS", "https://nos.nl/artikel/gemengd-a", "Minister presenteert nieuw klimaatplan", nosTekst);
+  const b = cand("Hart", "https://www.hartvannederland.nl/gemengd-b", "Minister presenteert nieuw klimaatplan", nosTekst);
+  const g = context([a, b]);
+  await draai(g.c);
+  for (const x of [a, b]) delete g.c.st.art[normLink(x.href)];
+  const diep: string[] = [];
+  g.c.env.FETCHER.get = () => ({ fetch: async (_u: string, init: any) => {
+    const js = JSON.parse(init.body).jobs;
+    return Response.json(js.map((j: any) => j.url === a.href
+      ? { url: j.url, ok: false, status: 403, ms: 1, err: "betaalmuur", geblokkeerd: true, json: [] }
+      : { url: j.url, ok: true, status: 200, ms: 1, json: [primairTekst, primairTekst] }));
+  } });
+  g.c.env.AI.run = async (_m: string, o: any) => { diep.push(JSON.stringify(o)); return { response: "{}" }; };
+  g.c.leesVid = async () => 0;
+  g.c.runsLeft = 1;
+  g.c.tier = () => 1;
+  await leesVerder(g.c);
+  assert.equal(g.c.items[0].alleenLink, true);
+  assert.ok(!diep.some((d) => d.includes(g.c.items[0].kop) && d.includes("Minister presenteert")), "ingetrokken samenvatting gaat niet naar de verdieping");
+  assert.equal(diep.length, 0);
+  console.log("✓ latere blokkade werkt door in verdieping, routinekaarten en openbare data");
+}
+
+// 9. Fetcher blijft onder 50 subrequests, ook met veel redirects.
+{
+  const oud = globalThis.fetch;
+  let aantal = 0;
+  wisRobotsCache();
+  globalThis.fetch = (async (input: any) => {
+    aantal++;
+    const url = new URL(String(input));
+    if (url.pathname === "/robots.txt") return new Response("", { status: 404 });
+    const n = Number(url.searchParams.get("r") || 0);
+    if (n < 4) { url.searchParams.set("r", String(n + 1)); return new Response(null, { status: 302, headers: { location: url.toString() } }); }
+    return new Response("<html><body><article><p>" + primairTekst + "</p></article></body></html>", { headers: { "content-type": "text/html" } });
+  }) as typeof fetch;
+  try {
+    const fetcher = new Fetcher({ storage: {} } as any, {} as any);
+    const jobs = Array.from({ length: 20 }, (_, i) => ({ url: "https://site" + i + ".example/artikel", kind: "art" }));
+    const res: any[] = await (await fetcher.fetch(new Request("https://do/f", { method: "POST", body: JSON.stringify({ jobs, since: 0 }) }))).json() as any[];
+    assert.ok(aantal <= 50, "subrequests: " + aantal);
+    assert.ok(res.some((r) => r.uitgesteld), "resterende artikelen worden uitgesteld");
+    assert.ok(!res.some((r) => r.geblokkeerd), "uitgesteld is niet hetzelfde als geblokkeerd");
+  } finally {
+    globalThis.fetch = oud;
+    wisRobotsCache();
+  }
+  console.log("✓ Fetcher bewaakt de limiet van 50 subrequests");
 }
 
 Date.now = echteNow;

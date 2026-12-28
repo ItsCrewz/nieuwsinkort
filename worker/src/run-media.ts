@@ -49,7 +49,8 @@ export async function filmpjes(c: RunCtx) {
       if (!ytControleMag(bronTier)) return;
       for (const b of batches) {
         // Reserveer per controle ook ruimte voor een eventuele consent-herpoging.
-        const gebruikt = b.reduce((n, j) => n + (j.kind === "art" ? 3 : 1), 0);
+        const hosts = new Set(b.filter((j) => j.kind === "art").map((j) => { try { return new URL(j.url).host; } catch { return j.url; } }));
+        const gebruikt = b.reduce((n, j) => n + (j.kind === "art" ? 2 : 1), 0) + hosts.size;
         const aantal = Math.min(ytNieuw.length - c.ytControles, Math.max(0, Math.floor((50 - gebruikt) / 3)));
         for (const id of ytNieuw.slice(c.ytControles, c.ytControles + aantal)) {
           b.push({ url: `https://www.youtube-nocookie.com/embed/${id}`, kind: "ytembed" }, { url: `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`, kind: "ytoembed" });

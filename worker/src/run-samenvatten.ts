@@ -83,8 +83,15 @@ export async function routine(c: RunCtx) {
     c.clusters = c.clusters.filter((k) => !covered(k));
 }
 
+const SOCIAAL_VOORAF = /(^|\.)(instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com)$/i;
+const controleerbaar = (b: Cand) => {
+  const u = externeUrl(b.href);
+  if (!u) return false;
+  return !SOCIAAL_VOORAF.test(new URL(u).hostname);
+};
+
 /** Directe artikeltekst vooraf ophalen van toegestane bronnen; nooit via een leesdienst.
- *  Voor geblokkeerde berichten worden eerst primaire en daarna andere toegestane alternatieven gecontroleerd.
+ *  Controleert vóór de AI ook gewone bronnen op robots.txt, betaalmuren en blokkades.
  */
 export async function voorafArtikels(c: RunCtx) {
   const { env, since, st, todo } = c;
@@ -99,36 +106,57 @@ export async function voorafArtikels(c: RunCtx) {
       if (l in st.art) st.art[l] = Array.isArray(al) ? al.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
     }
   }
-  const urls = new Map<string, string>();
-  const voeg = (b: Cand) => {
-    const l = normLink(b.href);
-    if (urls.size < 40 && !urls.has(l) && !(l in st.art!) && externeUrl(b.href) && !bronGeblokkeerd(st, b.href) && !/instagram\.com|youtube\.com|youtu\.be|(^|\.)x\.com|twitter\.com/.test(l.split("/")[0])) urls.set(l, b.href);
-  };
-  const clusters = [...new Set([...(c.clusters || []).filter((k) => heeftBlokkade(st, k)), ...todo])];
-  for (const primair of [true, false]) for (const k of clusters) {
-    if (heeftBlokkade(st, k)) {
-      const bronnen = toegestaneBronnen(st, k).filter((b) => isPrimair(b.href) === primair);
-      if (!primair && feitenBronnen(st, k).some((b) => isPrimair(b.href) && normLink(b.href) in st.art!)) continue;
-      for (const b of bronnen.slice(0, 3)) voeg(b);
-    } else if (!primair) {
-      const b = k.c[0];
-      if (b && (b.s || "").length < 150 && /(?:^|\.)(androidplanet|iculture)\.nl$/i.test(new URL(externeUrl(b.href) || "https://invalid.invalid").hostname)) voeg(b);
-    }
-  }
-  if (urls.size && env.FETCHER) {
-    const lijst = [...urls.values()];
-    const batches: Job[][] = [];
-    for (let i = 0; i < lijst.length; i += 10) batches.push(lijst.slice(i, i + 10).map((url) => ({ url, kind: "art" as const })));
-    try {
-      const { uit } = await haalArtikelBatches(env, "art", batches, since);
-      for (const r of uit) {
-        if (!r || typeof r.url !== "string" || !urls.has(normLink(r.url))) continue;
-        const l = normLink(r.url);
-        if (r.geblokkeerd) { markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd"); continue; }
-        st.art[l] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+
+  const haalRonde = async (clusters: Cluster[], max: number, alleenNieuw?: Set<Cluster>) => {
+    const urls = new Map<string, string>();
+    const voeg = (b: Cand) => {
+      const l = normLink(b.href);
+      if (urls.size < max && !urls.has(l) && !(l in st.art!) && !bronGeblokkeerd(st, b.href) && controleerbaar(b)) urls.set(l, b.href);
+    };
+    for (const primair of [true, false]) for (const k of clusters) {
+      if (alleenNieuw && !alleenNieuw.has(k)) continue;
+      if (heeftBlokkade(st, k)) {
+        const bronnen = toegestaneBronnen(st, k).filter((b) => isPrimair(b.href) === primair);
+        if (!primair && feitenBronnen(st, k).some((b) => isPrimair(b.href) && normLink(b.href) in st.art!)) continue;
+        for (const b of bronnen.slice(0, 3)) voeg(b);
+      } else if (!primair) {
+        for (const b of k.c.slice(0, 4)) voeg(b);
       }
-    } catch (e: any) { console.error("vooraf-artikels: direct ophalen mislukt:", String(e?.message || e).slice(0, 80)); }
+    }
+    let nieuwGeblokkeerd = false;
+    if (urls.size && env.FETCHER) {
+      // Artikelen van dezelfde host samen, zodat één robots.txt-verzoek volstaat.
+      const lijst = [...urls.values()].sort((a, b) => new URL(a).host.localeCompare(new URL(b).host));
+      const batches: Job[][] = [];
+      for (let i = 0; i < lijst.length; i += 20) batches.push(lijst.slice(i, i + 20).map((url) => ({ url, kind: "art" as const })));
+      try {
+        const { uit } = await haalArtikelBatches(env, "art", batches, since);
+        for (const r of uit) {
+          if (!r || typeof r.url !== "string" || !urls.has(normLink(r.url)) || r.uitgesteld) continue;
+          const l = normLink(r.url);
+          if (r.geblokkeerd) { markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd"); nieuwGeblokkeerd = true; continue; }
+          (st.art ||= {})[l] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+        }
+      } catch (e: any) { console.error("vooraf-artikels: direct ophalen mislukt:", String(e?.message || e).slice(0, 80)); }
+    }
+    return nieuwGeblokkeerd;
+  };
+
+  // Verdeel de controles over rubrieken, net als de AI-selectie.
+  const perCat: Record<string, Cluster[]> = {};
+  for (const k of [...todo].sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((x) => x.d)) - Math.max(...a.c.map((x) => x.d)))) (perCat[k.cat] ||= []).push(k);
+  const gekozen = kiesVoorAI(perCat, 1, Math.max(1, c.CAP || 40));
+  const volgorde = [...new Set([...gekozen, ...todo])];
+  const eerder = new Set(todo.filter((k) => heeftBlokkade(st, k)));
+  // Eerst de geselecteerde clusters; geblokkeerde clusters daarbuiten krijgen alleen resterende ruimte.
+  const clusters = [...new Set([...gekozen, ...(c.clusters || []).filter((k) => heeftBlokkade(st, k)), ...volgorde])];
+  if (await haalRonde(clusters, 120)) {
+    zoekAlternatieven(st, c.clusters || [], c.cands || []);
+    const nieuw = new Set(clusters.filter((k) => heeftBlokkade(st, k) && !eerder.has(k)));
+    if (nieuw.size) await haalRonde(clusters, 40, nieuw);
   }
+  c.broncontroleVooraf = !!env.FETCHER;
+
   for (const k of todo) {
     const l = normLink(k.c[0].href);
     if (!bronGeblokkeerd(st, k.c[0].href) && l in st.art && st.art[l].join(" ").length >= 300) artVooraf.set(l, kortBronTekstAf(st.art[l], 1500));
@@ -220,13 +248,21 @@ export async function budget(c: RunCtx) {
     c.modelsUsed = modelsUsed;
     // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
     // Na het ophalen: alleen toegestane invoer beoordelen.
-    const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).filter((b) => !bronGeblokkeerd(st, b.href)).map((b) => {
+    // Na de voorcontrole gaat geen ongecontroleerde bron naar de AI.
+    const gecontroleerd = (b: Cand) => !c.broncontroleVooraf || !controleerbaar(b) || normLink(b.href) in (st.art || {});
+    const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).filter((b) => !bronGeblokkeerd(st, b.href) && gecontroleerd(b)).map((b) => {
       const l = normLink(b.href);
       const art = st.art?.[l];
       const vooraf = c.artVooraf.get(l);
       return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : b;
     });
-    const todoAI = todo.filter((k) => heeftBlokkade(st, k) ? feitenBronnen(st, k).length > 0 : bruikbareInvoer(invoerMetArt(k)));
+    const gecontroleerdeFeiten = (k: Cluster) => {
+      const fs = feitenBronnen(st, k);
+      const ok = fs.filter(gecontroleerd);
+      if (ok.length || !fs.length) return ok;
+      return toegestaneBronnen(st, k).filter((b) => gecontroleerd(b) && bruikbareInvoer([{ t: b.t, s: tekstVan(st, b) }])).slice(0, 3);
+    };
+    const todoAI = todo.filter((k) => heeftBlokkade(st, k) ? gecontroleerdeFeiten(k).length > 0 : bruikbareInvoer(invoerMetArt(k)));
     const byCat: Record<string, Cluster[]> = {};
     for (const k of todoAI.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
     const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
@@ -256,15 +292,17 @@ export async function budget(c: RunCtx) {
     const gebruikteBronnen = new Map<string, string[]>();
     const toIn = (k: Cluster, id: number): In => {
       if (heeftBlokkade(st, k)) {
-        const cs = feitenBronnen(st, k);
+        const cs = gecontroleerdeFeiten(k);
         gebruikteBronnen.set(k.key, cs.map((b) => normLink(b.href)));
         const per = Math.floor(1500 / Math.max(1, cs.length));
         return { id, cat: k.cat, bronnen: [...new Set(cs.map((b) => b.site))], titels: [...new Set(cs.map((b) => b.t))].slice(0, 3), tekst: cs.map((b) => invoerBijKop(tekstVan(st, b), b.href).slice(0, per)).join(" // ") };
       }
-      const cs = k.c.slice(0, 4);
+      const cs = k.c.slice(0, 4).filter(gecontroleerd);
       gebruikteBronnen.set(k.key, cs.map((b) => normLink(b.href)));
       const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
-      const artikel = c.artVooraf.get(normLink(k.c[0].href)) || "";
+      const eerste = k.c[0];
+      const artikel = eerste && gecontroleerd(eerste) && /(?:^|\.)(androidplanet|iculture)\.nl$/i.test(normLink(eerste.href).split("/")[0])
+        ? c.artVooraf.get(normLink(eerste.href)) || "" : "";
       const tekst = basis.trim().length < 150 && artikel
         ? (artikel + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
         : basis.slice(0, 900);

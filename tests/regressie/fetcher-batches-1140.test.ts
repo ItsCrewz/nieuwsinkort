@@ -30,16 +30,16 @@ try {
     assert.ok(batches.includes(`${fase}0`));
     assert.equal(batches.includes(`${fase}1`), fase === "art", `batches voor ${fase}: ${batches}`);
     const uur = JSON.parse(kv.get("uur")!);
-    assert.ok(uur.items.length > 30);
+    // Artikelen worden vóór de AI gecontroleerd: alleen de geslaagde batches leveren samenvattingen op.
+    if (fase === "og") assert.ok(uur.items.length > 30);
+    else assert.equal(uur.items.length, alles ? 0 : 20);
     assert.equal(fouten.some((f) => f.includes(`fase=${fase} batch=0`)), fase === "art" || alles);
     if (fase === "art") assert.equal(fouten.some((f) => f.includes(`fase=${fase} batch=1`)), alles);
     if (fase === "og") assert.equal(uur.items.some((i: any) => i.beelden?.includes("https://voorbeeld.nl/foto.jpg")), !alles);
     else {
-      const meta = uur.meta.leesVerder;
-      assert.equal(meta.artikelenMetTekst > 0, !alles);
-      assert.ok(meta.artikelFouten.batch0);
-      assert.equal(Boolean(meta.artikelFouten.batch1), alles);
-      assert.equal(meta.artikelenZonderTekst, alles ? meta.artikelenOpgehaald : 10);
+      // De eerste 20 artikelen (op host gesorteerd, stabiel) zaten in de mislukte batch.
+      const gepubliceerd = uur.items.flatMap((i: any) => i.bronnen.map((b: any) => b.href));
+      assert.ok(gepubliceerd.every((h: string) => Number(h.split("/").pop()) >= 20));
     }
   }
   for (const fase of ["og", "art"] as const) {

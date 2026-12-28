@@ -4,7 +4,7 @@
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerData } from "./correcties";
-import { beveiligData, beveiligItem } from "./brontoegang";
+import { beveiligData, beveiligItem, trekBronnenIn } from "./brontoegang";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -76,7 +76,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, bronnenGeblokkeerd, ...rest } = d;
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   if (Array.isArray(rest.items)) rest.items = rest.items.map((i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i);
   return rest;
@@ -100,6 +100,8 @@ export function merge(S: any, H: any) {
   const nu = Date.now(), vandaag = ams(nu).iso;
   const uurTijd = typeof H?.gegenereerd === "string" ? Date.parse(H.gegenereerd) : NaN;
   if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dag(H.gegenereerd) !== vandaag) return S;
+  const dynamisch: string[] = Array.isArray(H.bronnenGeblokkeerd) ? H.bronnenGeblokkeerd.filter((l: unknown): l is string => typeof l === "string") : [];
+  if (dynamisch.length) { S = trekBronnenIn(S, dynamisch); H = trekBronnenIn(H, dynamisch); }
   const sOk = S && dag(S.gegenereerd) === vandaag;
   const base = sOk ? { ...S } : { items: [], filmpjes: [], dumpert: [] };
   const geblokkeerd = new Set<string>(Array.isArray(H.ytGeblokkeerd) ? H.ytGeblokkeerd : []);

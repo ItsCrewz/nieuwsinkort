@@ -35,7 +35,7 @@ export async function leesVerder(c: RunCtx) {
     const mGezien = new Set<string>();
     const pushM = (m: MC) => { if (m.key && !mGezien.has(m.key)) { mGezien.add(m.key); mc.push(m); } };
     for (const i of items) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
-    for (const i of statItems) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
+    for (const i of statItems) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0, routineItem: i });
     const hp = (h: string) => { try { const x = new URL(h); return /^https?:$/.test(x.protocol) ? x.hostname + x.pathname : ""; } catch { return ""; /* ongeldige URL */ } };
     const artLinks = (m: MC) => m.bronnen.filter((b: any) => { const x = hp(b.href || ""); return externeUrl(b.href) !== null && x && !SOCIAAL.test(x) && !b.alleenLink && !bronGeblokkeerd(st, b.href); })
       .map((b, i) => ({ b, i })).sort((a, b) => Number(isPrimair(b.b.href)) - Number(isPrimair(a.b.href)) || a.i - b.i).map((x) => x.b).slice(0, 3);
@@ -44,7 +44,8 @@ export async function leesVerder(c: RunCtx) {
     const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !(normLink(h) in st.art!)))].slice(0, 120);
     c.nodig = nodig;
     const artB: Job[][] = [];
-    for (let i = 0; i < nodig.length; i += 10) artB.push(nodig.slice(i, i + 10).map((url) => ({ url, kind: "art" as const })));
+    const artLijst = [...nodig].sort((a, b) => hp(a).split("/")[0].localeCompare(hp(b).split("/")[0]));
+    for (let i = 0; i < artLijst.length; i += 20) artB.push(artLijst.slice(i, i + 20).map((url) => ({ url, kind: "art" as const })));
     if (!c.ytControles) voegYtToe(artB);
     c.artOk = 0;
     c.artFout = 0;
@@ -64,6 +65,7 @@ export async function leesVerder(c: RunCtx) {
       for (const r of artRs) {
         if (!r) continue;
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+        if (r.uitgesteld) continue;
         if (r.geblokkeerd) markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd");
         else st.art[normLink(r.url)] = al;
         if (al.join(" ").length >= 300) c.artOk++;
@@ -73,9 +75,13 @@ export async function leesVerder(c: RunCtx) {
     } catch (e: any) { artErr._run = String(e?.message || e).slice(0, 80); }
     st.artJ ||= {};
     c.jLinks = [];
-    // Een later ontdekte blokkade werkt meteen door in de gepubliceerde kaart.
-    for (let n = 0; n < items.length; n++) {
-      const i = items[n];
+    // Een later ontdekte blokkade werkt meteen door in de gepubliceerde kaart, ook voor routinekaarten.
+    const vervangen = new Map<any, any>();
+    const oorspronkelijk = new Map<MC, any>();
+    for (const m of mc) if (m.item) oorspronkelijk.set(m, m.item);
+    for (const lijst of [items, statItems]) for (let n = 0; n < lijst.length; n++) {
+      const i = lijst === statItems ? beveiligItem(lijst[n]) : lijst[n];
+      lijst[n] = i;
       if (i.alleenLink) continue;
       const bronnen: any[] = i.bronnen || [];
       const nieuwBlok = bronnen.filter((b) => !b.alleenLink && bronGeblokkeerd(st, b.href));
@@ -94,12 +100,42 @@ export async function leesVerder(c: RunCtx) {
       const links = new Set(nieuwBlok.map((b) => normLink(b.href)));
       const geraakt = feiten ? feiten.some((l) => links.has(l)) : true;
       if (geraakt) {
-        items[n] = maakAlleenLink({ ...i, bronnen: bronnen.map((b) => links.has(normLink(b.href)) ? { site: b.site, href: b.href, alleenLink: true } : b) });
+        lijst[n] = maakAlleenLink({ ...i, bronnen: bronnen.map((b) => links.has(normLink(b.href)) ? { site: b.site, href: b.href, alleenLink: true } : b) });
+        c.bronIngetrokken = true;
       } else {
-        items[n] = { ...i, broncontrole: 1, bronnen: bronnen.map((b) => links.has(normLink(b.href)) ? { site: b.site, href: b.href, alleenLink: true } : b) };
+        lijst[n] = { ...i, broncontrole: 1, bronnen: bronnen.map((b) => links.has(normLink(b.href)) ? { site: b.site, href: b.href, alleenLink: true } : b) };
+      }
+      vervangen.set(i, lijst[n]);
+    }
+    // De verdieping gebruikt dezelfde, bijgewerkte kaarten.
+    for (let n = mc.length - 1; n >= 0; n--) {
+      const m = mc[n];
+      const oud = oorspronkelijk.get(m);
+      const bronItem = oud || m.routineItem;
+      const huidig = bronItem ? vervangen.get(bronItem) || bronItem : undefined;
+      if (huidig?.alleenLink) {
+        delete st.diep[m.key];
+        mc.splice(n, 1);
+        continue;
+      }
+      if (huidig) {
+        m.kop = huidig.kop;
+        m.kort = [huidig.ai, huidig.samenvatting].filter(Boolean).join(" ");
+        m.bronnen = huidig.bronnen || [];
+        if (oud) m.item = huidig;
+      } else if (m.bronnen.some((b: any) => !b.alleenLink && bronGeblokkeerd(st, b.href))) {
+        delete st.diep[m.key];
+        mc.splice(n, 1);
       }
     }
-    for (let n = 0; n < statItems.length; n++) statItems[n] = beveiligItem(statItems[n]);
+    const behouden = new Set(mc);
+    for (let n = mOrde.length - 1; n >= 0; n--) if (!behouden.has(mOrde[n])) mOrde.splice(n, 1);
+    if (c.bronIngetrokken) {
+      // Eerdere dag- en rubriekoverzichten kunnen de ingetrokken feiten bevatten.
+      delete st.kort;
+      delete st.kortHash;
+      delete st.kortAt;
+    }
     const artVan = (m: MC) => artLinks(m).filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),
     // per run een eerlijk deel van wat er tot die grens over is (min 120, max 700 neuronen).
@@ -168,7 +204,8 @@ export async function kort(c: RunCtx) {
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
-    c.kort = herstelTekst(st.kort || ""); // al opgeslagen, afgebroken tekst nooit hergebruiken (#2612)
+    c.kort = herstelTekst(st.kort || "");
+    if (c.bronIngetrokken) c.kort = lijst.slice(0, 3).map((i) => i.ai).filter(Boolean).join(" "); // al opgeslagen, afgebroken tekst nooit hergebruiken (#2612)
     // trap 1: elke keer als het nieuws verandert; trap 2: klein model, hooguit elke 3 uur; trap 3+: niet meer
     const kortMag = kortToegestaan(st.kortAt, now, force) && (tier() === 1 || (tier() === 2 && now - (st.kortAt || 0) > 3 * 3600e3));
     if ((kh !== st.kortHash || force) && lines.length && !c.quotaOut && kortMag) {
@@ -195,7 +232,7 @@ export async function kort(c: RunCtx) {
         } catch (e) { telAanroepFout(usage, e); await aiFoutAf(e); throw e; }
         finally { await cfStand(); }
       } : undefined;
-      const resultaat = await maakTabSam(env.NIEUWS, tab, berichten, now, maak);
+      const resultaat = await maakTabSam(env.NIEUWS, tab, berichten, now, maak, !!c.bronIngetrokken);
       tabSam[tab] = resultaat.sam;
     }
 }

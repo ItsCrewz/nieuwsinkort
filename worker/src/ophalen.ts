@@ -2,6 +2,7 @@ import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { bekendeBlokkade, hostVan } from "../../src/brontoegang";
 import { controleerRobots, paginaBeperking } from "./robots";
+import { BUDGET_OP, type VerzoekBudget } from "./subrequests";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
 import { artikelTekst } from "./artikel";
 import { Env, hhmm } from "./basis";
@@ -19,7 +20,7 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
@@ -105,17 +106,17 @@ const cookieMuur = (url: string): boolean => {
 };
 
 // Alleen directe artikeltekst van toegestane uitgevers; max 900 kB lezen.
-export async function runArt(j: Job, t0: number): Promise<Res> {
+export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Res> {
   const blok = (reden: string, status = 403): Res => ({ url: j.url, ok: false, status, err: reden, ms: Date.now() - t0, json: [], geblokkeerd: true });
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
   if (bekendeBlokkade(j.url)) return blok("bron niet toegestaan");
-  const robots = await controleerRobots(j.url);
+  const robots = await controleerRobots(j.url, vb);
   if (!robots.artikel) return robots.bron
     ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [] }
     : blok(robots.reden || "robots.txt");
   let r: Response;
   try {
-    r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, weigerRedirect: (u) => bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u)) });
+    r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, verzoekBudget: vb, weigerRedirect: (u) => bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u)) });
   } catch (e: any) {
     if (String(e?.message || "").startsWith("geblokkeerde redirect")) return blok(String(e.message));
     throw e;
@@ -137,7 +138,7 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
   if (beperking) return blok(beperking, r.status);
   if (r.url && hostVan(r.url) !== hostVan(j.url)) {
     if (bekendeBlokkade(r.url)) return blok("bron niet toegestaan");
-    const eind = await controleerRobots(r.url);
+    const eind = await controleerRobots(r.url, vb);
     if (!eind.artikel) return eind.bron ? { url: j.url, ok: false, status: r.status, err: eind.reden, ms: Date.now() - t0, json: [] } : blok(eind.reden || "robots.txt");
   }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
@@ -184,7 +185,7 @@ export async function get(url: string, timeout = 15000, ua = UA, extra: Record<s
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> {
+export async function runJob(j: Job, since: number, ig?: IgCache, vb?: VerzoekBudget): Promise<Res> {
   const t0 = Date.now();
   let status = 0;
   try {
@@ -193,7 +194,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       let r: Response;
       let redirectHost = "";
       try {
-        const ophalen = (cookie = false) => haal(j.url, { headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, timeout: 5000, redirect: "manual" });
+        const ophalen = (cookie = false) => haal(j.url, { verzoekBudget: vb, headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, timeout: 5000, redirect: "manual" });
         r = await ophalen();
         if (j.kind === "ytoembed") return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0 };
         let html = r.ok ? await r.text() : "";
@@ -213,7 +214,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     }
     if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
-    if (j.kind === "art") return await runArt(j, t0);
+    if (j.kind === "art") return await runArt(j, t0, vb);
     if (j.kind === "artj") return await runArtJ(j, t0);
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
@@ -249,6 +250,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     base.ms = Date.now() - t0;
     return base;
   } catch (e: any) {
+    if (e?.message === BUDGET_OP) return { url: j.url, ok: false, status: 0, err: BUDGET_OP, ms: Date.now() - t0, uitgesteld: true };
     return { url: j.url, ok: false, status, code: foutcode(e, status), err: String(e?.message || e).slice(0, 120), ms: Date.now() - t0, ...(j.kind === "x" && e instanceof XFout ? { xFout: { fx: e.fx, syn: e.syn } } : {}) };
   }
 }
@@ -263,7 +265,8 @@ export class Fetcher extends DurableObject<Env> {
       try { ig = { map: ((await this.ctx.storage.get("igcache")) as IgCache["map"] | undefined) || {}, vuil: false }; } catch { console.error("igcache lezen mislukt"); }
     }
     const rest = jobs.map((j, i) => [j, i] as const);
-    const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig), since); };
+    const vb: VerzoekBudget | undefined = jobs.some((j) => j.kind === "art") ? { gebruikt: 0, max: 50 } : undefined;
+    const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig, vb), since); };
     await Promise.all(Array.from({ length: 4 }, pool));
     if (ig?.vuil) await this.ctx.storage.put("igcache", ruimIg(ig.map, Date.now())).catch(() => console.error("igcache schrijven mislukt"));
     return Response.json(out);
