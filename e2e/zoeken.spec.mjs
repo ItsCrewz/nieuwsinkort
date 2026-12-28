@@ -133,7 +133,7 @@ test("modaal bronnenvenster krijgt voorrang op de zoeksneltoets", async ({ page,
   await expect(zoekknop).toBeFocused();
 });
 
-// Bekende app-bug (zie rapport): bij open zoekbalk op desktop (1280x720) ligt de uitgeklapte zoekknop ("Zoek ⌘K") over de knop
+// Bekende app-bug (zie rapport): bij open zoekbalk op desktop (1280x720) ligt de uitgeklapte zoekknop ("Zoek") over de knop
 // Leesinstellingen. Daarom opent deze test het menu met het toetsenbord; de muisklik zou tegen die overlap aanlopen.
 test("Escape sluit eerst het bronnenvenster en daarna de zoekbalk, met focusherstel", async ({ page, isMobile }) => {
   test.skip(isMobile, "De sneltoets is voor desktop.");

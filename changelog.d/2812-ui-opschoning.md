@@ -1,0 +1,1 @@
+- Verwijderd: de knop Ochtendbriefing in de kop, de ⌘K-hint bij Zoek en de stapperbanner "1 van 5" op de voorpagina (#2812).

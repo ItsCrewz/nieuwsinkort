@@ -39,23 +39,10 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
   </article>;
 }
 
-function Minuut({ items, bionic, onOpen }: { items: Item[]; bionic: boolean; onOpen: OpenFn }) {
-  const [stap, setStap] = useState(0);
-  const kort = items.slice(0, 5);
-  const item = kort[stap % kort.length];
-  if (!item) return null;
-  return <section className="minuut kaart" id="ochtendbriefing" aria-label="Kort overzicht van de belangrijkste berichten">
-    <div className="minuut-stappen" aria-hidden="true">{kort.map((it, i) => <span className={i === stap % kort.length ? "aan" : ""} key={bewaarId(it)} />)}</div>
-    <div className="minuut-inhoud" aria-live="polite" aria-atomic="true"><h3>{item.kop}</h3><p><BionicText text={item.ai || item.samenvatting} on={bionic} /></p></div>
-    <button className="textbtn" type="button" onClick={() => onOpen(bewaarId(item))}>Lees het bericht <Icon name="next" /></button>
-    <div className="minuut-voet"><span>{stap % kort.length + 1} van {kort.length}</span><button type="button" className="btn" onClick={() => setStap(stap + 1)}>Volgende <Icon name="next" /></button></div>
-  </section>;
-}
-
 // Eigen chunk; laadStijlen wacht op de uitgestelde CSS (noodstijl bij een fout): de hoofdbundel en kritieke CSS blijven onder budget en #/rubrieken heeft geen ongestileerde flits.
 const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()]).then(([m]) => m));
 const LIMIET = 24;
-const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart (daarna de briefing), de rest als compacte regel
+const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
 export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false }: { items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : "vandaag");
@@ -81,11 +68,6 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const kies = (m: typeof modus) => { setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); };
   const bewaard = lijst.find((b) => bewaarId(b.item) === openBewaard);
   const zoek = () => document.querySelector<HTMLButtonElement>(".zoek-knop")?.click();
-  useEffect(() => {
-    const briefing = () => { setModus("vandaag"); requestAnimationFrame(() => { const el = document.getElementById("ochtendbriefing"); el?.scrollIntoView({ block: "center" }); el?.querySelector("button")?.focus({ preventScroll: true }); }); };
-    window.addEventListener("nk-briefing", briefing);
-    return () => window.removeEventListener("nk-briefing", briefing);
-  }, []);
   const [lead, ...rest] = sorted;
   const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
   const verder = rest.filter((i) => !besproken.includes(i));
@@ -119,7 +101,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       {modus === "vandaag" && !zoekterm.trim() && lead ? <>
         <div className="bento"><Verhaal item={lead} hero bionic={bionic} dag={dag} onOpen={onOpen} /><section className="besproken" aria-label="Meest besproken"><h2>Meest besproken</h2>{besproken.map((it) => <Verhaal key={bewaarId(it)} item={it} compact bionic={bionic} dag={dag} onOpen={onOpen} />)}</section></div>
         <h2 className="kop sectiekop">Verder vandaag</h2>
-        <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}<Minuut items={sorted} bionic={bionic} onOpen={onOpen} />{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
+        <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
         {rest.length > limiet + MEDIUM && <button className="btn redactie-meer" type="button" onClick={() => setLimiet(limiet + 24)}>Meer berichten tonen</button>}
         <details className="dagbrief"><summary>De dag in het kort</summary><p><BionicText text={data.dag_samenvatting} on={bionic} /></p><WeerKaart W={data.weer} bionic={bionic} /></details>
       </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} />) : modus === "bewaard" ? <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong><p>Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Naar het nieuws van vandaag</button></div> : empty}</div>}

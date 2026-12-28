@@ -479,7 +479,6 @@ iframe.f-media{opacity:1}
 .brand{gap:0;font-size:20px;font-weight:700;letter-spacing:-.045em}
 .brand-punt{color:#E11D48;font-size:32px;line-height:0}
 .bar{max-width:1312px;height:var(--hh);padding-inline:clamp(16px,2.5vw,36px)}
-.briefing-knop{display:none}
 .iconbtn{width:44px;height:44px}
 /* Lijstpagina's scrollen natuurlijk; de optionele kaartfeed houdt zijn eigen scrolgebied. */
 .app-feed:has(.redactie){height:auto;min-height:100dvh;overflow:visible}
@@ -534,10 +533,9 @@ iframe.f-media{opacity:1}
 .kort .bewaar{bottom:4px;right:2px;min-height:32px;min-width:32px}
 .sectiekop{font-size:var(--t-sectie);line-height:1.15;padding:var(--sp6) 0 var(--sp4)}
 .redactie-raster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:var(--sp5)}
-/* Drie niveaus in één raster: middelgrote kaart = 2 kolommen, briefing = 6, compacte regel = 3 */
+/* Drie niveaus in één raster: middelgrote kaart = 2 kolommen, compacte regel = 3 */
 .redactie-raster > *{grid-column:span var(--c,2);margin-bottom:var(--sp5)}
 .redactie-raster > .rij{--c:3;margin-bottom:0}
-.redactie-raster > .minuut{--c:6}
 .rij.kaart{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
 .rij .verhaal-link{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-start;gap:var(--sp4);padding-block:var(--sp4)}
 .rij .verhaal-tekst{flex:1;min-width:0;padding:0;gap:6px}
@@ -550,15 +548,6 @@ iframe.f-media{opacity:1}
 .rij.geenbeeld .bewaar{right:-8px}
 .kaart.geenbeeld:not(.kort,.rij) .verhaal-tekst::before{content:"";width:32px;height:3px;border-radius:2px;background:var(--accent)}
 .kaart.geenbeeld:not(.kort,.rij) h2{font-size:clamp(1.5rem,.7vw + 1.2rem,1.75rem)}
-.minuut{padding:var(--sp5);display:flex;flex-direction:column;gap:var(--sp4);background:#0F172A;color:#F8FAFC}
-.minuut-stappen{display:flex;gap:6px}
-.minuut-stappen span{height:4px;border-radius:2px;background:#475569;flex:1}
-.minuut-stappen .aan{background:#FB7185}
-.minuut-inhoud h3{font-size:var(--t-kop);line-height:1.3;font-weight:600;margin-bottom:var(--sp3)}
-.minuut-inhoud p{font-size:15px;line-height:1.55;color:#CBD5E1}
-.minuut .textbtn{display:flex;align-items:center;gap:8px;color:#F8FAFC}
-.minuut-voet{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;font-size:14px}
-.minuut .btn{background:#fff;color:#0F172A}
 .dagbrief{margin-top:var(--sp6);padding:var(--sp4) 0 var(--sp5);border-top:1px solid var(--line)}
 .dagbrief summary{cursor:pointer;font-weight:700;min-height:44px}
 .dagbrief p{color:var(--soft);line-height:1.6}
@@ -601,10 +590,9 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   :root{--glass:rgba(248,249,251,.82);--shadow:0 1px 2px rgba(15,23,42,.04),0 14px 32px -18px rgba(15,23,42,.14);--float:0 1px 2px rgba(15,23,42,.06),0 24px 48px -20px rgba(15,23,42,.32)}
   :root[data-theme="dark"]{--glass:rgba(11,12,15,.8);--shadow:none;--float:0 24px 48px -12px rgba(0,0,0,.8)}
   :root{--hh:76px}
-  body:has(.redactie) .briefing-knop{display:block;padding:12px 18px;border-radius:24px;background:var(--on);color:var(--onink);font-size:14px;font-weight:600}
   body:has(.redactie) .ctrls{padding-right:132px}
-  body:has(.redactie) .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:120px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-family:var(--sn);font-size:13px}
-  body:has(.redactie) .zoek-knop::after{content:"Zoek ⌘K";margin-left:8px}
+  body:has(.redactie) .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:120px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-family:var(--sn);font-size:13px;gap:8px}
+  body:has(.redactie) .zoek-knop::after{content:"Zoek"}
   .zweef{width:354px;opacity:.98}
 }
 @media (max-width:1020px){
@@ -650,14 +638,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   body:has(.redactie) .redactie{padding-top:16px}
 }
 @media (min-width:1021px){.zweef{display:none}
-  .minuut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;align-items:center;column-gap:var(--sp6);row-gap:var(--sp3)}
-  .minuut-inhoud{grid-column:2;grid-row:1/3}
-  .minuut-stappen{grid-column:1}
-  .minuut > .textbtn,.minuut-voet{grid-column:3}
-  .minuut > .textbtn{grid-row:2}
-  .minuut > .textbtn{justify-self:end}
-  .minuut-voet{gap:var(--sp4);margin:0;grid-row:1}
-}
+              }
 .redactie-keuze .textbtn{color:var(--ink)}
 body:has(.redactie) .nf-tabs .fbar{display:none}
 .leesmenu .srcbtn-l{display:block}
