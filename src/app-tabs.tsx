@@ -168,7 +168,7 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
     };
   }, [centreer]);
 
-  const label = (o: TabOpt) => horizontaal ? (o.value === "alles" ? "Voor jou" : o.label) : (fit.short ? o.short : o.label);
+  const label = (o: TabOpt) => horizontaal ? o.label : (fit.short ? o.short : o.label);
   return (
     <nav className={`tabs${horizontaal ? " horizontaal" : ""}`} aria-label="Rubrieken">
       <div className="tabs-in" ref={wrapRef}>

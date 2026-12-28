@@ -39,11 +39,11 @@
       window.__vroegAfbreek = new AbortController();
       window.__vroegData = fetch("/data.json", { signal: window.__vroegAfbreek.signal });
       window.__vroegData.catch(function () {});
-      // thema vóór het renderen zetten (geen witte flits in donkere modus)
+      // thema vóór het renderen zetten: standaard licht; alleen een bewaarde keuze maakt het donker (nooit via het OS)
       (function () {
         var t = null;
         try { t = localStorage.getItem("nieuwsinkort-thema"); } catch (e) {}
-        if (t !== "dark" && t !== "light") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        if (t !== "dark") t = "light";
         document.documentElement.dataset.theme = t;
       })();
     </script>
@@ -54,8 +54,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="Nieuws kort" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#F8F9FB" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B0C0F" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="nl_NL" />
     <meta property="og:site_name" content="Nieuws in het kort" />

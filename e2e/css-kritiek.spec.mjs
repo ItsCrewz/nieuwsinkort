@@ -39,6 +39,8 @@ test("zonder de uitgestelde CSS rendert de pagina nog correct (geen beweging, we
 // Op de voorpagina: de kaartfeed zelf verschuift wel als hij geopend wordt vóór de uitgestelde CSS (nc-head 1415 -> 2764 px, zie rapport).
 test("laden van de uitgestelde CSS veroorzaakt geen layoutverschuiving op de voorpagina", async ({ page }) => {
   await blokkeerExtern(page);
+  // Artikelbeelden krijgen een vast stand-in: een mislukte of late afbeelding verschuift de lay-out ook zonder CSS-wissel, en dat meet deze test niet (Home opent nu met het best gedekte verhaal, dat een beeld heeft).
+  await page.route((u) => /\/media\/beeld\/|\.(jpe?g|png|webp)(\?|$)/.test(u.href), (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#94A3B8"/></svg>' }));
   await page.addInitScript(() => {
     window.__cls = 0;
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });

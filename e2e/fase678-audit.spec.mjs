@@ -177,14 +177,14 @@ for (const [b, h, thema] of MATRIX) {
       expect(await geenOverflow(page)).toBe(true);
     });
 
-    test("leesinstellingen: menu binnen het scherm, Focus-lezen standaard uit, thema schakelbaar, bronnenblad opent en sluit", async ({ page }) => {
+    test("leesinstellingen: menu binnen het scherm, Bionic reader standaard uit, bronnenblad opent en sluit", async ({ page }) => {
       await page.goto("/#/");
       await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
       await page.getByLabel("Leesinstellingen", { exact: true }).click();
       const menu = await page.locator(".leesmenu").boundingBox();
       expect(menu.x).toBeGreaterThanOrEqual(0);
       expect(menu.x + menu.width).toBeLessThanOrEqual(b + 1);
-      await expect(page.getByRole("switch", { name: "Focus-lezen" })).toHaveAttribute("aria-checked", "false");
+      await expect(page.getByRole("button", { name: "Bionic reader (focuslezen)" })).toHaveAttribute("aria-pressed", "false"); // standaard uit, direct in de kopbalk
       for (const r of await page.locator(".leesmenu button").all()) expect((await r.boundingBox()).height).toBeGreaterThanOrEqual(44);
       expect(await geenOverflow(page)).toBe(true);
       await page.getByRole("button", { name: /^Bronnen/ }).click();

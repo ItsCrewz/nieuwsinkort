@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Theme } from "./app-thema";
-import { FocusSwitch } from "./ui";
 import { Icon } from "./icons";
 
 // Kopbalk weg bij omlaag scrollen, terug bij omhoog (alleen een attribuut op <html>: transform in CSS, dus geen layout-sprong).
@@ -73,12 +72,14 @@ export function TopBar({
           Nieuws in Kort<span className="brand-punt" aria-hidden="true">.</span>
         </a>
         <div className="ctrls">
-          <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
-          <button type="button" className="srcbtn tema" data-actief={theme} aria-label={theme === "dark" ? "Schakel naar lichte modus" : "Schakel naar donkere modus"} onClick={onTheme}>
+          {/* Directe knoppen (één klik, geen menu): thema en Bionic reader. Stabiel label + aria-pressed; de staat zit in het icoon en de achtergrond. */}
+          <button type="button" className="iconbtn tema" data-actief={theme} aria-pressed={theme === "dark"} aria-label="Donkere modus" title={theme === "dark" ? "Donkere modus aan: klik voor licht" : "Schakel naar donkere modus"} onClick={onTheme}>
             <span className="tm"><Icon name="sun" className="tm-zon" /><Icon name="moon" className="tm-maan" /></span>
-            <span className="srcbtn-l">{theme === "dark" ? "Lichte modus" : "Donkere modus"}</span>
           </button>
-          <FocusSwitch value={bionic} onChange={onBionic} />
+          <button type="button" className="iconbtn bionic-knop" aria-pressed={bionic} aria-label="Bionic reader (focuslezen)" title={bionic ? "Bionic reader aan: klik om uit te zetten" : "Bionic reader: het begin van elk woord vet, zodat je sneller leest"} onClick={() => onBionic(!bionic)}>
+            <span className="bionic-glyph" aria-hidden="true"><b>Bi</b>o</span>
+          </button>
+          <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
           <button
             type="button"
             className={`srcbtn ${filtered ? "has" : ""}`}

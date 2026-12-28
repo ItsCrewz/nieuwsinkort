@@ -1,0 +1,2 @@
+- Home (was "Voor jou") toont de belangrijkste verhalen van alle rubrieken, nu ook Politiek: het best gedekte verhaal opent, "Meest besproken" en "Verder vandaag" staan op belangrijkheid (aantal bronnen). Een zelfgekozen sortering of zoekopdracht blijft leidend.
+- Standaardthema is licht voor nieuwe bezoekers; het systeemthema (donker) wordt niet meer gevolgd. De themaknop (zon/maan) en een nieuwe Bionic reader-knop staan direct in de kopbalk; Bionic reader staat standaard uit en beide keuzes blijven bewaard.
