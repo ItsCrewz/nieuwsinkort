@@ -9,6 +9,7 @@ import { inHetKort, isPromptEcho, simpelWeer, telAanroepFout, verdiep } from "./
 import { hhmm } from "./basis";
 import { kortToegestaan } from "./bundel";
 import { normLink } from "./cluster";
+import { bronSleutel } from "../../src/uitgever";
 import { deelIn, groepSleutel, groepeerFilmpjes, leesOpslag, type FilmIn } from "./filmgroep";
 import { Job, Res, haalArtikelBatches } from "./ophalen";
 import type { MC } from "./run-ctx";
@@ -36,7 +37,27 @@ export async function leesVerder(c: RunCtx) {
     for (const i of items) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
     for (const i of statItems) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
     const hp = (h: string) => { try { const x = new URL(h); return /^https?:$/.test(x.protocol) ? x.hostname + x.pathname : ""; } catch { return ""; /* ongeldige URL */ } };
-    const artLinks = (m: MC) => m.bronnen.filter((b) => { const x = hp(b.href || ""); return externeUrl(b.href) !== null && x && !SOCIAAL.test(x); }).slice(0, 3);
+    // Verschillende uitgevers gaan voor een tweede artikel van dezelfde uitgever; NOS en Nieuwsuur delen een domein, maar zijn aparte bronnen.
+    const artKandidaten = (m: MC) => {
+      const links = new Set<string>();
+      const uniek = m.bronnen.filter((b) => {
+        const x = hp(b.href || "");
+        if (!(externeUrl(b.href) !== null && x && !SOCIAAL.test(x))) return false;
+        const l = normLink(b.href);
+        if (links.has(l)) return false;
+        links.add(l);
+        return true;
+      });
+      const uitgevers = new Set<string>();
+      const eerst: typeof uniek = [], later: typeof uniek = [];
+      for (const b of uniek) {
+        const u = bronSleutel(b.site || "");
+        if (uitgevers.has(u)) later.push(b);
+        else { uitgevers.add(u); eerst.push(b); }
+      }
+      return [...eerst, ...later];
+    };
+    const artLinks = (m: MC) => artKandidaten(m).slice(0, 3);
     // nieuwste/meeste bronnen eerst; max 120 nieuwe artikelen per run (4 Fetcher-DO's x 30)
     const mOrde = [...mc].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t);
     const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !(normLink(h) in st.art!)))].slice(0, 120);
@@ -94,7 +115,65 @@ export async function leesVerder(c: RunCtx) {
       } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
       finally { clearTimeout(timer); }
     }
-    const artVan = (m: MC) => artLinks(m).filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300);
+    // Vervang onleesbare bronnen door latere bronnen, alleen voor berichten zonder gecachete uitleg.
+    // Eén aanvullende ronde, directe openbare fetches, binnen dezelfde limiet van 120 artikelen per run en 3 bronnen per bericht.
+    const leesbaar = (b: MC["bronnen"][number]) => {
+      const al = st.art![normLink(b.href)];
+      return !verzamelUrl(b.href) && Array.isArray(al) && al.join(" ").length >= 300;
+    };
+    const aanvullend = new Map<MC, MC["bronnen"]>();
+    const extra: string[] = [];
+    const extraGezien = new Set<string>();
+    const ruimte = Math.max(0, 120 - nodig.length);
+    const aiMogelijk = !c.tijdelijk && !!(env.GROQ_API_KEY || (env.AI && !c.quotaOut && tier() === 1 && used() < 0.65 * BUDGET));
+    for (const m of mOrde) {
+      if (st.diep[m.key] || m.bronnen.some((b) => verzamelUrl(b.href))) continue;
+      const eerste = artLinks(m);
+      let vrij = eerste.filter((b) => normLink(b.href) in st.art! && !leesbaar(b)).length;
+      if (!vrij) continue;
+      const gekozen: MC["bronnen"] = [];
+      // Eerst al gelezen tekst, daarna bronnen die normaal direct leesbaar zijn (zonder Jina).
+      const rang = (b: MC["bronnen"][number]) => leesbaar(b) ? 0 : jinaHostToegestaan(b.href) ? 2 : 1;
+      const later = artKandidaten(m).slice(3).sort((x, y) => rang(x) - rang(y));
+      for (const b of later) {
+        if (!vrij) break;
+        const l = normLink(b.href);
+        if (leesbaar(b)) { gekozen.push(b); vrij--; continue; }
+        if (l in st.art! || !aiMogelijk) continue;
+        if (!extraGezien.has(l)) {
+          if (extra.length >= ruimte) continue;
+          extraGezien.add(l);
+          extra.push(b.href);
+        }
+        gekozen.push(b);
+        vrij--;
+      }
+      if (gekozen.length) aanvullend.set(m, gekozen);
+    }
+    if (extra.length) {
+      c.nodig = [...nodig, ...extra];
+      const batches: Job[][] = [];
+      for (let i = 0; i < extra.length; i += 30) batches.push(extra.slice(i, i + 30).map((url) => ({ url, kind: "art" as const })));
+      try {
+        const { uit: rs, mislukt } = await haalArtikelBatches(env, "art", batches, since);
+        for (const i of mislukt) {
+          c.artFout += batches[i].length;
+          artErr["batch-aanvulling" + i] = "fetcher-batch mislukt (" + batches[i].length + " artikelen)";
+        }
+        for (const r of rs) {
+          if (!r || !extraGezien.has(normLink(r.url))) continue;
+          const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+          st.art[normLink(r.url)] = al;
+          if (al.join(" ").length >= 300) c.artOk++;
+          else {
+            c.artFout++;
+            const h = hp(r.url).split("/")[0].replace(/^www\./, "");
+            artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || "HTTP " + r.status;
+          }
+        }
+      } catch (e: any) { artErr._aanvulling = String(e?.message || e).slice(0, 80); }
+    }
+    const artVan = (m: MC) => [...artLinks(m), ...(aanvullend.get(m) ?? [])].filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300).slice(0, 3);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),
     // per run een eerlijk deel van wat er tot die grens over is (min 120, max 700 neuronen).
     c.vidN = await leesVid(); // video-samenvattingen lopen door tijdens deze run; niet met de waarde van het begin rekenen
@@ -119,7 +198,19 @@ export async function leesVerder(c: RunCtx) {
           return { id: i + 1, kop: m.kop, kort: m.kort.slice(0, 500), bronnen: bs.map((b) => ({ site: b.site, tekst: b.al.join(" ").slice(0, Math.min(2000, per)) })) };
         }), usage);
         modelsUsed.add(model);
-        g.forEach((m, i) => { const d = res.get(i + 1); if (d) { st.diep![m.key] = { ...d, at: now }; c.diepNieuw++; } });
+        g.forEach((m, i) => {
+          const d = res.get(i + 1);
+          if (!d) return;
+          // Koppel de punten aan het artikel dat de AI daadwerkelijk kreeg, ook bij meerdere artikelen van dezelfde uitgever.
+          const bs = artVan(m);
+          const perBron = d.perBron.map((b) => {
+            const bron = bs.find((x) => x.site === b.site);
+            const eerste = m.bronnen.find((x) => x.site === b.site);
+            return bron && eerste?.href !== bron.href ? { ...b, href: bron.href } : b;
+          });
+          st.diep![m.key] = { ...d, perBron, at: now };
+          c.diepNieuw++;
+        });
       } catch (e: any) {
         telAanroepFout(usage, e);
         await aiFoutAf(e);
@@ -136,7 +227,10 @@ export async function leesVerder(c: RunCtx) {
     for (const m of mc) {
       const d = m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
-      if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => ({ ...b, href: href(b.site) })) };
+      if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => {
+        const opgeslagen = b.href ? m.bronnen.find((x) => x.href === b.href && x.site === b.site) : undefined;
+        return { ...b, href: opgeslagen?.href || href(b.site) };
+      }) };
       if (meer[m.key] && m.item) m.item.meer = m.key;
     }
     const meerKeys = Object.keys(meer);

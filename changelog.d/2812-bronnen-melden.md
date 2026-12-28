@@ -1,0 +1,2 @@
+- Artikelpagina: "Wat de bronnen melden" toont alleen aanvullende bronpunten, met een enkelvoudskop bij één bron; de Worker gebruikt ook leesbare latere bronnen als eerdere bronnen geen tekst geven.
+- Ontdubbeling van bronpunten behoudt verschillen in type, aantal en bereik van ontkenningen.

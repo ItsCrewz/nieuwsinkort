@@ -1,0 +1,63 @@
+{
+  "item": {
+    "cat": "buitenland",
+    "kop": "Trump: VS valt militaire doelen in Cuba aan",
+    "ai": "Donald Trump meldt op Truth Social dat de Verenigde Staten 32 bommen hebben gebruikt. De aanval vond maandagochtend plaats op Cuba.",
+    "samenvatting": "De Verenigde Staten hebben een aanval uitgevoerd op Cuba. Er zijn ongeveer 32 bommen gebruikt op militaire doelen. Volgens president Donald Trump is het Cubaanse drone- en raketprogramma hiermee voorbij.",
+    "punten": [
+      "Militaire doelen in de haven van Havana zijn geraakt."
+    ],
+    "tijd": "12:26",
+    "bronnen": [
+      {
+        "site": "NU.nl",
+        "href": "https://www.nu.nl/buitenland/6421140/vs-valt-cuba-aan-trump-spreekt-van-succesvolle-precisieaanval.html"
+      },
+      {
+        "site": "NOS",
+        "href": "https://nos.nl/l/2645580"
+      },
+      {
+        "site": "RTL Nieuws",
+        "href": "https://www.rtl.nl/nieuws/buitenland/artikel/5672809/cuba-aanval-vs"
+      },
+      {
+        "site": "FD",
+        "href": "https://fd.nl/politiek/1623758/vs-vallen-cuba-aan-trump-spreekt-van-precisieaanval"
+      },
+      {
+        "site": "Telegraaf",
+        "href": "https://www.telegraaf.nl/video/beelden-hier-voert-vs-precisieaanval-op-cuba-uit/166790081.html"
+      },
+      {
+        "site": "Nieuwsuur",
+        "href": "https://nos.nl/l/2645622"
+      },
+      {
+        "site": "Telegraaf",
+        "href": "https://www.telegraaf.nl/buitenland/amerikaanse-aanval-op-cuba-wat-is-er-precies-gebeurd-en-waarom-juist-nu/166795935.html"
+      }
+    ]
+  },
+  "meer": {
+    "uitleg": [
+      "President Donald Trump zegt dat de VS een precisieaanval hebben uitgevoerd op een militaire basis en een scheepswerf in de haven van Havana. De aanval zou met nauwkeurige wapens zijn gedaan, waardoor beide doelen volledig zijn vernietigd.",
+      "De Verenigde Staten hebben recent extra troepen naar de Guantanamo Bay-basis op Cuba gestuurd en helikopters en tankvliegtuigen naar nabijgelegen bases in Florida verplaatst. Politici van zowel de Democratische als de Republikeinse partij waarschuwden Trump om geen aanval te starten.",
+      "Rand Paul, een Republikeinse senator, riep op X (Twitter) om geen nieuwe oorlog te beginnen. De VS lijken niet alleen Cuba, maar ook andere regimes te willen beïnvloeden, zoals de recente arrestatie van de Venezolaanse leider Nicolás Maduro en zijn vrouw.",
+      "Cuba reageert door reservisten te mobiliseren, strategische locaties extra te beveiligen en wapens te herverdelen. De Cubaanse regering heeft gezegd dat ze zich zal verzetten tegen Amerikaanse agressie.",
+      "De situatie blijft onzeker. De New York Times meldde dat Cubaanse leiders, waaronder president Miguel Díaz‑Canel en oud‑president Raúl Castro, een aanbod van de VS hebben gekregen om in ballingschap naar Turkije te gaan. De internationale gemeenschap volgt de ontwikkelingen via liveblogs en persberichten."
+    ],
+    "perBron": [
+      {
+        "site": "NOS",
+        "punten": [
+          "VS stuurde extra militairen naar Guantanamo Bay",
+          "Helikopters en tankvliegtuigen naar Florida verplaatst",
+          "Politici waarschuwden Trump tegen aanval",
+          "Cuba mobiliseert reservisten en beveiligt strategische plekken"
+        ],
+        "href": "https://nos.nl/l/2645580"
+      }
+    ]
+  }
+}

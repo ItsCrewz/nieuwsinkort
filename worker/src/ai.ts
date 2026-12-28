@@ -259,13 +259,13 @@ export async function simpelWeer(ai: Ai, model: string, knmi: string, u: Usage):
 
 // "Lees verder": per bericht een langere uitleg (3–5 alinea's) en per bron de kernpunten, uit de artikeltekst zelf.
 type DiepIn = { id: number; kop: string; kort: string; bronnen: { site: string; tekst: string }[] };
-export type Diep = { uitleg: string[]; perBron: { site: string; punten: string[] }[] };
+export type Diep = { uitleg: string[]; perBron: { site: string; punten: string[]; href?: string }[] };
 export async function verdiep(ai: Ai, model: string, items: DiepIn[], u: Usage): Promise<Map<number, Diep>> {
   const sys = STIJL + " Antwoord alleen met geldige JSON, zonder uitleg of markdown.";
   const user =
     `Schrijf voor elk bericht een eenvoudige langere uitleg voor wie meer wil weten dan de korte samenvatting ("kort").\n` +
     `- "uitleg": 3 tot 5 korte alinea's (samen 120 tot 220 woorden): wat er precies gebeurde, de achtergrond, wie erbij betrokken zijn, wat het betekent en wat er nu gaat gebeuren. Vul "kort" aan met nieuwe details (getallen, achtergrond) en herhaal geen zin uit "kort". Noem een bronnaam nooit als verkoper, aanbieder of kanaal ("via iCulture"). Alleen wat in de bronteksten staat.\n` +
-    `- "perBron": per bron 2 tot 4 korte kernpunten (elk max 15 woorden) met wat díe bron meldt; "site" precies zoals aangeleverd.\n` +
+    `- "perBron": per bron 0 tot 4 korte kernpunten (elk max 15 woorden) met relevante aanvullende feiten die díe bron meldt. Herhaal "kort" en "uitleg" niet en voeg geen algemene opvulling toe; laat een bron zonder aanvullende feiten weg. "site" precies zoals aangeleverd.\n` +
     `Antwoord als {"items":[{"id":1,"uitleg":["alinea","..."],"perBron":[{"site":"...","punten":["..."]}]}]}\n\nBerichten:\n` +
     JSON.stringify(items);
   return jsonStap(ai, model, sys, user, 750 * items.length + 100, u, true, (txt) => {
@@ -278,7 +278,13 @@ export async function verdiep(ai: Ai, model: string, items: DiepIn[], u: Usage):
     if (!src) continue;
     const uitleg = (Array.isArray(x.uitleg) ? x.uitleg : String(x.uitleg || "").split(/\n\s*\n/)).map((p: any) => stripBronvermelding(zin(p, 900), src.bronnen.map((b) => b.site))).filter((p: string) => p.length > 20).slice(0, 6);
     const perBron = (Array.isArray(x.perBron) ? x.perBron : [])
-      .map((b: any) => ({ site: str(b?.site, 60), punten: (Array.isArray(b?.punten) ? b.punten : []).map((p: any) => puntKlaar(str(p, 100000), 160)).filter(Boolean).slice(0, 4) }))
+      .map((b: any) => {
+        const naam = str(b?.site, 60);
+        const exact = src.bronnen.find((s) => s.site === naam);
+        const varianten = [...new Set(src.bronnen.filter((s) => s.site.trim().toLowerCase() === naam.toLowerCase()).map((s) => s.site))];
+        const site = exact?.site ?? (varianten.length === 1 ? varianten[0] : naam);
+        return { site, punten: (Array.isArray(b?.punten) ? b.punten : []).filter((p: any) => typeof p === "string").map((p: string) => puntKlaar(str(p, 100000), 160)).filter(Boolean).slice(0, 4) };
+      })
       .filter((b: any) => b.punten.length && src.bronnen.some((s) => s.site === b.site));
     if (uitleg.join(" ").length >= 250) out.set(id, { uitleg, perBron });
   }
