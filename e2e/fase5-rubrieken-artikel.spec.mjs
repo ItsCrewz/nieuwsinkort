@@ -96,6 +96,8 @@ test("deeplinks met mislukte uitgestelde CSS: pagina blijft zichtbaar en gestile
   expect(await page.locator(".d-acties .deel-knop").evaluate((e) => getComputedStyle(e).position)).toBe("relative");
   await expect(page.getByRole("heading", { name: "Bronnen", exact: true })).toBeVisible();
   expect(await geenOverflow(page)).toBe(true);
+const naast = await page.evaluate(() => { const rect = (q) => document.querySelector(q).getBoundingClientRect(); const a = rect(".deel-knop"), b = rect(".detail .bewaar"), t = rect(".d-top .back"); const raakt = (q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); }; const bots = (x, y) => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5; return { overlap: bots(a, b) || bots(t, b) || bots(t, a), deel: raakt(".deel-knop"), bewaar: raakt(".detail .bewaar") }; });
+  expect(naast).toEqual({ overlap: false, deel: true, bewaar: true });
 });
 
 test("voorpagina, idle-CSS-fout, daarna navigatie naar Rubrieken en artikel: blijft gestileerd", async ({ page }) => {
@@ -114,6 +116,8 @@ test("voorpagina, idle-CSS-fout, daarna navigatie naar Rubrieken en artikel: bli
   await expect(page.locator(".detail h1")).toBeVisible();
   await expect(page.locator(".d-acties .deel-knop")).toBeVisible();
   expect(await page.locator("style[data-noodstijl]").count()).toBe(1);
+const naast = await page.evaluate(() => { const rect = (q) => document.querySelector(q).getBoundingClientRect(); const a = rect(".deel-knop"), b = rect(".detail .bewaar"), t = rect(".d-top .back"); const raakt = (q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); }; const bots = (x, y) => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5; return { overlap: bots(a, b) || bots(t, b) || bots(t, a), deel: raakt(".deel-knop"), bewaar: raakt(".detail .bewaar") }; });
+  expect(naast).toEqual({ overlap: false, deel: true, bewaar: true });
 });
 
 test("herordenen bewaart de volledige opgeslagen volgorde, ook van tijdelijk lege rubrieken", async ({ page }) => {
