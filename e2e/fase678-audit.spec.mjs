@@ -66,7 +66,8 @@ for (const [b, h, thema] of MATRIX) {
         // samenvatting en bronchips (en het beeld) liggen ook binnen de kaart; compacte kaarten hebben bewust geen samenvatting
         const binnen = (e) => { if (!e) return true; const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= kr.top - 1 && r.bottom <= kr.bottom + 1; };
         const img = k.querySelector(".row-img");
-        const beeldOk = !img || k.classList.contains("kort") || img.getBoundingClientRect().height < kr.height * 0.65;
+        // Compacte rijen lijnen de onderregel uit met de onderkant van de kleine foto; de foto blijft binnen de rij.
+        const beeldOk = !img || k.classList.contains("kort") || (k.classList.contains("rij") ? binnen(img) && img.getBoundingClientRect().width <= 88 && img.getBoundingClientRect().height <= 72 : img.getBoundingClientRect().height < kr.height * 0.65);
         return { t: k.querySelector("h2")?.textContent.slice(0, 25), ok: !!titel && titel.height > 0 && titel.top >= kr.top - 1 && titel.bottom <= kr.bottom + 1 && binnen(k.querySelector(".verhaal-som")) && binnen(k.querySelector(".bronchips")) && beeldOk };
       }).filter((x) => !x.ok));
       expect(kapot).toEqual([]);
