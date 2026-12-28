@@ -1,5 +1,5 @@
 import { openBron, OPEN_UA } from "../../src/open-bronnen";
-import { controleerRobots, paginaBeperking } from "./open-robots";
+import { controleerRobots, paginaBeperking, retryTijd } from "./open-robots";
 import { haalOpenFeed } from "./open-feed";
 import { openArtikelTekst, prorailMeta } from "./open-regels";
 import { ogImage } from "../../src/beeld";
@@ -108,28 +108,30 @@ async function runOpenArt(j: Job, t0: number): Promise<Res> {
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
   const robots = await controleerRobots(j.url);
   if (!robots.artikel) return robots.bron
-    ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [], ...(robots.reden === "robots.txt: artikel niet toegestaan" ? { rssToegestaan: true } : {}) }
+    ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [], ...(robots.reden === "robots.txt: artikel niet toegestaan" ? { rssToegestaan: true } : {}), ...(robots.wachtTot && robots.wachtTot > Date.now() ? { openWachtTot: robots.wachtTot } : {}) }
     : blok(robots.reden || "robots.txt");
   let r: Response;
   let redirectTijdelijk = "";
   let redirectRss = false;
+  let redirectWacht: number | undefined;
   try {
     r = await haal(j.url, { ua: OPEN_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, weigerRedirect: async (u) => {
       if (openBron(u)?.id !== open.id) return true;
       const doel = await controleerRobots(u);
       if (doel.artikel) return false;
-      if (doel.bron) { redirectTijdelijk = doel.reden || "robots.txt niet beschikbaar"; redirectRss = doel.reden === "robots.txt: artikel niet toegestaan"; throw new Error("redirect niet gecontroleerd"); }
+      if (doel.bron) { redirectWacht = doel.wachtTot; redirectTijdelijk = doel.reden || "robots.txt niet beschikbaar"; redirectRss = doel.reden === "robots.txt: artikel niet toegestaan"; throw new Error("redirect niet gecontroleerd"); }
       return true;
     } });
   } catch (e: any) {
-    if (redirectTijdelijk) return { url: j.url, ok: false, status: 0, err: redirectTijdelijk, ms: Date.now() - t0, json: [], ...(redirectRss ? { rssToegestaan: true } : {}) };
+    if (redirectTijdelijk) return { url: j.url, ok: false, status: 0, err: redirectTijdelijk, ms: Date.now() - t0, json: [], ...(redirectRss ? { rssToegestaan: true } : {}), ...(redirectWacht && redirectWacht > Date.now() ? { openWachtTot: redirectWacht } : {}) };
     if (String(e?.message || "").startsWith("geblokkeerde redirect")) return blok(String(e.message));
     throw e;
   }
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort
     if ([401, 402, 403, 451].includes(r.status) || r.headers.get("tdm-reservation") === "1" || r.headers.get("cf-mitigated") === "challenge") return blok("HTTP " + r.status, r.status);
-    return { url: j.url, ok: false, status: r.status, err: "HTTP " + r.status, ms: Date.now() - t0, json: [] };
+    const wacht = retryTijd(r);
+    return { url: j.url, ok: false, status: r.status, err: "HTTP " + r.status, ms: Date.now() - t0, json: [], ...(wacht ? { openWachtTot: wacht } : {}) };
   }
   const rd = r.body.getReader(), dec = new TextDecoder();
   let html = "";

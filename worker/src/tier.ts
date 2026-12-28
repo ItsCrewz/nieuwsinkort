@@ -38,7 +38,7 @@ export function verdeelJobs<J extends JobLike, R>(jobs: J[], tier: Tier, cache: 
     if (j.kind === "feed" && openBron(j.url)) {
       // Ook handmatige runs en mislukte pogingen houden zich aan het interval.
       const laatste = Math.max(c?.at || 0, c?.poging || 0);
-      if (c && ((laatste && now >= laatste && now - laatste < OPEN_INTERVAL_MS - 60e3) || (c.wachtTot && now < c.wachtTot))) {
+      if (c && ((laatste && now - laatste < OPEN_INTERVAL_MS) || (c.wachtTot && now < c.wachtTot))) {
         if (c.r && c.at >= since) uitCache.push({ ...c.r, cachedAt: c.at } as R);
         else uitCache.push({ url: j.url, ok: false, status: 0, err: "bron wacht op volgende ophaalronde", ms: 0 } as R);
         continue;

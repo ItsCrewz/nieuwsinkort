@@ -1,18 +1,13 @@
 import { openBron, OPEN_UA, PRORAIL_SITEMAP } from "../../src/open-bronnen";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
 import { haal } from "./haal";
-import { controleerRobots, paginaBeperking } from "./open-robots";
+import { controleerRobots, paginaBeperking, retryTijd } from "./open-robots";
 import { parseOpenFeed } from "./open-regels";
 import type { Res } from "./ophalen";
 
 const MAX_BYTES = 4_000_000;
 
-export function retryTijd(r: Response, now = Date.now()): number | undefined {
-  const v = r.headers.get("retry-after");
-  if (!v) return undefined;
-  const t = /^\d+$/.test(v.trim()) ? now + Number(v.trim()) * 1000 : Date.parse(v);
-  return Number.isFinite(t) && t > now ? t : undefined;
-}
+export { retryTijd };
 
 /** Eén verzoek per ronde, herkenbaar en zonder herhaling bij een weigering. */
 export async function haalOpenFeed(url: string, t0 = Date.now()): Promise<Res> {
@@ -20,7 +15,7 @@ export async function haalOpenFeed(url: string, t0 = Date.now()): Promise<Res> {
   const fout = (status: number, err: string, extra: Partial<Res> = {}): Res => ({ url, ok: false, status, err, ms: Date.now() - t0, code: status && (status < 200 || status >= 300) ? "SRC_HTTP" : "SRC_PARSE", ...extra });
   if (!p) return fout(0, "onbekende open bron");
   const robots = await controleerRobots(url);
-  if (!robots.artikel) return fout(0, robots.reden || "robots.txt");
+  if (!robots.artikel) return fout(0, robots.reden || "robots.txt", robots.wachtTot && robots.wachtTot > Date.now() ? { openWachtTot: robots.wachtTot } : {});
   const r = await haal(url, {
     ua: OPEN_UA, accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
     headers: { "Accept-Language": "nl-NL,nl;q=0.9" }, timeout: 15000, extern: true,

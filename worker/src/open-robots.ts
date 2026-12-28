@@ -3,7 +3,7 @@ import { OPEN_UA as UA } from "../../src/open-bronnen";
 
 type Regel = { allow: boolean; pad: string };
 type Groep = { agents: string[]; regels: Regel[]; signalen: string[] };
-export type RobotsUitkomst = { artikel: boolean; bron: boolean; reden?: string };
+export type RobotsUitkomst = { artikel: boolean; bron: boolean; reden?: string; wachtTot?: number };
 
 const TDM = /text and data mining|text-mining|text mining|tekst- en datamining|data mining activities|(?:scraping|screen scraping)[^\n]{0,160}(?:not permitted|not allowed|prohibited|forbidden)|(?:niet toegestaan)[^\n]{0,200}scraping|scraping[^\n]{0,200}niet toegestaan/i;
 
@@ -55,6 +55,13 @@ export function leesRobots(tekst: string, url: string): RobotsUitkomst {
   return { artikel: true, bron: true };
 }
 
+export function retryTijd(r: Response, now = Date.now()): number | undefined {
+  const v = r.headers.get("retry-after");
+  if (!v) return undefined;
+  const t = /^\d+$/.test(v.trim()) ? now + Number(v.trim()) * 1000 : Date.parse(v);
+  return Number.isFinite(t) && t > now ? t : undefined;
+}
+
 const cache = new Map<string, { at: number; p: Promise<string | RobotsUitkomst> }>();
 
 export function wisRobotsCache() { cache.clear(); }
@@ -62,6 +69,14 @@ export function wisRobotsCache() { cache.clear(); }
 export async function controleerRobots(url: string): Promise<RobotsUitkomst> {
   const u = new URL(url), origin = u.origin;
   let c = cache.get(origin);
+  if (c) {
+    const vorig = await c.p;
+    if (typeof vorig !== "string" && vorig.wachtTot) {
+      if (Date.now() < vorig.wachtTot) return vorig;
+      if (cache.get(origin) === c) cache.delete(origin);
+      c = cache.get(origin);
+    }
+  }
   if (!c || Date.now() - c.at > 6 * 3600e3) {
     if (cache.size >= 300) cache.clear();
     const p = (async (): Promise<string | RobotsUitkomst> => {
@@ -71,7 +86,8 @@ export async function controleerRobots(url: string): Promise<RobotsUitkomst> {
         await r.body?.cancel().catch(() => {});
         if (r.status === 404 || r.status === 410) return "";
         // Robotsbestand niet beschikbaar: geen artikel ophalen. De RSS-feed zelf kan nog toegestaan zijn.
-        return { artikel: false, bron: true, reden: `robots.txt HTTP ${r.status}` };
+        const wachtTot = retryTijd(r);
+        return { artikel: false, bron: true, reden: `robots.txt HTTP ${r.status}`, ...(wachtTot ? { wachtTot } : {}) };
       } catch (e: any) {
         return { artikel: false, bron: true, reden: "robots.txt niet bereikbaar" };
       }
@@ -82,7 +98,7 @@ export async function controleerRobots(url: string): Promise<RobotsUitkomst> {
   const v = await c.p;
   if (typeof v !== "string") {
     // Tijdelijke fouten niet zes uur onthouden.
-    if (Date.now() - c.at > 10 * 60e3) cache.delete(origin);
+    if (Date.now() - c.at > 10 * 60e3 && !(v.wachtTot && Date.now() < v.wachtTot)) cache.delete(origin);
     return v;
   }
   return leesRobots(v, url);

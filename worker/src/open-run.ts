@@ -82,13 +82,9 @@ export function ontdubbelOpen(c: RunCtx) {
   const weg = new Set<Cluster>();
   for (const k of volgorde) {
     const b = k.c[0];
-    const vergelijkbaar = (a: Cand) => {
-      const p = openBron(a.href), q = openBron(b.href);
-      return officieel(a.href) || p?.id === q?.id || ["nctv", "cbg", "rdi", "onderwijsinspectie", "rekenkamer", "koninklijkhuis"].includes(q?.id || "");
-    };
-
+    // Alle tien nieuwe bronnen worden onderling en met officiële berichten vergeleken.
     const previous = officiele.concat(behouden);
-    if (previous.some((a) => vergelijkbaar(a) && openDubbel(a, b))) {
+    if (previous.some((a) => openDubbel(a, b))) {
       weg.add(k);
     } else {
       behouden.push(b);
@@ -121,6 +117,13 @@ export function pasProRailToe(c: RunCtx): Set<Cluster> {
   return weg;
 }
 
+/** Een wachttijd die de uitgever vraagt blijft ook over middernacht gelden. */
+export function bewaarOpenWachttijden(vorig: RunCtx["st"] | null, nieuw: RunCtx["st"], now: number) {
+  if (!vorig || vorig === nieuw) return;
+  const wachtend = Object.entries(vorig.openPoging || {}).filter(([, p]) => p.wachtTot && p.wachtTot > now);
+  if (wachtend.length) nieuw.openPoging = Object.fromEntries(wachtend.map(([l, p]) => [l, { ...p, n: 0 }]));
+}
+
 /** Haal de artikelen van de nieuwe bronnen rustig en begrensd op. */
 export async function haalOpenArtikelen(c: RunCtx) {
   const { st, env, since, now } = c;
@@ -141,7 +144,7 @@ export async function haalOpenArtikelen(c: RunCtx) {
     const max = p.id === "prorail" ? PRORAIL_MAX_ARTIKELEN : Math.max(1, rest) + 2;
     if (n >= max) continue;
     const poging = st.openPoging[l];
-    if (poging && (poging.n >= 2 || now - poging.at < 60 * 60e3)) continue;
+    if (poging && (poging.n >= 2 || now - poging.at < 60 * 60e3 || (poging.wachtTot && now < poging.wachtTot))) continue;
     perBron.set(p.id, n + 1);
     if (!nodig.includes(b.href)) nodig.push(b.href);
   }
@@ -174,7 +177,8 @@ export async function haalOpenArtikelen(c: RunCtx) {
         st.art[l] = [];
       } else {
         const oud = st.openPoging[l];
-        st.openPoging[l] = { at: now, n: (oud?.n || 0) + 1 };
+        const wacht = r?.openWachtTot;
+        st.openPoging[l] = { at: now, n: (oud?.n || 0) + 1, ...(typeof wacht === "number" && Number.isFinite(wacht) && wacht > now ? { wachtTot: wacht } : {}) };
       }
     }
   }
