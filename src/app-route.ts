@@ -16,6 +16,15 @@ export function huidigeRoute(): AppRoute {
   return gedeeld?.id === route.selected && typeof gedeeld.dag === "string" ? { ...route, gedeeldeDag: gedeeld.dag } : route;
 }
 
+// "Lees kaart voor kaart" (modus feed in Redactie): bij Terug uit een artikel dat in de feed werd geopend komt de feed terug op dezelfde kaart.
+// Het merkteken staat in de history.state van de lijstregel zelf: alleen echt terug (knop, browser, swipe) landt daarop; tabs, Home of een nieuwe link maken een nieuwe regel zonder merkteken.
+export const feedModus = { aan: false, terug: null as string | null };
+export function markeerFeed(id: string) {
+  const st = window.history.state;
+  if (feedModus.aan) window.history.replaceState({ ...st, feed: id }, "");
+  else if (st && "feed" in st) { const { feed: _weg, ...rest } = st; window.history.replaceState(rest, ""); }
+}
+
 export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>) {
   const routeRef = useRef(route);
   routeRef.current = route;
@@ -29,6 +38,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       const next = huidigeRoute();
       const prev = routeRef.current;
       const back = prev.selected && !next.selected ? prev.selected : null;
+      feedModus.terug = back && window.history.state?.feed === back ? back : null;
       const veeg = geveegd.current;
       geveegd.current = false;
       const openen = !prev.selected && !!next.selected;

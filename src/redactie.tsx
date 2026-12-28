@@ -6,6 +6,7 @@ import { Icon, type IconName } from "./icons";
 import { CAT_LABEL } from "./tabs";
 import { pickLead, sortBelang, sortItems } from "./nieuws-hulp";
 import { fotos } from "./leesverder";
+import { feedModus } from "./app-route";
 import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
 import { laadDetail, ArtikelDetail } from "./app-detail";
 import { laadStijlen } from "./stijlen";
@@ -43,7 +44,9 @@ const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
 export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false }: { items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
-  const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : "vandaag");
+  const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : feedModus.terug ? "feed" : "vandaag"); // feed terug na Terug uit een feedartikel
+  useEffect(() => { feedModus.terug = null; }, []);
+  useEffect(() => { feedModus.aan = modus === "feed"; return () => { feedModus.aan = false; }; }, [modus]);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
   // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
   const sleutel = `${view}|${zoekterm}`;

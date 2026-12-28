@@ -30,11 +30,12 @@ import { zetMeerVersie } from "./meer";
 import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekBereik, rangschikKoptreffers, normaliseer, scopeTekst, zelfdeZoekselectie } from "./zoek";
 import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
+import { markeerFeed } from "./app-route";
 import { maakFeedNavigatie } from "./feedsluiten";
 import { amsterdamTime, itemKey } from "./nieuws-hulp";
 import { Briefing, Tabs } from "./app-tabs";
 import { ArtikelDetail, DetailView } from "./app-detail";
-import { appStatus, Frame, Front } from "./app-frame";
+import { appStatus, Frame, Front, PaginaIn } from "./app-frame";
 
 export { useData } from "./app-data";
 export { useTheme } from "./app-thema";
@@ -144,9 +145,9 @@ export default function App() {
       const y = plek.y; // zelfde rubriek: de oude positie, ook als de kaart zelf (nog) niet in de DOM staat
       if (n) {
         if (!n.closest(".nf")) {
-          if (plek.y > 0) window.scrollTo(0, plek.y);
-          const r = n.getBoundingClientRect(); // lijst korter geworden: kaart toch in beeld
-          if (plek.y <= 0 || r.bottom < 0 || r.top > window.innerHeight) n.scrollIntoView({ block: "center" });
+          window.scrollTo(0, plek.y); // ook 0: exact de oude plek (de browser herstelt niet zelf, scrollRestoration is manual)
+          const r = n.getBoundingClientRect(); // lijst korter geworden: kaart toch in beeld; anders niet verschuiven
+          if (r.bottom < 0 || r.top > window.innerHeight) n.scrollIntoView({ block: "center" });
         }
         // Focus terug op de link/kaart (toetsenbord, schermlezer)
         const f = n instanceof HTMLAnchorElement ? n : n.querySelector<HTMLElement>("a[href]") ?? n;
@@ -192,6 +193,7 @@ export default function App() {
   }, []);
   const open = useCallback((key: string) => {
     schrijfZoekUrl(zoekterm);
+    markeerFeed(key);
     openedInside = true;
     window.location.hash = `#/bericht/${key}`;
   }, [schrijfZoekUrl, zoekterm]);
@@ -262,7 +264,7 @@ export default function App() {
   if (selectedItem) {
     return (
       <Frame top={top}>
-        <main className="wrap page-in" id="top" tabIndex={-1} key={`d-${route.selected}`}>
+        <PaginaIn key={`d-${route.selected}`}>
           <Foutgrens key={route.selected} code="CLIENT_DETAIL" herstel={DetailView.herstel}>
           <Suspense fallback={null}>
             <ArtikelDetail
@@ -280,7 +282,7 @@ export default function App() {
           </Suspense>
           </Foutgrens>
           <Footer weer={raw.weer} />
-        </main>
+        </PaginaIn>
       </Frame>
     );
   }

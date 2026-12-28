@@ -89,7 +89,6 @@
 @keyframes von{from{opacity:0;transform:translateX(24px)}}
 @keyframes vtn{from{opacity:.6;transform:translateX(-24px)}}
 html[data-overgang] .topbar{view-transition-name:topbalk}
-html[data-overgang] .page-in{animation:none}
 html[data-overgang="thema"] .topbar{view-transition-name:none}
 html[data-overgang]::view-transition-old(topbalk),html[data-overgang]::view-transition-new(topbalk){animation:none;mix-blend-mode:normal}
 html[data-overgang="thema"]::view-transition-old(root),html[data-overgang="thema"]::view-transition-new(root){animation-duration:var(--dur-2);animation-timing-function:var(--ease-standaard);mix-blend-mode:normal}

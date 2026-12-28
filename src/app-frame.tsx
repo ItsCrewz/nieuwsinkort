@@ -25,3 +25,9 @@ export function Frame({ children, top, feed }: { children: ReactNode; top: React
   );
 }
 
+// Bepaal de intro bij het monteren: een klasse die na de View Transition actief wordt geeft een tweede sprong.
+// Zonder overgang (ook bij eerste laden/deeplinks) blijft de normale intro behouden.
+export function PaginaIn({ children }: { children: ReactNode }) {
+  const [animeer] = useState(() => !rustig() && (typeof document === "undefined" || !document.documentElement.dataset.overgang));
+  return <main className={animeer ? "wrap page-in" : "wrap"} id="top" tabIndex={-1}>{children}</main>;
+}
