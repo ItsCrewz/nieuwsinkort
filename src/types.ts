@@ -20,6 +20,10 @@ export type Item = {
   feitContext?: string[];
   /** Nog niet door AI samengevat: extractieve tekst uit de feed (uur-Worker). */
   ruw?: boolean;
+  /** Bewust ingetrokken bericht. */
+  ingetrokken?: boolean;
+  /** Alleen in lokale opslag: oud id zonder teruggevonden inhoud. */
+  oudBewaardId?: string;
 };
 /** Extra tekst achter "Lees verder" (/meer). */
 export type Meer = {
@@ -67,6 +71,10 @@ export type Data = {
   dumpert: Video[];
   items: Item[];
   gegenereerd?: string;
+  /** Expliciet ingetrokken berichten; gewone dagelijkse afwezigheid is geen intrekking. */
+  ingetrokken?: (string | { id: string; dag?: string })[];
+  /** Correcties voor eerder bewaarde berichten, ook van vorige dagen. */
+  bewaardeCorrecties?: { id: string; dag?: string; item: Partial<Item> }[];
   /** Per bron ("<groep>|<bron-id>" uit bronnen.json): door de pipeline zelf geteld uit de feeds. */
   bronstats?: Record<string, BronStat>;
   /** uur-update: ai = "normaal" | "zuinig" | "krap" | "op" */

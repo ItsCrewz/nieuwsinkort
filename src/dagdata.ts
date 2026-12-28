@@ -3,7 +3,8 @@
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
-import { corrigeerData } from "./correcties";
+import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
+import { artikelId } from "./artikelid";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -59,7 +60,12 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
   const data = corrigeerData(data0); // hotfix #2812: bestaande KV-data meteen corrigeren
   const rawItems = Array.isArray(data?.items) ? data.items : [];
-  const items = rawItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? rawItems : rawItems.filter(magPubliceren).map(schoonPubItem);
+  const d0 = data as any;
+  const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
+  const dagVanData = typeof d0?.gegenereerd === "string" && Number.isFinite(Date.parse(d0.gegenereerd)) ? dag(d0.gegenereerd) : "";
+  const actief = (i: any) => !i?.ingetrokken && !ingetrokken.some((v) => pastBij(v, artikelId(i ?? {}), dagVanData));
+  const toegestaneItems = ingetrokken.length || rawItems.some((i) => i?.ingetrokken) ? rawItems.filter(actief) : rawItems;
+  const items = toegestaneItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
   const selectie = hoofdselectie(dagItems, nu);
   return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
@@ -198,6 +204,8 @@ export function merge(S: any, H: any) {
   }).slice(0, 25);
   return {
     ...base,
+    ...((Array.isArray(S?.ingetrokken) || Array.isArray(H.ingetrokken)) ? { ingetrokken: [...(Array.isArray(S?.ingetrokken) ? S.ingetrokken : []), ...(Array.isArray(H.ingetrokken) ? H.ingetrokken : [])] } : {}),
+    ...((Array.isArray(S?.bewaardeCorrecties) || Array.isArray(H.bewaardeCorrecties)) ? { bewaardeCorrecties: [...(Array.isArray(S?.bewaardeCorrecties) ? S.bewaardeCorrecties : []), ...(Array.isArray(H.bewaardeCorrecties) ? H.bewaardeCorrecties : [])] } : {}),
     datum: H.datum || base.datum,
     dag_samenvatting: (hNieuwer && H.dag_samenvatting) || base.dag_samenvatting || H.dag_samenvatting || "",
     tab_samenvatting: tabSam,

@@ -33,3 +33,23 @@ export function corrigeerData<T>(d: T): T {
   if (x.tab_samenvatting != null && JSON.stringify(x.tab_samenvatting).includes("in plaats van 112")) zet("tab_samenvatting", diep(x.tab_samenvatting));
   return uit;
 }
+
+/** Blijvende intrekkingen: ook bewaarde berichten van eerdere dagen krijgen zo een melding. */
+export type Intrekking = string | { id: string; dag?: string };
+export const INGETROKKEN_BERICHTEN: Intrekking[] = [];
+
+/** Blijvende correcties voor bewaarde berichten die niet meer in de dagelijkse data staan. */
+export const BEWAARDE_CORRECTIES: { id: string; dag?: string; wijziging: Partial<import("./types").Item> }[] = [];
+
+export function pastBij(verwijzing: unknown, id: string, dag: string): boolean {
+  if (typeof verwijzing === "string") return verwijzing === id;
+  return isObj(verwijzing) && verwijzing.id === id && (verwijzing.dag === undefined || verwijzing.dag === dag);
+}
+
+export function corrigeerMeer<T>(item: unknown, meer: T): T {
+  if (!isBrand(item) || !isObj(meer)) return meer;
+  const uit: Record<string, any> = { ...meer };
+  if (Array.isArray(uit.uitleg)) uit.uitleg = uit.uitleg.map((p: unknown) => typeof p === "string" ? zin(p) : p);
+  if (Array.isArray(uit.perBron)) uit.perBron = uit.perBron.map((b: any) => isObj(b) && Array.isArray(b.punten) ? { ...b, punten: b.punten.map((p: unknown) => typeof p === "string" ? zin(p) : p) } : b);
+  return uit as T;
+}

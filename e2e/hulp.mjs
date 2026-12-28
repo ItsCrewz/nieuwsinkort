@@ -8,7 +8,7 @@ export const eersteArtikel = (page) => page.locator(ARTIKEL).first();
 // De optionele kaartfeed (.nf .nc, .nc-title a) opent via "Lees kaart voor kaart" op de voorpagina of een rubriek.
 export async function openKaartFeed(page, hash = "#/") {
   await page.goto(hash);
-  await page.getByRole("button", { name: /Lees kaart voor kaart/ }).click();
+  await page.getByRole("button", { name: /Eén voor één lezen/ }).click();
   await expect(page.locator(".nf .nc-title a").first()).toBeVisible();
 }
 

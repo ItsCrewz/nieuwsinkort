@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bewaardLive } from "./bewaard-live";
 import { bewaarOffline, leesOffline } from "./offline-data";
 import type { Data } from "./types";
 import { soortVan } from "./videosoort";
@@ -89,6 +90,8 @@ export function useData() {
   // Gisteren-video's weg rond de eerstvolgende 10:00 (één timer, geen controle per seconde); een nieuwe `data` herplant, zonder gisteren-items stopt het (#1125)
   const metGisteren = heeftGisteren(data);
   useEffect(() => (metGisteren ? bewaakGrens(() => setData((d) => d && verwijderGisteren(d, Date.now()))) : undefined), [metGisteren, data]);
+  bewaardLive.data = data;
+  bewaardLive.live = !error && offlineTijd === null;
   return { data, error, offlineTijd, reload: load };
 }
 
