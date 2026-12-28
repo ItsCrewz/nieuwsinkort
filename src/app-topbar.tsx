@@ -10,7 +10,7 @@ function useKopVerberg() {
     const loop = () => {
       wacht = 0;
       const y = Math.max(0, window.scrollY), d = y - y0;
-      if (y < 80 || d < -6 || document.querySelector(".leesinstellingen[open]")) delete el.dataset.balk;
+      if (y < 80 || d < -6 || document.querySelector(".leesinstellingen[open],.wx[data-open]")) delete el.dataset.balk;
       else if (d > 6) el.dataset.balk = "weg";
       if (Math.abs(d) > 6) y0 = y;
     };
@@ -43,8 +43,10 @@ export function TopBar({
   onSources,
   filtered,
   zoeken,
+  weer,
 }: {
   zoeken?: ReactNode;
+  weer?: ReactNode;
   theme: Theme;
   onTheme: () => void;
   bionic: boolean;
@@ -72,6 +74,7 @@ export function TopBar({
           Nieuws in Kort<span className="brand-punt" aria-hidden="true">.</span>
         </a>
         <div className="ctrls">
+            {weer}
           {/* Directe knoppen (één klik, geen menu): thema en Bionic reader. Stabiel label + aria-pressed; de staat zit in het icoon en de achtergrond. */}
           <button type="button" className="iconbtn tema" data-actief={theme} aria-pressed={theme === "dark"} aria-label="Donkere modus" title={theme === "dark" ? "Donkere modus aan: klik voor licht" : "Schakel naar donkere modus"} onClick={onTheme}>
             <span className="tm"><Icon name="sun" className="tm-zon" /><Icon name="moon" className="tm-maan" /></span>

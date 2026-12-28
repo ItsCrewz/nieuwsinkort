@@ -23,6 +23,8 @@ export class NodeMock {
   setAttribute(naam: string, waarde: unknown) { this.attrs[naam] = String(waarde); }
   setAttributeNS(_ns: string | null, naam: string, waarde: unknown) { this.attrs[naam] = String(waarde); }
   removeAttribute() {}
+  closest(): any { return null; }
+  querySelector(): any { return null; }
   addEventListener() {}
   removeEventListener() {}
 }
