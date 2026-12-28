@@ -70,7 +70,9 @@ for (const breedte of [390, 768, 1440]) for (const thema of ["light", "dark"]) {
         } else dicht(r.tekst.width, r.rij.width - 24, "zonder foto volle breedte");
         if (r.volgende && Math.abs(r.volgende.top - r.rij.top) < 1) expect(r.volgende.left).toBeGreaterThanOrEqual(r.rij.right);
       }
-      dicht(m[0].tekst.left, m[0].sectie, "uitgelijnd met sectiekop");
+      const links = m.find((r) => r.rij.left < r.sectie);
+      expect(links).toBeTruthy();
+      dicht(links.tekst.left, links.sectie, "uitgelijnd met sectiekop");
 
       for (const selector of [".redactie .rij:has(.row-img)", ".redactie .rij:not(:has(.row-img))"]) {
         const rij = page.locator(selector).first();
