@@ -51,7 +51,8 @@ for (const [naam, viewport] of Object.entries(VIEWPORTS)) {
       await expect(page.locator(".wx-text, .wx-stats, .wx-days")).toHaveCount(0);
       const m = await page.evaluate(() => ({ b: document.documentElement.scrollWidth - document.documentElement.clientWidth, h: document.querySelector(".wx").getBoundingClientRect().height }));
       expect(m.b).toBeLessThanOrEqual(0);
-      expect(m.h).toBeLessThan(staat === "lang" ? 400 : 110);
+      // Mobiel zijn alle footerlinks minimaal 44px hoog; langere bronnamen kunnen daardoor extra afbreken.
+      expect(m.h).toBeLessThan(staat === "lang" ? 400 : naam === "mobiel" ? 140 : 110);
       if (staat === "lang") {
         await expect(page.locator(".wx .alert")).toContainText("zware windstoten");
         await expect(page.locator(".wx")).not.toContainText("opklaringen");
