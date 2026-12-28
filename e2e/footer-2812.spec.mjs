@@ -12,7 +12,8 @@ for (const [naam, width, height] of [["desktop", 1440, 900], ["tablet", 1000, 80
     const controleer = async (waar) => {
       const f = page.locator("footer.foot");
       await expect(f).toHaveCount(1);
-      await expect(f.locator(".wx:not(.wx-ph)")).toBeVisible();
+      await expect(f.locator(".wx")).toHaveCount(0);
+      await expect(f).not.toContainText(/Buienradar|Open-Meteo|KNMI/);
       await expect(f.locator(".brand")).toHaveText("Nieuws in Kort.");
       await expect(f.locator(".mark")).toHaveCount(0);
       await expect(f).not.toContainText("Nieuws in het kort");
@@ -22,9 +23,12 @@ for (const [naam, width, height] of [["desktop", 1440, 900], ["tablet", 1000, 80
       await expect(f.locator("nav a")).toHaveAttribute("href", "/over");
       await expect.poll(async () => page.evaluate(() => {
         const inner = (el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return [r.left + parseFloat(c.paddingLeft), r.right - parseFloat(c.paddingRight)]; };
-        const h = inner(document.querySelector(".topbar .bar"));
+        const kop = document.querySelector(".topbar .bar");
         const f = document.querySelector("footer.foot");
-        const delen = [inner(f), inner(f.querySelector(".wx"))];
+        const onder = f && f.querySelector(".foot-bottom");
+        if (!kop || !f || !onder) return Infinity; // pagina wisselt nog
+        const h = inner(kop);
+        const delen = [inner(f), inner(onder)];
         return Math.max(...delen.flatMap((d) => d.map((v, i) => Math.abs(v - h[i]))));
       }), { message: waar + ": zelfde breedte als header" }).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

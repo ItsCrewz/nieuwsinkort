@@ -12,7 +12,7 @@ import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Bron, Item, View, Weer } from "./types";
+import type { Bron, Item, View } from "./types";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, itemBronSleutel } from "./sources";
 import { soortVan, startSoort } from "./videosoort";
@@ -53,7 +53,7 @@ const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ def
 let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
-function Footer({ weer }: { weer?: Weer }) {
+function Footer() {
   return (
     <footer className="foot">
       <div className="foot-top">
@@ -67,7 +67,6 @@ function Footer({ weer }: { weer?: Weer }) {
       </div>
       <div className="foot-bottom">
         <p>Elk kwartier bijgewerkt tussen 06:00 en 23:00</p>
-        {weer && <WeerKaart W={weer} />}
       </div>
     </footer>
   );
@@ -239,7 +238,7 @@ export default function App() {
   } : undefined;
   const top = (
     <>
-      <TopBar theme={theme} onTheme={toggle} bionic={bionic} onBionic={setBionicPersist} onHome={goHome} onSources={() => setSheet(true)} filtered={off.size} zoeken={isFeedView ? <Zoekbalk alleenKoppen={alleenKoppen} onAlleenKoppen={setAlleenKoppen} heleWoorden={heleWoorden} onHeleWoorden={setHeleWoorden} modus={zoekmodus} onModus={setZoekmodus} query={zoekterm} onChange={wijzigZoekterm} aantal={zoekUitkomst.length} invoer={zoekInvoer} scope={zoekScope} /> : undefined} />
+      <TopBar weer={raw?.weer ? <WeerKaart W={raw.weer} gegenereerd={raw.gegenereerd} /> : undefined} theme={theme} onTheme={toggle} bionic={bionic} onBionic={setBionicPersist} onHome={goHome} onSources={() => setSheet(true)} filtered={off.size} zoeken={isFeedView ? <Zoekbalk alleenKoppen={alleenKoppen} onAlleenKoppen={setAlleenKoppen} heleWoorden={heleWoorden} onHeleWoorden={setHeleWoorden} modus={zoekmodus} onModus={setZoekmodus} query={zoekterm} onChange={wijzigZoekterm} aantal={zoekUitkomst.length} invoer={zoekInvoer} scope={zoekScope} /> : undefined} />
       {isFeedView || selectedItem ? null : dateline}
       {sheet ? (
         <Foutgrens code="CLIENT_SHEET" herstel={SourcesSheet.herstel}><Suspense fallback={null}>
@@ -281,14 +280,14 @@ export default function App() {
             />
           </Suspense>
           </Foutgrens>
-          <Footer weer={raw.weer} />
+          <Footer />
         </PaginaIn>
       </Frame>
     );
   }
 
   if (route.gedeeldeDag && !selectedItem) {
-    return <GedeeldVerlopen dag={route.gedeeldeDag} top={top} footer={<Footer weer={raw.weer} />} />;
+    return <GedeeldVerlopen dag={route.gedeeldeDag} top={top} footer={<Footer />} />;
   }
 
   const view = route.view;
@@ -322,7 +321,7 @@ export default function App() {
           </div>}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer weer={raw.weer} />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer weer={raw.weer} />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}
@@ -406,7 +405,7 @@ export default function App() {
           />
         )}
         </div>
-        <Footer weer={raw.weer} />
+        <Footer />
       </main>
     </Frame>
   );

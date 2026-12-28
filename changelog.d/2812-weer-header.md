@@ -1,0 +1,1 @@
+- Het weer is van de footer naar de header verplaatst: een knop opent een weerpaneel met actueel weer, regenkans, wind, de verwachting voor vandaag en drie dagen en de bronnen. Ontbrekend of verouderd weer wordt verborgen.
