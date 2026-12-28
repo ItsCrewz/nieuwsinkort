@@ -7,7 +7,6 @@ import { onRequestGet } from "../../functions/bericht/[[pad]]";
 import type { Item } from "../../src/types";
 
 const item = JSON.parse(readFileSync("tests/regressie/fixtures/artikel-bronnen-829.json", "utf8")) as Item;
-(item as any).broncontrole = 1;
 const { index } = buildSources(null, null);
 const uit = new Set([sourceKey(index, "nl", item.bronnen[0].site, item.bronnen[0].href)]);
 const dag = "2026-11-04";

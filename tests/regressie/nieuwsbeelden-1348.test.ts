@@ -10,10 +10,10 @@ try {
   const foto = "https://voorbeeld.nl/foto.jpg";
   const andereFoto = "https://voorbeeld.nl/andere.jpg";
   const enkel = { ...a, t: nu - 60000, beeld: foto, beelden: undefined, bronnen: [{ site: "NOS", href: "https://nos.nl/een" }] };
-  const lijst = { ...b, t: nu - 120000, beeld: undefined, beelden: [andereFoto, "https://voorbeeld.nl/logo.png"], bronnen: [{ site: "Hart van Nederland", href: "https://www.hartvannederland.nl/twee" }] };
-  const los = { kop: "Een afzonderlijk bericht", ai: "Korte uitleg bij het afzonderlijke bericht.", t: nu - 180000, beeld: "https://voorbeeld.nl/los.jpg", bronnen: [{ site: "Hart van Nederland", href: "https://www.hartvannederland.nl/drie" }] };
+  const lijst = { ...b, t: nu - 120000, beeld: undefined, beelden: [andereFoto, "https://voorbeeld.nl/logo.png"], bronnen: [{ site: "RTL", href: "https://rtl.nl/twee" }] };
+  const los = { kop: "Een afzonderlijk bericht", ai: "Korte uitleg bij het afzonderlijke bericht.", t: nu - 180000, beeld: "https://voorbeeld.nl/los.jpg", bronnen: [{ site: "AD", href: "https://ad.nl/drie" }] };
   for (const hoofdEnkel of [true, false]) {
-    const extra = { site: "Hart van Nederland", href: "https://www.hartvannederland.nl/vier" };
+    const extra = { site: "AD", href: "https://ad.nl/vier" };
     const een = { ...enkel, bronnen: hoofdEnkel ? [...enkel.bronnen, extra] : enkel.bronnen };
     const twee = { ...lijst, bronnen: hoofdEnkel ? lijst.bronnen : [...lijst.bronnen, extra] };
     const routine = { gegenereerd: new Date(nu - 3600000).toISOString(), items: [een, los] };

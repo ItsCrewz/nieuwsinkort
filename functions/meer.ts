@@ -36,7 +36,7 @@ const edge = () => { try { return (globalThis as any).caches?.default as Cache |
 async function metEdge({ request, waitUntil }: Ctx, k: string, bouw: () => Promise<Response>): Promise<Response> {
   const cache = edge();
   if (!cache) return bouw();
-  const sleutel = new Request(`${new URL(request.url).origin}/meer?k=${encodeURIComponent(k)}&v=2812-bronnen`);
+  const sleutel = new Request(`${new URL(request.url).origin}/meer?k=${encodeURIComponent(k)}&v=2812`);
   try {
     const hit = await cache.match(sleutel);
     if (hit) {
@@ -67,14 +67,11 @@ const meerAntwoord = async (request: Request, env: { NIEUWS: KV }, k: string): P
     return new Response('{"fout":"tijdelijk niet beschikbaar"}', { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
   }
   const m0 = M?.items?.[k];
-  // Oude uitleg zonder broncontrole niet meer serveren.
-  if (m0 && m0.broncontrole !== 1) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": "public, max-age=0, s-maxage=30" } });
   // Een oude entry met alleen uittreksel is geen verdieping (404).
   const m = m0 && typeof m0 === "object" ? herstelMeer(m0) : null; // al gepubliceerde, afgebroken tekst niet meer tonen (#2612); uittreksel nooit teruggeven
   if (!m || ("uittreksel" in m0 && !(Array.isArray(m.uitleg) && m.uitleg.length || Array.isArray(m.perBron) && m.perBron.length))) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${NIET_GEVONDEN_S}` } });
   // Inhoud onder dezelfde sleutel kan wijzigen (#840): de browser hervalideert altijd (ETag, 304) in plaats van 10 minuten oude tekst te tonen.
-  const { broncontrole: _controle, ...publiek } = m as typeof m & { broncontrole?: number };
-  const body = JSON.stringify(publiek), tag = await etag(body);
+  const body = JSON.stringify(m), tag = await etag(body);
   const koppen = { ...HDR, ETag: tag, "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" };
   if (request.headers.get("If-None-Match")?.split(",").some((t) => t.trim() === tag)) return new Response(null, { status: 304, headers: koppen });
   return new Response(body, { headers: koppen });

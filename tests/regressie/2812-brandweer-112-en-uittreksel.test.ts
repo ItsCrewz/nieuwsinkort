@@ -99,7 +99,7 @@ await t("herstelMeer strip uittreksel en laat AI-uitleg intact", () => {
   assert.ok(!("uittreksel" in m)); assert.deepEqual(m.uitleg, OUD.uitleg); assert.deepEqual(m.perBron, OUD.perBron);
 });
 await t("/meer: oude KV-entry met uittreksel + uitleg geeft alleen uitleg", async () => {
-  const r = await meerGet({ request: new Request("https://nieuwsinkort.nl/meer?k=a"), env: { NIEUWS: { get: async () => ({ items: { a: { ...OUD, broncontrole: 1 } } }) } } } as any);
+  const r = await meerGet({ request: new Request("https://nieuwsinkort.nl/meer?k=a"), env: { NIEUWS: { get: async () => ({ items: { a: OUD } }) } } } as any);
   const tekst = await r.text();
   assert.equal(r.status, 200); assert.ok(!tekst.includes("LETTERLIJKE") && !tekst.includes("uittreksel")); assert.ok(tekst.includes("AI-uitleg blijft."));
 });
@@ -143,7 +143,7 @@ const ASSETS = { fetch: async (r: any) => String(r?.url ?? r).endsWith("/data.js
 await t("oude edge-hit /meer (ook met If-None-Match) met uittreksel wordt niet meer geserveerd", async () => {
   const tag = `W/"oud"`;
   oud("https://nieuwsinkort.nl/meer?k=abc", JSON.stringify({ uittreksel: "LETTERLIJK UITTREKSEL", uitleg: ["x."] }), { ETag: tag });
-  const kv = { get: async () => ({ items: { abc: { broncontrole: 1, uitleg: ["Eigen uitleg."], uittreksel: "LETTERLIJK UITTREKSEL" } } }) };
+  const kv = { get: async () => ({ items: { abc: { uitleg: ["Eigen uitleg."], uittreksel: "LETTERLIJK UITTREKSEL" } } }) };
   for (const kop of [{} as Record<string, string>, { "If-None-Match": tag }]) {
     const r = await meerGet({ request: new Request("https://nieuwsinkort.nl/meer?k=abc", { headers: kop }), env: { NIEUWS: kv }, waitUntil: () => {} } as any);
     assert.equal(r.status, 200); const b = await r.text();

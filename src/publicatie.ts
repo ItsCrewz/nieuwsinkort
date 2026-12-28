@@ -10,15 +10,12 @@ export type PubItem = {
   samenvatting?: string;
   punten?: string[];
   ruw?: boolean;
-  alleenLink?: boolean;
-  bronnen?: { site?: string; href?: string }[];
 };
 
 /** Mag deze kaart op nieuwsinkort.nl gepubliceerd worden? */
 export function magPubliceren(item: PubItem | null | undefined): boolean {
   if (!item || typeof item !== "object") return false;
   if (item.ruw) return false;
-  if (item.alleenLink) return Array.isArray(item.bronnen) && item.bronnen.length > 0 && typeof item.kop === "string" && !!item.kop.trim() && typeof item.ai === "string" && item.ai.startsWith("Lees bij ");
   if (isWeigering(item)) return false;
   const kop = typeof item.kop === "string" ? item.kop.trim() : "";
   const ai = typeof item.ai === "string" ? item.ai.trim() : "";

@@ -9,7 +9,7 @@ const csp = /Content-Security-Policy: (.+)/.exec(readFileSync("public/_headers",
 
 const echteNu = Date.now;
 const zet = (iso: string) => { Date.now = () => Date.parse(iso); };
-const item = { broncontrole: 1 as const, kop: "Verdachten aangehouden", ai: "Eigen samenvatting.", samenvatting: "Meer uitleg.", punten: ["Punt"], cat: "nl", tijd: "10:00", bronnen: [{ site: "NOS", href: "https://nos.nl/a?x=1" }, { site: "NU.nl", href: "https://www.nu.nl/b" }] };
+const item = { kop: "Verdachten aangehouden", ai: "Eigen samenvatting.", samenvatting: "Meer uitleg.", punten: ["Punt"], cat: "nl", tijd: "10:00", bronnen: [{ site: "NOS", href: "https://nos.nl/a?x=1" }, { site: "NU.nl", href: "https://www.nu.nl/b" }] };
 const maakEnv = (dag: string, items: unknown[], tel: { reads: number }) => ({
   ASSETS: { fetch: async (r: Request | string) => String((r as Request).url ?? r).endsWith("/data.json") ? Response.json({ items: [] }) : new Response(sjabloon, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp } }) },
   NIEUWS: { get: async () => { tel.reads++; return `${dag}\ntag\n${JSON.stringify({ gegenereerd: `${dag}T09:00:00Z`, items })}`; } },

@@ -117,7 +117,7 @@ try {
   });
 
   await t("runs om de 5 minuten: zelfde inhoud = 0 KV-writes, nieuw bericht = uur + data-vooraf, hartslag na 50+ minuten", async () => {
-    const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], feiten: ["nu.test/binnenland/een"], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], feiten: ["nu.test/binnenland/twee"], at: T0 - MIN } } }) } });
+    const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], at: T0 - MIN } } }) } });
     h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];
     const r1 = await h.run(0);
     assert.equal(r1.res.status, 200);
@@ -213,7 +213,7 @@ try {
 
   await t("migratie: lege DO-opslag + KV state → de KV-state wordt gebruikt en daarna in DO-opslag bewaard", async () => {
     const link = "https://nu.test/binnenland/een";
-    const kvState = { datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 77, calls: 3, runs: 4, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "x1" }, sums: { x1: { kop: "Samenvatting uit KV-state", ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], feiten: ["nu.test/binnenland/een"], at: T0 - MIN } } };
+    const kvState = { datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 77, calls: 3, runs: 4, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "x1" }, sums: { x1: { kop: "Samenvatting uit KV-state", ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at: T0 - MIN } } };
     const h = harnas({ kvStart: { state: JSON.stringify(kvState) } });
     h.feed.entries = [{ ...e("een", "Kabinet praat over de begroting van volgend jaar", -20), l: link }];
     const r1 = await h.run(0);
@@ -232,14 +232,14 @@ try {
 
   await t("#476 gecachete slechte som wordt genegeerd (ruw, geen AI zonder binding); een goede som blijft en extra KV-writes zijn er niet", async () => {
     const link = "https://nu.test/binnenland/een", titel = "Kabinet praat over de begroting van volgend jaar";
-    const slecht = { kop: titel, ai: titel, samenvatting: "Kort antwoord", punten: ["Kabinet", "Kabinet"], feiten: ["nu.test/binnenland/een"], at: T0 - MIN };
+    const slecht = { kop: titel, ai: titel, samenvatting: "Kort antwoord", punten: ["Kabinet", "Kabinet"], at: T0 - MIN };
     const kvState = (som: object) => ({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "x1" }, sums: { x1: som } });
     const hS = harnas({ kvStart: { state: JSON.stringify(kvState(slecht)) } });
     hS.feed.entries = [{ ...e("een", titel, -20), l: link, s: "Het kabinet praat vandaag over de begroting. Er komt een besluit." }];
     await hS.run(0);
     const uurS = JSON.parse(hS.kv.m.get("uur")!);
     assert.equal(uurS.items.length, 0, "slechte cache zonder AI publiceert geen ruw-kaart (#2512)");
-    const goed = { kop: "Kabinet bespreekt de begroting", ai: "Ministers overleggen vandaag over geld voor scholen en zorg.", samenvatting: "Het kabinet praat vandaag over de begroting. Er komt een besluit voor volgend jaar.", punten: ["Besluit volgt later", "Besluit volgt later"], feiten: ["nu.test/binnenland/een"], at: T0 - MIN };
+    const goed = { kop: "Kabinet bespreekt de begroting", ai: "Ministers overleggen vandaag over geld voor scholen en zorg.", samenvatting: "Het kabinet praat vandaag over de begroting. Er komt een besluit voor volgend jaar.", punten: ["Besluit volgt later", "Besluit volgt later"], at: T0 - MIN };
     const hG = harnas({ kvStart: { state: JSON.stringify(kvState(goed)) } });
     hG.feed.entries = hS.feed.entries;
     await hG.run(0);
@@ -287,7 +287,7 @@ try {
 
   await t("#476 review: afgekeurde gecachete som buiten de AI-keuze (tier 3, showbizz) valt terug op extractief in plaats van te verdwijnen", async () => {
     const titel = "Loiza Lamers verkleedt zich als haar spirit animal bij Halloween";
-    const slecht = { kop: titel, ai: titel, samenvatting: "Kort antwoord", punten: [], feiten: ["sb.test/nieuws/loiza"], at: T0 - MIN };
+    const slecht = { kop: titel, ai: titel, samenvatting: "Kort antwoord", punten: [], at: T0 - MIN };
     const state = { datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 8500, calls: 0, runs: 1, okAt: {}, hashes: {}, links: { "sb.test/nieuws/loiza": "x1" }, sums: { x1: slecht } };
     const h = harnas({ kvStart: { state: JSON.stringify(state) }, groepen: [{ id: "showbizz", bronnen: [{ id: "sb", naam: "Showbytes", feeds: [{ url: "https://sb.test/rss" }] }] }] });
     let aiCalls = 0;
@@ -511,7 +511,7 @@ try {
     const fouten: string[] = [], echt = console.error;
     console.error = (...a: unknown[]) => { fouten.push(a.join(" ")); };
     try {
-      const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], feiten: ["nu.test/binnenland/een"], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], feiten: ["nu.test/binnenland/twee"], at: T0 - MIN } } }) } });
+      const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], at: T0 - MIN } } }) } });
       h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];
       await h.run(0);
       await h.opslag.put("st:art", JSON.stringify({ "nu.test/binnenland/een": ["x".repeat(DEEL_MAX + 100)] }, null, 1)); // andere opmaak: de run ziet het als gewijzigd
@@ -548,7 +548,7 @@ try {
   await t("terugrollen: KV-state zonder stAt met meer neuronen dan DO-state wint (sums en neuronen behouden, geen nieuwe AI-calls)", async () => {
     const dag = "2026-11-02", link = "https://nu.test/binnenland/een";
     const doRest = { datum: dag, neuronDag: dag, neurons: 100, calls: 1, runs: 1, okAt: {}, stAt: T0 - 60 * MIN };
-    const kvState = { datum: dag, neuronDag: dag, neurons: 400, calls: 9, runs: 5, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "x1" }, sums: { x1: { kop: "Samenvatting uit de oude Worker", ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], feiten: ["nu.test/binnenland/een"], at: T0 - MIN } } };
+    const kvState = { datum: dag, neuronDag: dag, neurons: 400, calls: 9, runs: 5, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "x1" }, sums: { x1: { kop: "Samenvatting uit de oude Worker", ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at: T0 - MIN } } };
     const h = harnas({ kvStart: { state: JSON.stringify(kvState) } });
     await h.opslag.put("st:rest", JSON.stringify(doRest));
     h.feed.entries = [{ ...e("een", "Kabinet praat over de begroting van volgend jaar", -20), l: link }];
@@ -566,7 +566,7 @@ try {
     assert.equal(kvStateWint({ neuronDag: dag, neurons: 400, stAt: 5 }, { neuronDag: dag, neurons: 400, stAt: 6 }), true);
   });
 
-  const sumsVan = (kop: string, at: number) => ({ x1: { kop, ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], feiten: ["nu.test/binnenland/een"], at } });
+  const sumsVan = (kop: string, at: number) => ({ x1: { kop, ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at } });
 
   await t("halve DO-write (st:rest ja, st:sums faalt): volgende run kiest de KV-state, behoudt sums en llm, geen dubbele AI-calls; DO daarna compleet met st:at", async () => {
     const dag = "2026-11-02", link = "https://nu.test/binnenland/een", echt = console.error, fouten: string[] = [];
@@ -712,7 +712,7 @@ try {
   });
 
   await t("og-cache: tweede run stuurt geen og-jobs, 0 og-KV-writes; regel ouder dan 3 dagen verloopt", async () => {
-    const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], feiten: ["nu.test/binnenland/een"], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], feiten: ["nu.test/binnenland/twee"], at: T0 - MIN } } }) } });
+    const h = harnas({ kvStart: { state: JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 0, okAt: {}, hashes: {}, links: { "nu.test/binnenland/een": "k1", "nu.test/binnenland/twee": "k2" }, sums: { k1: { kop: "Kabinet praat over begroting", ai: "Ministers overleggen vandaag over de begroting van volgend jaar.", samenvatting: "Het kabinet bespreekt vandaag de plannen en begroting voor volgend jaar in Den Haag.", punten: [], at: T0 - MIN }, k2: { kop: "Brand verwoest loods in havengebied", ai: "Een grote brand heeft vanochtend een loods in het havengebied verwoest.", samenvatting: "De brandweer bestrijdt een uitslaande brand bij een loods in het havengebied.", punten: [], at: T0 - MIN } } }) } });
     h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20), e("twee", "Brand in havengebied verwoest loods", -15)];
     const r1 = await h.run(0);
     assert.equal(h.ogJobs.length, 2);

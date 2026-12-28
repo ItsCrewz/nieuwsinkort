@@ -63,7 +63,7 @@ await t("H4: HEAD geeft dezelfde status en headers zonder body", async () => {
 await t("H2: /meer-404 krijgt een korte s-maxage en wordt uit de edgecache bediend", async () => {
   winkel.clear();
   let lezingen = 0;
-  const kv = { get: async () => { lezingen++; return { items: { a: { broncontrole: 1, uitleg: ["Tekst."] } } }; } };
+  const kv = { get: async () => { lezingen++; return { items: { a: { uitleg: ["Tekst."] } } }; } };
   const req = (k: string) => ({ request: new Request(`https://nieuwsinkort.nl/meer?k=${k}`), env: { NIEUWS: kv }, waitUntil: () => {} });
   const r1 = await meerGet(req("ontbreekt")); assert.equal(r1.status, 404); assert.match(r1.headers.get("cache-control") || "", /s-maxage=30/);
   const r2 = await meerGet(req("ontbreekt")); assert.equal(r2.status, 404);

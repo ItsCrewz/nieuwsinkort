@@ -13,8 +13,6 @@ const heeftTekst = (i: any) => (typeof i.ai === "string" && !!i.ai.trim()) || (t
  *  data-vooraf- en statische paden van /data.json, zodat elk pad dezelfde regels volgt. `ai` valt terug op de eerste hele zin van de samenvatting;
  *  blijft er van beide niets heel over, dan verbergt de aanroeper het item (een lege kaart of een afgebroken zin tonen we nooit). */
 export function herstelItemTekst(rest: any): void {
-  // Een neutrale verwijzing is bewust geen volledige zin; behoud exact de tekst van de gebruiker.
-  if (rest.alleenLink === true && typeof rest.ai === "string" && rest.ai.startsWith("Lees bij ")) return;
   if (typeof rest.samenvatting === "string" && rest.samenvatting) rest.samenvatting = herstelTekst(rest.samenvatting);
   if (typeof rest.ai === "string" && rest.ai) rest.ai = herstelTekst(rest.ai) || eersteZin(rest.samenvatting || "");
   if (Array.isArray(rest.punten)) rest.punten = rest.punten.filter((p: any) => typeof p === "string").map((p: string) => puntKlaar(p)).filter(Boolean);
