@@ -4,7 +4,7 @@ import type { Data, Item, View } from "./types";
 import { Beelden, Thumb } from "./beelden";
 import { Icon, type IconName } from "./icons";
 import { CAT_LABEL } from "./tabs";
-import { pickLead, sortItems } from "./nieuws-hulp";
+import { pickLead, sortBelang, sortItems } from "./nieuws-hulp";
 import { fotos } from "./leesverder";
 import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
 import { laadDetail, ArtikelDetail } from "./app-detail";
@@ -54,10 +54,10 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const { lijst } = useBewaard();
   const kop = useRef<HTMLHeadingElement>(null);
   const sorted = useMemo(() => {
-    const s = keepOrder ? items : sortItems(items);
+    const s = keepOrder ? items : view === "alles" ? sortBelang(items) : sortItems(items); // Home: belangrijkste eerst, tenzij de gebruiker zelf sorteert of zoekt
     const i = keepOrder ? 0 : pickLead(s);
     return i > 0 ? [s[i], ...s.filter((_, n) => n !== i)] : s;
-  }, [items, keepOrder]);
+  }, [items, keepOrder, view]);
   useEffect(() => { if (vorige.current === sleutel) return; vorige.current = sleutel; setModus("vandaag"); setLimiet(LIMIET); setOpenBewaard(null); }, [sleutel]); // niet bij het (her)monteren
   // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);

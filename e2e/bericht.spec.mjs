@@ -107,22 +107,21 @@ test.describe("iPhone-emulatie", () => {
     await expect(page.locator("article.verhaal h2.kop").first()).toBeVisible({ timeout: 5000 });
   });
 
-  test("deel-icoon: SVG, vast en zichtbaar bij scrollen, tapdoel >= 44px", async ({ page }) => {
+  test("deel-icoon: SVG, in de actiebalk bovenaan, tapdoel >= 44px", async ({ page }) => {
     const pad = await serveer(page);
     await page.goto(pad);
     const knop = page.getByRole("button", { name: "Deel dit bericht" });
     await expect(knop).toBeVisible();
     await expect(knop.locator("svg")).toHaveCount(2); // twee gestapelde SVG's: deel-icoon en vinkje (ic-deel/ic-ok)
     expect((await knop.innerText()).trim()).toBe(""); // geen tekst meer
-    // sinds #2612 fase 5 zit de deelknop in de vaste bronbalk (de knop zelf is static)
-    expect(await knop.evaluate((e) => getComputedStyle(e.closest(".bronnen-balk")).position)).toBe("fixed");
+    // #2812: geen zwevende balk meer; de deelknop zit in de actiebalk (.d-top) van de artikelpagina
+    expect(await knop.evaluate((e) => !!e.closest(".d-top .d-acties") && !e.closest(".bronnen-balk"))).toBe(true);
     const b = await knop.boundingBox();
     expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const na = await knop.boundingBox();
-    expect(Math.round(na.y)).toBe(Math.round(b.y));
+    // staat bovenaan in beeld (naast "Terug"), binnen het scherm
     const vp = page.viewportSize();
-    expect(na.x + na.width).toBeLessThanOrEqual(vp.width); expect(na.y + na.height).toBeLessThanOrEqual(vp.height);
+    expect(b.x + b.width).toBeLessThanOrEqual(vp.width); expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
+    await expect(knop).toBeInViewport();
   });
 
   test("deelknop roept navigator.share aan met onze URL", async ({ page }) => {

@@ -146,6 +146,9 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .deel-knop.ok .ic-deel{opacity:0;transform:scale(.6)}
 .tm{position:relative;width:17px;height:17px;flex:none}.tm .ic{position:absolute;inset:0;width:17px;height:17px;opacity:0;transform:rotate(90deg) scale(.8)}
 .tema[data-actief="light"] .tm-maan,.tema[data-actief="dark"] .tm-zon{opacity:1;transform:none}
+.iconbtn[aria-pressed="true"]{background:var(--on);color:var(--onink)}
+.bionic-knop .ic{width:20px;height:20px;stroke-width:2.4}
+.iconbtn:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .deel-invoer{display:block;width:100%;margin-top:8px}
 .d-head{display:flex;flex-direction:column;gap:var(--sp3);margin-top:var(--sp3)}
 .d-lead{font-size:1.125rem;line-height:1.65;color:var(--i2)}
@@ -592,9 +595,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   :root{--glass:rgba(248,249,251,.82);--shadow:0 1px 2px rgba(15,23,42,.04),0 14px 32px -18px rgba(15,23,42,.14);--float:0 1px 2px rgba(15,23,42,.06),0 24px 48px -20px rgba(15,23,42,.32)}
   :root[data-theme="dark"]{--glass:rgba(11,12,15,.8);--shadow:none;--float:0 24px 48px -12px rgba(0,0,0,.8)}
   :root{--hh:76px}
-  body:has(.redactie) .ctrls{padding-right:132px}
-  body:has(.redactie) .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:120px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-family:var(--sn);font-size:13px;gap:8px}
-  body:has(.redactie) .zoek-knop::after{content:"Zoek"}
+  body:has(.redactie) .ctrls{padding-right:52px}
+  body:has(.redactie) .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:44px;border:0;background:transparent;box-shadow:none}
   .zweef{width:354px;opacity:.98}
 }
 @media (max-width:1020px){
@@ -632,7 +634,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 .leesmenu .focus,.leesmenu .srcbtn{display:flex;width:100%;min-height:44px;justify-content:space-between}
 .leesmenu .srcbtn{justify-content:flex-start;gap:10px}
 .bar{overflow:visible}
-@media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}}
+@media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}.ctrls .iconbtn,.leesinstellingen summary{width:36px;height:40px}}
 @media (min-width:1200px){
   /* Een eigen rij houdt alle rubrieken vrij van de kopknoppen, ook zonder glasfilter. */
   body:has(.redactie) .tab{height:44px;background:transparent}
@@ -645,11 +647,10 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 body:has(.redactie) .nf-tabs .fbar{display:none}
 .leesmenu .srcbtn-l{display:block}
 .detail{position:relative}
-.detail .bewaar{position:absolute;top:0;bottom:auto;right:0;height:44px}
+.detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}
 @media (min-width:1021px){.redactie .besproken-herhaal{display:none}}
 .d-cat{background:#E11D48;color:#fff;padding:4px 11px;border-radius:8px;font-size:13px;font-weight:600}
 .d-head .meta > :first-child::before{display:none}
 .nf-main:has(.redactie) > h1{display:none}
 .app.zweef{background:var(--bar)}
 /* #2612: vaste balken mogen de laatste inhoud (voettekst) nooit afdekken: ruimte = balk + deelknop + safe area. */
-body:has(.bronnen-balk) .foot{padding-bottom:calc(112px + env(safe-area-inset-bottom))}

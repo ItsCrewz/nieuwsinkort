@@ -242,7 +242,7 @@ for (const [b, h] of [[320, 568], [1020, 800], [1024, 768], [1363, 936]]) {
 
 // Probleem 3: vaste balken dekken de laatste inhoud niet af.
 for (const [b, h] of [[390, 844], [1363, 936]]) {
-  test(`geen overlap onderaan: voettekst boven bronbalk en navigatie (${b}px)`, async ({ page }) => {
+  test(`geen overlap onderaan: voettekst boven vaste balken (${b}px)`, async ({ page }) => {
     await page.setViewportSize({ width: b, height: h });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const onderaan = () => page.evaluate(async () => {
@@ -252,8 +252,7 @@ for (const [b, h] of [[390, 844], [1363, 936]]) {
       const top = Math.min(innerHeight, ...vast.map((e) => e.getBoundingClientRect().top));
       const foot = document.querySelector(".foot");
       const blokken = [...foot.querySelectorAll("a,p,span")].map((e) => e.getBoundingClientRect().bottom);
-      const balk = document.querySelector(".bronnen-balk");
-      return { vast: vast.length, balkZichtbaar: !!balk && !("weg" in balk.dataset) && vast.includes(balk), top, laatste: Math.max(...blokken), voetBottom: foot.getBoundingClientRect().bottom };
+      return { vast: vast.length, top, laatste: Math.max(...blokken), voetBottom: foot.getBoundingClientRect().bottom };
     });
     await page.goto("#/");
     await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
@@ -261,11 +260,10 @@ for (const [b, h] of [[390, 844], [1363, 936]]) {
     expect(home.laatste).toBeLessThanOrEqual(home.top - 8);
     const id = await page.locator(".verhaal.kaart").first().getAttribute("data-id");
     await page.goto(`#/bericht/${id}`);
-    await expect(page.locator(".bronnen-balk")).toBeVisible();
+    await expect(page.locator(".detail h1")).toBeVisible();
+    await expect(page.locator(".bronnen-balk")).toHaveCount(0); // #2812: geen zwevende balk meer
     const detail = await onderaan();
-    // #2612 fase 5: de deelknop zit in de bronbalk (geen aparte vaste .deel-knop meer): één vast element, en de balk is onderaan zichtbaar (niet verborgen).
-    expect(detail.vast).toBeGreaterThanOrEqual(1);
-    expect(detail.balkZichtbaar).toBe(true);
+    expect(detail.vast).toBe(0); // niets vasts onderaan de artikelpagina: de deelknop staat bovenaan
     expect(detail.laatste).toBeLessThanOrEqual(detail.top - 8);
   });
 }

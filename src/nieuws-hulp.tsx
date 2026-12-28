@@ -31,6 +31,12 @@ export function sortItems(items: Item[]) {
   });
 }
 
+// Belangrijkste eerst (Home): meeste verschillende bronnen, bij gelijk aantal het nieuwste.
+const sites = (i: Item) => new Set((i.bronnen ?? []).map((b) => b.site)).size;
+export function sortBelang(items: Item[]) {
+  return sortItems(items).sort((a, b) => sites(b) - sites(a));
+}
+
 // Openingsverhaal: het bericht met de meeste bronnen (meest gedekt), bij gelijkspel het nieuwste.
 export function pickLead(sorted: Item[]) {
   let best = -1;

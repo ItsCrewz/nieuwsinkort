@@ -153,7 +153,7 @@ for (const label of ["Laatste uur", "Haarlem", "Met video", "Uit meerdere bronne
   assert.ok(chip, label);
   chip.props.onClick();
 }
-assert.deepEqual(wijzigingen, [{ tijd: "1u" }, { cats: ["haarlem"] }, { video: true }, { samen: true }, { sort: "oud" }]);
+assert.deepEqual(wijzigingen, [{ tijd: "1u" }, { cats: ["haarlem"] }, { video: true }, { samen: true }, { sort: "oud", sortGekozen: true }]);
 const regio = chips.filter((n) => tekst(n) === "Haarlem")[1];
 regio.props.onClick();
 assert.deepEqual(wijzigingen.at(-1), { regio: ["haarlem"] });

@@ -194,13 +194,16 @@ export function FilterBlad({
                 <section className="fgroup" aria-labelledby="f-sort">
                   <h3 id="f-sort" className="kicker">Volgorde</h3>
                   <div className="fchips">
-                    <Chip on={f.sort === "nieuw"} onClick={() => set({ sort: "nieuw" })}>
+                    {alles ? <Chip on={f.sort === "nieuw" && !f.sortGekozen} onClick={() => set({ sort: "nieuw", sortGekozen: false })}>
+                      Belangrijkste eerst
+                    </Chip> : null}
+                    <Chip on={f.sort === "nieuw" && (!alles || f.sortGekozen)} onClick={() => set({ sort: "nieuw", sortGekozen: true })}>
                       Nieuwste eerst
                     </Chip>
-                    <Chip on={f.sort === "oud"} onClick={() => set({ sort: "oud" })}>
+                    <Chip on={f.sort === "oud"} onClick={() => set({ sort: "oud", sortGekozen: true })}>
                       Oudste eerst
                     </Chip>
-                    <Chip on={f.sort === "bronnen"} onClick={() => set({ sort: "bronnen" })}>
+                    <Chip on={f.sort === "bronnen"} onClick={() => set({ sort: "bronnen", sortGekozen: true })}>
                       Meeste bronnen
                     </Chip>
                   </div>

@@ -23,8 +23,10 @@ test.beforeEach(async ({ page }) => {
 const open = async (page, b, h, thema = "light", hash = "#/") => {
   await page.setViewportSize({ width: b, height: h });
   await page.emulateMedia({ colorScheme: thema, reducedMotion: "reduce" });
+  await page.addInitScript((t) => { if (localStorage.getItem("nieuwsinkort-thema") === null) localStorage.setItem("nieuwsinkort-thema", t); }, thema); // #2812: opgeslagen keuze i.p.v. OS-voorkeur
   await page.goto(hash);
   await expect(page.locator(".redactie .held")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
 };
 const scrollNaar = async (page, y) => { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); };
 
@@ -44,8 +46,10 @@ test("mobiel: compacte kopbalk, geen zoekknop bovenaan, zoeken via de onderste n
   expect(kop.height).toBeLessThanOrEqual(53);
   // Fase 6: de kopknop is mobiel weg (display:none), dus ook niet via toetsenbord focusbaar; de onderste navigatie is de enige zoekingang
   expect(await page.locator(".zoek-knop").evaluate((e) => getComputedStyle(e).display)).toBe("none");
-  // permanent zichtbare iconen in de kop: alleen de leesinstellingen
-  expect(await page.locator(".topbar .iconbtn:visible, .topbar .tema:visible").count()).toBe(0);
+  // permanent zichtbare knoppen in de kop: thema en Bionic reader (direct, #2812) naast de leesinstellingen
+  await expect(page.locator(".topbar .iconbtn:visible")).toHaveCount(2);
+  await expect(page.locator(".topbar .tema")).toBeVisible();
+  await expect(page.locator(".topbar .bionic-knop")).toBeVisible();
   await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Zoek in het nieuws" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -63,19 +67,20 @@ test("desktop: zoekknop in de kop blijft zichtbaar", async ({ page }) => {
   expect(await page.evaluate(() => [document.body, document.querySelector(".topbar .brand")].map((e) => getComputedStyle(e).fontFamily))).toEqual([expect.stringMatching(/^"?Inter/), expect.stringMatching(/^"?Inter/)]);
 });
 
-for (const [b, h] of [[390, 844]]) test(`thematoggle in de leesinstellingen (${b}px): bereikbaar, voorkeur blijft na herladen`, async ({ page }) => {
+for (const [b, h] of [[390, 844]]) test(`thematoggle direct in de kopbalk (${b}px): bereikbaar, voorkeur blijft na herladen`, async ({ page }) => {
   await open(page, b, h);
-  await expect(page.locator(".topbar > .bar > .ctrls > .tema, .topbar .ctrls > .iconbtn.tema")).toHaveCount(0);
-  await page.getByLabel("Leesinstellingen", { exact: true }).click();
-  await page.getByRole("button", { name: "Schakel naar donkere modus" }).click();
+  await expect(page.locator(".topbar .ctrls > .iconbtn.tema")).toHaveCount(1);
+  const tema = page.getByRole("button", { name: "Donkere modus", exact: true });
+  await expect(tema).toHaveAttribute("aria-pressed", "false");
+  await tema.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => localStorage.getItem("nieuwsinkort-thema"))).toBe("dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByLabel("Leesinstellingen", { exact: true }).click();
-  await expect(page.getByRole("button", { name: "Schakel naar lichte modus" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".leesinstellingen")).not.toHaveAttribute("open", "");
+  await expect(tema).toHaveAttribute("aria-pressed", "true");
+  await tema.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await page.evaluate(() => localStorage.getItem("nieuwsinkort-thema"))).toBe("light");
 });
 
 test("mobiel: kopbalk verdwijnt bij omlaag scrollen, komt terug bij omhoog, zonder layout shift", async ({ page }) => {
@@ -240,35 +245,34 @@ test("zoekformulier is gestileerd bij vroeg openen, ook zonder uitgesteld.css", 
   if (s.status) expect(s.status).toEqual([1, 1]);
 });
 
-// ---- Overgenomen uit thema-753: systeemthema en opgeslagen handmatige keuze ----// Fase 4 (#2612): de themaknop staat in de leesinstellingen (brief §7); open het menu als het dicht is.
-const instellingen = async (page) => { if (!(await page.locator(".leesinstellingen[open]").count())) await page.locator(".leesinstellingen summary").click(); };
+// ---- Overgenomen uit thema-753: standaard licht en opgeslagen handmatige keuze ----
 
 const themaRoot = (page) => page.locator("html");
 
-test("zonder opslag volgt het thema het systeem tot een handmatige keuze", async ({ page }) => {
+test("zonder opslag blijft het thema licht, ook bij een donker systeem, tot een handmatige keuze", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Geblokkeerd", "SecurityError"); } });
   });
-  await page.emulateMedia({ colorScheme: "light" });
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await instellingen(page);
-  await expect(page.getByRole("button", { name: "Schakel naar donkere modus" })).toBeVisible();
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(themaRoot(page)).toHaveAttribute("data-theme", "dark");
-  await instellingen(page);
-  await page.getByRole("button", { name: "Schakel naar lichte modus" }).click();
   await expect(themaRoot(page)).toHaveAttribute("data-theme", "light");
+  const tema = page.getByRole("button", { name: "Donkere modus", exact: true });
+  await expect(tema).toHaveAttribute("aria-pressed", "false");
   await page.emulateMedia({ colorScheme: "light" });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(themaRoot(page)).toHaveAttribute("data-theme", "light");
+  await tema.click();
+  await expect(themaRoot(page)).toHaveAttribute("data-theme", "dark");
+  await expect(tema).toHaveAttribute("aria-pressed", "true");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(themaRoot(page)).toHaveAttribute("data-theme", "dark");
 });
 
 test("opgeslagen keuze blijft behouden bij een systeemwijziging", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.addInitScript(() => localStorage.setItem("nieuwsinkort-thema", "dark"));
   await page.goto("/");
-  await instellingen(page);
-  await expect(page.getByRole("button", { name: "Schakel naar lichte modus" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Donkere modus", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.emulateMedia({ colorScheme: "light" });
   await expect(themaRoot(page)).toHaveAttribute("data-theme", "dark");

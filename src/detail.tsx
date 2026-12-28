@@ -1,10 +1,10 @@
 import { BewaarKnop } from "./bewaar-knop";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bron, Item } from "./types";
 import { BionicText, host } from "./ui";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
 import { Icon } from "./icons";
 import { toonBekendmaking } from "./bekendmaking";
 import { relevantePunten, verzamelUrl } from "./puntenrelevantie";
@@ -170,47 +170,6 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 
 export { escapeSluit } from "./kopfocus";
 
-// Bronbalk weg bij omlaag scrollen (lezen), terug bij omhoog, bovenaan, onderaan en bij focus erin; alleen een attribuut (transform in CSS, geen layout-sprong).
-function useBalkVerberg(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const b = ref.current;
-    if (!b) return;
-    let y0 = window.scrollY, wacht = 0;
-    const loop = () => {
-      wacht = 0;
-      const y = Math.max(0, window.scrollY), d = y - y0;
-      const einde = y + window.innerHeight >= document.documentElement.scrollHeight - 8;
-      if (y < 80 || d < -6 || einde || b.contains(document.activeElement)) delete b.dataset.weg;
-      else if (d > 6) b.dataset.weg = "";
-      if (Math.abs(d) > 6) y0 = y;
-    };
-    const scroll = () => { wacht ||= requestAnimationFrame(loop); };
-    const toon = () => delete b.dataset.weg;
-    window.addEventListener("scroll", scroll, { passive: true });
-    b.addEventListener("focusin", toon);
-    return () => { window.removeEventListener("scroll", scroll); b.removeEventListener("focusin", toon); if (wacht) cancelAnimationFrame(wacht); };
-  }, [ref]);
-}
-
-// Zwevende balk onderaan: context (bron of aantal bronnen), één hoofdactie en delen in dezelfde balk.
-// Buiten .shell renderen: container-type:inline-size maakt daar het blok voor position:fixed van, dan scrolt de balk mee.
-function BronBalk({ item, url, bronnen }: { item: Item; url: string; bronnen: Bron[] }) {
-  const ref = useRef<HTMLElement>(null);
-  useBalkVerberg(ref);
-  const een = bronnen.length === 1 ? bronnen[0] : null;
-  const namen = bronnen.slice(0, 3).map((b) => b.site).join(" · ") + (bronnen.length > 3 ? ` +${bronnen.length - 3}` : "");
-  const balk = (
-    <nav ref={ref} className={`bronnen-balk bronbalk app modal-root${bronnen.length ? "" : " alleen-delen"}`} aria-label={bronnen.length ? "Bron en delen" : "Delen"}>
-      {bronnen.length ? <span className="bb-tekst"><strong>{een ? een.site : bronnenTekst(bronnen.length)}</strong><small>{een ? "Bron" : namen}</small></span> : null}
-      {een ? <a className="btn bb-actie" href={veiligeUrl(een.href)} target="_blank" rel="noopener noreferrer">Lees origineel<Icon name="ext" className="sm" /><span className="sr-only"> bij {een.site}</span><span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
-      {bronnen.length > 1 ? <button type="button" className="btn bb-actie" aria-controls="artikel-bronnen" onClick={() => { const el = document.getElementById("artikel-bronnen"); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }}>Vergelijk bronnen</button> : null}
-      <DeelBlok key={url} item={item} url={url} />
-    </nav>
-  );
-  // Serverrender (tests, geen document): inline, zodat de deelknop er is; in de browser buiten .shell, zie hierboven.
-  return typeof document === "undefined" ? balk : createPortal(balk, document.body);
-}
-
 export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
   const url = artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
@@ -234,11 +193,13 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
   });
   return (
     <article className={`detail cat-${item.cat}`} ref={artRef}>
-      <BronBalk item={item} url={url} bronnen={bronnen} />
-      <button type="button" className="back" onClick={() => onBack()}>
-        <Icon name="back" className="sm" />
-        Terug naar het nieuws
-      </button>
+      <div className="d-top">
+        <button type="button" className="back" onClick={() => onBack()}>
+          <Icon name="back" className="sm" />
+          Terug naar het nieuws
+        </button>
+        <div className="d-acties"><DeelBlok key={url} item={item} url={url} /></div>
+      </div>
       <header className="d-head">
         <div className="meta">
           <span className="d-cat">{CAT_LABEL[item.cat] ?? item.cat}</span>
@@ -259,7 +220,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
       {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
       <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} /></Foutgrens>
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
-        <h2 className="d-h">Bronnen vergelijken</h2>
+        <h2 className="d-h">Bronnen</h2>
         {bronnen.length ? (
           <ul className="srclist">
             {bronnen.map((b, i) => (

@@ -195,7 +195,7 @@ t("schoonFilters: ongeldige opgeslagen waarden herstellen, geldige behouden", ()
   assert.deepEqual(schoonFilters("x"), STANDAARD);
   assert.deepEqual(schoonFilters({ cats: ["onbekend"], regio: ["onbekend"], tijd: "morgen", sort: 5, video: "ja", samen: 1 }), STANDAARD);
   assert.deepEqual(schoonFilters({ cats: "nl", regio: {} }), STANDAARD);
-  const goed: Filters = { tijd: "3u", cats: ["f1", "tech"], video: true, samen: true, regio: ["wereld"], sort: "bronnen" };
+  const goed: Filters = { tijd: "3u", cats: ["f1", "tech"], video: true, samen: true, regio: ["wereld"], sort: "bronnen", sortGekozen: true };
   assert.deepEqual(schoonFilters(goed), goed);
   assert.deepEqual(schoonFilters({ ...goed, cats: ["f1", "onbekend"], extra: 1 }), { ...goed, cats: ["f1"] });
 });

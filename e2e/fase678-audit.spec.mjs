@@ -31,16 +31,21 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: new Date(nu).toISOString().slice(0, 10), gegenereerd: new Date(nu).toISOString(), dag_samenvatting: "Het nieuws van vandaag.", items, filmpjes: [], dumpert: [] } }));
 });
 
-const zet = async (page, b, h, thema, beweging = "no-preference") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: beweging }); };
+const zet = async (page, b, h, thema, beweging = "no-preference") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: beweging }); await page.addInitScript((t) => { if (localStorage.getItem("nieuwsinkort-thema") === null) localStorage.setItem("nieuwsinkort-thema", t); }, thema); }; // #2812: thema via opgeslagen keuze, niet via de OS-voorkeur
 const geenOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const naarEinde = async (page) => { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await scrollRust(page); };
-// Vaste elementen blijven binnen het scherm (ook safe-area: nooit buiten de viewport geknipt).
-const vastBinnen = (page) => page.evaluate(() => [...document.querySelectorAll(".zweef,.bronnen-balk,.deel-knop,.topbar,.melding")].filter((e) => { const c = getComputedStyle(e); return c.display !== "none" && c.visibility !== "hidden" && e.getBoundingClientRect().height > 0; }).map((e) => { const r = e.getBoundingClientRect(); return { k: e.className, ok: r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.top >= -r.height - 1 }; }).filter((x) => !x.ok));
+// Vaste elementen blijven binnen het scherm (ook safe-area: nooit buiten de viewport geknipt). (#2812: de deelknop is niet meer vast, dus hier niet meegeteld)
+const vastBinnen = (page) => page.evaluate(() => [...document.querySelectorAll(".zweef,.topbar,.melding")].filter((e) => { const c = getComputedStyle(e); return c.display !== "none" && c.visibility !== "hidden" && e.getBoundingClientRect().height > 0; }).map((e) => { const r = e.getBoundingClientRect(); return { k: e.className, ok: r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.top >= -r.height - 1 }; }).filter((x) => !x.ok));
 const mobiel = (b) => b <= 1020;
 
 for (const [b, h, thema] of MATRIX) {
   test.describe(`${b}x${h} ${thema}`, () => {
     test.beforeEach(async ({ page }) => { await zet(page, b, h, thema); });
+
+    test("thema volgt de opgeslagen keuze (niet de OS-voorkeur)", async ({ page }) => {
+      await page.goto("/#/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+    });
 
     test("voorpagina: geen overflow, laatste inhoud vrij van de onderste navigatie, kaarten met titel in hun box", async ({ page }) => {
       await page.goto("/#/");
@@ -73,29 +78,23 @@ for (const [b, h, thema] of MATRIX) {
       }
     });
 
-    test("rubrieken en artikelpagina (één en meerdere bronnen, zonder beeld): bronbalk contextafhankelijk en vrij van de inhoud", async ({ page }) => {
+    test("rubrieken en artikelpagina (één en meerdere bronnen, zonder beeld): geen zwevende bronbalk, delen bovenaan", async ({ page }) => {
       await page.goto("/#/rubrieken");
       await expect(page.locator(".rub-pagina")).toBeVisible();
       expect(await geenOverflow(page)).toBe(true);
       await naarEinde(page);
       expect(await geenOverflow(page)).toBe(true);
-      for (const [item, knop, verborgen] of [[EEN, "Lees origineel", "Vergelijk bronnen"], [MEER, "Vergelijk bronnen", null], [ZONDER_BEELD, "Lees origineel", "Vergelijk bronnen"]]) {
+      for (const item of [EEN, MEER, ZONDER_BEELD]) {
         await page.goto("about:blank");
         await page.goto(`/#/bericht/${item.id}`);
         await expect(page.locator(".detail h1")).toBeVisible();
-        await expect(page.locator(".bronnen-balk")).toBeVisible();
-        await expect(page.locator(".bronnen-balk").getByText(knop).first()).toBeVisible();
-        if (verborgen) await expect(page.locator(".bronnen-balk").getByText(verborgen)).toHaveCount(0);
+        // #2812: geen zwevende bronbalk; delen staat in de actiebalk bovenaan, de bronnenlijst blijft in de pagina
+        await expect(page.locator(".bronnen-balk")).toHaveCount(0);
+        await expect(page.locator(".detail .d-top").getByRole("button", { name: "Deel dit bericht" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Bronnen", exact: true })).toBeVisible();
         expect(await geenOverflow(page)).toBe(true);
         await naarEinde(page);
         expect(await geenOverflow(page)).toBe(true);
-        // de laatste inhoud blijft boven de balk bereikbaar (balk verdwijnt bij het lezen; terug bij omhoog)
-        await page.evaluate(() => window.scrollBy(0, -120)); await scrollRust(page);
-        const dekt = await page.evaluate(() => { const balk = document.querySelector(".bronnen-balk"); const br = balk.getBoundingClientRect(); const foot = [...document.querySelectorAll(".foot p")].pop(); return { weg: balk.hasAttribute("data-weg"), voetOnder: foot ? foot.getBoundingClientRect().bottom : 0, balkTop: br.top }; });
-        expect(dekt).toBeTruthy();
-        await naarEinde(page);
-        const laatste = await page.evaluate(() => { const balk = document.querySelector(".bronnen-balk"); const foot = [...document.querySelectorAll(".foot p, .foot a")].filter((e) => e.getBoundingClientRect().height > 0).pop(); const r = foot?.getBoundingClientRect(); return { voetBottom: r?.bottom ?? 0, balkTop: balk.getBoundingClientRect().top, weg: balk.hasAttribute("data-weg") }; });
-        if (!laatste.weg) expect(laatste.voetBottom, "voettekst onder de bronbalk bereikbaar").toBeLessThanOrEqual(laatste.balkTop + 1);
         expect(await vastBinnen(page)).toEqual([]);
       }
     });
@@ -177,14 +176,14 @@ for (const [b, h, thema] of MATRIX) {
       expect(await geenOverflow(page)).toBe(true);
     });
 
-    test("leesinstellingen: menu binnen het scherm, Focus-lezen standaard uit, thema schakelbaar, bronnenblad opent en sluit", async ({ page }) => {
+    test("leesinstellingen: menu binnen het scherm, Bionic reader standaard uit, bronnenblad opent en sluit", async ({ page }) => {
       await page.goto("/#/");
       await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
       await page.getByLabel("Leesinstellingen", { exact: true }).click();
       const menu = await page.locator(".leesmenu").boundingBox();
       expect(menu.x).toBeGreaterThanOrEqual(0);
       expect(menu.x + menu.width).toBeLessThanOrEqual(b + 1);
-      await expect(page.getByRole("switch", { name: "Focus-lezen" })).toHaveAttribute("aria-checked", "false");
+      await expect(page.getByRole("button", { name: "Bionic reader (focuslezen)" })).toHaveAttribute("aria-pressed", "false"); // standaard uit, direct in de kopbalk
       for (const r of await page.locator(".leesmenu button").all()) expect((await r.boundingBox()).height).toBeGreaterThanOrEqual(44);
       expect(await geenOverflow(page)).toBe(true);
       await page.getByRole("button", { name: /^Bronnen/ }).click();

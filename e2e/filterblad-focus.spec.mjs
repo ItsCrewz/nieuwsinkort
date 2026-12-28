@@ -81,3 +81,25 @@ test("filterblad houdt focus op de bediende knop (video)", async ({ page }) => {
     await expect(opener).toBeFocused();
   }
 });
+
+test("Home toont belangrijkste eerst en onthoudt de expliciete volgordekeuze", async ({ page }) => {
+  await blokkeer(page);
+  await page.goto("#/");
+  await openMenu(page, "#/");
+  await opener(page, "#/").click();
+  const belang = page.getByRole("button", { name: "Belangrijkste eerst", exact: true });
+  const nieuw = page.getByRole("button", { name: "Nieuwste eerst", exact: true });
+  await expect(belang).toHaveAttribute("aria-pressed", "true");
+  await expect(nieuw).toHaveAttribute("aria-pressed", "false");
+  await nieuw.click();
+  await expect(nieuw).toHaveAttribute("aria-pressed", "true");
+  await expect(belang).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await openMenu(page, "#/");
+  await opener(page, "#/").click();
+  await expect(nieuw).toHaveAttribute("aria-pressed", "true");
+  await belang.click();
+  await expect(belang).toHaveAttribute("aria-pressed", "true");
+  await expect(nieuw).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("nieuwsinkort-filters")).sortGekozen)).toBe(false);
+});

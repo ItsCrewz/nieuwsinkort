@@ -106,8 +106,9 @@ console.log("Detail: machineleesbare publicatietijd en terugval geslaagd");
 }
 console.log("Detail: herhaalde bronnamen onderscheidbaar geslaagd");
 
-// Serverrender: de bronbalk met deelknop staat er precies één keer (geen portal zonder document, geen dubbele knop).
-assert.equal((html.match(/class="bronnen-balk /g) ?? []).length, 1);
+// Serverrender (#2812): geen zwevende bronbalk meer; één deelknop in de actiebalk naast "Terug"; kop "Bronnen".
+assert.doesNotMatch(html, /bronnen-balk|Vergelijk bronnen|Bronnen vergelijken/);
 assert.equal((html.match(/class="deel-knop/g) ?? []).length, 1);
-assert.match(html, /Vergelijk bronnen/);
-console.log("Detail: server-render met bronbalk en één deelknop geslaagd");
+assert.match(html, /<div class="d-top">[\s\S]*class="d-acties"[\s\S]*class="deel-knop/);
+assert.match(html, /<h2 class="d-h">Bronnen<\/h2>/);
+console.log("Detail: server-render zonder bronbalk, met één deelknop en kop Bronnen geslaagd");

@@ -12,7 +12,7 @@ test("suggesties volgen de zoekscope en zijn met het toetsenbord te kiezen", asy
     ];
     await route.fulfill({ json: data });
   });
-  await page.goto("#/");
+  await page.goto("#/nederland"); // #2812: Home toont ook Politiek; de scope-uitbreiding is alleen nog nodig vanuit een enkele rubriek
   await ((page.viewportSize()?.width ?? 1280) <= 1020 ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : page.getByRole("button", { name: "Zoeken", exact: true })).click();
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await invoer.fill("verkiezngen nederland");

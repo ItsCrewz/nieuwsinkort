@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import "../tests/regressie/1561-rubriekpillen.mjs";
-// Fase 4 (#2612): de themaknop staat in de leesinstellingen (brief §7); open het menu als het dicht is.
-const instellingen = async (page) => { if (!(await page.locator(".leesinstellingen[open]").count())) await page.locator(".leesinstellingen summary").click(); };
+// Thema en Bionic reader staan direct in de kopbalk (#2812).
 
 const basis = { beeld: "https://images.cdn.nos.nl/image/2512/1200x800.jpg", cat: "nl", ai: "Treinen rijden weer, maar reizigers moeten rekening houden met vertraging.", samenvatting: "Het herstel duurt nog enkele dagen. Bekijk voor vertrek de reisplanner.", punten: ["Het treinverkeer wordt stap voor stap hervat.", "Reizigers kunnen de actuele vertrektijden in de reisplanner bekijken."], tijd: "12:30", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "RTL Nieuws", href: "https://rtl.nl/nieuws/1" }] };
 test.beforeEach(async ({ page }) => {
@@ -16,11 +15,9 @@ test.beforeEach(async ({ page }) => {
 test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async ({ page, isMobile }) => {
   const fouten = [];
   page.on("pageerror", (e) => fouten.push(e.message));
-  await instellingen(page);
-  await page.getByRole("button", { name: "Schakel naar donkere modus" }).click();
+  await page.getByRole("button", { name: "Donkere modus", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await instellingen(page);
-  await page.getByRole("button", { name: "Schakel naar lichte modus" }).click();
+  await page.getByRole("button", { name: "Donkere modus", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const bewaren = page.locator(".held .bewaar");
   const titel = await page.locator(".held h2").innerText();
@@ -40,15 +37,14 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   await expect(page.locator(".d-title")).toHaveText(titel);
   await expect(page.locator(".detail .bewaar svg")).toBeInViewport();
   expect((await page.locator(".detail .bewaar").boundingBox()).height).toBeLessThanOrEqual(56);
-  await page.getByRole("button", { name: "Vergelijk bronnen", exact: true }).click();
-  await expect(page.locator("#artikel-bronnen")).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Bronnen vergelijken" })).toBeVisible();
+  await expect(page.locator(".bronnen-balk")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bronnen", exact: true })).toBeVisible();
   const artikelAudit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(artikelAudit.violations.filter((v) => ["serious", "critical"].includes(v.impact))).toEqual([]);
   await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
   await page.getByRole("button", { name: "Vandaag", exact: true }).last().click();
   // Pijltjestoets in de rubriekbalk (overgenomen uit de verwijderde contrastvariant; contrast zelf staat in fase678-audit).
-  await page.getByRole("tab", { name: "Voor jou" }).focus();
+  await page.getByRole("tab", { name: "Home" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Nederland", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/#\/nederland$/);
@@ -67,11 +63,12 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
 });
 
 test("v3: leesinstellingen en bestaande kaartfeed blijven bereikbaar", async ({ page }) => {
-  await page.getByLabel("Leesinstellingen", { exact: true }).click();
-  await page.getByRole("switch", { name: "Focus-lezen" }).click();
+  await page.getByRole("button", { name: "Bionic reader (focuslezen)" }).click();
   await expect(page.locator(".held .verhaal-som b").first()).toBeVisible();
+  await page.getByLabel("Leesinstellingen", { exact: true }).click();
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Sluit filters" }).filter({ visible: true }).last()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByLabel("Leesinstellingen", { exact: true }).click();

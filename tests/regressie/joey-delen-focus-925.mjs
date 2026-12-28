@@ -22,11 +22,10 @@ export function testDelenFocus(serveer, artikelid, item) {
     await page.keyboard.press("Tab");
     await expect(invoer).not.toBeFocused();
     const focusNaTab = await page.evaluateHandle(() => document.activeElement);
-    // Focus-lezen staat in de leesinstellingen (#2612): klap het menu open zonder de focus te verplaatsen.
-    await page.evaluate(() => { document.querySelector(".leesinstellingen").open = true; });
-    const schakelaar = page.getByRole("switch", { name: "Focus-lezen" });
+    // Bionic reader staat direct in de kopbalk (#2812): klik zonder de focus te verplaatsen.
+    const schakelaar = page.getByRole("button", { name: "Bionic reader (focuslezen)" });
     await schakelaar.evaluate((el) => el.click());
-    await expect(schakelaar).toHaveAttribute("aria-checked", "true");
+    await expect(schakelaar).toHaveAttribute("aria-pressed", "true");
     expect(await focusNaTab.evaluate((el) => el === document.activeElement)).toBe(true);
     await page.keyboard.press("Shift+Tab");
     await expect(invoer).toBeFocused();

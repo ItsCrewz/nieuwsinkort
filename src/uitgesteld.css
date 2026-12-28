@@ -328,7 +328,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 @media (hover:hover){.nf-btn:hover{color:var(--ink)}}
 /* Zoekformulier (rest): resultaten- en filterstijlen; formulier zelf staat in index.css. */
 /* Footer-merk en print: onder de vouw / alleen bij afdrukken. */
-@media print{.zweef,.bewaar,.bronnen-balk,.redactie-keuze{display:none}}
+@media print{.zweef,.bewaar,.redactie-keuze{display:none}}
 .zoek-leeg{padding:24px;text-align:center;overflow-wrap:anywhere}
 .zoek-wis{display:block;margin:auto;color:var(--a)}
 .zoek-wis-filters{min-height:44px;padding:0 8px;color:var(--a);border-radius:8px}
@@ -379,22 +379,12 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 .rub-leeg .ic{width:32px;height:32px}
 @media (hover:hover){.rub-kaart:hover{background:var(--tint)}.rub-ster:hover,.rub-volgorde button:hover:not(:disabled){color:var(--ink)}.rub-link:hover .rub-naam{text-decoration:underline;text-underline-offset:3px}}
 
-/* Artikelpagina (#2612 fase 5): contextbewuste bronbalk met deelknop; weg bij omlaag scrollen, terug bij omhoog (data-weg). */
-.bronnen-balk{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:var(--z-nav);display:flex;align-items:center;gap:var(--sp2);width:min(calc(100% - 32px),520px);padding:var(--sp2) var(--sp2) var(--sp2) var(--sp4);border:1px solid var(--line);border-radius:var(--rad4);background:var(--bar);box-shadow:var(--float);backdrop-filter:blur(20px) saturate(1.6);transition:transform var(--dur-3) var(--ease-standaard),opacity var(--dur-3) var(--ease-standaard)}
-.bronnen-balk[data-weg]{transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom)));opacity:0;pointer-events:none}
-.app.bronnen-balk{background:var(--bar)}
-.bronnen-balk.alleen-delen{width:auto;padding:var(--sp1);border-radius:var(--rad4)}
-.bb-tekst{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
-.bb-tekst strong{font-size:.9375rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bb-tekst small{font-size:var(--t-meta);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bronnen-balk .bb-actie{flex:none;min-height:44px;padding:0 var(--sp4);border-radius:var(--rad3);background:var(--on);color:var(--onink);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:.875rem;white-space:nowrap}
-.bronnen-balk .deel-knop{position:static;flex:none;width:44px;height:44px;box-shadow:none;background:transparent;border:0;color:var(--ink)}
-.bronnen-balk .deel-melding{position:absolute;right:0;bottom:calc(100% + var(--sp2))}
-.bronnen-balk .deel-invoer{position:absolute;left:0;right:0;bottom:calc(100% + var(--sp2));margin:0}
+/* Artikelpagina: deelknop rechts naast "Terug", in de pagina zelf (geen zwevende balk). */
+.d-top{display:flex;align-items:center;justify-content:space-between;gap:var(--sp2);position:relative}
+.d-acties .deel-knop{position:relative;right:auto;bottom:auto;flex:none;width:44px;height:44px;box-shadow:none;background:transparent;border:0;color:var(--ink)}
+.d-acties .deel-melding{position:absolute;right:0;top:calc(100% + var(--sp1));bottom:auto;max-width:min(320px,100%)}
+.d-acties .deel-invoer{position:absolute;right:0;top:calc(100% + var(--sp1));width:min(320px,100%);margin:0}
 .d-bronnen{scroll-margin-top:calc(var(--hh) + var(--sp4))}
-@media (max-width:360px){.bronnen-balk .bb-actie{padding:0 var(--sp3)}.bb-tekst small{display:none}}
-@media (min-width:1021px){.bronnen-balk:not(.alleen-delen){width:min(calc(100% - 32px),720px)}} /* desktop: balk even breed als de artikelkolom (.detail, 720px) */
-@media (prefers-reduced-motion:reduce){.bronnen-balk{transition:none}}
 
 /* ---------- Fase 6/7 (#2612): zoeken, bewaard, leesinstellingen, meldingen en micro-interacties ---------- */
 /* Zoekpaneel: zelfde kolom als de kopbalk, één invoerveld, 44px-doelen en eigen scroll als het hoger wordt dan het scherm. */

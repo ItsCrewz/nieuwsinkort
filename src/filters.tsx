@@ -10,13 +10,13 @@ import { bronSleutel } from "./uitgever";
 
 export type Tijd = "auto" | "sinds" | "vandaag" | "1u" | "3u" | "alles";
 export type Regio = "haarlem" | "nl" | "wereld";
-export type Filters = { tijd: Tijd; cats: Cat[]; video: boolean; samen: boolean; regio: Regio[]; sort: "nieuw" | "oud" | "bronnen" };
+export type Filters = { tijd: Tijd; cats: Cat[]; video: boolean; samen: boolean; regio: Regio[]; sort: "nieuw" | "oud" | "bronnen"; sortGekozen: boolean }; // sortGekozen: expliciete keuze (ook "Nieuwste eerst"); anders sorteert Home op belang
 const KEY = "nieuwsinkort-filters";
 const BEZOEK = "nieuwsinkort-laatste-bezoek";
 const BEZOEK_SESSIE = "nieuwsinkort-bezoek-ref";
 const BEZOEK_INTERVAL = 60_000; // hartslag voor een lang zichtbaar tabblad
 const GENOEG = 5; // zoveel nieuwe berichten sinds je laatste bezoek = automatisch "Sinds je laatste bezoek"
-export const STANDAARD: Filters = { tijd: "auto", cats: [], video: false, samen: false, regio: [], sort: "nieuw" };
+export const STANDAARD: Filters = { tijd: "auto", cats: [], video: false, samen: false, regio: [], sort: "nieuw", sortGekozen: false };
 
 export const TIJD_LABEL: Record<Exclude<Tijd, "auto">, string> = { sinds: "Sinds je laatste bezoek", vandaag: "Vandaag", "1u": "Laatste uur", "3u": "Laatste 3 uur", alles: "Alles" };
 export const REGIO_LABEL: Record<Regio, string> = { haarlem: "Haarlem", nl: "Nederland", wereld: "Wereld" };
@@ -49,6 +49,7 @@ export function schoonFilters(j: unknown): Filters {
     samen: o.samen === true,
     regio: lijst(o.regio, REGIOS),
     sort: SORTEN.find((x) => x === o.sort) ?? STANDAARD.sort,
+    sortGekozen: o.sortGekozen === true,
   };
 }
 
@@ -279,7 +280,9 @@ export function filterVideos(list: Video[], f: Filters, vorig: number, gen: stri
   const vanaf = t === "sinds" && !vorig ? -Infinity : vanafVoor(t, vorig);
   return list.filter((_, i) => ts[i] == null || ts[i]! >= vanaf);
 }
-export const aantalExtra = (f: Filters, alles: boolean) => (alles && f.cats.length ? 1 : 0) + (f.video ? 1 : 0) + (f.samen ? 1 : 0) + (f.regio.length ? 1 : 0) + (f.sort !== "nieuw" ? 1 : 0);
+/** Houdt de volgorde van de lijst aan (geen belangsortering): expliciete sorteervoorkeur of zoekopdracht. */
+export const houdVolgorde = (f: Filters, zoekterm: string) => f.sort !== "nieuw" || f.sortGekozen || !!zoekterm.trim();
+export const aantalExtra = (f: Filters, alles: boolean) => (alles && f.cats.length ? 1 : 0) + (f.video ? 1 : 0) + (f.samen ? 1 : 0) + (f.regio.length ? 1 : 0) + (f.sort !== "nieuw" || f.sortGekozen ? 1 : 0);
 
 // ------------------------------------------------------------- knop + onderblad
 export function FilterBalk({ u, f, alles, onOpen, video }: { u: Uitkomst | null; f: Filters; alles: boolean; onOpen: () => void; video?: boolean }) {

@@ -263,7 +263,7 @@ test("tabs en topbar bedienbaar bij behouden vergroting", async ({ page, browser
   expect(await pinchOp(page, cdp, ".tabs")).toBeGreaterThan(1);
   expect(await schaal(page)).toBeGreaterThan(1);
   const gekozen = () => page.locator('.tabs [role="tab"][aria-selected="true"]').textContent();
-  expect(await gekozen()).toBe("Voor jou");
+  expect(await gekozen()).toBe("Home");
   // Fase 4 (#2612): de topbar-bediening is nu het menu Leesinstellingen (Focus-lezen zit daarin). Open en sluit het met echte tikken.
   await paneNaar(page, cdp, ".leesinstellingen summary");
   await tik(page, cdp, ".leesinstellingen summary");

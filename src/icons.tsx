@@ -1,7 +1,7 @@
 // SVG-sprite uit het design (lucide-achtige iconen). Eén keer renderen, gebruiken met <Icon name="…" />.
 export type IconName =
   | "bookmark" | "grid" | "news" | "sun" | "cloud" | "rain" | "partly" | "moon" | "back" | "next" | "ext" | "play" | "x" | "pin"
-  | "alert" | "spark" | "up" | "eye" | "layers" | "clock" | "film" | "sliders" | "volume" | "mute" | "chevup" | "chevdown" | "share" | "search" | "check";
+  | "alert" | "spark" | "up" | "eye" | "layers" | "clock" | "film" | "sliders" | "volume" | "mute" | "chevup" | "chevdown" | "share" | "search" | "check" | "bionic";
 
 export function IconSprite() {
   return (
@@ -34,6 +34,7 @@ export function IconSprite() {
         <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></symbol>
         <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></symbol>
         <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><path d="m22 9-6 6" /><path d="m16 9 6 6" /></symbol>
+        <symbol id="i-bionic" viewBox="0 0 24 24"><path d="M7 4.5v15M7 4.5h5.5a3.75 3.75 0 0 1 0 7.5H7m5.5 0a3.75 3.75 0 0 1 0 7.5H7" /></symbol>
         <symbol id="i-chevup" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol>
         <symbol id="i-chevdown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
       </defs>
