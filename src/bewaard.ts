@@ -201,10 +201,13 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
             }
             const veranderd = inhoud(b.item) !== inhoud(kandidaat.item);
             const meerVeranderd = b.item.meer !== kandidaat.item.meer;
-            if (veranderd || meerVeranderd) {
-              const volgende: BewaardBericht = { ...kandidaat, adres: b.adres || kandidaat.adres, status: veranderd ? "gecorrigeerd" : b.status };
+            const meta = (i: Item) => [i.tijd, i.t, i.ruw, i.beeld, i.beelden];
+            const metaVeranderd = !!expliciet && !gelijk(meta(b.item), meta(kandidaat.item));
+            if (veranderd || meerVeranderd || metaVeranderd) {
+              const volgende: BewaardBericht = { ...kandidaat, adres: b.adres || kandidaat.adres, status: veranderd || metaVeranderd ? "gecorrigeerd" : b.status };
               if (!volgende.status) delete volgende.status;
-              if (!veranderd && !kandidaat.item.meer && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;
+              if (!veranderd && !meerVeranderd && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;
+              else if (!veranderd && !kandidaat.item.meer && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;
               b = volgende;
             }
           }

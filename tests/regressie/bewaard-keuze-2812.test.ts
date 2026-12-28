@@ -214,6 +214,31 @@ await t("opeenvolgende gedeeltelijke correcties gelden samen met de nieuwste waa
   } finally { Date.now = echt; }
 });
 
+await t("expliciete correcties van alleen afbeeldingen, tijd en ruwe status worden bewaard", () => {
+  const wijzigingen: Partial<Item>[] = [
+    { beeld: "https://example.com/nieuw.jpg" },
+    { beelden: ["https://example.com/1.jpg", "https://example.com/2.jpg"] },
+    { tijd: "14:45" },
+    { t: Date.parse("2026-12-27T14:45:00+01:00") },
+    { ruw: true },
+    { beeld: "https://example.com/samen.jpg", tijd: "15:00" },
+  ];
+  for (const wijziging of wijzigingen) {
+    const begin = { ...B.maakBewaard(item, dag), uitgebreid: { uitleg: ["Bewaarde uitgebreide uitleg."] } };
+    zet([begin]);
+    const d = data([], "2026-12-29T07:00:00+01:00", { bewaardeCorrecties: [{ id: item.id!, dag, item: wijziging }] });
+    K.synchroniseerBewaard(d, true);
+    const uit = lees();
+    for (const [veld, waarde] of Object.entries(wijziging)) assert.deepEqual(uit[0].item[veld as keyof Item], waarde, veld);
+    assert.equal(uit[0].status, "gecorrigeerd");
+    assert.equal(uit[0].item.kop, item.kop);
+    assert.equal(uit[0].adres, begin.adres);
+    assert.equal(uit[0].dag, dag);
+    assert.deepEqual(uit[0].uitgebreid, begin.uitgebreid, "ongewijzigde uitgebreide tekst blijft behouden");
+    assert.equal(B.werkBewaardBij(uit, d, true), uit);
+  }
+});
+
 await t("opslagfout toont een duidelijke melding en verandert de bewaarde lijst niet", async () => {
   zet([B.maakBewaard(tweede, dag)]);
   K.synchroniseerBewaard(null, false);
