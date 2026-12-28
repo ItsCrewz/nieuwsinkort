@@ -104,12 +104,24 @@ function structuur(s: string): Woord[] {
     }
   }
   const uit: Woord[] = [];
-  let deel = 0, prep = "", boven = "", actief = "";
+  let deel = 0, prep = "", boven = "", actief = "", frase = "", fraseBoven = "";
   for (let i = 0; i < t.length; i++) {
     const w = t[i];
     if (GRENS.test(w)) {
-      deel++; prep = boven = actief = "";
+      deel++; prep = boven = actief = frase = fraseBoven = "";
       continue;
+    }
+    if (w === "door" || w === "om") {
+      // "door reservisten te mobiliseren": reservisten blijft het lijdend voorwerp.
+      let einde = i + 1;
+      while (einde < t.length && !GRENS.test(t[einde])) einde++;
+      const rest = t.slice(i + 1, einde);
+      const te = rest.indexOf("te");
+      if (te >= 0 && te + 1 < rest.length && /en$/u.test(rest[te + 1]) &&
+          !rest.slice(0, te).some((v) => VOORZETSEL.has(v))) {
+        prep = boven = actief = frase = fraseBoven = "";
+        continue;
+      }
     }
     if (VOORZETSEL.has(w)) {
       if (uit.length && (i === t.length - 1 || GRENS.test(t[i + 1])) && uit[uit.length - 1].deel === deel) {
@@ -117,9 +129,13 @@ function structuur(s: string): Woord[] {
         continue;
       }
       boven = actief;
-      actief = prep = w;
+      actief = prep = frase = w;
+      fraseBoven = boven;
     }
-    if (!inhoudswoord(w)) continue;
+    if (!inhoudswoord(w)) {
+      if (frase && !prep) frase = "";
+      continue;
+    }
     let eenheid = "";
     if (isGetal(w)) {
       const links = t[i - 1] ?? "", rechts = t[i + 1] ?? "";
@@ -134,7 +150,8 @@ function structuur(s: string): Woord[] {
     }
     const werkwoord = SYNONIEM[w] === "stuur" || (t[i - 1] === "te" && /en$/u.test(w)) ||
       (/^ge\p{L}{3,}[dt]$/u.test(w) && (i === t.length - 1 || GRENS.test(t[i + 1])) && t.slice(0, i).some((v) => /^(?:heeft|hebben|had|hadden|is|zijn|was|waren|wordt|worden|werd|werden)$/u.test(v)));
-    uit.push({ w: stam(w), post: "", prep, boven: prep ? boven : "", deel, eenheid, werkwoord });
+    if (werkwoord) frase = fraseBoven = "";
+    uit.push({ w: stam(w), post: "", prep: frase, boven: frase ? fraseBoven : "", deel, eenheid, werkwoord });
     prep = "";
   }
   return uit;
@@ -154,7 +171,7 @@ function zelfdeStructuur(punt: string, zin: string): boolean {
     if (!gelijk(a.w, b.w)) return false;
     if (isGetal(a.w) && (a.eenheid || b.eenheid) && (!a.eenheid || !b.eenheid || !gelijk(a.eenheid, b.eenheid))) return false;
     if (a.post !== b.post) return false;
-    if (a.prep && a.prep !== b.prep) {
+    if (a.prep !== b.prep) {
       // "naar Florida" kan "naar nabijgelegen bases in Florida" samenvatten.
       return a.prep === "naar" && b.prep === "in" && b.boven === "naar";
     }
