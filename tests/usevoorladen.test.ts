@@ -87,7 +87,7 @@ t("laadt vooraf: thumbs van de startsoort (short) en preconnect", async () => {
   intentie();
   await wacht();
   assert.ok(plaatjes.includes("https://img.example/af0.jpg"));
-  
+
   assert.ok(!plaatjes.includes("https://img.example/aj0.jpg"), "journaal hoort niet bij de startsoort");
   assert.ok(links.some((l) => l.rel === "preconnect" && l.href === "https://cdn.example"));
   h.unmount();

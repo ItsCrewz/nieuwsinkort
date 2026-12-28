@@ -171,5 +171,5 @@ export function KopBewaard({ data, live }: { data?: Data | null; live?: boolean 
   }, []);
   const n = lijst.length;
   const label = "Bewaard: " + n + (n === 1 ? " bewaard bericht" : " bewaarde berichten");
-  return doel ? createPortal(<a className="kop-bewaard" href="#/bewaard" aria-label={label} title={label}><Icon name="bookmark" /><span className="kop-bewaard-aantal tnum" aria-hidden="true">{n}</span></a>, doel) : null;
+  return doel ? createPortal(<a className="kop-bewaard" href="/#/bewaard" aria-label={label} title={label}><Icon name="bookmark" /><span className="kop-bewaard-aantal tnum" aria-hidden="true">{n}</span></a>, doel) : null;
 }

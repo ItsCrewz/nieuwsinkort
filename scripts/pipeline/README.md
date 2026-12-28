@@ -27,4 +27,3 @@ De filmpjespipeline gebruikt YouTube; Instagram- en X-links worden niet als film
 ## Optionele velden in `feeds.json`
 
 `pad` (#448): alleen items waarvan het URL-pad dit stuk bevat tellen mee. Bedoeld voor sitemaps die meerdere regio's mengen (Alarmeringen Kennemerland: `alarmeringen.nl/sitemap-news.xml` met `/noord-holland/kennemerland/`). `build-bronnen.mjs` zet het in `bronnen.json` (`feeds[].pad`).
-

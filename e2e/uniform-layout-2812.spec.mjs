@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { controleerOverNavigatie } from "../tests/regressie/1590-over-navigatie.mjs";
 import { animatiesKlaar } from "./hulp.mjs";
 
 // Echte berichtfixture; videoverkeer is voor deze navigatiecontrole niet nodig.
@@ -310,3 +311,9 @@ for (const breedte of [360, 390, 768, 1440]) {
     await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
   });
 }
+
+test("Regressie #1590: navigatie verlaat het statische pad /over", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
+  await page.route("**/data.json*", (r) => r.fulfill({ json: { ...fixture, gegenereerd: new Date().toISOString(), items: fixture.items.map((it) => ({ ...it, t: Date.now() - 60000 })) } }));
+  await controleerOverNavigatie(page, fixture);
+});
