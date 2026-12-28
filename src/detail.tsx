@@ -61,7 +61,7 @@ function MeerTekst({ item, bionic, meerBronnen }: { item: Item; bionic: boolean;
   const o = uitgebreidOntdubbeld(zonderBronvermelding(item), meer && { ...meer, uitleg: meer.uitleg?.map((p) => stripBronvermelding(p, sites)) });
   const uitleg = item.ruw ? o.uitgebreid.filter((p) => !zelfdeRuweTekst(p, item.kop)) : o.uitgebreid;
   const per = (meer?.perBron ?? []).filter((b) => b.punten?.length);
-  // Zonder AI-uitleg: alleen een neutrale melding en de bronlinks; nooit letterlijke artikeltekst van de uitgever.
+  // Zonder AI-uitleg: alleen de bronlinks; nooit letterlijke artikeltekst van de uitgever.
   const heeftUitleg = o.uitleg && uitleg.length > 0;
   const toegestaan = meerBronnen ? new Set(meerBronnen.map((b) => b.href)) : null;
   const uit = heeftUitleg ? [] : (item.bronnen ?? []).filter((b) => b.href && !verzamelUrl(b.href) && veiligeUrl(b.href) && (!toegestaan || toegestaan.has(b.href)));
@@ -109,7 +109,6 @@ function MeerTekst({ item, bionic, meerBronnen }: { item: Item; bionic: boolean;
           </div>
         </section>
       ) : null}
-      {uit.length ? <p className="d-meer-melding" role="status">Een uitgebreide uitleg is hier nog niet beschikbaar. Lees het hele artikel bij de uitgever.</p> : null}
       {uit.map((b, n) => (
         <div className="d-sec d-meer" key={b.href + n} role="group" aria-label={uitNr[n] ? `Bron: ${b.site}, verwijzing ${uitNr[n]}` : `Bron: ${b.site}`}>
           <a className="btn ghost d-more" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">
