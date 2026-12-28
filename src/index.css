@@ -648,7 +648,13 @@ iframe.f-media{opacity:1}
 .leesinstellingen summary::-webkit-details-marker{display:none}
 .leesinstellingen:not([open]) .leesmenu{display:none}
 .bar{overflow:visible}
-@media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}.ctrls .iconbtn,.leesinstellingen summary{width:36px;height:40px}}
+/* Kopknoppen blijven rustig en houden ook op smalle schermen hun tikvlak. */
+.topbar .ctrls{gap:var(--sp1)}
+.topbar .iconbtn,.topbar .leesinstellingen summary{width:44px;height:44px;flex:none;border:1px solid transparent;border-radius:var(--rad2);background:transparent;color:var(--i2);font-family:var(--sn)}
+.topbar .iconbtn[aria-pressed="true"],.topbar .leesinstellingen[open] summary{background:var(--r2);border-color:var(--top);color:var(--ink)}
+@media (hover:hover){.topbar .iconbtn:hover,.topbar .leesinstellingen summary:hover{background:var(--r2);color:var(--ink)}}
+.topbar .iconbtn:focus-visible,.topbar .leesinstellingen summary:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+@media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}}
 @media (min-width:1200px){
   /* Een eigen rij houdt alle rubrieken vrij van de kopknoppen, ook zonder glasfilter. */
   .tab{height:44px;background:transparent}

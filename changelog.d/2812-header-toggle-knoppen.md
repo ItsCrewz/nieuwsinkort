@@ -1,0 +1,1 @@
+- Rustigere thema-, Bionic- en leesinstellingenknoppen in de header, met subtiele actieve markering, onderlinge ruimte en tikvlakken van 44×44 pixels, ook op smalle telefoons.
