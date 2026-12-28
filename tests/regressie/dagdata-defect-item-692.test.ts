@@ -4,6 +4,8 @@ import { dagdata } from "../../src/dagdata";
 
 // #692: een defect statisch item mag geldige uurdata niet wegdrukken.
 const item = JSON.parse(readFileSync("tests/regressie/fixtures/artikel-bronnen-829.json", "utf8"));
+// Deze test gaat over gecontroleerde, gepubliceerde berichten.
+(item as any).geverifieerd = true;
 const echteTijd = Date.now;
 try {
   Date.now = () => Date.parse("2026-11-04T10:00:00Z");

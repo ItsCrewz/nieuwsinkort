@@ -8,10 +8,10 @@ const origineel = Date.now;
 Date.now = () => Date.parse("2026-11-04T12:00:00Z");
 try {
   const dag = "2026-11-04", t = Date.parse("2026-11-04T09:30:00Z");
-  const a: any = { kop: "Rook & vuur <b>", ai: "Een korte zin.", t, cat: "nl", bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
-  const ruw = { kop: "Ruw bericht", ruw: true, t, bronnen: [{ site: "NOS", href: "https://nos.nl/r" }] };
-  const pol = { kop: "Partijtekst", cat: "politiek", t, bronnen: [{ site: "NOS", href: "https://nos.nl/p" }] };
-  const zonderT = { kop: "Zonder tijd", bronnen: [{ site: "NOS", href: "https://nos.nl/z" }] };
+  const a: any = { geverifieerd: true, kop: "Rook & vuur <b>", ai: "Een korte zin.", t, cat: "nl", bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
+  const ruw = { geverifieerd: true, kop: "Ruw bericht", ruw: true, t, bronnen: [{ site: "NOS", href: "https://nos.nl/r" }] };
+  const pol = { geverifieerd: true, kop: "Partijtekst", cat: "politiek", t, bronnen: [{ site: "NOS", href: "https://nos.nl/p" }] };
+  const zonderT = { geverifieerd: true, kop: "Zonder tijd", bronnen: [{ site: "NOS", href: "https://nos.nl/z" }] };
   const xml = nieuwsSitemap([a, ruw, pol, zonderT], dag);
   assert.ok(xml.includes(`<loc>https://nieuwsinkort.nl${artikelPad(a, dag)}</loc>`), "zelfde URL als de pagina");
   assert.ok(nieuwsSitemap([{ ...a, id: "ONGELDIG" }], dag).includes(`<loc>https://nieuwsinkort.nl${artikelPad(a, dag)}</loc>`), "ongeldig id gebruikt de bronidentiteit");
@@ -20,7 +20,7 @@ try {
   assert.ok(!xml.includes("lastmod"), "geen verzonnen lastmod (#712)");
   assert.ok(xml.includes("<news:language>nl</news:language>"));
   assert.equal((xml.match(/<url>/g) || []).length, 1, "ruw, politiek en zonder tijd ontbreken");
-  const veel = Array.from({ length: 1200 }, (_, i) => ({ kop: `Bericht ${i}`, t, bronnen: [{ site: "x", href: `https://x.nl/${i}` }] }));
+  const veel = Array.from({ length: 1200 }, (_, i) => ({ geverifieerd: true, kop: `Bericht ${i}`, t, bronnen: [{ site: "x", href: `https://x.nl/${i}` }] }));
   assert.equal((nieuwsSitemap(veel, dag).match(/<sitemap>/g) || []).length, 2, "index met twee delen");
   assert.equal(nieuwsSitemap([], dag), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"></urlset>\n');
 

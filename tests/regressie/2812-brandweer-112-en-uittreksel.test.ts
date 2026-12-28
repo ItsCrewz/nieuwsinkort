@@ -21,7 +21,7 @@ import { leesVerder } from "../../worker/src/run-uitleg";
 
 const fx = JSON.parse(readFileSync("tests/fixtures/brandweer-0900-0904-2812.json", "utf8"));
 const nu = Date.now();
-const item = { ...fx.item, t: nu - 60e3, tijd: "10:15", uur: true };
+const item = { ...fx.item, geverifieerd: true, t: nu - 60e3, tijd: "10:15", uur: true };
 const dagIso = new Date(nu).toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
 const data = { gegenereerd: new Date(nu - 60e3).toISOString(), datum: dagIso, dag_samenvatting: fx.dag_samenvatting, tab_samenvatting: { haarlem: "Brandweer vraagt 0900-0904 te bellen in plaats van 112." }, items: [item], filmpjes: [], dumpert: [] };
 const ALLES_GOED = (s: string) => /0900-0904/.test(s) && /niet-spoed/.test(s) && /brand, gewonden of direct gevaar/.test(s) && /112/.test(s) && !/in plaats van 112/.test(s);
@@ -40,7 +40,7 @@ await t("corrigeerItem/-Data: ai, samenvatting, dag- en tabsamenvatting, hoofdse
   assert.ok(!FOUT.test(JSON.stringify(d)));
 });
 await t("andere berichten en data zonder fout blijven dezelfde referentie", () => {
-  const ander = { kop: "x", ai: "Bel 112.", bronnen: [{ site: "NOS", href: "https://nos.nl/1" }] };
+  const ander = { geverifieerd: true, kop: "x", ai: "Bel 112.", bronnen: [{ site: "NOS", href: "https://nos.nl/1" }] };
   assert.equal(corrigeerItem(ander), ander);
   const schoon = { items: [ander], dag_samenvatting: "Rustige dag." };
   assert.equal(corrigeerData(schoon), schoon);
@@ -117,13 +117,13 @@ await t("frontend: oud antwoord met uittreksel wordt gestript of is 'geen verdie
   } finally { globalThis.fetch = echt; }
 });
 await t("uitgebreid: uittreksel wordt nooit tekst onder Uitgebreid", () => {
-  const i: any = { cat: "nl", kop: "Kop", ai: "", samenvatting: "", punten: [], tijd: "1", bronnen: [] };
+  const i: any = { geverifieerd: true, cat: "nl", kop: "Kop", ai: "", samenvatting: "", punten: [], tijd: "1", bronnen: [] };
   assert.ok(!JSON.stringify([uitgebreidAlineas(i, alleenOud as any), uitgebreidOntdubbeld(i, alleenOud as any)]).includes("LETTERLIJKE"));
 });
 await t("worker leesVerder: zonder AI-uitleg wordt geen uittreksel opgeslagen", async () => {
   const href = "https://www.voorbeeld.nl/nieuws/1";
   const tekst = "Een lange alinea van de uitgever. ".repeat(20);
-  const it: any = { kop: "Kop", ai: "a", samenvatting: "b", bronnen: [{ site: "V", href }], tijd: "10:00" };
+  const it: any = { geverifieerd: true, kop: "Kop", ai: "a", samenvatting: "b", bronnen: [{ site: "V", href }], tijd: "10:00" };
   const st: any = { art: { [normLink(href)]: [tekst] }, diep: {}, artJ: {} };
   const c: any = {
     A: { iso: dagIso }, BUDGET: 9000, aiFoutAf: async () => {}, cfStand: async () => {}, interval: 15, items: [it], statItems: [], leesVid: async () => 0, model: "m", modelsUsed: new Set(), now: Date.now(), runsLeft: 1, since: 0, st,

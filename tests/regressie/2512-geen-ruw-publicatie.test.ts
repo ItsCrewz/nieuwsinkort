@@ -7,7 +7,7 @@ import { fotos as runFotos } from "../../worker/src/run-media";
 import type { RunCtx } from "../../worker/src/run-ctx";
 
 const nu = Date.parse("2026-12-25T12:00:00Z");
-const goedItem = {
+const goedItem = { geverifieerd: true,
   id: "ok1", cat: "nl", kop: "Kabinet presenteert nieuwe begroting",
   ai: "Ministers maken vandaag extra geld vrij voor onderwijs en openbaar vervoer.",
   samenvatting: "Het kabinet presenteert de begroting voor volgend jaar met investeringen in scholen en spoorwegen.",

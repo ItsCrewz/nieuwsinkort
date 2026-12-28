@@ -7,7 +7,7 @@ Date.now = () => nu;
 try {
   const bron = { site: "NOS", href: "https://nos.nl/artikel/123" };
   const extra = { site: "RTL", href: "https://rtl.nl/artikel/456" };
-  const item = { cat: "nl", kop: "Een bericht", ai: "Oude kern.", samenvatting: "Oude samenvatting.", punten: ["Bestaand punt"], bronnen: [bron], t: nu - 3600000 };
+  const item = { geverifieerd: true, cat: "nl", kop: "Een bericht", ai: "Oude kern.", samenvatting: "Oude samenvatting.", punten: ["Bestaand punt"], bronnen: [bron], t: nu - 3600000 };
   const routine = { gegenereerd: "2026-11-17T09:00:00Z", items: [item] };
   const uur = { gegenereerd: "2026-11-17T11:00:00Z", items: [{ ...item, ai: "Nieuwe kern.", samenvatting: "Nieuwe samenvatting.", punten: [], bronnen: [{ ...bron, href: `${bron.href}?utm_source=test` }, extra] }, { ...item, kop: "Ander verhaal", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/ander" }] }] };
   const lees = async (s: any, h: any) => JSON.parse(await berekenBody(s, h, null, nu));

@@ -8,6 +8,8 @@ import { bronTekstKern } from "./verificatie";
 /** Gecachete artikelen hooguit elke 30 minuten opnieuw lezen. */
 export const ART_VERVERS_MS = 30 * 60e3;
 const MAX_DIRECT = 60;
+// Elke batch krijgt een eigen Fetcher; ruimte over voor redirects binnen de Free-limiet van 50 subrequests.
+const VERVERS_BATCH = 20;
 const SOCIAAL = /instagram\.com|youtube\.com|youtu\.be|(^|\.)x\.com|twitter\.com|officielebekendmakingen|openraadsinformatie/;
 
 export function artikelTekstCache(st: RunCtx["st"], l: string): string {
@@ -53,12 +55,12 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
     } else if (direct.length < MAX_DIRECT) direct.push({ url, kind: "art" });
   }
 
-  const haal = async (jobs: Job[]): Promise<Res[]> => {
+  const haalBatch = async (jobs: Job[], naam: string): Promise<Res[]> => {
     if (!jobs.length) return [];
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 60_000);
     try {
-      const resp = await env.FETCHER.get(env.FETCHER.idFromName("artververs")).fetch("https://do/f", {
+      const resp = await env.FETCHER.get(env.FETCHER.idFromName(naam)).fetch("https://do/f", {
         method: "POST", body: JSON.stringify({ jobs, since }), signal: ac.signal,
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -69,6 +71,14 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       console.error("artikelen verversen mislukt:", String(e?.message || e).slice(0, 80));
       return [];
     } finally { clearTimeout(timer); }
+  };
+
+  const haal = async (jobs: Job[], fase: string): Promise<Res[]> => {
+    const batches: Promise<Res[]>[] = [];
+    for (let i = 0; i < jobs.length; i += VERVERS_BATCH) {
+      batches.push(haalBatch(jobs.slice(i, i + VERVERS_BATCH), fase + Math.floor(i / VERVERS_BATCH)));
+    }
+    return (await Promise.all(batches)).flat();
   };
 
   const verwerk = (jobs: Job[], rs: Res[]): string[] => {
@@ -98,7 +108,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
 
   c.jinaGebruikt = (c.jinaGebruikt || 0) + jina.length;
   const jobs = [...direct, ...jina];
-  const mis = verwerk(jobs, await haal(jobs));
+  const mis = verwerk(jobs, await haal(jobs, "artververs"));
 
   // Directe ophaalpoging mislukt: zoals bij nieuwe artikelen terugvallen op r.jina.ai, binnen dezelfde limiet.
   const directSet = new Set(direct.map((j) => j.url));
@@ -106,7 +116,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   const extra: Job[] = mis.filter((url) => directSet.has(url) && jinaHostToegestaan(url)).slice(0, rest).map((url) => ({ url, kind: "artj" }));
   if (extra.length) {
     c.jinaGebruikt = (c.jinaGebruikt || 0) + extra.length;
-    const rs = await haal(extra);
+    const rs = await haal(extra, "artverversjina");
     verwerk(extra, rs);
     for (const r of rs) {
       if (r && typeof r.url === "string" && Array.isArray(r.json) && r.json.filter((x: unknown) => typeof x === "string").join(" ").length >= 300) {

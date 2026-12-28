@@ -10,7 +10,7 @@ let klok = Date.parse("2026-11-04T12:00:00Z");
 Date.now = () => klok;
 const zet = (iso: string) => { klok = Date.parse(iso); };
 const html = "<!doctype html><html><head><title>App</title></head><body><div id=\"root\"></div></body></html>";
-const item = { kop: "Verdachten aangehouden", ai: "Eigen samenvatting.", samenvatting: "Meer uitleg.", punten: ["Punt"], cat: "nl", tijd: "10:00", bronnen: [{ site: "NOS", href: "https://nos.nl/a?x=1" }] };
+const item = { geverifieerd: true, kop: "Verdachten aangehouden", ai: "Eigen samenvatting.", samenvatting: "Meer uitleg.", punten: ["Punt"], cat: "nl", tijd: "10:00", bronnen: [{ site: "NOS", href: "https://nos.nl/a?x=1" }] };
 
 // Cache API-mock (Node heeft geen caches.default)
 const opslag = new Map<string, Response>(); let puts = 0;

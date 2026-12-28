@@ -67,7 +67,7 @@ export async function routine(c: RunCtx) {
         const host = new URL(b.href).hostname.toLowerCase();
         return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
       } catch { return false; } // bron zonder geldige href: niet uitsluiten
-    }) && magPubliceren(i)) : [];
+    }) && magPubliceren(i) && i.geverifieerd === true && !i.alleenLink) : [];
     c.statItems = statItems;
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;

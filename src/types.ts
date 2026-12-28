@@ -8,6 +8,8 @@ export type Item = {
   samenvatting: string;
   punten: string[];
   tijd: string;
+  /** De samenvatting heeft de verplichte AI-feitencontrole doorstaan. */
+  geverifieerd?: boolean;
   /** Nederlandse tijd (HH:MM) waarop de samenvatting na bronwijziging is bijgewerkt. */
   bijgewerkt?: string;
   /** Absolute publicatietijd in milliseconden sinds de Unix-epoch. */

@@ -1,3 +1,4 @@
+import { gemengdeAlarmnummersFout } from "./alarmnummers";
 // Controle van een AI-samenvatting (#476): pure module (geen Worker-API's), getest in tests/somcheck.test.ts.
 // Een kleine model gaf eens kern = kop, een samenvatting van 5 woorden en punten ["Florida","Florida"]; dat werd gecachet en elke run hergebruikt.
 // Kern (ai) of samenvatting slecht = hele som af; losse slechte punten worden weggelaten (lege punten is een bestaande staat).
@@ -364,6 +365,7 @@ export function telefoonnummerFout(som: SomIn, brontekst: string): boolean {
   const bronHeeft112 = /\b112\b/.test(brontekst);
   if (bronHeeft0900 || bronHeeft112) {
     for (const zin of somTekst.split(/(?<=[.!?])\s+|\n+/)) {
+      if (/\b112\b/.test(zin) && /\b0900[-\s]?\d{4}\b/.test(zin) && gemengdeAlarmnummersFout(zin)) return true;
       if (/\b112\b/.test(zin) && GEEN_SPOED_RE.test(zin) && !NIET_112_RE.test(zin) && !/\b0900[-\s]?\d{4}\b/.test(zin)) return true;
       if (/\b0900[-\s]?\d{4}\b/.test(zin) && ALLEEN_SPOED_RE.test(zin) && !GEEN_SPOED_RE.test(zin) && !/\b112\b/.test(zin)) return true;
     }
