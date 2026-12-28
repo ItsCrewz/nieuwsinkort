@@ -1,0 +1,1 @@
+- Hotfix: kortere correctie van het brandweerbericht, zodat ook de metabeschrijving de volledige 112-waarschuwing bevat (#2812).
