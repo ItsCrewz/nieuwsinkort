@@ -4,8 +4,7 @@ import { IconSprite } from "./icons";
 import { debug } from "./debug";
 import { afgewezenBerichten } from "./app-data";
 
-export const appStatus = { uurActief: false, introDone: false };
-// true zodra data.json van de uur-Worker komt (functions/data.json.ts zet "uur")
+export const appStatus = { introDone: false };
 
 export function Front({ children }: { children: ReactNode }) {
   const [enter] = useState(() => !appStatus.introDone && !rustig());

@@ -12,7 +12,7 @@ import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Bron, Item, View } from "./types";
+import type { Bron, Item, View, Weer } from "./types";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, volgFocusKeuze } from "./focuslezen";
 import { actieveBronnen, itemBronSleutel } from "./sources";
 import { soortVan, startSoort } from "./videosoort";
@@ -52,20 +52,22 @@ const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ def
 let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
-function Footer() {
+function Footer({ weer }: { weer?: Weer }) {
   return (
     <footer className="foot">
-      <div className="foot-brand">
-        <span className="mark" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        Nieuws in het kort
+      <div className="foot-top">
+        <div>
+          <a className="brand" href="#/">Nieuws in Kort<span className="brand-punt" aria-hidden="true">.</span></a>
+          <p>Het nieuws van vandaag, samengevat met AI. AI kan fouten maken. Check bij twijfel de bron.</p>
+        </div>
+        <nav className="foot-links" aria-label="Informatie over de website">
+          <a href="/over">Over deze site</a>
+        </nav>
       </div>
-      <p>Samenvattingen op nieuwsinkort worden gemaakt met AI en kunnen fouten bevatten. Lees bij twijfel altijd de bron.</p>
-      <p>Samengevat uit de bronnen die bij elk bericht staan. {appStatus.uurActief ? "Elk kwartier bijgewerkt (06:00–23:00)" : "Elke dag om 08:00 en 12:00 bijgewerkt"}, met nieuws vanaf middernacht. nieuwsinkort.nl</p>
-      <p><a href="/over">Over deze site</a></p>
+      <div className="foot-bottom">
+        <p>Elk kwartier bijgewerkt tussen 06:00 en 23:00</p>
+        {weer && <WeerKaart W={weer} />}
+      </div>
     </footer>
   );
 }
@@ -84,7 +86,6 @@ export default function App() {
     error && raw ? `Bijwerken lukt even niet; je ziet het nieuws van de laatste keer${offlineTijd !== null ? ` (van ${tijdLabel(offlineTijd)})` : ""}.` : "",
     raw?.uur?.ai === "op" ? "Samenvatten lukt even niet meer vandaag (dagruimte op). Nieuwe berichten staan er wel, met de tekst van de bron." : "",
   ].filter(Boolean).join(" ");
-  appStatus.uurActief = Date.now() - Date.parse((raw as any)?.uur?.gegenereerd || "") < 2.5 * 3600e3; // alleen als de uur-run recent draaide
   const { theme, toggle } = useTheme();
   const { catalogStatus, catalogOpnieuw, off, setMany, reset, groups, index, filtered, data } = useAppBronnen(raw);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
@@ -278,14 +279,14 @@ export default function App() {
             />
           </Suspense>
           </Foutgrens>
-          <Footer />
+          <Footer weer={raw.weer} />
         </main>
       </Frame>
     );
   }
 
   if (route.gedeeldeDag && !selectedItem) {
-    return <GedeeldVerlopen dag={route.gedeeldeDag} top={top} footer={<Footer />} />;
+    return <GedeeldVerlopen dag={route.gedeeldeDag} top={top} footer={<Footer weer={raw.weer} />} />;
   }
 
   const view = route.view;
@@ -319,7 +320,7 @@ export default function App() {
           </div>}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()} empty={zoekLeeg} footer={<Footer weer={raw.weer} />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer weer={raw.weer} />}
             key={view}
             tab={view}
             ververs={reload}
@@ -341,7 +342,6 @@ export default function App() {
                 {dateline}
                 <Front>
                   {alles ? <Briefing text={raw.dag_samenvatting} bionic={bionic} sources={kortSources} time={amsterdamTime(raw.gegenereerd)} note={briefNote} /> : <TabBriefing text={raw.tab_samenvatting?.[view]?.tekst} aantal={basisItems.length}><Briefing text={raw.tab_samenvatting?.[view]?.tekst || ""} bionic={bionic} sources={0} time="" /></TabBriefing>}
-                  {alles && <WeerKaart W={raw.weer} bionic={bionic} />}
                 </Front>
               </div>
             }
@@ -404,7 +404,7 @@ export default function App() {
           />
         )}
         </div>
-        <Footer />
+        <Footer weer={raw.weer} />
       </main>
     </Frame>
   );

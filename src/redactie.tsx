@@ -2,7 +2,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Data, Item, View } from "./types";
 import { Beelden, Thumb } from "./beelden";
-import { BionicText } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { CAT_LABEL } from "./tabs";
 import { pickLead, sortItems } from "./nieuws-hulp";
@@ -12,7 +11,6 @@ import { laadDetail, ArtikelDetail } from "./app-detail";
 import { laadStijlen } from "./stijlen";
 import { bewaarId } from "./bewaard";
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
-import { WeerKaart } from "./weer-kaart";
 import { ams } from "./tijd";
 import { resultatenId } from "./zoekbalk";
 import { Suspense, lazy } from "react";
@@ -103,7 +101,6 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
         <h2 className="kop sectiekop">Verder vandaag</h2>
         <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
         {rest.length > limiet + MEDIUM && <button className="btn redactie-meer" type="button" onClick={() => setLimiet(limiet + 24)}>Meer berichten tonen</button>}
-        <details className="dagbrief"><summary>De dag in het kort</summary><p><BionicText text={data.dag_samenvatting} on={bionic} /></p><WeerKaart W={data.weer} bionic={bionic} /></details>
       </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} />) : modus === "bewaard" ? <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong><p>Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Naar het nieuws van vandaag</button></div> : empty}</div>}
       </>}
       <div className="redactie-keuze">{modus !== "rubrieken" && <button className="textbtn" type="button" onClick={() => kies("feed")}>Lees kaart voor kaart <Icon name="next" /></button>}{desktop && modus !== "rubrieken" && <a className="textbtn" href="#/rubrieken">Alle rubrieken</a>}{modus !== "rubrieken" && <button type="button" className="textbtn" onClick={() => kies(modus === "bewaard" ? "vandaag" : "bewaard")}>{modus === "bewaard" ? "Vandaag" : "Bewaarde berichten"}</button>}</div>

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { build } from "esbuild";
 
-const BASIS = "http://127.0.0.1:4173";
+const BASIS = "http://127.0.0.1:" + (process.env.PW_PORT || "4173");
 test.use({ javaScriptEnabled: false, launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
 test("voorpagina toont briefing en koppen zonder JavaScript", async ({ page }) => {
   const { outputFiles } = await build({ entryPoints: ["functions/index.ts"], bundle: true, platform: "neutral", format: "esm", write: false, logLevel: "silent" });

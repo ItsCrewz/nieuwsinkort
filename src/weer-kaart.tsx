@@ -2,9 +2,9 @@ import { Suspense, type ComponentType } from "react";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
 import type { Weer } from "./types";
 
-type Props = { W?: Weer; bionic: boolean };
+type Props = { W?: Weer };
 
-// Minimumhoogte (.wx-ph): fallback tijdens het laden én foutuitkomst, zodat de feed eronder niet verschuift.
+// Minimumhoogte (.wx-ph): fallback tijdens het laden én foutuitkomst, zodat de footer niet verspringt.
 export function WeerRuimte() {
   return <section className="wx wx-ph" aria-busy="true" aria-label="Weer wordt geladen" />;
 }
@@ -21,4 +21,4 @@ export function maakWeerKaart(laad: () => Promise<{ default: ComponentType<Props
   };
 }
 
-export const WeerKaart = maakWeerKaart(() => import("./app-weer").then((m) => ({ default: m.WeatherBox })));
+export const WeerKaart = maakWeerKaart(() => import("./app-weer").then((m) => ({ default: m.WeerStrook })));

@@ -6,7 +6,7 @@ const instellingen = async (page) => { if (!(await page.locator(".leesinstelling
 
 const basis = { beeld: "https://images.cdn.nos.nl/image/2512/1200x800.jpg", cat: "nl", ai: "Treinen rijden weer, maar reizigers moeten rekening houden met vertraging.", samenvatting: "Het herstel duurt nog enkele dagen. Bekijk voor vertrek de reisplanner.", punten: ["Het treinverkeer wordt stap voor stap hervat.", "Reizigers kunnen de actuele vertrektijden in de reisplanner bekijken."], tijd: "12:30", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "RTL Nieuws", href: "https://rtl.nl/nieuws/1" }] };
 test.beforeEach(async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.abort());
+  await page.route(new RegExp("^https?:\\/\\/(?!127\\.0\\.0\\.1:" + (process.env.PW_PORT || "4173") + ")"), (r) => r.abort());
   await page.route("**/media/beeld/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#EAB308"/><path d="M0 400h1200v400H0Z" fill="#1E293B"/></svg>' }));
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: "2026-12-25", gegenereerd: new Date().toISOString(), dag_samenvatting: basis.ai, items: Array.from({ length: 12 }, (_, i) => ({ ...basis, id: i.toString(16).padStart(8, "0"), cat: i % 2 ? "tech" : "nl", kop: i % 2 ? `Nieuwe technologie voor reizigers ${i}` : `Treinen rijden weer na de storing ${i}`, t: Date.now() - i * 60000 })), filmpjes: [], dumpert: [] } }));
   await page.goto("#/");

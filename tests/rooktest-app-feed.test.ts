@@ -51,7 +51,7 @@ const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
   await act(async () => root.render(createElement(App)));
   await act(async () => wacht(50));
   const html = dom.container.html;
-  assert.ok(html.includes(DAG), "dagsamenvatting staat in de DOM");
+  assert.ok(!html.includes(DAG) && !html.includes("De dag in het kort"), "\"De dag in het kort\" is weg (#2812)");
   assert.ok(html.includes("Rooktest kop nummer 1"), "minstens één kop staat in de DOM");
   assert.ok(dom.calls.includes("/data.json"), "data.json is opgehaald");
   await act(async () => root.unmount());
