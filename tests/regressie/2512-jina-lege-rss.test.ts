@@ -80,8 +80,8 @@ await samenvattingen(c as RunCtx);
 assert.equal(c.todo.length, 3, "alle lege-RSS-clusters bereiken de Jina-fase vóór bruikbareInvoer()");
 
 await voorafArtikels(c as RunCtx);
-assert.deepEqual(jinaAangeroepen, [vkUrl], "alleen de niet-gecachete Jina-host wordt via Jina opgehaald");
-assert.equal(c.jinaGebruikt, 1, "gedeelde Jina-teller bijgewerkt");
+assert.deepEqual(jinaAangeroepen, [vkUrl, trouwUrl, trouwUrl], "nieuw artikel via Jina; bestaande cache periodiek ververst, bij mislukking via Jina");
+assert.equal(c.jinaGebruikt, 2, "gedeelde Jina-teller bijgewerkt");
 assert.ok((c.artVooraf.get("volkskrant.nl/nieuws/klimaatplan-2030") || "").includes("CO2-uitstoot"), "Jina-tekst staat in artVooraf");
 assert.ok((c.artVooraf.get("trouw.nl/binnenland/cached-artikel") || "").includes("huurwoningen"), "bestaande artikelcache staat in artVooraf");
 

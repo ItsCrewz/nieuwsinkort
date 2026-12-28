@@ -16,6 +16,8 @@ export type State ={ llm?: LlmState; okAt?: Record<string, string>; kortAt?: num
   ytEmbed?: YtCache;
   /** artikeltekst per link (normLink); [] = niets bruikbaars/geweigerd */ art?: Record<string, string[]>;
   /** al via r.jina.ai geprobeerd */ artJ?: Record<string, 1>;
+  /** laatste keer dat een artikeltekst is opgehaald (ms) */ artAt?: Record<string, number>;
+  /** bronversie van afgekeurde samenvattingen; bij bronwijziging opnieuw proberen */ somAfgekeurdBron?: Record<string, import("./verificatie").BronVersie>;
   /** uitgebreide uitleg per bericht (sleutel = normLink van de eerste bron) */ diep?: Record<string, Diep & { at: number }> };
 
 export async function hash(s: string) {

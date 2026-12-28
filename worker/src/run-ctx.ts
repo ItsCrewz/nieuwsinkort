@@ -70,6 +70,9 @@ export interface RunCtx {
   jinaGebruikt?: number;
   controleUitval?: Set<string>;
   herzienClusters?: Set<string>;
+  artikelGewijzigd?: Set<string>;
+  herberekenTodo?: () => void;
+  wachtendeCache?: (k: Cluster) => boolean;
   bronTekstVan?: (k: Cluster) => string;
   leesVid: () => Promise<number>;
   vidN: number;

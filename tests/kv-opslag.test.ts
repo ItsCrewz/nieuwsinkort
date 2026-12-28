@@ -8,6 +8,7 @@ import { BR_URL, KNMI_VERW } from "../worker/src/weer";
 import { leesState, moetSchrijven, uurInhoud, splitState, schrijfState, kvStateWint, herstelBasis, onvolledigMelding, ruimOg, HARTSLAG_MS, OG_MAX, DEEL_MAX } from "../worker/src/opslag";
 import { uurSleutel } from "../worker/src/runslot";
 import type { LlmState } from "../worker/src/llm";
+import { verificatieMerk } from "../worker/src/verificatie";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 let n = 0;
@@ -37,7 +38,19 @@ const bronnen = { groepen: [{ id: "nl", bronnen: [{ id: "nu", naam: "NU.nl", fee
 /** Eén Runner met nep-KV, nep-opslag en nep-Fetchers; `feed` bepaalt wat de feed op dit moment levert. */
 function harnas(opties: { kvStart?: Record<string, string>; groepen?: any[] } = {}) {
   const kv = nepKv(), opslag = nepOpslag();
-  for (const [k, v] of Object.entries(opties.kvStart || {})) kv.m.set(k, v);
+  for (const [k, v] of Object.entries(opties.kvStart || {})) {
+    // Deze opslagtests gaan uit van reeds gecontroleerde samenvattingen; de migratie van oude caches staat in 2812-review-cache.
+    if (k === "state") {
+      const state = JSON.parse(v);
+      for (const s of Object.values(state.sums || {}) as any[]) {
+        if (s && typeof s.kop === "string" && typeof s.ai === "string") {
+          s.geverifieerd = verificatieMerk(s);
+          s.bronVersie = { rss: {}, art: {} };
+        }
+      }
+      kv.m.set(k, JSON.stringify(state));
+    } else kv.m.set(k, v);
+  }
   const feed: { entries: any[]; br: any; knmi: string | null; extra: Record<string, any[]> } = { entries: [], br: null, knmi: null, extra: {} };
   const ogJobs: string[] = [];
   const env: any = {
@@ -568,7 +581,10 @@ try {
     assert.equal(kvStateWint({ neuronDag: dag, neurons: 400, stAt: 5 }, { neuronDag: dag, neurons: 400, stAt: 6 }), true);
   });
 
-  const sumsVan = (kop: string, at: number) => ({ x1: { kop, ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at } });
+  const sumsVan = (kop: string, at: number) => {
+    const s = { kop, ai: "Korte uitleg van het nieuws.", samenvatting: "Meer tekst over het nieuws van vandaag in het hele land.", punten: ["Een tweede feit"], at };
+    return { x1: { ...s, geverifieerd: verificatieMerk(s), bronVersie: { rss: {}, art: {} } } };
+  };
 
   await t("halve DO-write (st:rest ja, st:sums faalt): volgende run kiest de KV-state, behoudt sums en llm, geen dubbele AI-calls; DO daarna compleet met st:at", async () => {
     const dag = "2026-11-02", link = "https://nu.test/binnenland/een", echt = console.error, fouten: string[] = [];

@@ -154,7 +154,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
 }
 
 export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string };
-export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number };
+export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
 function leesSommen(txt: string, items: In[]): Map<number, Sum> {
@@ -240,7 +240,7 @@ export async function summarizeMetVerificatie(
   model: string,
   items: In[],
   u: Usage,
-  opties?: { afgekeurd?: Set<number>; controleUitval?: Set<number> }
+  opties?: { afgekeurd?: Set<number>; controleUitval?: Set<number>; bestaand?: Map<number, Sum> }
 ): Promise<Map<number, Sum>> {
   const afgekeurd = opties?.afgekeurd;
   const controleUitval = opties?.controleUitval;
@@ -263,8 +263,21 @@ export async function summarizeMetVerificatie(
   const goed = new Map<number, Sum>();
   const herpogingRedenen = new Map<number, string>();
 
-  // Poging 1
-  const res1 = await jsonStap(ai, model, sys, basisPrompt(items), tokens(items.length), u, !small, (txt) => leesSommen(txt, items));
+  // Poging 1: bestaande, nog niet gecontroleerde caches eerst als zodanig controleren.
+  const bestaand = opties?.bestaand;
+  let res1: Map<number, Sum>;
+  if (bestaand?.size) {
+    res1 = new Map();
+    for (const i of items) {
+      const s = bestaand.get(i.id);
+      if (s) res1.set(i.id, { kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: Array.isArray(s.punten) ? s.punten : [] });
+    }
+    const nieuw = items.filter((i) => !bestaand.has(i.id));
+    if (nieuw.length) {
+      const gegenereerd = await jsonStap(ai, model, sys, basisPrompt(nieuw), tokens(nieuw.length), u, !small, (txt) => leesSommen(txt, nieuw));
+      for (const [id, s] of gegenereerd) res1.set(id, s);
+    }
+  } else res1 = await jsonStap(ai, model, sys, basisPrompt(items), tokens(items.length), u, !small, (txt) => leesSommen(txt, items));
   const kandidaten1: { id: number; bron: In; som: Sum }[] = [];
   for (const [id, s] of res1) {
     const bron = items.find((i) => i.id === id);

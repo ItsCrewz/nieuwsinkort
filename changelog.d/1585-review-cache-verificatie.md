@@ -1,0 +1,1 @@
+- Controleer bestaande samenvattingen vóór publicatie, herken ontkenningen in bronwijzigingen en haal bestaande artikelteksten periodiek opnieuw op (#1585).

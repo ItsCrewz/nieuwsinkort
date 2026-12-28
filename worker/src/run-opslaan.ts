@@ -38,6 +38,7 @@ export async function wegschrijven(c: RunCtx) {
     }
     // oude samenvattingen (niet meer in de feeds) opruimen
     for (const [k, t] of Object.entries(st.somAfgekeurd!)) if (now - t >= 24 * 3600e3) delete st.somAfgekeurd![k];
+    if (st.somAfgekeurdBron) for (const k of Object.keys(st.somAfgekeurdBron)) if (!st.somAfgekeurd![k]) delete st.somAfgekeurdBron[k];
     const live = new Set(c.clusters.map((k) => k.key));
     for (const id of Object.keys(st.sums)) if (!live.has(id) && now - st.sums[id].at >= 24 * 3600e3) { delete st.sums[id]; }
     for (const [l, id] of Object.entries(st.links)) if (!st.sums[id]) delete st.links[l];

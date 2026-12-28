@@ -90,39 +90,38 @@ export async function verifieerSommen(ai: Ai, model: string, paren: VerifPaar[],
 }
 
 // ---- Inhoudelijke bronwijziging detecteren (her-samenvatten + "Bijgewerkt om HH:MM") ----
-const STOP_KERN = new Set(
-  "een het van voor met bij naar door over uit aan ook dat die dit deze zijn was waren wordt worden werd heeft hebben had hij zij haar hun niet maar als dan nog wel per zal zou kan kunnen moet wil gaat".split(" ")
-);
-const HERZ_SIGNAAL = /\b(?:ingetrokken|gevonden|terecht|gecorrigeerd|rectificatie|update|bijgewerkt|aangepast|herzien)\b/i;
-
-function normKernDelen(tekst: string): { woorden: string[]; getallen: string[]; signaal: boolean } {
-  const s = (tekst || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const getallen = [...new Set((s.match(/\b\d+(?:[-.,]\d+)*\b/g) || []).map((g) => g.replace(/[.,]/g, "")))].sort();
-  const ws = [...new Set((s.match(/[\p{L}]{4,}/gu) || []).filter((w) => !STOP_KERN.has(w)))].slice(0, 50).sort();
-  return { woorden: ws, getallen, signaal: HERZ_SIGNAAL.test(s) };
+/** Compacte hash van de volledige tekst; alleen hoofdletters, witruimte en gewone leestekens vallen weg. Ontkenningen en woordvolgorde blijven behouden. */
+export function tekstHash(tekst: string): string {
+  let a = 0x811c9dc5, b = 0x9e3779b9;
+  for (let i = 0; i < tekst.length; i++) {
+    const ch = tekst.charCodeAt(i);
+    a = Math.imul(a ^ ch, 0x01000193);
+    b = Math.imul(b ^ ch, 0x85ebca6b);
+    b ^= b >>> 13;
+  }
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
 }
 
-/** Compacte vingerafdruk van de inhoudelijke brontekst (getallen + inhoudswoorden + herzieningssignaal). */
 export function bronTekstKern(tekst: string): string {
-  const { woorden, getallen, signaal } = normKernDelen(tekst);
-  return (signaal ? "1" : "0") + "|" + getallen.join(",") + "|" + woorden.join(" ");
+  const s = (tekst || "").normalize("NFKC").toLowerCase();
+  // Numerieke scheidingstekens, voortekens, valuta en percentages behouden.
+  const delen = s.match(/(?:^|(?<=[\s(]))[-−+]\d+(?:[.,:\-/]\d+)*|\d+(?:[.,:\-/]\d+)*|[\p{L}\p{N}]+|[€$£%]/gu) || [];
+  return "v2|" + tekstHash(delen.join(" "));
 }
 
-/** True als de brontekst inhoudelijk is gewijzigd (ander getal/nummer, nieuw intrek-/gevonden-signaal, of >= 4 gewijzigde inhoudswoorden met Jaccard < 0,80). */
+/** True als de brontekst inhoudelijk is gewijzigd. */
 export function isInhoudelijkGewijzigd(oudeKern: string | undefined, nieuweTekst: string): boolean {
   if (!oudeKern) return false;
-  const nieuw = bronTekstKern(nieuweTekst);
-  if (oudeKern === nieuw) return false;
-  const [oudSig, oudG, oudW] = oudeKern.split("|");
-  const [nieuwSig, nieuwG, nieuwW] = nieuw.split("|");
-  if (oudSig !== "1" && nieuwSig === "1") return true;
-  if ((oudG || "") !== (nieuwG || "")) return true;
-  const a = new Set((oudW || "").split(" ").filter(Boolean));
-  const b = new Set((nieuwW || "").split(" ").filter(Boolean));
-  if (!a.size || !b.size) return false;
-  let gedeeld = 0;
-  for (const w of a) if (b.has(w)) gedeeld++;
-  const verschil = (a.size - gedeeld) + (b.size - gedeeld);
-  const jaccard = gedeeld / (a.size + b.size - gedeeld);
-  return verschil >= 4 && jaccard < 0.8;
+  return oudeKern !== bronTekstKern(nieuweTekst);
 }
+
+/** Vingerafdruk van de gepubliceerde inhoud: alleen na een geslaagde AI-controle opgeslagen. */
+export function verificatieMerk(s: Pick<Sum, "kop" | "ai" | "samenvatting" | "punten">): string {
+  return "v1:" + tekstHash(JSON.stringify([s.kop, s.ai, s.samenvatting, s.punten || []]));
+}
+
+export function isGeverifieerd(s: Sum): boolean {
+  return typeof s.geverifieerd === "string" && s.geverifieerd === verificatieMerk(s);
+}
+
+export type BronVersie = { rss: Record<string, string>; art: Record<string, string> };

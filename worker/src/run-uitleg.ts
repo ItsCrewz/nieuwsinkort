@@ -15,6 +15,9 @@ import { Job, Res, haalArtikelBatches } from "./ophalen";
 import type { MC } from "./run-ctx";
 import { runPlafonds } from "./runslot";
 import { hash } from "./state";
+import { bronTekstKern, tekstHash } from "./verificatie";
+import { artikelTekstCache, verversArtikels } from "./artikel-verversen";
+import { vindClusterSum } from "./clusterhash";
 import { herstelTekst } from "../../src/afkap";
 import { maakTabSam, tabAiRoute, tabTekst } from "./tabsam";
 import { externeUrl } from "./url";
@@ -84,6 +87,7 @@ export async function leesVerder(c: RunCtx) {
         if (!r) continue;
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         st.art[normLink(r.url)] = al;
+        (st.artAt ||= {})[normLink(r.url)] = now;
         if (al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }
       }
@@ -108,12 +112,29 @@ export async function leesVerder(c: RunCtx) {
           if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
           const l = normLink(r.url);
           st.artJ[l] = 1;
+          (st.artAt ||= {})[l] = now;
           const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
           if (al.join(" ").length >= 300) { st.art[l] = al; c.artJina++; }
           else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
         }
       } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
       finally { clearTimeout(timer); }
+    }
+    // Zelfstandige aanroep van deze fase: ook dan gecachete artikelen verversen.
+    // In de normale run is dit al vóór het samenvatten gebeurd.
+    if (!c.herberekenTodo) await verversArtikels(c);
+
+    // De eerste opgehaalde artikeltekst is het uitgangspunt voor latere bronwijzigingen.
+    for (const k of c.clusters || []) {
+      let s: (typeof st.sums)[string] | null = null;
+      for (const b of k.c) { const id = st.links?.[normLink(b.href)]; if (id && st.sums?.[id]) { s = st.sums[id]; break; } }
+      if (!s && st.hashes && st.sums) s = vindClusterSum(st.hashes, st.sums, k.c[0].t, k.cat, now);
+      if (!s?.bronVersie) continue;
+      for (const b of k.c.slice(0, 3)) {
+        if (verzamelUrl(b.href)) continue;
+        const l = normLink(b.href), id = tekstHash(l), a = artikelTekstCache(st, l);
+        if (a && !(id in s.bronVersie.art)) s.bronVersie.art[id] = bronTekstKern(a);
+      }
     }
     // Vervang onleesbare bronnen door latere bronnen, alleen voor berichten zonder gecachete uitleg.
     // Eén aanvullende ronde, directe openbare fetches, binnen dezelfde limiet van 120 artikelen per run en 3 bronnen per bericht.
@@ -237,7 +258,10 @@ export async function leesVerder(c: RunCtx) {
     c.meerKeys = meerKeys;
     // artikeltekst niet langer bewaren dan nodig (state blijft klein): alleen voor berichten die nu getoond worden
     const nuLinks = new Set(mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))));
+    // Terugvalkaarten behouden hun brontekst voor een volgende controle.
+    for (const i of items) if (i.alleenLink) for (const b of i.bronnen || []) nuLinks.add(normLink(b.href || ""));
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
+    if (st.artAt) for (const l of Object.keys(st.artAt)) if (!(l in st.art)) delete st.artAt[l];
     for (const k of Object.keys(st.diep)) if (!mGezien.has(k) && now - st.diep[k].at > 6 * 3600e3) delete st.diep[k];
 }
 
