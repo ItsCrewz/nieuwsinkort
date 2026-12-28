@@ -47,6 +47,7 @@ const kv: any = { get: async (k: string, tp?: string) => { const v = km.get(k) ?
 const store: any = { get: async (k: string) => (opslag.has(k) ? structuredClone(opslag.get(k)) : undefined), put: async (k: any, v?: unknown) => { if (typeof k === "string") opslag.set(k, structuredClone(v)); else for (const [a, b] of Object.entries(k)) opslag.set(a, structuredClone(b)); }, delete: async (k: string) => { opslag.delete(k); }, getAlarm: async () => null, setAlarm: async () => {} };
 const ai = { run: async (_m: string, inv: any) => {
   const sys: string = inv.messages[0].content, user: string = inv.messages[1].content;
+  if (user.includes("Te controleren:\n")) { const arr = JSON.parse(user.slice(user.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }) }; }
   if (user.includes("Vat elk bericht samen")) {
     tellers.samen++;
     const items = JSON.parse(user.slice(user.indexOf("Berichten:\n") + 11));

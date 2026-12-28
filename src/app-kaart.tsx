@@ -102,6 +102,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
       <div className="nc-meta">
         <span className="nc-cat">{CAT_LABEL[item.cat] ?? item.cat}</span>
         {item.tijd ? <time className="tnum">{item.tijd}</time> : null}
+        {item.bijgewerkt ? <span className="tnum">Bijgewerkt om {item.bijgewerkt}</span> : null}
         {item.ruw ? <span>nog niet samengevat</span> : null}
         <span className="nc-src" title={bronnen.map((b) => b.site).join(", ")}>
           {bronnen.length ? bronLabel(bronnen) : "Geen bron"}

@@ -68,6 +68,9 @@ export interface RunCtx {
   todo: Cluster[];
   artVooraf: Map<string, string>;
   jinaGebruikt?: number;
+  controleUitval?: Set<string>;
+  herzienClusters?: Set<string>;
+  bronTekstVan?: (k: Cluster) => string;
   leesVid: () => Promise<number>;
   vidN: number;
   used: () => number;

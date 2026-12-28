@@ -261,7 +261,9 @@ try {
     const uur = JSON.parse(h.kv.m.get("uur")!);
     const na1 = aiCalls;
     assert.ok(na1 >= 1, "AI is gebruikt");
-    assert.equal(uur.items.length, 0, "afgekeurde AI-som publiceert geen ruw-kaart (#2512)");
+    assert.equal(uur.items.length, 1, "afgekeurde AI-som valt terug op neutrale link");
+    assert.equal(uur.items[0].alleenLink, true);
+    assert.equal(uur.items[0].ai, "Lees bij NU.nl");
     assert.deepEqual(JSON.parse(h.opslag.m.get("st:sums") as string), {}, "geen som bewaard");
     assert.equal(Object.keys(JSON.parse(h.opslag.m.get("st:rest") as string).somAfgekeurd).length, 1);
     assert.equal(uur.meta.somOpgegeven, 1);
@@ -275,7 +277,7 @@ try {
     const feeds = titels.map((_, i) => ({ id: "b" + i, naam: "Bron" + i, feeds: [{ url: `https://b${i}.test/rss` }] }));
     const h = harnas({ groepen: [{ id: "nl", bronnen: feeds }] });
     let aiCalls = 0;
-    h.env.AI = { run: async () => { aiCalls++; return { response: JSON.stringify({ items: [{ id: 1, kop: "Café in centrum Zwolle verwoest", ai: titels[4] + ".", samenvatting: "Een grote brand heeft vanochtend een oud café in het centrum van Zwolle verwoest. De brandweer was lang bezig met blussen.", punten: [] }] }) }; } };
+    h.env.AI = { run: async (_m: string, o: any) => { aiCalls++; const u = String(o?.messages?.[1]?.content || ""); if (u.includes("Te controleren:\n")) { const arr = JSON.parse(u.slice(u.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }) }; } return { response: JSON.stringify({ items: [{ id: 1, kop: "Café in centrum Zwolle verwoest", ai: titels[4] + ".", samenvatting: "Een grote brand heeft vanochtend een oud café in het centrum van Zwolle verwoest. De brandweer was lang bezig met blussen.", punten: [] }] }) }; } };
     titels.forEach((t, i) => { h.feed.extra[`https://b${i}.test/rss`] = [{ t, l: `https://b${i}.test/nieuws/${i}`, s: "De betrokkenen geven vandaag meer uitleg over het onderwerp en verwachten binnenkort verdere ontwikkelingen.", d: T0 - 20 * MIN }]; });
     await h.run(0);
     const na1 = aiCalls;

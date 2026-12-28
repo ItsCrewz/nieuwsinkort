@@ -1,5 +1,5 @@
 export type Cat = "nl" | "buitenland" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "sport";
-export type Bron = { site: string; href: string };
+export type Bron = { site: string; href: string; alleenLink?: boolean };
 export type Item = {
   id?: string;
   cat: Cat;
@@ -8,6 +8,8 @@ export type Item = {
   samenvatting: string;
   punten: string[];
   tijd: string;
+  /** Nederlandse tijd (HH:MM) waarop de samenvatting na bronwijziging is bijgewerkt. */
+  bijgewerkt?: string;
   /** Absolute publicatietijd in milliseconden sinds de Unix-epoch. */
   t?: number;
   bronnen: Bron[];
@@ -24,6 +26,8 @@ export type Item = {
   ingetrokken?: boolean;
   /** Alleen in lokale opslag: oud id zonder teruggevonden inhoud. */
   oudBewaardId?: string;
+  /** Geen toegestane bron: alleen een neutrale kop en links naar de uitgevers. */
+  alleenLink?: boolean;
 };
 /** Extra tekst achter "Lees verder" (/meer). */
 export type Meer = {

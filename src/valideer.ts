@@ -8,7 +8,7 @@ const bron = (v: unknown) => obj(v) && tekst(v.site) && tekst(v.href);
 const lijst = (v: unknown, check: (v: any) => boolean) => Array.isArray(v) && v.every(check);
 const item = (v: unknown): v is Item => obj(v) && ["nl", "buitenland", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto", "sport"].includes(v.cat) &&
   [v.kop, v.ai, v.samenvatting, v.tijd].every(tekst) && teksten(v.punten) && lijst(v.bronnen, bron) &&
-  opt(v.beeld, tekst) && opt(v.beelden, teksten) && opt(v.meer, tekst) && opt(v.ruw, (x) => typeof x === "boolean");
+  opt(v.beeld, tekst) && opt(v.beelden, teksten) && opt(v.meer, tekst) && opt(v.bijgewerkt, tekst) && opt(v.ruw, (x) => typeof x === "boolean");
 const video = (v: unknown): v is Video => obj(v) && [v.titel, v.ai, v.bron, v.href, v.thumb, v.populariteit, v.tijd].every(tekst) &&
   opt(v.embed, tekst) && opt(v.soort, (x) => x === "short" || x === "journaal") && opt(v.groep, tekst) && opt(v.ook, (x) => lijst(x, (b) => obj(b) && tekst(b.bron) && tekst(b.href)));
 

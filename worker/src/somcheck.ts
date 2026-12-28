@@ -339,6 +339,64 @@ export function onderwerpWijktAf(som: SomIn, brontekst: string): boolean {
   return allesW.length >= 8 && heeftOverlap(allesW, bronW) < 2;
 }
 
+
+// ---- Telefoonnummers en spoednummer-verwisseling (o.a. 0900-0904 vs 112) ----
+const TEL_RE = /\b(?:0\d{2,3}[-\s]?\d{4,7}|\+31[-\s]?\d{1,3}[-\s]?\d{6,8})\b/g;
+const GEEN_SPOED_RE = /\b(?:geen\s+spoed|niet[-\s]?spoed(?:eisend(?:e)?)?|zonder\s+spoed)\b/i;
+const ALLEEN_SPOED_RE = /\b(?:bij\s+spoed|levensbedreigend(?:e)?|acuut\s+gevaar|noodgevallen?)\b/i;
+const NIET_112_RE = /\b(?:bel\s+niet\s+112|geen\s+112|niet\s+112|alleen\s+(?:bij\s+)?spoed[^.!?]{0,20}112|112\s+alleen\s+(?:bij\s+)?spoed)\b/i;
+
+function extractTelefoons(tekst: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of (tekst || "").matchAll(TEL_RE)) out.add(m[0].replace(/[-\s]/g, ""));
+  return out;
+}
+
+/** Controleert of telefoonnummers exact overeenkomen met de bron en niet met 112 zijn verwisseld (bv. 0900-0904 vs 112). */
+export function telefoonnummerFout(som: SomIn, brontekst: string): boolean {
+  if (!brontekst) return false;
+  const somTekst = [som.kop, som.ai, som.samenvatting, ...(som.punten || [])].filter(Boolean).join(". ");
+  const bronTels = extractTelefoons(brontekst);
+  const somTels = extractTelefoons(somTekst);
+  for (const t of somTels) if (!bronTels.has(t)) return true;
+  // 0900-0904 / 112 verwisseling: bron noemt 0900-nummer voor geen spoed, som koppelt 112 aan geen spoed (of 0900 aan spoed).
+  const bronHeeft0900 = [...bronTels].some((t) => t.startsWith("0900"));
+  const bronHeeft112 = /\b112\b/.test(brontekst);
+  if (bronHeeft0900 || bronHeeft112) {
+    for (const zin of somTekst.split(/(?<=[.!?])\s+|\n+/)) {
+      if (/\b112\b/.test(zin) && GEEN_SPOED_RE.test(zin) && !NIET_112_RE.test(zin) && !/\b0900[-\s]?\d{4}\b/.test(zin)) return true;
+      if (/\b0900[-\s]?\d{4}\b/.test(zin) && ALLEEN_SPOED_RE.test(zin) && !GEEN_SPOED_RE.test(zin) && !/\b112\b/.test(zin)) return true;
+    }
+  }
+  return false;
+}
+
+// ---- Ongesourced commentaar, opvulling en herhaling ----
+const OPVULLING_RE = [
+  /\b(?:dit|dat)\s+(?:is\s+(?:erg\s+|heel\s+)?belangrijk|gaat\s+over)\b/i,
+  /\b(?:dat|dit)\s+(?:blijkt\s+uit|meldt|schrijft|staat\s+in)\s+(?:het|dit)\s+(?:artikel|bericht|stuk)\b/i,
+];
+const ONGESOURCED_RE = [
+  /\bhet\s+is\s+(?:nog\s+)?(?:onduidelijk|afwachten|de\s+vraag)\s+(?:wat|of|hoe)\b/i,
+  /\b(?:een\s+)?(?:belangrijke|opvallende|interessante|grote)\s+(?:ontwikkeling|gebeurtenis|stap)\b/i,
+];
+
+export function bevatOpvulling(som: SomIn, brontekst?: string): boolean {
+  const velden = [som.kop, som.ai, som.samenvatting].filter(Boolean).join(" ");
+  if (OPVULLING_RE.some((re) => re.test(velden))) return true;
+  if (brontekst && ONGESOURCED_RE.some((re) => re.test(velden) && !re.test(brontekst))) return true;
+  // Dubbele/herhalende zinnen binnen kern of binnen samenvatting
+  for (const veld of [som.ai, som.samenvatting]) {
+    const zinnen = (veld || "").split(/(?<=[.!?])\s+/).map((z) => z.trim()).filter((z) => woorden(z).length >= 5);
+    for (let i = 0; i < zinnen.length; i++) {
+      for (let j = i + 1; j < zinnen.length; j++) {
+        if (woorden(zinnen[i]).join(" ") === woorden(zinnen[j]).join(" ")) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** `brontekst` is optioneel: als opgegeven, worden ook richting, cijfers, rangorde en onderwerp tegen de bron gecontroleerd (#2512). */
 export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
   const kop = som.kop || "", ai = som.ai || "", sam = som.samenvatting || "";
@@ -355,6 +413,7 @@ export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
   if (nSam && (bijnaGelijk(sam, kop) || bijnaGelijk(sam, ai))) return { ok: false, reden: "samenvatting gelijk aan kop of kern" };
   // Meta-zinnen: AI beschrijft de bron/liveblog i.p.v. nieuws (#40 #41 #78 #2512); tegengestelde richting kop/kern (#274).
   if (bevatMetaZin(kop) || bevatMetaZin(ai) || bevatMetaZin(sam)) return { ok: false, reden: "meta-zin in samenvatting" };
+  if (bevatOpvulling(som, brontekst)) return { ok: false, reden: "opvulling of herhaling in samenvatting" };
   if (inconsistenteRichting(kop, ai)) return { ok: false, reden: "tegengestelde richting kop/kern" };
   const gezien: string[] = [], punten: string[] = [];
   for (const p of som.punten || []) {
@@ -368,6 +427,7 @@ export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
     if (inconsistenteRichting(brontekst, `${kop}. ${ai}`)) return { ok: false, reden: "tegengestelde richting vs bron" };
     if (onderwerpWijktAf(opgeschoond, brontekst)) return { ok: false, reden: "verkeerd onderwerp vs bron" };
     if (rangordeWijktAf(opgeschoond, brontekst)) return { ok: false, reden: "rangorde wijkt af van bron" };
+    if (telefoonnummerFout(opgeschoond, brontekst)) return { ok: false, reden: "verkeerd telefoonnummer vs bron" };
     if (verzonnenCijfer(opgeschoond, brontekst)) return { ok: false, reden: "verzonnen cijfer vs bron" };
   }
   return { ok: true, som: opgeschoond };

@@ -15,6 +15,7 @@ try {
     const entries = Array.from({ length: 40 }, (_, i) => ({ t: `Nieuwsbericht onderwerp${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + i % 26)} ontwikkeling${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + i % 26)}`, l: `https://voorbeeld.nl/artikel/${i}`, s: "Een uitgebreid bericht met aanvullende informatie over de gebeurtenissen van vandaag in Nederland en de betrokken organisaties.", d: nu - i * 1000 }));
     const env: any = { SITE: "https://lokaal", MODEL: "m", CAP: "40", AI: { run: async (_m: string, o: any) => {
       const user = String(o?.messages?.[1]?.content || "");
+      if (user.includes("Te controleren:\n")) { const arr = JSON.parse(user.slice(user.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }) }; }
       const m = user.match(/Berichten:\n(\[[\s\S]*\])/);
       if (!m) return { response: "Kort overzicht van het belangrijkste nieuws van vandaag uit het hele land." };
       const arr = JSON.parse(m[1]) as { id: number; titel: string; tekst: string }[];

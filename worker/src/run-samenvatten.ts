@@ -5,7 +5,8 @@ import { magPubliceren } from "../../src/publicatie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
 import { invoerBijKop } from "../../src/puntenrelevantie";
 import { ams } from "../../src/tijd";
-import { summarize, telAanroepFout, type In, type Sum, type Usage } from "./ai";
+import { summarizeMetVerificatie, telAanroepFout, type In, type Sum, type Usage } from "./ai";
+import { bronTekstKern, isInhoudelijkGewijzigd } from "./verificatie";
 import { aiFout, quotaSleutel } from "./budget";
 import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
@@ -141,6 +142,7 @@ export async function samenvattingen(c: RunCtx) {
       const art = st.art?.[l]?.join(" ") || c.artVooraf.get(l) || "";
       return [k.c.slice(0, 4).map((b) => `${b.t || ""} ${b.s || ""}`).join(" "), art].filter(Boolean).join(" ");
     };
+    c.bronTekstVan = bronTekstVan;
     const zuiver = (som: (Sum & { at: number }) | null | undefined, bron?: string) => som && !isWeigering(som) ? zuiverSom(som, bron) : null;
     st.somAfgekeurd ||= {};
     const opgegeven = (k: Cluster) => !!st.somAfgekeurd![k.key];
@@ -149,7 +151,18 @@ export async function samenvattingen(c: RunCtx) {
       for (const c of k.c) { const id = st.links[normLink(c.href)]; if (id && st.sums[id]) return st.sums[id]; }
       return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);
     };
-    const sumOf = (k: Cluster) => zuiver(ruweSumOf(k), bronTekstVan(k));
+    c.controleUitval = new Set<string>();
+    c.herzienClusters = new Set<string>();
+    const sumOf = (k: Cluster) => {
+      const s = ruweSumOf(k);
+      if (!s) return null;
+      const bt = bronTekstVan(k);
+      if (s.bronKern && isInhoudelijkGewijzigd(s.bronKern, bt)) {
+        c.herzienClusters!.add(k.key);
+        return null;
+      }
+      return zuiver(s, bt);
+    };
     c.sumOf = sumOf;
     // Afgekeurde gecachete som die deze run niet opnieuw gemaakt wordt: niet verdwijnen maar extractief tonen
     const slechtGecachet = (k: Cluster) => !sumOf(k) && !!ruweSumOf(k);
@@ -259,14 +272,28 @@ export async function budget(c: RunCtx) {
       if (usage.neurons >= runBudget) { c.runCapped = true; usage.llm!.cloudflare = false; if (!env.GROQ_API_KEY) return; }
       try {
         const afgekeurd = new Set<number>();
-        const res = await summarize(env.AI, modelNu(), g.map((k, i) => toIn(k, i + 1)), usage, afgekeurd);
+        const controleUitval = new Set<number>();
+        const invoer = g.map((k, i) => toIn(k, i + 1));
+        const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval });
         g.forEach((k, i) => {
-          if (afgekeurd.has(i + 1)) { st.somAfgekeurd![k.key] = now; return; } // geen som bewaren; volgende runs niet opnieuw proberen
+          if (controleUitval.has(i + 1)) {
+            c.controleUitval ||= new Set<string>();
+            c.controleUitval.add(k.key);
+            if (c.herzienClusters?.has(k.key)) delete st.sums[k.key];
+            return;
+          }
+          if (afgekeurd.has(i + 1)) {
+            st.somAfgekeurd![k.key] = now; // geen som bewaren; valt terug op neutrale link ("Lees bij <uitgever>")
+            if (c.herzienClusters?.has(k.key)) delete st.sums[k.key];
+            return;
+          }
           const s = res.get(i + 1);
           if (!s) return;
           if (isWeigering(s)) geweigerd.add(k.key); // bewaren als blokkade, zodat volgende runs geen nieuwe AI-aanroep doen
           const id = k.key;
-          st.sums[id] = { ...s, at: now };
+          const bt = c.bronTekstVan ? c.bronTekstVan(k) : `${invoer[i].titels.join(" ")} ${invoer[i].tekst}`;
+          const herzien = !!c.herzienClusters?.has(k.key);
+          st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), ...(herzien ? { bijgewerkt: now } : {}) };
           for (const c of k.c) st.links[normLink(c.href)] = id;
           const hash = clusterHash(k.c[0].t, k.cat);
           if (hash) st.hashes![hash] = id;
@@ -286,6 +313,6 @@ export async function items(c: RunCtx) {
     // ---- items opbouwen: alleen kaarten met een geverifieerde samenvatting; nooit ruw:true / extractieve noodtekst (#2512).
     const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
     c.firstSentence = firstSentence;
-    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && !!sumOf(k));
+    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (!!sumOf(k) || (k.cat !== "politiek" && (!!c.opgegeven?.(k) || !!c.controleUitval?.has(k.key)))));
     c.shown = shown;
 }

@@ -50,6 +50,7 @@ const env: any = {
   AI: {
     run: async (_m: string, opts: any) => {
       const user = String(opts?.messages?.[1]?.content || "");
+      if (user.includes("Te controleren:\n")) { const arr = JSON.parse(user.slice(user.indexOf("Te controleren:\n") + 16)); return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: true })) }) }; }
       aiPrompts.push(user);
       const m = user.match(/Berichten:\n(\[[\s\S]*\])/);
       const lijst = JSON.parse(m![1]) as { id: number; titel: string; tekst: string }[];

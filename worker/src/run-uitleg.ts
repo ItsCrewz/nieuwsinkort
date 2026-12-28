@@ -34,8 +34,8 @@ export async function leesVerder(c: RunCtx) {
     c.mc = mc;
     const mGezien = new Set<string>();
     const pushM = (m: MC) => { if (m.key && !mGezien.has(m.key)) { mGezien.add(m.key); mc.push(m); } };
-    for (const i of items) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
-    for (const i of statItems) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
+    for (const i of items) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
+    for (const i of statItems) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
     const hp = (h: string) => { try { const x = new URL(h); return /^https?:$/.test(x.protocol) ? x.hostname + x.pathname : ""; } catch { return ""; /* ongeldige URL */ } };
     // Verschillende uitgevers gaan voor een tweede artikel van dezelfde uitgever; NOS en Nieuwsuur delen een domein, maar zijn aparte bronnen.
     const artKandidaten = (m: MC) => {
@@ -244,7 +244,7 @@ export async function leesVerder(c: RunCtx) {
 export async function kort(c: RunCtx) {
     const { aiFoutAf, cfStand, env, force, items, modelNu, now, runBudget, st, statItems, tier, usage } = c;
     // ---- In het kort (één keer per run, alleen als de berichten veranderd zijn)
-    const lijst = [...items.filter((i) => !i.ruw), ...statItems].slice(0, 70);
+    const lijst = [...items.filter((i) => !i.ruw), ...statItems].filter((i) => !i.alleenLink).slice(0, 70);
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
@@ -257,7 +257,7 @@ export async function kort(c: RunCtx) {
     }
 
     // Taboverzichten volgen de berichtsamenvattingen en gebruiken alleen resterend budget.
-    const tabItems = [...items, ...statItems.map(herindeel)];
+    const tabItems = [...items, ...statItems.map(herindeel)].filter((i) => !i.alleenLink);
     const tabSam: Record<string, any> = {};
     c.tabSam = tabSam;
     const tabs = [...new Set(tabItems.map((i) => i.cat as string))];

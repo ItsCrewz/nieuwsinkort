@@ -218,6 +218,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
           <span className="d-cat">{CAT_LABEL[item.cat] ?? item.cat}</span>
           {bewaard?.dag ? <time dateTime={bewaard.dag}>{new Date(bewaard.dag + "T12:00:00Z").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}</time> : null}
           {item.tijd ? <time className="tnum" dateTime={publicatieIso(item.t)}>{item.tijd}</time> : null}
+          {item.bijgewerkt ? <span className="tnum">Bijgewerkt om {item.bijgewerkt}</span> : null}
           {item.ruw ? <span>nog niet samengevat</span> : null}
           {bronnen.length ? <span>{bronnenTekst(bronnen.length)}</span> : null}
         </div>
@@ -227,6 +228,12 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
       </header>
       <BewaarKnop item={item} dag={dag} />
       {!bewaard && <KopBewaard data={bewaardLive.data} live={bewaardLive.live} />}
+      {item.alleenLink ? <section className="d-kort" aria-label="Lees bij de uitgever">
+        {(item.bronnen ?? []).filter((b) => veiligeUrl(b.href)).map((b, n) => <p key={b.href + n}>
+          <strong>{b.site}</strong>{" "}
+          <a className="btn ghost d-more" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">Lees bij {b.site}<Icon name="ext" /><span className="sr-only"> (opent in nieuw tabblad)</span></a>
+        </p>)}
+      </section> : <>
       {intro || punten.length ? <section className="d-kort" aria-label={punten.length ? "Belangrijkste punten" : "In het kort"}>
         <h2 className="d-h">In het kort</h2>
         {intro ? <p className="d-lead bn"><BionicText text={intro} on={bionic} /></p> : null}
@@ -234,6 +241,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
       </section> : null}
       {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
       <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} bewaard={bewaard} /></Foutgrens>
+      </>}
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
         <h2 className="d-h">Bronnen</h2>
         {bronnen.length ? (
