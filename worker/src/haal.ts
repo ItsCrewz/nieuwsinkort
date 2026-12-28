@@ -15,7 +15,7 @@ export interface HaalOpties {
   method?: string;
   body?: string;
   extern?: boolean;
-  weigerRedirect?: (url: string) => boolean;
+  weigerRedirect?: (url: string) => boolean | Promise<boolean>;
   verzoekBudget?: VerzoekBudget;
 }
 

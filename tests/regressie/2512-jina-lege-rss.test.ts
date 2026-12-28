@@ -26,7 +26,7 @@ const trouwUrl = "https://www.iculture.nl/binnenland/cached-artikel";
 const anderUrl = "https://onbekende-bron.example/geen-rss";
 
 const st: any = {
-  datum: "2026-12-25", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {},
+  datum: "2026-12-25", broncontrole: 1, neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {},
   art: {
     "iculture.nl/binnenland/cached-artikel": [
       "De gemeenteraad van Haarlem bespreekt vanavond een nieuw plan voor betaalbare huurwoningen in het centrum van de stad. Volgens de wethouder komen er vierhonderd extra woningen bij in de komende drie jaar en investeren woningcorporaties samen met de gemeente in duurzame nieuwbouw voor starters en gezinnen in de regio.",

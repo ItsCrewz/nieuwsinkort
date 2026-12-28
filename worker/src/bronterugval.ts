@@ -22,7 +22,8 @@ export function markeerGeblokkeerd(st: State, url: string, reden: string) {
 export function migreerBronnen(st: State) {
   st.bronGeblokkeerd ||= {};
   if (!st.broncontrole) {
-    for (const l of Object.keys(st.artJ || {})) if (st.art) delete st.art[l];
+    // Ook direct opgehaalde oude tekst en lege cache-entries zijn nog niet op toegangsrechten gecontroleerd.
+    st.art = {};
     st.artJ = {};
     // Oude dagoverzichten kunnen op niet-toegestane bronnen berusten.
     delete st.kort;

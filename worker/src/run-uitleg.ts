@@ -1,5 +1,5 @@
 import type { RunCtx } from "./run-ctx";
-import { alleBronnen, bronGeblokkeerd, markeerGeblokkeerd } from "./bronterugval";
+import { alleBronnen, bronGeblokkeerd, markeerGeblokkeerd, migreerBronnen } from "./bronterugval";
 import { bekendeBlokkade, beveiligItem, isPrimair, maakAlleenLink } from "../../src/brontoegang";
 import { dedupVideos } from "../../src/dedup";
 import { verzamelUrl } from "../../src/puntenrelevantie";
@@ -29,6 +29,7 @@ export async function leesVerder(c: RunCtx) {
     // (1 schrijfactie per run); de site haalt het per bericht op via /meer?k=<sleutel>.
     const SOCIAAL = /instagram\.com|youtube\.com|youtu\.be|(^|\.)x\.com|twitter\.com|officielebekendmakingen|openraadsinformatie/;
     st.art ||= {}; st.diep ||= {};
+    migreerBronnen(st);
 
     const mc: MC[] = [];
     c.mc = mc;
@@ -107,12 +108,39 @@ export async function leesVerder(c: RunCtx) {
       }
       vervangen.set(i, lijst[n]);
     }
+    // Routinekaarten waarvan de bron nog niet is gecontroleerd, blijven verborgen tot de volgende controle.
+    const wachtend = new Set<any>();
+    const wachtLinks = new Set<string>();
+    if (c.broncontroleVooraf) {
+      for (let n = statItems.length - 1; n >= 0; n--) {
+        const i = statItems[n];
+        if (!i || i.alleenLink || !Array.isArray(i.bronnen)) continue;
+        const open = i.bronnen.filter((b: any) => {
+          if (!b || b.alleenLink || typeof b.href !== "string") return false;
+          const l = normLink(b.href);
+          if (Array.isArray(i.feiten) && !i.feiten.includes(l)) return false;
+          const u = externeUrl(b.href);
+          if (!u || /(^|\.)(instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com)$/i.test(new URL(u).hostname)) return false;
+          return !bronGeblokkeerd(st, b.href) && !(l in st.art!);
+        });
+        if (!open.length) continue;
+        for (const b of open) wachtLinks.add(normLink(b.href));
+        wachtend.add(i);
+        statItems.splice(n, 1);
+      }
+    }
+    c.bronnenOngecontroleerd = [...wachtLinks];
+
     // De verdieping gebruikt dezelfde, bijgewerkte kaarten.
     for (let n = mc.length - 1; n >= 0; n--) {
       const m = mc[n];
       const oud = oorspronkelijk.get(m);
       const bronItem = oud || m.routineItem;
       const huidig = bronItem ? vervangen.get(bronItem) || bronItem : undefined;
+      if (huidig && wachtend.has(huidig)) {
+        mc.splice(n, 1);
+        continue;
+      }
       if (huidig?.alleenLink) {
         delete st.diep[m.key];
         mc.splice(n, 1);
@@ -192,7 +220,7 @@ export async function leesVerder(c: RunCtx) {
     const meerKeys = Object.keys(meer);
     c.meerKeys = meerKeys;
     // artikeltekst niet langer bewaren dan nodig (state blijft klein): alleen voor berichten die nu getoond worden
-    const nuLinks = new Set([...mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))), ...(c.clusters || []).flatMap((k) => alleBronnen(k).map((b) => normLink(b.href)))]);
+    const nuLinks = new Set([...mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))), ...(c.clusters || []).flatMap((k) => alleBronnen(k).map((b) => normLink(b.href))), ...[...wachtend].flatMap((i: any) => (i.bronnen || []).map((b: any) => normLink(b?.href || "")))]);
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     for (const k of Object.keys(st.diep)) if (!mGezien.has(k) && now - st.diep[k].at > 6 * 3600e3) delete st.diep[k];
 }

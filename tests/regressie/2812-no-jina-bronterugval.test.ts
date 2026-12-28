@@ -399,4 +399,93 @@ async function draai(c: any) {
   console.log("✓ Fetcher bewaakt de limiet van 50 subrequests");
 }
 
+// 10. Oude directe caches en gecachete samenvattingen worden opnieuw gecontroleerd.
+{
+  Date.now = () => now;
+  for (const cache of [[nosTekst], []]) {
+    const n = nos();
+    const eerste = context([n]);
+    await draai(eerste.c);
+    const st = eerste.c.st;
+    delete st.broncontrole;
+    st.art = { [normLink(n.href)]: cache };
+    st.artJ = {};
+    const oud = structuredClone(eerste.c.items[0]);
+    const opnieuw = context([nos()], { st, blok: { [n.href]: "betaalmuur" } });
+    opnieuw.c.statItems = [];
+    await draai(opnieuw.c);
+    assert.ok(opnieuw.jobs.some((j) => j.kind === "art" && j.url === n.href), "oude cache wordt opnieuw gecontroleerd");
+    assert.equal(opnieuw.c.items.length, 1);
+    assert.equal(opnieuw.c.items[0].ai, "Lees bij NOS");
+    assert.equal(opnieuw.prompts.length, 0);
+
+    // Nieuwe dag: de samenvatting bestaat nog, maar de artikelcontrole van gisteren niet.
+    const gisteren = context([nos()]);
+    await draai(gisteren.c);
+    gisteren.c.st.art = {};
+    const vandaag = context([nos()], { st: gisteren.c.st, blok: { [n.href]: "robots.txt" } });
+    await draai(vandaag.c);
+    assert.equal(vandaag.c.items[0].alleenLink, true);
+
+    // Mislukte controle: noch de gecachete kaart noch de routinekaart wordt gepubliceerd.
+    const basis = context([nos()]);
+    await draai(basis.c);
+    basis.c.st.art = {};
+    const mislukt = context([nos()], { st: basis.c.st });
+    mislukt.c.env.FETCHER.get = () => ({ fetch: async () => { throw new Error("tijdelijk weg"); } });
+    mislukt.c.statItems = [structuredClone(oud)];
+    await draai(mislukt.c);
+    assert.deepEqual(mislukt.c.items, []);
+    mislukt.c.leesVid = async () => 0;
+    mislukt.c.runsLeft = 1;
+    await leesVerder(mislukt.c);
+    assert.deepEqual(mislukt.c.statItems, []);
+    assert.deepEqual(mislukt.c.bronnenOngecontroleerd, [normLink(n.href)]);
+    const body = JSON.parse(await berekenBody(
+      { gegenereerd: new Date(now).toISOString(), items: [oud], dag_samenvatting: oud.ai },
+      { gegenereerd: new Date(now).toISOString(), items: [], bronnenOngecontroleerd: mislukt.c.bronnenOngecontroleerd },
+      null, now));
+    assert.deepEqual(body.items, []);
+    assert.ok(!JSON.stringify(body).includes(oud.ai));
+  }
+
+  // Een toegestane gecachete samenvatting blijft staan zonder nieuwe AI-aanroep.
+  const goed = context([nos()]);
+  await draai(goed.c);
+  delete goed.c.st.broncontrole;
+  const herhaald = context([nos()], { st: goed.c.st });
+  await draai(herhaald.c);
+  assert.equal(herhaald.prompts.length, 0);
+  assert.equal(herhaald.c.items.length, 1);
+  assert.ok(!herhaald.c.items[0].alleenLink);
+  console.log("✓ oude en gecachete samenvattingen worden vóór publicatie gecontroleerd");
+}
+
+// 11. Robotscontrole geldt voor elke redirect, ook binnen dezelfde host.
+{
+  const oud = globalThis.fetch;
+  const verzoeken: string[] = [];
+  wisRobotsCache();
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    verzoeken.push(url);
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow: /prive", { headers: { "content-type": "text/plain" } });
+    if (url.endsWith("/open")) return new Response(null, { status: 302, headers: { location: "/prive/artikel" } });
+    if (url.endsWith("/start")) return new Response(null, { status: 301, headers: { location: "/eind" } });
+    return new Response("<html><body><article><p>" + primairTekst + "</p></article></body></html>", { headers: { "content-type": "text/html" } });
+  }) as typeof fetch;
+  try {
+    const verboden = await runJob({ url: "https://redirect.example/open", kind: "art" }, 0);
+    assert.equal(verboden.geblokkeerd, true);
+    assert.deepEqual(verboden.json, []);
+    assert.ok(!verzoeken.includes("https://redirect.example/prive/artikel"));
+    const toegestaan = await runJob({ url: "https://redirect.example/start", kind: "art" }, 0);
+    assert.equal(toegestaan.ok, true);
+  } finally {
+    globalThis.fetch = oud;
+    wisRobotsCache();
+  }
+  console.log("✓ redirects op dezelfde host respecteren robots.txt");
+}
+
 Date.now = echteNow;

@@ -142,17 +142,66 @@ export async function voorafArtikels(c: RunCtx) {
     return nieuwGeblokkeerd;
   };
 
+  // Ook gecachete samenvattingen en routinekaarten moeten op vandaag gecontroleerde bronnen berusten.
+  const eerderGecachet = (c.clusters || []).filter((k) => !todo.includes(k) && !!c.sumOf?.(k));
+  const cacheBlok = new Set(eerderGecachet.filter((k) => heeftBlokkade(st, k)));
+  if (env.FETCHER) {
+    const cacheUrls = new Map<string, string>();
+    const voegCache = (href: string) => {
+      if (typeof href !== "string" || !href) return;
+      const l = normLink(href);
+      if (cacheUrls.size < 120 && !cacheUrls.has(l) && !(l in st.art!) && !bronGeblokkeerd(st, href) && controleerbaar({ href } as Cand)) cacheUrls.set(l, href);
+    };
+    for (const k of eerderGecachet) {
+      const s = c.sumOf(k);
+      const bronnen = Array.isArray(s?.feiten) ? s.feiten : k.c.slice(0, 4).map((b) => normLink(b.href));
+      for (const l of bronnen) {
+        const b = alleBronnen(k).find((x) => normLink(x.href) === l);
+        voegCache(b ? b.href : "https://" + l);
+      }
+    }
+    for (const i of c.statItems || []) {
+      if (!i || i.alleenLink || !Array.isArray(i.bronnen)) continue;
+      for (const b of i.bronnen) {
+        if (!b || b.alleenLink || typeof b.href !== "string") continue;
+        if (Array.isArray(i.feiten) && !i.feiten.includes(normLink(b.href))) continue;
+        voegCache(b.href);
+      }
+    }
+    const lijst = [...cacheUrls.values()].sort((a, b) => new URL(a).host.localeCompare(new URL(b).host));
+    const batches: Job[][] = [];
+    for (let i = 0; i < lijst.length; i += 20) batches.push(lijst.slice(i, i + 20).map((url) => ({ url, kind: "art" as const })));
+    if (batches.length) {
+      try {
+        const { uit } = await haalArtikelBatches(env, "art", batches, since);
+        for (const r of uit) {
+          if (!r || typeof r.url !== "string" || !cacheUrls.has(normLink(r.url)) || r.uitgesteld) continue;
+          const l = normLink(r.url);
+          if (r.geblokkeerd) markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd");
+          else (st.art ||= {})[l] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+        }
+      } catch (e: any) { console.error("vooraf-artikels: controle van cache mislukt:", String(e?.message || e).slice(0, 80)); }
+    }
+    const vervallen = eerderGecachet.filter((k) => !c.sumOf(k));
+    if (vervallen.length) {
+      zoekAlternatieven(st, c.clusters || [], c.cands || []);
+      for (const k of vervallen) if (k.cat !== "politiek" && !c.geweigerd?.has(k.key) && !c.opgegeven?.(k) && !todo.includes(k)) todo.push(k);
+    }
+  }
+
   // Verdeel de controles over rubrieken, net als de AI-selectie.
   const perCat: Record<string, Cluster[]> = {};
   for (const k of [...todo].sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((x) => x.d)) - Math.max(...a.c.map((x) => x.d)))) (perCat[k.cat] ||= []).push(k);
   const gekozen = kiesVoorAI(perCat, 1, Math.max(1, c.CAP || 40));
   const volgorde = [...new Set([...gekozen, ...todo])];
-  const eerder = new Set(todo.filter((k) => heeftBlokkade(st, k)));
+  const herzien = new Set(eerderGecachet.filter((k) => heeftBlokkade(st, k) && !cacheBlok.has(k)));
+  const eerder = new Set(todo.filter((k) => heeftBlokkade(st, k) && !herzien.has(k)));
   // Eerst de geselecteerde clusters; geblokkeerde clusters daarbuiten krijgen alleen resterende ruimte.
   const clusters = [...new Set([...gekozen, ...(c.clusters || []).filter((k) => heeftBlokkade(st, k)), ...volgorde])];
-  if (await haalRonde(clusters, 120)) {
-    zoekAlternatieven(st, c.clusters || [], c.cands || []);
-    const nieuw = new Set(clusters.filter((k) => heeftBlokkade(st, k) && !eerder.has(k)));
+  const nieuwGeblokkeerd = await haalRonde(clusters, 120);
+  {
+    if (nieuwGeblokkeerd) zoekAlternatieven(st, c.clusters || [], c.cands || []);
+    const nieuw = new Set(clusters.filter((k) => heeftBlokkade(st, k) && !eerder.has(k) && (nieuwGeblokkeerd || herzien.has(k))));
     if (nieuw.size) await haalRonde(clusters, 40, nieuw);
   }
   c.broncontroleVooraf = !!env.FETCHER;
@@ -349,6 +398,16 @@ export async function items(c: RunCtx) {
     // ---- items opbouwen: gecontroleerde samenvattingen of een neutrale verwijzing naar de uitgever.
     const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
     c.firstSentence = firstSentence;
-    const shown = c.clusters.filter((k) => (!geweigerd.has(k.key) && !!sumOf(k)) || heeftBlokkade(st, k));
+    const shown = c.clusters.filter((k) => {
+      const s = !geweigerd.has(k.key) ? sumOf(k) : null;
+      if (s && c.broncontroleVooraf) {
+        const bronnen: { href: string }[] = Array.isArray(s.feiten)
+          ? s.feiten.map((l) => alleBronnen(k).find((b) => normLink(b.href) === l) || { href: "https://" + l })
+          : k.c.slice(0, 4);
+        // Nog niet gecontroleerd: wacht op een volgende run, publiceer geen ongecontroleerde samenvatting.
+        if (bronnen.some((b) => !bronGeblokkeerd(st, b.href) && controleerbaar(b as Cand) && !(normLink(b.href) in (st.art || {})))) return false;
+      }
+      return !!s || heeftBlokkade(st, k);
+    });
     c.shown = shown;
 }

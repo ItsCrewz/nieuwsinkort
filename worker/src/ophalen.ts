@@ -115,9 +115,18 @@ export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Re
     ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [] }
     : blok(robots.reden || "robots.txt");
   let r: Response;
+  let redirectTijdelijk = "";
   try {
-    r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, verzoekBudget: vb, weigerRedirect: (u) => bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u)) });
+    r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, verzoekBudget: vb, weigerRedirect: async (u) => {
+      if (bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u))) return true;
+      // Controleer elk redirectdoel, ook op dezelfde host, voordat het wordt opgehaald.
+      const doel = await controleerRobots(u, vb);
+      if (doel.artikel) return false;
+      if (doel.bron) { redirectTijdelijk = doel.reden || "robots.txt niet beschikbaar"; throw new Error("redirect niet gecontroleerd"); }
+      return true;
+    } });
   } catch (e: any) {
+    if (redirectTijdelijk) return { url: j.url, ok: false, status: 0, err: redirectTijdelijk, ms: Date.now() - t0, json: [] };
     if (String(e?.message || "").startsWith("geblokkeerde redirect")) return blok(String(e.message));
     throw e;
   }
@@ -136,7 +145,7 @@ export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Re
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
   const beperking = paginaBeperking(r, html);
   if (beperking) return blok(beperking, r.status);
-  if (r.url && hostVan(r.url) !== hostVan(j.url)) {
+  if (r.url && r.url !== j.url) {
     if (bekendeBlokkade(r.url)) return blok("bron niet toegestaan");
     const eind = await controleerRobots(r.url, vb);
     if (!eind.artikel) return eind.bron ? { url: j.url, ok: false, status: r.status, err: eind.reden, ms: Date.now() - t0, json: [] } : blok(eind.reden || "robots.txt");

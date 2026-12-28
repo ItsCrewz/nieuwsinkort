@@ -11,7 +11,7 @@ export function externeUrl(h: string): string | null {
 }
 
 // Controleer elk redirectdoel vóór het ophalen; de timeout geldt voor de hele keten.
-export async function externeFetch(url: string, init: RequestInit, weiger?: (url: string) => boolean, budget?: VerzoekBudget): Promise<Response> {
+export async function externeFetch(url: string, init: RequestInit, weiger?: (url: string) => boolean | Promise<boolean>, budget?: VerzoekBudget): Promise<Response> {
   let h = externeUrl(url);
   if (!h) throw new Error("geweigerde externe URL");
   const bezocht = new Set<string>();
@@ -29,7 +29,7 @@ export async function externeFetch(url: string, init: RequestInit, weiger?: (url
     let doel: string | null = null;
     try { if (locatie?.trim()) doel = externeUrl(new URL(locatie, h).toString()); } catch { /* ongeldige Location */ }
     if (!doel) throw new Error("geweigerde redirect-URL");
-    if (weiger?.(doel)) throw new Error("geblokkeerde redirect: geen toestemming of cookiemuur");
+    if (await weiger?.(doel)) throw new Error("geblokkeerde redirect: geen toestemming of cookiemuur");
     if (hops >= 10 || bezocht.has(doel)) throw new Error("te veel redirects of redirectlus");
     h = doel;
   }

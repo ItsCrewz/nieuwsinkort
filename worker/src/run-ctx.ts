@@ -69,6 +69,7 @@ export interface RunCtx {
   artVooraf: Map<string, string>;
   broncontroleVooraf?: boolean;
   bronIngetrokken?: boolean;
+  bronnenOngecontroleerd?: string[];
   jinaGebruikt?: number;
   leesVid: () => Promise<number>;
   vidN: number;

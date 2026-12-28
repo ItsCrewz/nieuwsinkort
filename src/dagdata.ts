@@ -76,7 +76,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, bronnenGeblokkeerd, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, bronnenGeblokkeerd, bronnenOngecontroleerd, ...rest } = d;
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   if (Array.isArray(rest.items)) rest.items = rest.items.map((i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i);
   return rest;
@@ -102,6 +102,18 @@ export function merge(S: any, H: any) {
   if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dag(H.gegenereerd) !== vandaag) return S;
   const dynamisch: string[] = Array.isArray(H.bronnenGeblokkeerd) ? H.bronnenGeblokkeerd.filter((l: unknown): l is string => typeof l === "string") : [];
   if (dynamisch.length) { S = trekBronnenIn(S, dynamisch); H = trekBronnenIn(H, dynamisch); }
+  const wachtend = new Set<string>(Array.isArray(H.bronnenOngecontroleerd) ? H.bronnenOngecontroleerd.filter((l: unknown): l is string => typeof l === "string") : []);
+  if (wachtend.size && S && Array.isArray(S.items)) {
+    const items = S.items.filter((i: any) => !i || i.alleenLink || !Array.isArray(i.bronnen) || !i.bronnen.some((b: any) => {
+      if (!b || b.alleenLink || typeof b.href !== "string") return false;
+      const l = norm(b.href);
+      return wachtend.has(l) && (!Array.isArray(i.feiten) || i.feiten.includes(l));
+    }));
+    if (items.length !== S.items.length) {
+      const veilig = items.filter((i: any) => i && !i.alleenLink && !i.ruw && typeof i.ai === "string" && i.ai);
+      S = { ...S, items, dag_samenvatting: veilig.slice(0, 3).map((i: any) => i.ai).join(" "), tab_samenvatting: {} };
+    }
+  }
   const sOk = S && dag(S.gegenereerd) === vandaag;
   const base = sOk ? { ...S } : { items: [], filmpjes: [], dumpert: [] };
   const geblokkeerd = new Set<string>(Array.isArray(H.ytGeblokkeerd) ? H.ytGeblokkeerd : []);
