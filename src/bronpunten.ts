@@ -70,7 +70,7 @@ function kenmerken(s: string) {
   const t = tokens(s);
   return {
     getallen: new Set(t.filter(isGetal)),
-    negatie: t.some((w) => NEGATIE.has(w)),
+    negatie: t.filter((w) => NEGATIE.has(w)).join(" "),
     modaal: new Set(t.filter((w) => Object.prototype.hasOwnProperty.call(MODAAL, w)).map((w) => MODAAL[w])),
   };
 }
@@ -132,7 +132,7 @@ function structuur(s: string): Woord[] {
       actief = prep = frase = w;
       fraseBoven = boven;
     }
-    if (!inhoudswoord(w)) {
+    if (!inhoudswoord(w) && !NEGATIE.has(w)) {
       if (frase && !prep) frase = "";
       continue;
     }
@@ -151,7 +151,7 @@ function structuur(s: string): Woord[] {
     const werkwoord = SYNONIEM[w] === "stuur" || (t[i - 1] === "te" && /en$/u.test(w)) ||
       (/^ge\p{L}{3,}[dt]$/u.test(w) && (i === t.length - 1 || GRENS.test(t[i + 1])) && t.slice(0, i).some((v) => /^(?:heeft|hebben|had|hadden|is|zijn|was|waren|wordt|worden|werd|werden)$/u.test(v)));
     if (werkwoord) frase = fraseBoven = "";
-    uit.push({ w: stam(w), post: "", prep: frase, boven: frase ? fraseBoven : "", deel, eenheid, werkwoord });
+    uit.push({ w: NEGATIE.has(w) ? w : stam(w), post: "", prep: frase, boven: frase ? fraseBoven : "", deel, eenheid, werkwoord });
     prep = "";
   }
   return uit;
@@ -203,9 +203,10 @@ function zelfdeStructuur(punt: string, zin: string): boolean {
       }
       return false;
     }
-    // Combineer geen onderdelen uit verschillende zinsdelen tot één bewering.
+    // Bewaar zinsdelen en het bereik van ontkenningen, ook bij verplaatste werkwoorden.
     return p.every((a, i) => p.every((b, j) =>
-      i === j || a.deel !== b.deel || z[map[i]].deel === z[map[j]].deel));
+      (i === j || a.deel !== b.deel || z[map[i]].deel === z[map[j]].deel) &&
+      (!(NEGATIE.has(a.w) || NEGATIE.has(b.w)) || Math.sign(i - j) === Math.sign(map[i] - map[j]))));
   };
   return zoek(0, 0);
 }

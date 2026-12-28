@@ -102,6 +102,12 @@ const kaarten = (html: string) => (html.match(/class="pb"/g) || []).length;
 {
   // Verwisselde aantallen, omgekeerde rollen en tegengestelde richtingen zijn verschillende feiten.
   const verschillend: [string, string][] = [
+    ["De politie zoekt de man zonder hond", "De politie zoekt de man niet zonder hond"],
+    ["De man is nooit aangehouden", "De man is niet aangehouden"],
+    ["De politie zoekt niet de man met de hond", "De politie zoekt de man niet met de hond"],
+    ["De politie zoekt niemand zonder hond", "De politie zoekt niemand niet zonder hond"],
+    ["De politie heeft de man niet aangehouden", "De politie heeft niet de man aangehouden"],
+    ["De politie zoekt de man niet en de hond wel", "De politie zoekt de man en de hond niet"],
     ["10 gewonden en 2 doden", "2 gewonden en 10 doden"],
     ["Tien gewonden en twee doden", "Twee gewonden en tien doden"],
     ["10 doden", "10 gewonden en 2 doden"],
@@ -137,6 +143,10 @@ const kaarten = (html: string) => (html.match(/class="pb"/g) || []).length;
   const dubbel: [string, string][] = [
     ["10 gewonden en 2 doden", "Tien gewonden en twee doden bij het ongeluk"],
     ["De kosten zijn 10 euro", "De kosten zijn €10"],
+    ["De politie zoekt de man zonder hond", "De politie zoekt de man zonder hond."],
+    ["De politie zoekt de man niet zonder hond", "De politie zoekt de man niet zonder hond!"],
+    ["De man is nooit aangehouden", "De man is nooit gearresteerd."],
+    ["De politie heeft de man niet aangehouden", "De politie heeft de man niet gearresteerd."],
     ["De politie waarschuwt de burgemeester", "De politie waarschuwt de burgemeester voor gevaar"],
     ["De trein rijdt naar Amsterdam", "De trein rijdt naar Amsterdam."],
     ...fx.meer.perBron![0].punten.map((p): [string, string] => [p, fx.meer.uitleg!.join("\n")]),
