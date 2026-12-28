@@ -60,7 +60,10 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
     await naar(page, 700); // ook een tweede wissel vanaf een andere plek
     await kiesRubriek(page, "Nederland", mobiel);
     await expect.poll(() => scrollY(page)).toBe(0);
-    await naar(page, 1200);
+    // Zonder dagsamenvatting en groot weerblok is de rubriek korter; scrol naar een haalbare positie boven de onderkant.
+    await layoutStil(page);
+    const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    await naar(page, Math.min(1200, Math.floor(maxScroll - 100)));
     await layoutStil(page);
     const voor = await scrollY(page);
     const id = await openZichtbaar(page);
