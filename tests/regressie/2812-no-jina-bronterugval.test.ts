@@ -615,4 +615,20 @@ async function draai(c: any) {
   console.log("✓ geblokkeerde routinekaart krijgt een primaire vervanger");
 }
 
+// 15. Oude samenvatting zonder herkomst wordt niet via de titelhash hergebruikt.
+{
+  Date.now = () => now;
+  const { clusterHash } = await import("../../worker/src/clusterhash");
+  const p = primair();
+  const oud = { kop: "Minister presenteert nieuw klimaatplan", ai: "GEHEIMBLOKKADE De minister voert een nieuwe belasting in.", samenvatting: "GEHEIMBLOKKADE De minister voert een nieuwe belasting in.", punten: [], at: now };
+  const st: any = { datum: "2026-12-28", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: { [clusterHash(p.t, p.cat)]: "oud" }, links: {}, sums: { oud }, llm: {}, art: {}, artJ: {}, broncontrole: 1 };
+  const { c, prompts } = context([p], { st });
+  await draai(c);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].bron, "Rijksoverheid");
+  assert.equal(c.items.length, 1);
+  assert.ok(!JSON.stringify(c.items).includes("GEHEIMBLOKKADE"));
+  console.log("✓ oude samenvatting zonder herkomst wordt opnieuw gemaakt");
+}
+
 Date.now = echteNow;

@@ -143,8 +143,10 @@ export function feitenBronnen(st: State, k: Cluster): Cand[] {
 export function geldigeHerkomst(st: State, k: Cluster, s: (Sum & { at?: number }) | null | undefined): boolean {
   if (!s) return false;
   const herkomst = s.feiten;
+  // Oude samenvattingen zonder herkomst kunnen via de titelhash uit een andere, geblokkeerde bron komen.
+  if (!Array.isArray(herkomst) || !herkomst.length) return false;
   if (!heeftBlokkade(st, k)) {
-    return !herkomst || herkomst.every((l) => !st.bronGeblokkeerd?.[l] && !bekendeBlokkade("https://" + l));
+    return herkomst.every((l) => !st.bronGeblokkeerd?.[l] && !bekendeBlokkade("https://" + l));
   }
   if (!Array.isArray(herkomst) || !herkomst.length) return false;
   const toegestaan = new Set(toegestaneBronnen(st, k).map((b) => normLink(b.href)));
