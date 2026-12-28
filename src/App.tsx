@@ -18,7 +18,7 @@ import { actieveBronnen, itemBronSleutel } from "./sources";
 import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
-import { FilterBalk, TIJD_LABEL, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
+import { FilterBalk, TIJD_LABEL, houdVolgorde, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
 import { CAT_LABEL, rubriekTabId } from "./tabs";
@@ -320,7 +320,7 @@ export default function App() {
           </div>}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()} empty={zoekLeeg} footer={<Footer weer={raw.weer} />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer weer={raw.weer} />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer weer={raw.weer} />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer weer={raw.weer} />}
             key={view}
             tab={view}
             ververs={reload}
@@ -330,7 +330,7 @@ export default function App() {
             zoekterm={zoekterm}
             heleWoorden={heleWoorden}
             nieuwsdata={raw}
-            keepOrder={flt.f.sort !== "nieuw" || !!zoekterm.trim()}
+            keepOrder={houdVolgorde(flt.f, zoekterm)}
             empty={zoekLeeg}
             bionic={bionic}
             focusKey={focusKey}
@@ -396,7 +396,7 @@ export default function App() {
             key={view}
             view={view}
             items={uitkomst?.items ?? []}
-            keepOrder={flt.f.sort !== "nieuw"}
+            keepOrder={flt.f.sort !== "nieuw" || flt.f.sortGekozen}
             empty={filterLeeg}
             bionic={bionic}
             focusKey={focusKey}

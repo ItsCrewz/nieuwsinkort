@@ -113,7 +113,7 @@ chip(root, "Met video")!.props.onClick();
 chip(root, "Uit meerdere bronnen")!.props.onClick();
 chip(root, "Oudste eerst")!.props.onClick();
 chip(root, "Meeste bronnen")!.props.onClick();
-assert.deepEqual(sets, [{ tijd: "3u" }, { regio: ["haarlem"] }, { video: true }, { samen: true }, { sort: "oud" }, { sort: "bronnen" }]);
+assert.deepEqual(sets, [{ tijd: "3u" }, { regio: ["haarlem"] }, { video: true }, { samen: true }, { sort: "oud", sortGekozen: true }, { sort: "bronnen", sortGekozen: true }]);
 sets.length = 0;
 const aan: Filters = { ...STANDAARD, regio: ["haarlem", "nl"], video: true };
 root = maak({ f: aan });

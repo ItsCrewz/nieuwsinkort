@@ -29,9 +29,11 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/meer?k=*", (r) => r.fulfill({ status: 404, body: "" }));
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: new Date(nu).toISOString().slice(0, 10), gegenereerd: new Date(nu).toISOString(), dag_samenvatting: "Het nieuws van vandaag.", items, filmpjes: [video(1), video(2)], dumpert: [video(3)] } }));
 });
-const zet = async (page, b, h, thema = "light") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: "reduce" }); };
-const rubrieken = async (page, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto("/#/rubrieken"); await expect(page.locator(".rub-pagina")).toBeVisible(); };
-const artikel = async (page, item, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto(`/#/bericht/${item.id}`); await expect(page.locator(".detail h1")).toBeVisible(); };
+// Thema via de opgeslagen keuze: sinds #2812 volgt de site de OS-voorkeur niet meer (standaard licht).
+const zet = async (page, b, h, thema = "light") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: "reduce" }); await page.addInitScript((t) => { if (localStorage.getItem("nieuwsinkort-thema") === null) localStorage.setItem("nieuwsinkort-thema", t); }, thema); };
+const themaOk = (page, thema) => expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+const rubrieken = async (page, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto("/#/rubrieken"); await expect(page.locator(".rub-pagina")).toBeVisible(); await themaOk(page, thema); };
+const artikel = async (page, item, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto(`/#/bericht/${item.id}`); await expect(page.locator(".detail h1")).toBeVisible(); await themaOk(page, thema); };
 const geenOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 // ---------- Rubrieken ----------
@@ -286,6 +288,9 @@ for (const [i, [b, h, thema]] of LAYOUT.entries()) {
     await expect(page.locator(".bronnen-balk")).toHaveCount(0);
     const r = await page.evaluate(() => { const e = document.querySelector(".deel-knop").getBoundingClientRect(); return { l: e.left, r: e.right, w: innerWidth, h: e.height }; });
     expect(r.l).toBeGreaterThanOrEqual(0); expect(r.r).toBeLessThanOrEqual(r.w + 1); expect(r.h).toBeGreaterThanOrEqual(44);
+    // Deel- en bewaarknop liggen naast elkaar (geen overlap) en zijn aanklikbaar: het middelpunt van elke knop raakt de knop zelf.
+    const naast = await page.evaluate(() => { const rect = (q) => document.querySelector(q).getBoundingClientRect(); const a = rect(".deel-knop"), b = rect(".detail .bewaar"), t = rect(".d-top .back"); const raakt = (q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); }; const bots = (x, y) => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5; return { overlap: bots(a, b) || bots(t, b) || bots(t, a), deel: raakt(".deel-knop"), bewaar: raakt(".detail .bewaar") }; });
+    expect(naast).toEqual({ overlap: false, deel: true, bewaar: true });
     const afgekapt = await page.evaluate(() => [...document.querySelectorAll(".d-title, .d-lead, .d-body p, .points li")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
     expect(afgekapt).toBe(0);
   });

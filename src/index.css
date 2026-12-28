@@ -647,7 +647,7 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 body:has(.redactie) .nf-tabs .fbar{display:none}
 .leesmenu .srcbtn-l{display:block}
 .detail{position:relative}
-.detail .bewaar{position:absolute;top:0;bottom:auto;right:0;height:44px}
+.detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}
 @media (min-width:1021px){.redactie .besproken-herhaal{display:none}}
 .d-cat{background:#E11D48;color:#fff;padding:4px 11px;border-radius:8px;font-size:13px;font-weight:600}
 .d-head .meta > :first-child::before{display:none}

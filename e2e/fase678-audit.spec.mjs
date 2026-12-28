@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: new Date(nu).toISOString().slice(0, 10), gegenereerd: new Date(nu).toISOString(), dag_samenvatting: "Het nieuws van vandaag.", items, filmpjes: [], dumpert: [] } }));
 });
 
-const zet = async (page, b, h, thema, beweging = "no-preference") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: beweging }); };
+const zet = async (page, b, h, thema, beweging = "no-preference") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: beweging }); await page.addInitScript((t) => { if (localStorage.getItem("nieuwsinkort-thema") === null) localStorage.setItem("nieuwsinkort-thema", t); }, thema); }; // #2812: thema via opgeslagen keuze, niet via de OS-voorkeur
 const geenOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const naarEinde = async (page) => { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await scrollRust(page); };
 // Vaste elementen blijven binnen het scherm (ook safe-area: nooit buiten de viewport geknipt). (#2812: de deelknop is niet meer vast, dus hier niet meegeteld)
@@ -41,6 +41,11 @@ const mobiel = (b) => b <= 1020;
 for (const [b, h, thema] of MATRIX) {
   test.describe(`${b}x${h} ${thema}`, () => {
     test.beforeEach(async ({ page }) => { await zet(page, b, h, thema); });
+
+    test("thema volgt de opgeslagen keuze (niet de OS-voorkeur)", async ({ page }) => {
+      await page.goto("/#/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+    });
 
     test("voorpagina: geen overflow, laatste inhoud vrij van de onderste navigatie, kaarten met titel in hun box", async ({ page }) => {
       await page.goto("/#/");
