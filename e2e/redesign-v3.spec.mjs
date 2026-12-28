@@ -68,6 +68,7 @@ test("v3: leesinstellingen en bestaande kaartfeed blijven bereikbaar", async ({ 
   await page.getByLabel("Leesinstellingen", { exact: true }).click();
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Sluit filters" }).filter({ visible: true }).last()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByLabel("Leesinstellingen", { exact: true }).click();

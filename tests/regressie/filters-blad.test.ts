@@ -333,3 +333,20 @@ for (const mb of [false, true]) for (const video of [false, true]) {
   assert.equal(luisteraars.focusin, undefined);
 }
 console.log("filters-blad: tests geslaagd");
+
+// #2812: Home toont de werkelijke standaard en laat terugschakelen zonder andere filters te wissen.
+{
+  const home = maak({ alles: true });
+  assert.equal(chip(home, "Belangrijkste eerst").props.on, true);
+  assert.equal(chip(home, "Nieuwste eerst").props.on, false);
+  chip(home, "Nieuwste eerst").props.onClick();
+  assert.deepEqual(sets.at(-1), { sort: "nieuw", sortGekozen: true });
+  const gekozen = maak({ alles: true, f: { ...STANDAARD, sortGekozen: true, video: true } });
+  assert.equal(chip(gekozen, "Belangrijkste eerst").props.on, false);
+  assert.equal(chip(gekozen, "Nieuwste eerst").props.on, true);
+  chip(gekozen, "Belangrijkste eerst").props.onClick();
+  assert.deepEqual(sets.at(-1), { sort: "nieuw", sortGekozen: false });
+  const rubriek = maak();
+  assert.equal(chip(rubriek, "Belangrijkste eerst"), undefined);
+  assert.equal(chip(rubriek, "Nieuwste eerst").props.on, true);
+}
