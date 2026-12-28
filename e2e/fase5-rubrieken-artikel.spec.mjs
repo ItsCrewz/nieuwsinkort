@@ -1,7 +1,6 @@
 // Fase 5 (#2612): Rubrieken-ontdekkingspagina (#/rubrieken) en artikelpagina met contextbewuste bronbalk. Mocks zonder netwerk of AI.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { scrollRust } from "./hulp.mjs";
 
 const nu = Date.now();
 // Gereduceerde layoutmatrix (#2712): fase678 is de hoofdaudit; hier alleen rubrieken- en artikelpagina op vijf breedtes licht plus 390/1363 donker.
@@ -32,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 });
 const zet = async (page, b, h, thema = "light") => { await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: thema, reducedMotion: "reduce" }); };
 const rubrieken = async (page, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto("/#/rubrieken"); await expect(page.locator(".rub-pagina")).toBeVisible(); };
-const artikel = async (page, item, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto(`/#/bericht/${item.id}`); await expect(page.locator(".detail h1")).toBeVisible(); await expect(page.locator(".bronnen-balk")).toBeVisible(); };
+const artikel = async (page, item, b = 390, h = 844, thema = "light") => { await zet(page, b, h, thema); await page.goto(`/#/bericht/${item.id}`); await expect(page.locator(".detail h1")).toBeVisible(); };
 const geenOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 // ---------- Rubrieken ----------
@@ -65,7 +64,7 @@ test("geen ongestileerde flits bij een deeplink: de stijlen zijn er zodra de pag
   await page.addInitScript(() => {
     window.__eerste = {};
     new MutationObserver(() => {
-      for (const [sel, eig] of [[".rub-pagina", "display"], [".rub-seg", "display"], [".bronnen-balk", "position"], [".d-kort", "borderLeftWidth"]]) {
+      for (const [sel, eig] of [[".rub-pagina", "display"], [".rub-seg", "display"], [".d-acties .deel-knop", "position"], [".d-kort", "borderLeftWidth"]]) {
         const el = document.querySelector(sel);
         if (el && !(sel in window.__eerste)) window.__eerste[sel] = getComputedStyle(el)[eig];
       }
@@ -76,8 +75,8 @@ test("geen ongestileerde flits bij een deeplink: de stijlen zijn er zodra de pag
   expect(await page.evaluate(() => window.__eerste)).toMatchObject({ ".rub-pagina": "flex", ".rub-seg": "flex" });
   await page.goto("about:blank");
   await page.goto(`/#/bericht/${MEER.id}`);
-  await expect(page.locator(".bronnen-balk")).toBeVisible();
-  expect(await page.evaluate(() => window.__eerste)).toMatchObject({ ".bronnen-balk": "fixed", ".d-kort": "3px" });
+  await expect(page.locator(".d-acties .deel-knop")).toBeVisible();
+  expect(await page.evaluate(() => window.__eerste)).toMatchObject({ ".d-acties .deel-knop": "relative", ".d-kort": "3px" });
 });
 
 test("deeplinks met mislukte uitgestelde CSS: pagina blijft zichtbaar en gestileerd (noodstijl)", async ({ page }) => {
@@ -91,9 +90,9 @@ test("deeplinks met mislukte uitgestelde CSS: pagina blijft zichtbaar en gestile
   await page.goto("about:blank");
   await page.goto(`/#/bericht/${MEER.id}`);
   await expect(page.locator(".detail h1")).toBeVisible();
-  await expect(page.locator(".bronnen-balk")).toBeVisible();
-  expect(await page.locator(".bronnen-balk").evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
-  await expect(page.locator(".bronnen-balk").getByRole("button", { name: "Vergelijk bronnen" })).toBeVisible();
+  await expect(page.locator(".d-acties .deel-knop")).toBeVisible();
+  expect(await page.locator(".d-acties .deel-knop").evaluate((e) => getComputedStyle(e).position)).toBe("relative");
+  await expect(page.getByRole("heading", { name: "Bronnen", exact: true })).toBeVisible();
   expect(await geenOverflow(page)).toBe(true);
 });
 
@@ -111,8 +110,7 @@ test("voorpagina, idle-CSS-fout, daarna navigatie naar Rubrieken en artikel: bli
   expect(await page.locator("style[data-noodstijl]").count()).toBe(1);
   await page.evaluate((id) => { location.hash = `#/bericht/${id}`; }, MEER.id);
   await expect(page.locator(".detail h1")).toBeVisible();
-  await expect(page.locator(".bronnen-balk")).toBeVisible();
-  expect(await page.locator(".bronnen-balk").evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
+  await expect(page.locator(".d-acties .deel-knop")).toBeVisible();
   expect(await page.locator("style[data-noodstijl]").count()).toBe(1);
 });
 
@@ -222,78 +220,36 @@ test("desktop: geen onderste navigatie, wel een link naar alle rubrieken", async
   await expect(page.locator(".nf-tabs")).toHaveCount(0);
 });
 
-// ---------- Artikelpagina en bronbalk ----------
-test("één bron: naam van de bron, 'Lees origineel' met extern-linkicoon, geen vergelijkoptie", async ({ page }) => {
+// ---------- Artikelpagina: geen zwevende bronbalk (#2812) ----------
+test("één bron: geen zwevende balk; kop Bronnen met link naar de bron en delen bovenaan", async ({ page }) => {
   await artikel(page, EEN);
-  const balk = page.locator(".bronnen-balk");
-  await expect(balk.locator(".bb-tekst")).toContainText("NOS");
-  const link = balk.getByRole("link", { name: /Lees origineel/ });
+  await expect(page.locator(".bronnen-balk")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Vergelijk/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bronnen", exact: true })).toBeVisible();
+  const link = page.locator("#artikel-bronnen").getByRole("link", { name: /NOS/ }).first();
   await expect(link).toHaveAttribute("href", EEN.bronnen[0].href);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", /noopener/);
-  await expect(link.locator("svg")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Vergelijk/ })).toHaveCount(0);
-  await expect(balk.getByRole("button", { name: "Deel dit bericht" })).toBeVisible();
+  await expect(page.locator(".d-top").getByRole("button", { name: "Deel dit bericht" })).toBeVisible();
 });
 
-test("meerdere bronnen: aantal bronnen, 'Vergelijk bronnen' scrollt naar de vergelijking en geeft die focus", async ({ page }) => {
+test("meerdere bronnen: gewone lijst onder de kop Bronnen, geen vergelijkknop of balk", async ({ page }) => {
   await artikel(page, MEER);
-  const balk = page.locator(".bronnen-balk");
-  await expect(balk.locator(".bb-tekst strong")).toHaveText("3 bronnen");
-  await expect(balk.getByRole("link", { name: /Lees origineel/ })).toHaveCount(0);
-  await balk.getByRole("button", { name: "Vergelijk bronnen" }).click();
-  await expect(page.locator("#artikel-bronnen")).toBeFocused();
-  const doos = await page.locator("#artikel-bronnen h2").boundingBox();
-  const kop = await page.locator(".topbar").boundingBox();
-  expect(doos.y).toBeGreaterThanOrEqual(kop.y + kop.height - 1); // niet onder de kopbalk
-  await expect(page.getByRole("heading", { name: "Bronnen vergelijken" })).toBeVisible();
+  await expect(page.locator(".bronnen-balk")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Vergelijk bronnen" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bronnen vergelijken" })).toHaveCount(0);
+  await expect(page.locator("#artikel-bronnen .srcrow")).toHaveCount(MEER.bronnen.length);
 });
 
-test("er is maar één deelknop en die zit in de bronbalk", async ({ page }) => {
+test("er is maar één deelknop en die zit bovenaan naast Terug (niet zwevend)", async ({ page }) => {
   await artikel(page, MEER);
   await expect(page.locator(".deel-knop")).toHaveCount(1);
-  await expect(page.locator(".bronnen-balk .deel-knop")).toHaveCount(1);
-  expect(await page.locator(".deel-knop").evaluate((e) => getComputedStyle(e).position)).toBe("static");
+  await expect(page.locator(".d-top .d-acties .deel-knop")).toHaveCount(1);
+  expect(await page.locator(".deel-knop").evaluate((e) => getComputedStyle(e).position)).toBe("relative");
   const b = await page.locator(".deel-knop").boundingBox();
   expect(b.width).toBeGreaterThanOrEqual(44);
   expect(b.height).toBeGreaterThanOrEqual(44);
-});
-
-test("bronbalk verdwijnt bij omlaag scrollen en komt terug bij omhoog; bovenaan en onderaan altijd zichtbaar", async ({ page }) => {
-  await artikel(page, MEER, 390, 844);
-  const balk = page.locator(".bronnen-balk");
-  const zichtbaar = () => balk.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top < window.innerHeight - 4 && getComputedStyle(e).opacity !== "0"; });
-  expect(await zichtbaar()).toBe(true);
-  for (const y of [200, 400, 600]) { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); }
-  await expect.poll(zichtbaar).toBe(false);
-  await page.evaluate(() => window.scrollBy(0, -120)); await scrollRust(page);
-  await expect.poll(zichtbaar).toBe(true);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect.poll(zichtbaar).toBe(true);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  expect(await zichtbaar()).toBe(true);
-});
-
-test("toetsenbordfocus in de verborgen bronbalk haalt hem terug", async ({ page }) => {
-  await artikel(page, EEN, 390, 844);
-  for (const y of [200, 400, 600]) { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); }
-  await expect(page.locator(".bronnen-balk[data-weg]")).toHaveCount(1);
-  await page.locator(".bronnen-balk .bb-actie").focus();
-  await expect(page.locator(".bronnen-balk[data-weg]")).toHaveCount(0);
-});
-
-test("balk volgt de safe-area (bottom = max(12px, inset)) en dekt onderaan de laatste inhoud niet af", async ({ page }) => {
-  await artikel(page, MEER, 390, 844);
-  expect(await page.locator(".bronnen-balk").evaluate((e) => getComputedStyle(e).bottom)).toBe("12px");
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await scrollRust(page);
-  const r = await page.evaluate(() => {
-    const balk = document.querySelector(".bronnen-balk").getBoundingClientRect();
-    const laatste = [...document.querySelectorAll(".foot, .detail")].map((e) => e.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom)[0];
-    const inhoud = [...document.querySelectorAll(".detail a, .detail p, .foot *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().bottom);
-    return { balkTop: balk.top, inhoudBottom: Math.max(...inhoud), laatste: laatste.bottom };
-  });
-  expect(r.inhoudBottom).toBeLessThanOrEqual(r.balkTop + 1);
+  await expect(page.locator(".deel-knop")).toBeInViewport();
 });
 
 test("desktop: leesregel van 60 tot 75 tekens", async ({ page }) => {
@@ -324,13 +280,12 @@ for (const [i, [b, h, thema]] of LAYOUT.entries()) {
   });
   // één/meerdere bronnen wisselen per combinatie, zodat beide bronbalkvarianten op meerdere breedtes en in beide thema's voorkomen
   const [naam, item] = i % 2 ? ["meerdere bronnen", MEER] : ["één bron", EEN];
-  test(`artikel (${naam}) ${b}px ${thema}: geen overflow, balk binnen beeld en zonder overlap met de kop`, async ({ page }) => {
+  test(`artikel (${naam}) ${b}px ${thema}: geen overflow, deelknop binnen beeld, geen zwevende balk`, async ({ page }) => {
     await artikel(page, item, b, h, thema);
     expect(await geenOverflow(page)).toBe(true);
-    const r = await page.evaluate(() => { const e = document.querySelector(".bronnen-balk").getBoundingClientRect(); return { l: e.left, r: e.right, b: e.bottom, w: innerWidth, h: innerHeight }; });
-    expect(r.l).toBeGreaterThanOrEqual(0); expect(r.r).toBeLessThanOrEqual(r.w + 1); expect(r.b).toBeLessThanOrEqual(r.h);
-    const knoppen = await page.evaluate(() => [...document.querySelectorAll(".bronnen-balk a, .bronnen-balk button")].map((e) => Math.round(e.getBoundingClientRect().height)));
-    for (const k of knoppen) expect(k).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(".bronnen-balk")).toHaveCount(0);
+    const r = await page.evaluate(() => { const e = document.querySelector(".deel-knop").getBoundingClientRect(); return { l: e.left, r: e.right, w: innerWidth, h: e.height }; });
+    expect(r.l).toBeGreaterThanOrEqual(0); expect(r.r).toBeLessThanOrEqual(r.w + 1); expect(r.h).toBeGreaterThanOrEqual(44);
     const afgekapt = await page.evaluate(() => [...document.querySelectorAll(".d-title, .d-lead, .d-body p, .points li")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
     expect(afgekapt).toBe(0);
   });

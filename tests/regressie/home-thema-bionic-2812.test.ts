@@ -56,3 +56,20 @@ assert.match(aan, /class="iconbtn bionic-knop"[^>]*aria-pressed="true"/);
 assert.ok(uit.indexOf("iconbtn tema") < uit.indexOf("leesinstellingen"), "knoppen staan buiten het menu");
 assert.doesNotMatch(uit.slice(uit.indexOf("leesmenu")), /Donkere modus|Bionic|Focus-lezen/);
 console.log("✓ thema- en Bionic-knop direct in de topbar");
+
+// Alleen iconen: geen zichtbare tekst in de directe knoppen en de samenvatting van het leesmenu; wel label + tooltip.
+{
+  const knop = (re: RegExp) => (uit.match(re) ?? [""])[0];
+  for (const html of [knop(/<button[^>]*class="iconbtn tema"[\s\S]*?<\/button>/), knop(/<button[^>]*class="iconbtn bionic-knop"[\s\S]*?<\/button>/), knop(/<summary[\s\S]*?<\/summary>/)]) {
+    assert.ok(html.length > 0);
+    assert.equal(html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").trim(), "", "geen zichtbare tekst: " + html.slice(0, 60));
+    assert.match(html, /aria-label="[^"]+"/);
+  }
+  assert.match(uit, /class="iconbtn tema"[^>]*title="/);
+  assert.match(uit, /class="iconbtn bionic-knop"[^>]*title="/);
+  assert.match(uit, /<summary aria-label="Leesinstellingen" title="Leesinstellingen">/);
+  assert.match(uit, /href="#i-bionic"/);
+  const css = readFileSync("src/index.css", "utf8");
+  assert.doesNotMatch(css, /zoek-knop::after|bionic-glyph/);
+  console.log("✓ topbar alleen iconen");
+}

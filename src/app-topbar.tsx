@@ -77,9 +77,9 @@ export function TopBar({
             <span className="tm"><Icon name="sun" className="tm-zon" /><Icon name="moon" className="tm-maan" /></span>
           </button>
           <button type="button" className="iconbtn bionic-knop" aria-pressed={bionic} aria-label="Bionic reader (focuslezen)" title={bionic ? "Bionic reader aan: klik om uit te zetten" : "Bionic reader: het begin van elk woord vet, zodat je sneller leest"} onClick={() => onBionic(!bionic)}>
-            <span className="bionic-glyph" aria-hidden="true"><b>Bi</b>o</span>
+            <Icon name="bionic" />
           </button>
-          <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
+          <details className="leesinstellingen" onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Leesinstellingen" title="Leesinstellingen"><Icon name="sliders" /></summary><div className="leesmenu">
           <button
             type="button"
             className={`srcbtn ${filtered ? "has" : ""}`}

@@ -37,9 +37,8 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   await expect(page.locator(".d-title")).toHaveText(titel);
   await expect(page.locator(".detail .bewaar svg")).toBeInViewport();
   expect((await page.locator(".detail .bewaar").boundingBox()).height).toBeLessThanOrEqual(56);
-  await page.getByRole("button", { name: "Vergelijk bronnen", exact: true }).click();
-  await expect(page.locator("#artikel-bronnen")).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Bronnen vergelijken" })).toBeVisible();
+  await expect(page.locator(".bronnen-balk")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bronnen", exact: true })).toBeVisible();
   const artikelAudit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(artikelAudit.violations.filter((v) => ["serious", "critical"].includes(v.impact))).toEqual([]);
   await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
