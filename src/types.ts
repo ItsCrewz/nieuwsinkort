@@ -1,5 +1,5 @@
 export type Cat = "nl" | "buitenland" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "sport";
-export type Bron = { ft?: string; site: string; href: string; alleenLink?: boolean };
+export type Bron = { ft?: string; site: string; href: string; alleenLink?: boolean; licentie?: string; licentieUrl?: string; vermelding?: string };
 export type Item = {
   id?: string;
   cat: Cat;
@@ -7,6 +7,8 @@ export type Item = {
   ai: string;
   samenvatting: string;
   punten: string[];
+  /** Letterlijke belangrijke details van de bron, zoals geneesmiddelwaarschuwingen van het CBG. */
+  aanvulling?: string[];
   tijd: string;
   /** De samenvatting heeft de verplichte AI-feitencontrole doorstaan. */
   geverifieerd?: boolean;

@@ -1,6 +1,7 @@
 // Clusteren van nieuwskandidaten uit feeds: pure module (geen Worker-API's), getest in tests/cluster.test.ts.
 // Conservatief: liever twee losse berichten dan twee verschillende verhalen samen.
 import { normLink } from "../../src/linknorm";
+import { openBron } from "../../src/open-bronnen";
 export { normLink } from "../../src/linknorm";
 import { sportCat } from "./sportcat";
 import { kostenBotst, wedstrijdTeams, zelfdeVerhaal } from "../../src/verhaaldubbel";
@@ -162,6 +163,16 @@ function naamClusters(lid: Lid, out: Cluster[]): { k: Cluster; gedeeld: string[]
 }
 
 export function cluster(cands: Cand[]): Cluster[] {
+  // Nieuwe open bronnen blijven eigen kaarten; bestaande kandidaten clusteren precies zoals voorheen.
+  if (cands.some((c) => openBron(c.href))) {
+    const bestaand = clusterBestaand(cands.filter((c) => !openBron(c.href)));
+    const nieuw = cands.filter((c) => openBron(c.href)).flatMap((c) => clusterBestaand([c]));
+    return [...bestaand, ...nieuw];
+  }
+  return clusterBestaand(cands);
+}
+
+function clusterBestaand(cands: Cand[]): Cluster[] {
   let out: Cluster[] = [];
   const sorted = cands.sort((a, b) => a.d - b.d);
   const df = new Map<string, number>();

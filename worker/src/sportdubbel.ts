@@ -2,6 +2,7 @@
 // cluster() ziet "1500"/"500" niet als eigen woord (eigen() in cluster.ts), dus feedtitels over dezelfde race
 // blijven los. Hier: zelfde eigennaam(en) + zelfde afstand in de kop, binnen 12 uur. Conservatief: bij twijfel los.
 import { afstanden, eenPerUitgever, normLink } from "./cluster";
+import { openKaart } from "../../src/open-kaart";
 export { afstanden };
 import { uniekeBeelden } from "../../src/beeld";
 
@@ -42,7 +43,7 @@ export function ontdubbelSport<T extends Item>(items: T[]): { items: T[]; sameng
   const groepen: T[][] = [];
   const sl = new Map<T, string>();
   for (const i of items) {
-    const s = i.cat === "sport" ? sleutel(i) : "";
+    const s = i.cat === "sport" && !openKaart(i) ? sleutel(i) : "";
     sl.set(i, s);
     const g = s && groepen.find((g) => sl.get(g[0]) === s && g.some((x) => Math.abs((x.t || 0) - (i.t || 0)) <= 12 * 3600e3));
     if (g) g.push(i); else groepen.push([i]);
