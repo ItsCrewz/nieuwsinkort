@@ -26,12 +26,12 @@ for (const breedte of [390, 768, 1440]) for (const thema of ["light", "dark"]) {
     for (const gemengd of [true, false]) {
       const url = new URL(gemengd ? "/#/" : "/#/nederland", baseURL).href;
       await page.goto(url);
-      const rijen = page.locator(".redactie .rij");
+      const rijen = page.locator(".redactie .rij:visible");
       await expect(rijen.first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const m = await page.evaluate(() => {
         const sectie = document.querySelector(".redactie .sectiekop").getBoundingClientRect();
-        return [...document.querySelectorAll(".redactie .rij")].map((r) => {
+        return [...document.querySelectorAll(".redactie .rij")].filter((e) => e.getClientRects().length > 0).map((r) => {
           const q = (s) => { const e = r.querySelector(s); return e ? e.getBoundingClientRect().toJSON() : null; };
           const a = getComputedStyle(r.querySelector(".verhaal-link")), h = getComputedStyle(r.querySelector("h2")), c = getComputedStyle(r);
           const next = r.nextElementSibling?.getBoundingClientRect();
@@ -75,7 +75,7 @@ for (const breedte of [390, 768, 1440]) for (const thema of ["light", "dark"]) {
       dicht(links.tekst.left, links.sectie, "uitgelijnd met sectiekop");
 
       for (const selector of [".redactie .rij:has(.row-img)", ".redactie .rij:not(:has(.row-img))"]) {
-        const rij = page.locator(selector).first();
+        const rij = page.locator(selector).filter({ visible: true }).first();
         const knop = rij.locator(".bewaar");
         for (const [x, y] of [[1, 1], [43, 1], [1, 43], [43, 43]]) {
           await rij.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 250));
