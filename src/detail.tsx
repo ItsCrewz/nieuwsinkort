@@ -241,6 +241,12 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
         {punten.length ? <ol className="points bn">{punten.map((p, i) => <li key={i}><BionicText text={p} on={bionic} /></li>)}</ol> : null}
       </section> : null}
       {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
+      {Array.isArray(item.aanvulling) && item.aanvulling.length ? (
+        <section className="d-sec" aria-label="Belangrijke details van de bron">
+          <h2 className="d-h">Belangrijke details van de bron</h2>
+          <ul className="d-body">{item.aanvulling.map((p, n) => <li key={n}>{p}</li>)}</ul>
+        </section>
+      ) : null}
       <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} bewaard={bewaard} /></Foutgrens>
       </>}
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
@@ -254,6 +260,12 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
         ) : (
           <p className="muted">Geen bronnen bij dit bericht.</p>
         )}
+        {bronnen.filter((b) => b.vermelding).map((b, i) => (
+          <p className="muted" key={"licentie" + i}>
+            {b.vermelding}{" "}
+            {b.licentieUrl ? <a href={veiligeUrl(b.licentieUrl)} target="_blank" rel="license noopener noreferrer">{b.licentie}</a> : null}
+          </p>
+        ))}
       </section>
     </article>
   );

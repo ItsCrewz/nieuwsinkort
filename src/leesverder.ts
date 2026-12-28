@@ -1,4 +1,5 @@
 import { rechtVoorHost } from "./bronrechten";
+import { openKaart, openUrl } from "./open-kaart";
 import type { Item } from "./types";
 
 // Ook ruwe berichten kunnen op de kaart ingekort zijn en bronnen hebben.
@@ -20,5 +21,5 @@ export function detailInhoud(item: Item) {
   };
 }
 
-export const fotos = (it: Item): string[] => (it.beelden?.length ? it.beelden : it.beeld ? [it.beeld] : []).filter((url) => rechtVoorHost(url, "beeld"));
+export const fotos = (it: Item): string[] => openKaart(it) ? [] : (it.beelden?.length ? it.beelden : it.beeld ? [it.beeld] : []).filter((url) => rechtVoorHost(url, "beeld") && !openUrl(url));
 export const bronnenTekst = (n: number) => `${n} ${n === 1 ? "bron" : "bronnen"}`;

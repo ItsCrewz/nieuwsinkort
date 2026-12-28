@@ -18,7 +18,7 @@ import { Suspense, lazy } from "react";
 import { createPortal } from "react-dom";
 
 function BronChips({ item }: { item: Item }) {
-  return <span className="bronchips">{item.bronnen.slice(0, 3).map((b, i) => <span className="bron" key={b.site + i}>{b.site}</span>)}{item.bronnen.length > 3 && <span className="bron">+{item.bronnen.length - 3}</span>}</span>;
+  return <span className="bronchips">{item.bronnen.slice(0, 3).map((b, i) => <span className="bron" key={b.site + i}>{b.vermelding ? `${b.site} (${b.licentie}, bewerkt)` : b.site}</span>)}{item.bronnen.length > 3 && <span className="bron">+{item.bronnen.length - 3}</span>}</span>;
 }
 const datumTekst = (dag: string) => dag ? new Date(`${dag}T12:00:00Z`).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }) : "";
 

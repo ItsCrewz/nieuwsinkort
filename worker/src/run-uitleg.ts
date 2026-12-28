@@ -2,6 +2,7 @@ import { controleerOverzicht, overzichtTerugval } from "./overzicht-verificatie"
 import { overzichtGecontroleerd, overzichtMerk } from "../../src/overzicht-merk";
 import { vulRoutineBronAan } from "./run-samenvatten";
 import type { RunCtx } from "./run-ctx";
+import { openKaart } from "../../src/open-kaart";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { dedupVideos } from "../../src/dedup";
 import { verzamelUrl } from "../../src/puntenrelevantie";
@@ -48,7 +49,7 @@ export async function leesVerder(c: RunCtx) {
       const links = new Set<string>();
       const uniek = m.bronnen.filter((b) => {
         const x = hp(b.href || "");
-        if (!(externeUrl(b.href) !== null && x && !SOCIAAL.test(x))) return false;
+        if (!(externeUrl(b.href) !== null && x && !SOCIAAL.test(x) && !openKaart({ bronnen: [b] }))) return false;
         const l = normLink(b.href);
         if (links.has(l)) return false;
         links.add(l);
@@ -209,7 +210,7 @@ export async function leesVerder(c: RunCtx) {
     const diepStart = usage.neurons;
     c.diepNieuw = 0;
     c.diepStop = "";
-    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => artVan(m).length);
+    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && artVan(m).length);
     const dGroepen: MC[][] = [];
     for (let i = 0; i < diepTodo.length; i += 2) dGroepen.push(diepTodo.slice(i, i + 2));
     const doDiep = async (g: MC[]) => {
@@ -251,7 +252,7 @@ export async function leesVerder(c: RunCtx) {
     const meer: Record<string, any> = {};
     c.meer = meer;
     for (const m of mc) {
-      const d = m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
+      const d = openKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
       if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => {
         const opgeslagen = b.href ? m.bronnen.find((x) => x.href === b.href && x.site === b.site) : undefined;
@@ -265,7 +266,8 @@ export async function leesVerder(c: RunCtx) {
     const nuLinks = new Set(mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))));
     // Terugvalkaarten behouden hun brontekst voor een volgende controle.
     for (const i of items) if (i.alleenLink) for (const b of i.bronnen || []) nuLinks.add(normLink(b.href || ""));
-    for (const l of Object.keys(st.art)) if (!nuLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
+    const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] })).map((b) => normLink(b.href)));
+    for (const l of Object.keys(st.art)) if (!nuLinks.has(l) && !openLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     if (st.artAt) for (const l of Object.keys(st.artAt)) if (!(l in st.art)) delete st.artAt[l];
     for (const k of Object.keys(st.diep)) if (!mGezien.has(k) && now - st.diep[k].at > 6 * 3600e3) delete st.diep[k];
 }
@@ -273,7 +275,7 @@ export async function leesVerder(c: RunCtx) {
 export async function kort(c: RunCtx) {
     const { aiFoutAf, cfStand, env, force, items, modelNu, now, runBudget, st, statItems, tier, usage } = c;
     // ---- In het kort (één keer per run, alleen als de berichten veranderd zijn)
-    const lijst = [...items.filter((i) => !i.ruw), ...statItems].filter((i) => !i.alleenLink).slice(0, 70);
+    const lijst = [...items.filter((i) => !i.ruw), ...statItems].filter((i) => !i.alleenLink && !openKaart(i)).slice(0, 70);
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
@@ -329,7 +331,7 @@ export async function kort(c: RunCtx) {
     c.kortGeverifieerd = c.kort ? overzichtMerk(c.kort) : undefined;
 
     // Taboverzichten volgen de berichtsamenvattingen en gebruiken alleen resterend budget.
-    const tabItems = [...items, ...statItems.map(herindeel)].filter((i) => !i.alleenLink);
+    const tabItems = [...items, ...statItems.map(herindeel)].filter((i) => !i.alleenLink && !openKaart(i));
     const tabSam: Record<string, any> = {};
     c.tabSam = tabSam;
     const tabs = [...new Set(tabItems.map((i) => i.cat as string))];

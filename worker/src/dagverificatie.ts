@@ -1,5 +1,6 @@
 import { dagWoorden, dagFeitenBotsen, dagFeitenVergelijker, dagGroepen, dagVergelijker, voegDagSamen, type DagKaart } from "../../src/dagontdubbel";
 import { ams } from "../../src/tijd";
+import { openKaart } from "../../src/open-kaart";
 import { chat, telAanroepFout, telOutputFout, type Usage } from "./ai";
 
 export type DagCache = Record<string, { zelfde: boolean; at: number }>;
@@ -8,7 +9,7 @@ const MAX_PAREN = 80, MAX_KAARTEN = 64;
 const sleutel = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
 
 /** Alleen grijs; automatische treffers en expliciete veto's kosten geen AI. */
-const mag = (a: DagKaart, b: DagKaart) => !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
+const mag = (a: DagKaart, b: DagKaart) => !openKaart(a) && !openKaart(b) && !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
   ams(a.t).iso === ams(b.t).iso && !dagFeitenBotsen(a, b) && !/\blive(?:blog)?\b|;/i.test(`${a.kop} ${b.kop}`);
 const tokens = (s: string) => new Set(dagWoorden(s));
 const gemeen = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w) && !/^\d+$/.test(w)).length;
@@ -17,7 +18,7 @@ export function dagKandidaten(items: DagKaart[]): DagPaar[] {
   const veto = dagFeitenVergelijker(items);
   const dagen = items.map((i) => i.t && Number.isFinite(new Date(i.t).getTime()) ? ams(i.t).iso : "");
   const overzichten = items.map((i) => /\blive(?:blog)?\b|;/i.test(i.kop || ""));
-  const magPaar = (a: number, b: number) => !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]);
+  const magPaar = (a: number, b: number) => !openKaart(items[a]) && !openKaart(items[b]) && !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]);
   const koppen = items.map((i) => tokens(i.kop || ""));
   const namen = items.map((i) => tokens([...(i.kop || "").matchAll(/\b\p{Lu}[\p{L}]+/gu)].filter((m) => m.index > 0).map((m) => m[0]).join(" ")));
   const steun = items.map((i) => tokens(`${i.kop} ${i.ai || ""} ${i.samenvatting || ""} ${(i.bronnen || []).map((b) => `${b.ft || ""} ${b.fd || ""} ${b.href.split("/").slice(3).join(" ")}`).join(" ")}`));

@@ -1,4 +1,6 @@
 import type { RunCtx } from "./run-ctx";
+import { openBron } from "../../src/open-bronnen";
+import { bewaarOpenWachttijden } from "./open-run";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { ams, midnight } from "../../src/tijd";
 import { Env, UA } from "./basis";
@@ -54,6 +56,7 @@ export async function voorbereiden(c: RunCtx) {
     if (Array.isArray(stat?.items)) stat.items = stat.items.filter((i: any) => !isWeigering(i));
     // cache per Amsterdamse dag, neuronenteller per UTC-dag: de teller loopt door over de Amsterdamse datumgrens
     const st: State = stateRaw && stateRaw.datum === A.iso ? stateRaw : { datum: A.iso, neurons: stateRaw?.neurons || 0, calls: stateRaw?.calls || 0, inTok: stateRaw?.inTok, outTok: stateRaw?.outTok, geschat: stateRaw?.geschat, foutN: stateRaw?.foutN, neuronDag: stateRaw?.neuronDag ?? stateRaw?.datum, sums: stateRaw?.sums || {}, links: {}, hashes: stateRaw?.hashes || {}, runs: 0, okAt: stateRaw?.okAt || {} };
+    bewaarOpenWachttijden(stateRaw, st, now);
     c.st = st;
     st.ytEmbed = ruimYtCache(stateRaw?.ytEmbed, now);
     zetDagTeller(st, U);
@@ -90,7 +93,8 @@ export async function jobs(c: RunCtx) {
     const insta = all.filter((j) => j.kind === "insta"), xj = all.filter((j) => j.kind === "x");
     c.insta = insta;
     c.xj = xj;
-    const rest = all.filter((j) => !["insta", "x"].includes(j.kind) && jobGroep(j) === "core"), restYt = all.filter((j) => !["insta", "x"].includes(j.kind) && jobGroep(j) !== "core");
+    const rest = all.filter((j) => !["insta", "x"].includes(j.kind) && jobGroep(j) === "core"), restYt = all.filter((j) => !["insta", "x"].includes(j.kind) && jobGroep(j) !== "core" && !openBron(j.url));
+    const openJobs = all.filter((j) => j.kind === "feed" && openBron(j.url));
     const batches: Job[][] = [];
     // X apart en vast verdeeld (zelfde DO = zelfde 'laatst gelukt'-geheugen): 1 verzoek per account, terugval 1 extra
     for (let i = 0; i < xj.length; i += 15) batches.push(xj.slice(i, i + 15));
@@ -98,6 +102,8 @@ export async function jobs(c: RunCtx) {
     for (let i = 0; i < insta.length; i += 10) batches.push(insta.slice(i, i + 10));
     for (let i = 0; i < rest.length; i += 30) batches.push(rest.slice(i, i + 30));
     for (let i = 0; i < restYt.length; i += 30) batches.push(restYt.slice(i, i + 30));
+    // Nieuwe open bronnen apart: tien feeds plus robots.txt en eventuele redirects blijven onder de subrequestlimiet.
+    if (openJobs.length) batches.push(openJobs);
     // tiers (#465): core elke run, zwaar (YouTube-feeds) elke 15 minuten, social (X, Instagram) elke 30; de rest komt uit de laatst gelukte run (tc:<url> in Runner-opslag)
     const bronTier = tierVan(geplandTijd);
     c.bronTier = bronTier;
@@ -107,7 +113,7 @@ export async function jobs(c: RunCtx) {
       const c = await opslag.get<TierCache<Res>>(`tc:${j.url}`).catch(() => { console.error("voorbereiden: tier-cache lezen mislukt"); return undefined; });
       if (c && c.r && typeof c.at === "number") tcCache.set(j.url, c);
     }));
-    const vd = verdeelJobs(all, bronTier, tcCache, since), uitvoeren = new Set(vd.uitvoeren.map((j) => j.url));
+    const vd = verdeelJobs(all, bronTier, tcCache, since, now), uitvoeren = new Set(vd.uitvoeren.map((j) => j.url));
     c.vd = vd;
     c.fetcherHoofd = 0;
     const haalBatch = async (b: Job[], naam: string): Promise<Res[]> => batchesOphalen([b], async () => {
@@ -155,6 +161,11 @@ export async function jobs(c: RunCtx) {
     // laatste gelukte resultaat van niet-core bronnen bewaren voor de runs waarin ze overgeslagen worden (alleen DO-opslag, geen KV)
     const tcNieuw: Record<string, TierCache<Res>> = {};
     for (const r of gehaald) if (r.ok && !(r.url in tcNieuw)) { const j = all.find((x) => x.url === r.url); if (j && jobGroep(j) !== "core") tcNieuw[`tc:${r.url}`] = { at: now, r }; }
+    // Mislukte open bron: vorige inhoud bewaren en de poging onthouden, zodat niet elke 5 minuten opnieuw wordt opgehaald.
+    for (const r of gehaald) if (!r.ok && openBron(r.url)) {
+      const oud = tcCache.get(r.url);
+      tcNieuw["tc:" + r.url] = { ...(oud && oud.at >= since ? oud : { at: 0, r }), poging: now, ...(r.openWachtTot ? { wachtTot: r.openWachtTot } : {}) };
+    }
     const tcSleutels = Object.keys(tcNieuw);
     for (let i = 0; i < tcSleutels.length; i += 100) await opslag.put(Object.fromEntries(tcSleutels.slice(i, i + 100).map((k) => [k, tcNieuw[k]]))).catch(() => console.error("tier-cache schrijven mislukt"));
     // mislukte niet-core fetch: tc:-resultaat van vandaag gebruiken (items, video's en bronstats blijven gelijk, de inhoudshash springt niet); de fout alleen in `laatsteFout` (buiten de hash)

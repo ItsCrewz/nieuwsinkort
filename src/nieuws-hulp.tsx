@@ -8,7 +8,10 @@ export const itemKey = (i: Item) => slugify(i.kop) || i.bronnen?.[0]?.href || i.
 
 export function bronLabel(bronnen: Bron[]) {
   const names: string[] = [];
-  for (const b of bronnen ?? []) if (!names.includes(b.site)) names.push(b.site);
+  for (const b of bronnen ?? []) {
+    const naam = b.vermelding ? `${b.site} (${b.licentie}, bewerkt)` : b.site;
+    if (!names.includes(naam)) names.push(naam);
+  }
   if (names.length === 0) return "";
   if (names.length === 1) return names[0];
   return `${names[0]} + ${names.length - 1}`;

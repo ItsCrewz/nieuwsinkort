@@ -1,0 +1,1 @@
+- Laat nieuwe en gecachete artikelen van de tien open bronnen hetzelfde begrensde ophaalpad gebruiken, met wachttijden en zonder tweede ververspoging. Bewaar waarschuwingen, licentie en bronvermelding bij lokaal opgeslagen berichten, met behoud van de verplichte samenvattingscontrole (#1586).
