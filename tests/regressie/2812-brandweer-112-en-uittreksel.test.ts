@@ -156,12 +156,24 @@ await t("oude edge-hit /data.json (v. voor de deploy) met foute brandweertekst w
 await t("oude edge-hits van / , /vandaag en /bericht/* onder de oude sleutels worden genegeerd", async () => {
   oud("https://nieuwsinkort.nl/", "OUDE-HTML in plaats van 112");
   oud("https://nieuwsinkort.nl/vandaag", "OUDE-HTML in plaats van 112");
-  oud("https://nieuwsinkort.nl/bericht/x?versie=3", "OUDE-HTML in plaats van 112");
+  const bPad = artikelPad(item as any, dagIso);
+  oud(`https://nieuwsinkort.nl${bPad}?versie=3`, "OUDE-HTML in plaats van 112");
+  oud(`https://nieuwsinkort.nl${bPad}`, "OUDE-HTML in plaats van 112");
   const env = { ASSETS, NIEUWS: { get: async (k: string) => (k === "uur" ? data : null) } };
-  for (const [naam, f, pad] of [["index", indexGet, "/"], ["vandaag", vandaagGet, "/vandaag"], ["bericht", berichtGet, "/bericht/x"]] as const) {
-    const r = await (f as any)({ request: new Request("https://nieuwsinkort.nl" + pad), env, waitUntil: () => {}, params: { pad: ["x"] } });
-    assert.ok(!(await r.text()).includes("OUDE-HTML"), naam);
+  for (const [naam, f, pad] of [["index", indexGet, "/"], ["vandaag", vandaagGet, "/vandaag"], ["bericht", berichtGet, bPad]] as const) {
+    const sjabloon = '<!doctype html><html lang="nl"><head><title>x</title><meta name="description" content=""></head><body><div id="root"></div><noscript></noscript></body></html>';
+    const e = naam === "bericht" ? { ...env, ASSETS: { fetch: async (q: any) => String(q?.url ?? q).endsWith("/data.json") ? ASSETS.fetch(q) : new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) } } : env;
+    const r = await (f as any)({ request: new Request("https://nieuwsinkort.nl" + pad), env: e, waitUntil: () => {}, params: { pad: pad.split("/").slice(2) } });
+    const b = await r.text();
+    assert.ok(!b.includes("OUDE-HTML"), naam);
+    if (naam === "bericht") { assert.equal(r.status, 200); assert.ok(!FOUT.test(b)); assert.ok(b.includes("altijd 112")); }
   }
+});
+await t("dagsamenvatting uit echte live-data: zinscheiding blijft behouden", () => {
+  const live = { dag_samenvatting: fx.dag_samenvatting_live };
+  const uit = corrigeerData(live).dag_samenvatting as string;
+  assert.ok(!FOUT.test(uit)); assert.ok(uit.includes("scheepswerf. In Haarlem"), uit); assert.ok(!uit.includes("scheepswerf.In"));
+  assert.ok(uit.includes("112. Apple"), uit);
 });
 await t("frontend: laadData corrigeert binnenkomende /data.json (oude browser-/edgecache)", async () => {
   const r = await laadData(null, (async () => Response.json({ ...data, hoofdselectie: { items: [item], tekort: 0 } })) as any);
