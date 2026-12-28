@@ -86,6 +86,113 @@ function namen(s: string): string[] {
 }
 const exact = (s: string): string => tokens(s).join(" ");
 
+const VOORZETSEL = set("in op van voor met naar bij uit door over onder aan tot om tegen richting vanuit via sinds na tussen langs vanaf binnen buiten");
+const VALUTA = set("eur usd gbp");
+const GRENS = /^(?:[,;:.!?()]|en|of|maar|terwijl|omdat|hoewel|nadat|voordat|waarbij|zodat)$/u;
+const inhoudswoord = (w: string) => !!w && !GRENS.test(w) && !STOP.has(w) && !NEGATIE.has(w) && (w.length > 1 || isGetal(w) || w === "%");
+
+type Woord = { w: string; post: string; prep: string; boven: string; deel: number; eenheid: string; werkwoord: boolean };
+
+/** Bewaar voorzetsels, de koppeling van aantallen en zinsdelen: die bepalen de betekenis. */
+function structuur(s: string): Woord[] {
+  const t = (basis(s).match(/(?<![\p{L}\p{N}])[-−+]\p{N}+(?:[.,:]\p{N}+)*|\p{N}+(?:[.,:]\p{N}+)*|\p{L}+|%|[,;:.!?()]/gu) || [])
+    .map((w) => GETAL[w] ?? w.replace(/^−/, "-"));
+  for (let i = 0; i + 1 < t.length; i++) {
+    if (VALUTA.has(t[i]) && isGetal(t[i + 1])) {
+      [t[i], t[i + 1]] = [t[i + 1], t[i]];
+      i++;
+    }
+  }
+  const uit: Woord[] = [];
+  let deel = 0, prep = "", boven = "", actief = "";
+  for (let i = 0; i < t.length; i++) {
+    const w = t[i];
+    if (GRENS.test(w)) {
+      deel++; prep = boven = actief = "";
+      continue;
+    }
+    if (VOORZETSEL.has(w)) {
+      if (uit.length && (i === t.length - 1 || GRENS.test(t[i + 1])) && uit[uit.length - 1].deel === deel) {
+        uit[uit.length - 1].post = w;
+        continue;
+      }
+      boven = actief;
+      actief = prep = w;
+    }
+    if (!inhoudswoord(w)) continue;
+    let eenheid = "";
+    if (isGetal(w)) {
+      const links = t[i - 1] ?? "", rechts = t[i + 1] ?? "";
+      if (VALUTA.has(links)) eenheid = links;
+      else if (inhoudswoord(rechts) && !isGetal(rechts)) eenheid = stam(rechts);
+      else if (!VOORZETSEL.has(links)) {
+        for (let j = i - 1; j >= 0; j--) {
+          if (GRENS.test(t[j]) && t[j] !== ":") break;
+          if (inhoudswoord(t[j])) { eenheid = stam(t[j]); break; }
+        }
+      }
+    }
+    const werkwoord = SYNONIEM[w] === "stuur" || (t[i - 1] === "te" && /en$/u.test(w)) ||
+      (/^ge\p{L}{3,}[dt]$/u.test(w) && (i === t.length - 1 || GRENS.test(t[i + 1])) && t.slice(0, i).some((v) => /^(?:heeft|hebben|had|hadden|is|zijn|was|waren|wordt|worden|werd|werden)$/u.test(v)));
+    uit.push({ w: stam(w), post: "", prep, boven: prep ? boven : "", deel, eenheid, werkwoord });
+    prep = "";
+  }
+  return uit;
+}
+
+function lijdend(s: string): boolean {
+  const t = tokens(s);
+  return t.some((w) => /^(?:wordt|worden|werd|werden)$/u.test(w)) ||
+    (t.includes("door") && t.some((w) => /^(?:is|zijn|was|waren)$/u.test(w)));
+}
+
+function zelfdeStructuur(punt: string, zin: string): boolean {
+  if (lijdend(punt) !== lijdend(zin)) return false;
+  const p = structuur(punt), z = structuur(zin);
+  const werkwoorden = [...p, ...z].filter((a) => a.werkwoord);
+  const past = (a: Woord, b: Woord): boolean => {
+    if (!gelijk(a.w, b.w)) return false;
+    if (isGetal(a.w) && (a.eenheid || b.eenheid) && (!a.eenheid || !b.eenheid || !gelijk(a.eenheid, b.eenheid))) return false;
+    if (a.post !== b.post) return false;
+    if (a.prep && a.prep !== b.prep) {
+      // "naar Florida" kan "naar nabijgelegen bases in Florida" samenvatten.
+      return a.prep === "naar" && b.prep === "in" && b.boven === "naar";
+    }
+    return true;
+  };
+  const vast: number[] = [], los: number[] = [];
+  p.forEach((a, i) => (werkwoorden.some((v) => gelijk(a.w, v.w)) ? los : vast).push(i));
+  const map = p.map(() => -1);
+  let pogingen = 0;
+  const zoek = (k: number, start: number): boolean => {
+    if (++pogingen > 2000) return false;
+    if (k < vast.length) {
+      const i = vast[k];
+      for (let j = start; j < z.length; j++) {
+        if (!past(p[i], z[j])) continue;
+        map[i] = j;
+        if (zoek(k + 1, j + 1)) return true;
+        map[i] = -1;
+      }
+      return false;
+    }
+    if (k < p.length) {
+      const i = los[k - vast.length];
+      for (let j = 0; j < z.length; j++) {
+        if (map.includes(j) || !past(p[i], z[j])) continue;
+        map[i] = j;
+        if (zoek(k + 1, start)) return true;
+        map[i] = -1;
+      }
+      return false;
+    }
+    // Combineer geen onderdelen uit verschillende zinsdelen tot één bewering.
+    return p.every((a, i) => p.every((b, j) =>
+      i === j || a.deel !== b.deel || z[map[i]].deel === z[map[j]].deel));
+  };
+  return zoek(0, 0);
+}
+
 /** Een punt is dubbel als één al getoonde zin alle inhoud bevat, zonder verschil in getallen, ontkenning of onzekerheid. */
 export function herhaaltBronpunt(punt: string, bekend: string[]): boolean {
   const p = inhoud(punt);
@@ -106,6 +213,7 @@ export function herhaaltBronpunt(punt: string, bekend: string[]): boolean {
     }
     const z = inhoud(zin);
     if (!p.every((w) => z.some((v) => gelijk(w, v)))) return false;
+    if (!zelfdeStructuur(punt, zin)) return false;
     const pn = namen(punt);
     const zn = namen(zin).filter((n) => pn.includes(n));
     const gedeeld = pn.filter((n) => zn.includes(n));

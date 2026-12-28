@@ -99,6 +99,49 @@ const kaarten = (html: string) => (html.match(/class="pb"/g) || []).length;
   }
   console.log("ok - afwijkende feiten blijven behouden");
 }
+{
+  // Verwisselde aantallen, omgekeerde rollen en tegengestelde richtingen zijn verschillende feiten.
+  const verschillend: [string, string][] = [
+    ["10 gewonden en 2 doden", "2 gewonden en 10 doden"],
+    ["Tien gewonden en twee doden", "Twee gewonden en tien doden"],
+    ["10 doden", "10 gewonden en 2 doden"],
+    ["Doden: 10, gewonden: 2", "Doden: 2, gewonden: 10"],
+    ["De prijs steeg van 10 naar 20 euro", "De prijs steeg van 20 naar 10 euro"],
+    ["€10 en $20", "€20 en $10"],
+    ["De politie waarschuwt de burgemeester", "De burgemeester waarschuwt de politie"],
+    ["De politie heeft de burgemeester gewaarschuwd", "De burgemeester heeft de politie gewaarschuwd"],
+    ["De burgemeester waarschuwt de politie", "De burgemeester wordt gewaarschuwd door de politie"],
+    ["De burgemeester waarschuwt", "De burgemeester wordt gewaarschuwd"],
+    ["De politie waarschuwt de burgemeester", "De politie waarschuwt journalisten en de burgemeester waarschuwt de politie"],
+    ["De trein rijdt naar Amsterdam", "De trein rijdt uit Amsterdam"],
+    ["De trein rijdt van Utrecht naar Amsterdam", "De trein rijdt van Amsterdam naar Utrecht"],
+    ["De trein rijdt naar Amsterdam", "De trein rijdt in Amsterdam"],
+    ["De trein rijdt Amsterdam uit", "De trein rijdt Amsterdam in"],
+    ["VS stuurde extra militairen naar Guantanamo Bay", "De Verenigde Staten hebben extra troepen uit Guantanamo Bay gestuurd"],
+    ["Cuba mobiliseert reservisten en beveiligt strategische plekken", "Cuba reageert door reservisten te beveiligen, strategische locaties extra te mobiliseren"],
+  ];
+  for (const [a, b] of verschillend) {
+    for (const [punt, bekend] of [[a, b], [b, a]]) {
+      const zichtbaar = filterBronpunten({ perBron: [kaart("NOS", [punt])] }, item, [bekend]);
+      assert.deepEqual(zichtbaar[0]?.punten, [punt], punt + " <> " + bekend);
+      const zelfdeBron = filterBronpunten({ perBron: [kaart("NOS", [bekend, punt])] }, item, []);
+      assert.deepEqual(zelfdeBron[0]?.punten, [bekend, punt], punt + " <> " + bekend);
+      const andereBron = filterBronpunten({ perBron: [kaart("NOS", [bekend]), kaart("Nieuwsuur", [punt])] }, item, []);
+      assert.deepEqual(andereBron.map((x) => x.punten), [[bekend], [punt]], punt + " <> " + bekend);
+    }
+  }
+  const dubbel: [string, string][] = [
+    ["10 gewonden en 2 doden", "Tien gewonden en twee doden bij het ongeluk"],
+    ["De kosten zijn 10 euro", "De kosten zijn €10"],
+    ["De politie waarschuwt de burgemeester", "De politie waarschuwt de burgemeester voor gevaar"],
+    ["De trein rijdt naar Amsterdam", "De trein rijdt naar Amsterdam."],
+    ...fx.meer.perBron![0].punten.map((p): [string, string] => [p, fx.meer.uitleg!.join("\n")]),
+  ];
+  for (const [punt, bekend] of dubbel) {
+    assert.deepEqual(filterBronpunten({ perBron: [kaart("NOS", [punt])] }, item, [bekend]), [], punt + " <> " + bekend);
+  }
+  console.log("ok - aantallen, rollen en richtingen blijven behouden; echte herhalingen verdwijnen");
+}
 
 const tekst = "Een openbaar leesbaar artikel beschrijft de ontwikkelingen op Cuba en de reacties van politici en deskundigen. ".repeat(4);
 async function draai(opties: { bronnen?: Item["bronnen"]; leesbaar?: string[]; cache?: any; art?: Record<string, string[]> } = {}) {
