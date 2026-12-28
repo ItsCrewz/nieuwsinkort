@@ -18,6 +18,7 @@ import { nieuwePunten, zelfdeRuweTekst } from "./dubbel";
 import { stripBronvermelding } from "./bronvermelding";
 import { CAT_LABEL } from "./tabs";
 import { useMeer } from "./meer";
+import { corrigeerMeer } from "./correcties";
 import { artikelUrl, deel } from "./delen";
 import { useTerugvegen } from "./terugvegen";
 import { useKopFocus } from "./kopfocus";
@@ -62,7 +63,7 @@ export function MeerTekst({ item, bionic, meerBronnen, zichtbaar, bewaard }: { i
     if (opgehaald && !laden) bewaarUitgebreid(item, opgehaald);
   }, [item, opgehaald, laden]);
   const lokaal = bewaard?.uitgebreid ?? null;
-  const meer = filterMeer(opgehaald ?? lokaal, meerBronnen);
+  const meer = filterMeer(corrigeerMeer(item, opgehaald ?? lokaal), meerBronnen);
   if (lokaal && laden) return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meerBronnen={meerBronnen} meer={filterMeer(lokaal, meerBronnen)} fout={false} opnieuw={opnieuw} />;
   if (laden) return <div className="d-meer-laden" aria-busy="true" aria-label="Meer tekst laden"><span /><span /><span /></div>;
   return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meerBronnen={meerBronnen} meer={meer} fout={fout && !lokaal} opnieuw={opnieuw} />;

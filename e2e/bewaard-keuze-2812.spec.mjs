@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const SLEUTEL = "nieuwsinkort-bewaard-v3";
 const MAP = process.env.BEWAARD_SCREENSHOTS;
@@ -164,4 +165,15 @@ test("bewaard: één voor één lezen toont alleen bewaarde berichten", async ({
   await expect(page.locator(".detail .d-title")).toHaveText("Bewaard bericht van gisteren");
   await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
   await expect(page.getByRole("heading", { name: "Bewaard voor later", level: 1 })).toBeVisible();
+});
+
+test("bewaard: opgehaalde uitgebreide tekst toont de redactionele correctie", async ({ page }) => {
+  const fx = JSON.parse(readFileSync(new URL("../tests/fixtures/brandweer-0900-0904-2812.json", import.meta.url), "utf8"));
+  const staat = await bereid(page, { bewaard: [{ item: fx.item, dag: "2026-12-27" }] });
+  staat.data = { ...staat.data, items: [fx.item, ...staat.data.items] };
+  await page.route("**/meer?**", (r) => r.fulfill({ json: { uitleg: ["Inwonners kunnen 0900-0904 bellen voor de brandweer in plaats van 112."] } }));
+  await page.goto("/#/bewaard");
+  await page.locator(".redactie-raster .verhaal-link").first().click();
+  await expect(page.locator(".detail .d-meer")).toContainText("In Haarlem vraagt de brandweer om 0900-0904 alleen te bellen");
+  await expect(page.locator(".detail")).not.toContainText("in plaats van 112");
 });
