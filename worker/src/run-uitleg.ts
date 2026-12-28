@@ -1,3 +1,6 @@
+import { controleerOverzicht, overzichtTerugval } from "./overzicht-verificatie";
+import { overzichtGecontroleerd, overzichtMerk } from "../../src/overzicht-merk";
+import { vulRoutineBronAan } from "./run-samenvatten";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { dedupVideos } from "../../src/dedup";
@@ -194,6 +197,8 @@ export async function leesVerder(c: RunCtx) {
         }
       } catch (e: any) { artErr._aanvulling = String(e?.message || e).slice(0, 80); }
     }
+    vulRoutineBronAan(c);
+
     const artVan = (m: MC) => [...artLinks(m), ...(aanvullend.get(m) ?? [])].filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300).slice(0, 3);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),
     // per run een eerlijk deel van wat er tot die grens over is (min 120, max 700 neuronen).
@@ -272,13 +277,56 @@ export async function kort(c: RunCtx) {
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
+    const dagBron = lines.join("\n");
+    const dagItems = order.flatMap((cat) => lijst.filter((i) => i.cat === cat).slice(0, cat === "nl" ? 22 : 10));
+    const dagTerugval = overzichtTerugval(dagItems);
+    const bewaarKort = (tekst: string, basis: string[]) => {
+      st.kort = tekst; st.kortHash = kh;
+      st.kortGeverifieerd = overzichtMerk(tekst);
+      st.kortBasis = basis.map((l) => overzichtMerk(l));
+    };
+    const wisKort = () => {
+      st.kort = ""; delete st.kortGeverifieerd; delete st.kortBasis; delete st.kortHash;
+      c.kort = dagTerugval;
+    };
     c.kort = herstelTekst(st.kort || ""); // al opgeslagen, afgebroken tekst nooit hergebruiken (#2612)
-    // trap 1: elke keer als het nieuws verandert; trap 2: klein model, hooguit elke 3 uur; trap 3+: niet meer
-    const kortMag = kortToegestaan(st.kortAt, now, force) && (tier() === 1 || (tier() === 2 && now - (st.kortAt || 0) > 3 * 3600e3));
-    if ((kh !== st.kortHash || force) && lines.length && !c.quotaOut && kortMag) {
-      try { const k = await inHetKort(env.AI, modelNu(), lines, usage); if (k.length > 40) st.kortAt = now; if (k.length > 40) { c.kort = k; st.kort = k; st.kortHash = kh; } } catch (e) { telAanroepFout(usage, e); await aiFoutAf(e); }
-      await cfStand();
+    let kortGecontroleerd = overzichtGecontroleerd(c.kort, st.kortGeverifieerd);
+    const huidigeRegels = new Set(lines.map((l) => overzichtMerk(l)));
+    // Verdwenen of gewijzigde berichten: het oude overzicht niet blijven tonen.
+    if (kortGecontroleerd && (!Array.isArray(st.kortBasis) || !st.kortBasis.every((l) => huidigeRegels.has(l)))) {
+      kortGecontroleerd = false;
+      c.kort = "";
+      st.kort = "";
+      delete st.kortGeverifieerd;
     }
+    if (!lines.length) {
+      wisKort();
+    } else {
+      // trap 1: elke keer als het nieuws verandert; trap 2: klein model, hooguit elke 3 uur; trap 3+: niet meer
+      const kortMag = kortToegestaan(st.kortAt, now, force) && (tier() === 1 || (tier() === 2 && now - (st.kortAt || 0) > 3 * 3600e3));
+      const opnieuw = async (reden: string) => inHetKort(env.AI, modelNu(), lines, usage, reden);
+      if ((kh !== st.kortHash || force || !c.kort) && !c.quotaOut && kortMag) {
+        try {
+          const k = await inHetKort(env.AI, modelNu(), lines, usage);
+          st.kortAt = now;
+          const goed = k.length > 40 ? await controleerOverzicht(c, k, dagItems, dagBron, opnieuw) : null;
+          if (goed) { bewaarKort(goed, lines); c.kort = goed; kortGecontroleerd = true; }
+          else { wisKort(); kortGecontroleerd = false; }
+        } catch (e) {
+          telAanroepFout(usage, e); await aiFoutAf(e);
+          if (!kortGecontroleerd) wisKort();
+        }
+        await cfStand();
+      } else if (c.kort && !kortGecontroleerd) {
+        // Bestaande cache van vóór de verplichte controle.
+        const goed = await controleerOverzicht(c, c.kort, dagItems, dagBron);
+        if (goed) { bewaarKort(goed, lines); c.kort = goed; }
+        else wisKort();
+      } else if (!c.kort) {
+        c.kort = dagTerugval;
+      }
+    }
+    c.kortGeverifieerd = c.kort ? overzichtMerk(c.kort) : undefined;
 
     // Taboverzichten volgen de berichtsamenvattingen en gebruiken alleen resterend budget.
     const tabItems = [...items, ...statItems.map(herindeel)].filter((i) => !i.alleenLink);
@@ -290,7 +338,12 @@ export async function kort(c: RunCtx) {
       if (!berichten.length) continue;
       const route = tabAiRoute(tier(), c.quotaOut || c.runCapped || usage.neurons >= runBudget, !!c.tijdelijk, !!env.AI, !!(env.GROQ_API_KEY || env.MISTRAL_API_KEY));
       if (route === "extern") usage.llm!.cloudflare = false;
-      const maak = route !== "geen" ? async () => {
+      const tabBron = berichten.slice(0, 10).map((i) => i.kop.slice(0, 100) + ": " + (i.ai || "").slice(0, 140)).join("\n");
+      const tabInhoud = overzichtMerk(JSON.stringify(berichten.map((i) => [i.cat, i.kop, i.ai || ""])));
+      const vorigeFout = st.tabAfgekeurd?.[tab];
+      const wacht = !force && !!vorigeFout && vorigeFout.inhoud === tabInhoud && now >= vorigeFout.at && now - vorigeFout.at < 30 * 60e3;
+      let gecontroleerd = false;
+      const maak = route !== "geen" && !wacht ? async () => {
         const voor = Object.fromEntries(Object.entries(usage.aanbieders || {}).map(([k, v]) => [k, v.inTok + v.outTok]));
         try {
           const tekst = await tabTekst(env.AI, modelNu(), berichten, usage);
@@ -299,8 +352,15 @@ export async function kort(c: RunCtx) {
         } catch (e) { telAanroepFout(usage, e); await aiFoutAf(e); throw e; }
         finally { await cfStand(); }
       } : undefined;
-      const resultaat = await maakTabSam(env.NIEUWS, tab, berichten, now, maak);
+      const resultaat = await maakTabSam(env.NIEUWS, tab, berichten, now, maak, {
+        controleer: (tekst, opnieuw) => { gecontroleerd = true; return controleerOverzicht(c, tekst, berichten.slice(0, 10), tabBron, opnieuw); },
+        ...(maak ? { opnieuw: (reden: string) => tabTekst(env.AI, modelNu(), berichten, usage, reden) } : {}),
+        terugval: overzichtTerugval(berichten),
+      });
       tabSam[tab] = resultaat.sam;
+      // Na een mislukte controle niet elke run opnieuw AI gebruiken voor dezelfde berichten.
+      if (resultaat.sam.ai) { if (st.tabAfgekeurd) delete st.tabAfgekeurd[tab]; }
+      else if (gecontroleerd) (st.tabAfgekeurd ||= {})[tab] = { inhoud: tabInhoud, at: now };
     }
 }
 

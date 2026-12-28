@@ -107,7 +107,19 @@ export async function fotos(c: RunCtx) {
       const beelden = uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)]));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else if (k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
+      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
+      const routineItems = c.routineOvergenomen?.get(k.key);
+      const gemaakt = items[items.length - 1];
+      if (routineItems?.length && gemaakt) {
+        // De nieuwe kaart moet alle overeenkomende routinekaarten vervangen, ook bij een overeenkomst zonder gedeelde link.
+        for (const ri of routineItems) {
+          const eigen = new Set((gemaakt.bronnen || []).map((b: any) => normLink(b.href || "")));
+          const rb = (ri.bronnen || []).filter((b: any) => b && typeof b.href === "string" && b.href);
+          if (rb.length && !rb.some((b: any) => eigen.has(normLink(b.href)))) {
+            gemaakt.bronnen = [...(gemaakt.bronnen || []), { site: rb[0].site || "", href: rb[0].href }];
+          }
+        }
+      }
     }
     for (let i = items.length - 1; i >= 0; i--) if (!magPubliceren(items[i])) items.splice(i, 1);
     items.sort((a, b) => b._t - a._t);

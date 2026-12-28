@@ -1,5 +1,6 @@
 import { maakControleTerugval } from "./controle-terugval";
 import { normLink } from "./linknorm";
+import { overzichtGecontroleerd } from "./overzicht-merk";
 
 const obj = (x: any) => !!x && typeof x === "object";
 const lijst = (x: any): any[] => Array.isArray(x) ? x : [];
@@ -52,6 +53,26 @@ export function metOorspronkelijkeKoppen<T>(d: T, ...brondata: any[]): T {
   return gewijzigd ? { ...data, items } : d;
 }
 
+/** Dag- en taboverzichten zonder geldige controlmarkering worden niet gepubliceerd. */
+export function veiligeOverzichten<T>(data: T): T {
+  const d: any = data;
+  if (!obj(d)) return data;
+  let uit = d;
+  if (d.dag_samenvatting != null && d.dag_samenvatting !== "" && !overzichtGecontroleerd(d.dag_samenvatting, d.dag_samenvatting_geverifieerd)) {
+    uit = { ...uit, dag_samenvatting: "" };
+    delete uit.dag_samenvatting_geverifieerd;
+  }
+  if (obj(d.tab_samenvatting) && !Array.isArray(d.tab_samenvatting)) {
+    const entries = Object.entries(d.tab_samenvatting);
+    const veilig = entries.filter(([, v]: [string, any]) => obj(v) && overzichtGecontroleerd(v.tekst, v.geverifieerd));
+    if (veilig.length !== entries.length) uit = { ...uit, tab_samenvatting: Object.fromEntries(veilig) };
+  } else if (d.tab_samenvatting != null) {
+    uit = { ...uit };
+    delete uit.tab_samenvatting;
+  }
+  return uit;
+}
+
 export function veiligePublicatie<T>(data0: T): T {
   const d: any = metOorspronkelijkeKoppen(data0);
   if (!obj(d)) return data0;
@@ -70,5 +91,5 @@ export function veiligePublicatie<T>(data0: T): T {
       if (h.length !== d.hoofdselectie.items.length) uit = { ...uit, hoofdselectie: { ...d.hoofdselectie, items: h } };
     }
   }
-  return uit;
+  return veiligeOverzichten(uit);
 }

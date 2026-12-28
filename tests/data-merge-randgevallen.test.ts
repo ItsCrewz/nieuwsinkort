@@ -1,3 +1,4 @@
+import { overzichtMerk } from "../src/overzicht-merk";
 // Draai: npm run test  (bundelt met esbuild en draait met node)
 // Randgevallen van merge() in functions/data.json.ts, met vaste klok en zonder netwerk.
 import assert from "node:assert/strict";
@@ -25,8 +26,8 @@ t("uur-data van gisteren wordt genegeerd: statische data blijft ongewijzigd", ()
 });
 
 t("statische data van gisteren met verse uur-data: alleen uur-data, geen routine", () => {
-  const S = { gegenereerd: GISTEREN, items: [item("Oud", "https://nos.nl/oud")], filmpjes: [clip(9, { tijd: "23:00" })], dumpert: [], dag_samenvatting: "oud" };
-  const H = { gegenereerd: UUR, datum: "29 oktober", items: [item("Nieuw", "https://nos.nl/nieuw")], filmpjes: [clip(1, { tijd: "00:01" })], dumpert: [], dag_samenvatting: "vers" };
+  const S = { gegenereerd: GISTEREN, items: [item("Oud", "https://nos.nl/oud")], filmpjes: [clip(9, { tijd: "23:00" })], dumpert: [], dag_samenvatting: "oud", dag_samenvatting_geverifieerd: overzichtMerk("oud") };
+  const H = { gegenereerd: UUR, datum: "29 oktober", items: [item("Nieuw", "https://nos.nl/nieuw")], filmpjes: [clip(1, { tijd: "00:01" })], dumpert: [], dag_samenvatting: "vers", dag_samenvatting_geverifieerd: overzichtMerk("vers") };
   const out = merge(S, H);
   assert.equal(out.routine_gegenereerd, null);
   assert.equal(out.gegenereerd, UUR);

@@ -1,3 +1,4 @@
+import { overzichtMerk } from "../../src/overzicht-merk";
 // Hotfix #2812: (1) brandweerbericht 0900-0904 mag nooit "in plaats van 112" zeggen, ook niet uit bestaande KV-data;
 // (2) letterlijke uitgeversuittreksels worden nooit opgeslagen, teruggegeven of getoond, ook niet uit oude cache.
 import assert from "node:assert/strict";
@@ -49,7 +50,8 @@ await t("andere berichten en data zonder fout blijven dezelfde referentie", () =
 const dagTekst = (body: string, tag = "W/\"" + "a".repeat(40) + "\"") => `${dagIso}\n${tag}\n${body}`;
 const vraagData = (nieuweKv: Record<string, any>) => dataGet({ request: new Request("https://nieuwsinkort.nl/data.json?_=" + Math.random()), env: { ASSETS: { fetch: async () => Response.json({ items: [], filmpjes: [], dumpert: [], gegenereerd: "2020-01-01T00:00:00Z" }) }, NIEUWS: { get: async (k: string) => nieuweKv[k] ?? null } }, waitUntil: () => {} });
 await t("data.json: bestaande uur-data in KV wordt direct gecorrigeerd", async () => {
-  const body = await (await vraagData({ uur: data })).text();
+  const gecontroleerd = { ...data, dag_samenvatting_geverifieerd: overzichtMerk(data.dag_samenvatting) };
+  const body = await (await vraagData({ uur: gecontroleerd })).text();
   assert.ok(!FOUT.test(body)); assert.ok(body.includes(BRAND_AI));
   const j = JSON.parse(body);
   assert.ok(j.hoofdselectie.items.some((i: any) => i.ai === BRAND_AI));

@@ -24,9 +24,10 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   st.artAt ||= {};
   st.artJ ||= {};
   const kandidaten = new Map<string, string>();
+  const clusters = [...new Set([...c.clusters, ...(c.routineClusters || []).map((r) => r.k)])];
   // Eerst de hoofdbron van elk bericht, daarna aanvullende bronnen.
   for (let idx = 0; idx < 3; idx++) {
-    for (const k of c.clusters) {
+    for (const k of clusters) {
       if (k.cat === "politiek") continue;
       const b = k.c[idx];
       if (!b || externeUrl(b.href) === null) continue;
@@ -42,7 +43,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   if (!kandidaten.size) return;
 
   // Hoofdbronnen eerst; binnen dezelfde groep de langst niet gecontroleerde.
-  const hoofd = new Set(c.clusters.map((k) => normLink(k.c[0]?.href || "")));
+  const hoofd = new Set(clusters.map((k) => normLink(k.c[0]?.href || "")));
   const volgorde = [...kandidaten].sort(([a], [b]) =>
     Number(hoofd.has(b)) - Number(hoofd.has(a)) || (st.artAt![a] || 0) - (st.artAt![b] || 0));
 
@@ -96,7 +97,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       st.art![l] = al;
       if (oud && bronTekstKern(oud) !== bronTekstKern(al.join(" "))) {
         // Verouderde uitgebreide uitleg niet blijven tonen.
-        for (const k of c.clusters) {
+        for (const k of clusters) {
           if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {
             for (const b of k.c) delete st.diep[normLink(b.href)];
           }

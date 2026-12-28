@@ -5,9 +5,10 @@
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
 import { artikelId } from "./artikelid";
+import { overzichtMerk } from "./overzicht-merk";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
-import { veiligePublicatie, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
+import { veiligePublicatie, veiligeOverzichten, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs, volgende6, dataVerouderd } from "./vandaag";
@@ -54,7 +55,7 @@ const kopMet = (eind: number) => {
 export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
   let eind = Math.min(cacheGrens(nu), nu + 3600e3);
   try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=1\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -66,7 +67,20 @@ function itemIntrekkingen(d: any): string[] {
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
-  const data = veiligePublicatie(corrigeerData(data0)); // hotfix #2812: bestaande KV-data meteen corrigeren
+  // Controleer de markering vóór de vertrouwde hotfix en neem die daarna over voor de gecorrigeerde tekst.
+  const voorCorrectie: any = veiligeOverzichten(data0);
+  const naCorrectie: any = corrigeerData(voorCorrectie); // hotfix #2812: bestaande KV-data meteen corrigeren
+  let gecorrigeerd = naCorrectie;
+  if (naCorrectie !== voorCorrectie && naCorrectie && typeof naCorrectie === "object") {
+    gecorrigeerd = { ...naCorrectie };
+    if (typeof voorCorrectie.dag_samenvatting === "string" && voorCorrectie.dag_samenvatting && typeof gecorrigeerd.dag_samenvatting === "string") {
+      gecorrigeerd.dag_samenvatting_geverifieerd = overzichtMerk(gecorrigeerd.dag_samenvatting);
+    }
+    if (voorCorrectie.tab_samenvatting && gecorrigeerd.tab_samenvatting && typeof gecorrigeerd.tab_samenvatting === "object") {
+      gecorrigeerd.tab_samenvatting = Object.fromEntries(Object.entries(gecorrigeerd.tab_samenvatting).map(([k, v]: [string, any]) => [k, v && typeof v.tekst === "string" ? { ...v, geverifieerd: overzichtMerk(v.tekst) } : v]));
+    }
+  }
+  const data = veiligePublicatie(gecorrigeerd) as typeof data0;
   const rawItems = Array.isArray(data?.items) ? data.items : [];
   const d0 = data as any;
   const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
@@ -204,7 +218,8 @@ export function merge(S: any, H: any) {
     return k ? { ...i, meer: mk.get(k) } : i;
   };
   // Rubriektekst per rubriek van de recentste bron; ontbrekende rubrieken vallen terug op de andere.
-  const [tabNieuw, tabOud] = hNieuwer ? [H.tab_samenvatting, base.tab_samenvatting] : [base.tab_samenvatting, H.tab_samenvatting];
+  const Hveilig: any = veiligeOverzichten(H), baseVeilig: any = veiligeOverzichten(base);
+  const [tabNieuw, tabOud] = hNieuwer ? [Hveilig.tab_samenvatting, baseVeilig.tab_samenvatting] : [baseVeilig.tab_samenvatting, Hveilig.tab_samenvatting];
   const isObj = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
   const tabSam = isObj(tabNieuw) || isObj(tabOud) ? { ...(isObj(tabOud) ? tabOud : {}) } : undefined;
   if (tabSam && isObj(tabNieuw)) for (const [rubriek, samenvatting] of Object.entries(tabNieuw)) {
@@ -228,7 +243,10 @@ export function merge(S: any, H: any) {
     ...((Array.isArray(S?.ingetrokken) || Array.isArray(H.ingetrokken) || itemIntrekkingen(S).length || itemIntrekkingen(H).length) ? { ingetrokken: [...(Array.isArray(S?.ingetrokken) ? S.ingetrokken : []), ...(Array.isArray(H.ingetrokken) ? H.ingetrokken : []), ...itemIntrekkingen(S), ...itemIntrekkingen(H)] } : {}),
     ...((Array.isArray(S?.bewaardeCorrecties) || Array.isArray(H.bewaardeCorrecties)) ? { bewaardeCorrecties: (hNieuwer ? [S, H] : [H, S]).flatMap((d: any) => Array.isArray(d?.bewaardeCorrecties) ? d.bewaardeCorrecties : []) } : {}),
     datum: H.datum || base.datum,
-    dag_samenvatting: (hNieuwer && H.dag_samenvatting) || base.dag_samenvatting || H.dag_samenvatting || "",
+    ...(() => {
+      const gekozen = [hNieuwer ? Hveilig : null, baseVeilig, Hveilig].find((d: any) => d && d.dag_samenvatting);
+      return gekozen ? { dag_samenvatting: gekozen.dag_samenvatting, dag_samenvatting_geverifieerd: gekozen.dag_samenvatting_geverifieerd } : { dag_samenvatting: "" };
+    })(),
     tab_samenvatting: tabSam,
     weer: weer ? { ...weer, verwachting: weer.verwachting || "" } : undefined,
     items: ontdubbelVerhalen([...nieuw.map(metMeer), ...routineItems], new Set(routineItems)),
@@ -259,7 +277,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=1$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -375,7 +393,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif1-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

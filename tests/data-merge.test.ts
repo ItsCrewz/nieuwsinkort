@@ -1,3 +1,4 @@
+import { overzichtMerk } from "../src/overzicht-merk";
 // Draai: npm run test  (bundelt met esbuild en draait met node)
 import assert from "node:assert/strict";
 import { merge } from "../functions/data.json";
@@ -88,9 +89,9 @@ t("merge 00:30 Amsterdam: uur-data van gisteren wordt niet gebruikt (statisch bl
 t("merge 00:30 Amsterdam: uur-data van de nieuwe dag wordt wel gebruikt, statische data van gisteren valt weg", grensTest("2026-10-30T00:20:00+01:00", "uur", false), Date.parse("2026-10-30T00:30:00+01:00"));
 
 t("merge: rubrieksamenvatting van de recentste bron, per rubriek met terugval", () => {
-  const tab = (tekst: string, g: string) => ({ geverifieerd: true, tekst, ai: true, bron: "x", gegenereerd: g });
-  const S = { gegenereerd: "2026-11-04T09:00:00Z", dag_samenvatting: "routine dag", items: [{ geverifieerd: true, kop: "Routinebericht", ai: "Korte uitleg routine.", bronnen: [{ href: "https://nos.nl/routine" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("routine nl", "r"), tech: tab("routine tech", "r") } };
-  const Houd = { gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "uur dag", items: [{ geverifieerd: true, kop: "Uurbericht", ai: "Korte uitleg uur.", tijd: "08:00", bronnen: [{ href: "https://nos.nl/uur" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("uur nl", "u"), sport: tab("uur sport", "u") } };
+  const tab = (tekst: string, g: string) => ({ geverifieerd: overzichtMerk(tekst), tekst, ai: true, bron: "x", gegenereerd: g });
+  const S = { gegenereerd: "2026-11-04T09:00:00Z", dag_samenvatting: "routine dag", dag_samenvatting_geverifieerd: overzichtMerk("routine dag"), items: [{ geverifieerd: true, kop: "Routinebericht", ai: "Korte uitleg routine.", bronnen: [{ href: "https://nos.nl/routine" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("routine nl", "r"), tech: tab("routine tech", "r") } };
+  const Houd = { gegenereerd: "2026-11-04T08:00:00Z", dag_samenvatting: "uur dag", dag_samenvatting_geverifieerd: overzichtMerk("uur dag"), items: [{ geverifieerd: true, kop: "Uurbericht", ai: "Korte uitleg uur.", tijd: "08:00", bronnen: [{ href: "https://nos.nl/uur" }] }], filmpjes: [], dumpert: [], tab_samenvatting: { nl: tab("uur nl", "u"), sport: tab("uur sport", "u") } };
   const oud: any = merge(S, Houd).tab_samenvatting;
   assert.equal(oud.nl.tekst, "routine nl");
   assert.equal(oud.tech.tekst, "routine tech");
