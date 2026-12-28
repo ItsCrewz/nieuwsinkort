@@ -1,9 +1,6 @@
-import type { CSSProperties } from "react";
 import { Icon, type IconName } from "./icons";
 import { cap } from "./nieuws-hulp";
-import { dayDates } from "./tijd";
 import type { Weer } from "./types";
-import { BionicText } from "./ui";
 import { veiligeUrl } from "./url";
 
 // ---------------------------------------------------------------- weer
@@ -31,101 +28,29 @@ export function WarnBanner({ text }: { text: string }) {
   );
 }
 
-export function WeatherBox({ W, bionic }: { W?: Weer; bionic: boolean }) {
+const gr = (n?: number) => (typeof n === "number" ? `${n}°` : "–");
+const Pt = () => <span className="wx-pt" aria-hidden="true"> · </span>;
+
+// Compacte weerstrook voor in de footer (#2812): één regel op desktop, afbrekend op mobiel; zonder bruikbare data niets (de footer blijft gewoon staan).
+export function WeerStrook({ W }: { W?: Weer }) {
   const nu = W?.nu ?? {};
   const vd = W?.vandaag ?? {};
-  const dagen = (Array.isArray(W?.dagen) ? W.dagen : []).filter((d) => d && (typeof d.min === "number" || typeof d.max === "number"));
+  const dagen = (Array.isArray(W?.dagen) ? W.dagen : []).filter((d) => d && (typeof d.min === "number" || typeof d.max === "number")).slice(0, 3);
   const heeftNu = typeof nu.temp === "number";
-  const stats: { k: string; v: string }[] = [];
-  if (typeof nu.van === "number" && typeof nu.tot === "number" && nu.van !== nu.tot) stats.push({ k: "Nu in het land", v: `${nu.van}° tot ${nu.tot}°` });
-  if (typeof vd.min === "number" || typeof vd.max === "number")
-    stats.push({ k: "Vandaag", v: `${typeof vd.min === "number" ? `${vd.min}°` : "–"} / ${typeof vd.max === "number" ? `${vd.max}°` : "–"}` });
-  if (typeof vd.neerslagkans === "number") stats.push({ k: "Neerslag", v: `${vd.neerslagkans}%` });
-  if (vd.wind) stats.push({ k: "Wind", v: vd.wind });
-  const leeg = !W || (!heeftNu && stats.length === 0 && !W.verwachting && dagen.length === 0 && !W.waarschuwing);
-  const plaats = W?.plaats || "Nederland";
+  const bereik = typeof vd.min === "number" || typeof vd.max === "number" ? `${gr(vd.min)}/${gr(vd.max)}` : "";
+  const extra = [bereik, typeof vd.neerslagkans === "number" ? `${vd.neerslagkans}%` : "", vd.wind || ""].filter(Boolean);
+  const bronnen = (Array.isArray(W?.bronnen) ? W.bronnen : []).filter((b) => b && b.site);
+  if (!heeftNu && !extra.length && !dagen.length && !W?.waarschuwing) return null;
   const kind = weatherKind(nu.omschrijving);
-  const dates = dayDates(dagen.slice(0, 4));
   return (
-    <section className="wx" aria-label={`Weer in ${plaats === "Nederland" ? "heel Nederland" : plaats}`}>
-      <div className="wx-head">
-        <h2 className="kicker">Weer · {plaats}</h2>
-        {W?.bijgewerkt ? <span className="wx-upd tnum">{W.bijgewerkt}</span> : null}
-      </div>
+    <section className="wx" aria-label="Weer in heel Nederland">
       {W?.waarschuwing ? <WarnBanner text={W.waarschuwing} /> : null}
-      {leeg ? (
-        <p className="wx-empty">Het weerbericht is er nu even niet. Kom straks nog eens kijken.</p>
-      ) : (
-        <>
-          <div className="wx-top">
-          <div className="wx-main">
-          {heeftNu ? (
-            <div className="wx-now">
-              <span className="wx-temp tnum">{nu.temp}°</span>
-              <div className="wx-cond">
-                <Icon name={kind as IconName} className={`wx-icon ${KIND_CLASS[kind]}`} />
-                <span>
-                  {nu.omschrijving || ""}
-                  {typeof nu.gevoel === "number" ? (
-                    <>
-                      <br />
-                      <span className="muted">voelt als {nu.gevoel}°</span>
-                    </>
-                  ) : null}
-                </span>
-              </div>
-            </div>
-          ) : null}
-          {W?.verwachting ? (
-            <p className="wx-text bn">
-              <BionicText text={W.verwachting} on={bionic} />
-            </p>
-          ) : null}
-          </div>
-          {dagen.length ? (
-            <ol className="wx-days" style={{ "--n": Math.min(dagen.length, 4) } as CSSProperties}>
-              {dagen.slice(0, 4).map((d, i) => {
-                const k = weatherKind(d.omschrijving);
-                const label = d.omschrijving || { sun: "Zonnig", rain: "Regen", partly: "Half bewolkt", cloud: "Bewolkt" }[k];
-                return (
-                  <li className="day" key={d.dag + i} title={label}>
-                    <span className="dn">{cap(d.dag)}</span>
-                    <span className="dd tnum">{dates[i] || ""}</span>
-                    <Icon name={k} className={KIND_CLASS[k]} label={label} />
-                    <span className="hl tnum">
-                      <b>{typeof d.max === "number" ? `${d.max}°` : "–"}</b> {typeof d.min === "number" ? `${d.min}°` : "–"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : null}
-          </div>
-          {stats.length ? (
-            <dl className="wx-stats" style={{ "--n": stats.length } as CSSProperties}>
-              {stats.map((s) => (
-                <div key={s.k}>
-                  <dt>{s.k}</dt>
-                  <dd className="tnum">{s.v}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-        </>
-      )}
-      {W?.bronnen?.length ? (
-        <div className="wx-src">
-          Bron:{" "}
-          {W.bronnen.map((b, i) => (
-            <span key={b.href}>
-              {i ? ", " : ""}
-              <a href={veiligeUrl(b.href)} target="_blank" rel="noreferrer">
-                {b.site}
-              </a>
-            </span>
-          ))}
-        </div>
-      ) : null}
+      <p className="wx-line">
+        {heeftNu ? <span className="wx-nu"><Icon name={kind as IconName} className={`wx-icon ${KIND_CLASS[kind]}`} /><b className="tnum">{nu.temp}°</b>{nu.omschrijving ? ` ${nu.omschrijving}` : ""}</span> : null}
+        {extra.length ? <span className="tnum">{extra.map((e, i) => <span key={e}>{i ? <Pt /> : null}{e}</span>)}</span> : null}
+        {dagen.length ? <span className="tnum" aria-label="Komende dagen">{dagen.map((d, i) => <span key={d.dag + i}>{i ? <Pt /> : null}{cap(d.dag.slice(0, 2))} {gr(d.max)}/{gr(d.min)}</span>)}</span> : null}
+        {bronnen.length ? <span className="wx-src">{bronnen.map((b, i) => <span key={b.site}>{i ? <Pt /> : null}<a href={veiligeUrl(b.href)} target="_blank" rel="noreferrer">{b.site}</a></span>)}</span> : null}
+      </p>
     </section>
   );
 }

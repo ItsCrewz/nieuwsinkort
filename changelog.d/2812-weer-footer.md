@@ -1,0 +1,2 @@
+- "De dag in het kort" is verwijderd en het weer staat nu als compacte, minimalistische strook in de footer (huidig, vandaag, 3 dagen, bronnen en waarschuwing) in plaats van in twee grote blokken.
+- De footer heeft twee kolommen op dezelfde breedte als de header, met het logo "Nieuws in Kort", de AI-vermelding, links naar bestaande informatiepagina's en de bijwerktijd.

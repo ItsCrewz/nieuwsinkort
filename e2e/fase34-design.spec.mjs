@@ -16,7 +16,7 @@ const items = Array.from({ length: 36 }, (_, i) => ({
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#4a6fa5"/></svg>';
 
 test.beforeEach(async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.abort());
+  await page.route(new RegExp("^https?:\\/\\/(?!127\\.0\\.0\\.1:" + (process.env.PW_PORT || "4173") + ")"), (r) => r.abort());
   await page.route("**/media/beeld/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: SVG }));
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: new Date(nu).toISOString().slice(0, 10), gegenereerd: new Date(nu).toISOString(), dag_samenvatting: "Het nieuws van vandaag.", items, filmpjes: [], dumpert: [] } }));
 });

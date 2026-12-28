@@ -31,7 +31,7 @@ assert.match(html, /href="#\/bericht\/00000000"/);
 assert.doesNotMatch(html, />Kaartfeed</, "de optionele kaartfeed mount pas na een bewuste keuze");
 assert.doesNotMatch(html, /60 seconden/i, "geen 'In 60 seconden bij' meer in de UI");
 assert.doesNotMatch(html, /Kort overzicht van de belangrijkste berichten|class="minuut|id="ochtendbriefing"/, "Minuut-banner is weg");
-assert.doesNotMatch(html, /class="dagbrief kaart"/, "dagbrief is een rustige sectie, geen kaart");
+assert.doesNotMatch(html, /dagbrief|De dag in het kort/, "'De dag in het kort' is weg (#2812)");
 console.log("✓ v3: redactionele voorpagina gebruikt echte items, artikel-id’s, bronvermelding, briefing en bladwijzerknoppen");
 
 const css = readFileSync("src/index.css", "utf8");

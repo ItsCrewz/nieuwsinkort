@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { act, createElement, type ComponentType } from "react";
-import { WeatherBox } from "../src/app-weer";
+import { WeerStrook } from "../src/app-weer";
 import type { Weer } from "../src/types";
 import { maakWeerKaart } from "../src/weer-kaart";
 import { NodeMock, doc, tekstVan } from "./dom-mock";
@@ -8,7 +8,7 @@ import { NodeMock, doc, tekstVan } from "./dom-mock";
 // Lazy weerkaart (#302): fallback houdt ruimte vrij, de kaart verschijnt, een mislukte import gaat naar de foutgrens met herstel.
 // Deterministisch: handmatig opgeloste beloftes, geen timers, geen netwerk.
 const { createRoot } = await import("react-dom/client");
-type Laad = { default: ComponentType<{ W?: Weer; bionic: boolean }> };
+type Laad = { default: ComponentType<{ W?: Weer }> };
 const weer: Weer = { plaats: "Haarlem", bijgewerkt: "12:00", verwachting: "Droog", waarschuwing: "", nu: { temp: 15, omschrijving: "Bewolkt" }, vandaag: {}, dagen: [], bronnen: [] };
 const uitgesteld = () => {
   let ok!: (m: Laad) => void;
@@ -27,17 +27,17 @@ try {
   const Kaart = maakWeerKaart(() => { aanvragen++; return d1.belofte; });
   const c1 = new NodeMock("div", doc);
   const r1 = createRoot(c1 as unknown as Element);
-  await act(async () => r1.render(createElement(Kaart, { W: weer, bionic: false })));
+  await act(async () => r1.render(createElement(Kaart, { W: weer })));
   const ruimte = c1.children[0];
   assert.equal(c1.children.length, 1);
   assert.equal(ruimte.attrs.class, "wx wx-ph", "fallback houdt een minimumhoogte");
   assert.equal(ruimte.attrs["aria-busy"], "true");
   assert.equal(ruimte.children.length, 0, "geen inhoud tijdens het laden");
   assert.equal(aanvragen, 1);
-  await act(async () => { d1.ok({ default: WeatherBox }); await d1.belofte; });
+  await act(async () => { d1.ok({ default: WeerStrook }); await d1.belofte; });
   assert.equal(c1.children.length, 1);
   assert.equal(c1.children[0].attrs.class, "wx", "echte kaart vervangt de placeholder");
-  assert.match(tekstVan(c1.children[0]), /Weer · Haarlem/);
+  assert.match(tekstVan(c1.children[0]), /15° Bewolkt/);
   assert.equal(c1.children[0].attrs["aria-busy"], undefined);
   assert.equal(logs.length, 0);
   await act(async () => r1.unmount());
@@ -48,7 +48,7 @@ try {
   const Kaart2 = maakWeerKaart(() => pogingen[n++].belofte);
   const c2 = new NodeMock("div", doc);
   const r2 = createRoot(c2 as unknown as Element);
-  await act(async () => r2.render(createElement(Kaart2, { W: weer, bionic: false })));
+  await act(async () => r2.render(createElement(Kaart2, { W: weer })));
   assert.equal(c2.children[0].attrs.class, "wx wx-ph");
   await act(async () => { pogingen[0].fout(new Error("chunk")); await pogingen[0].belofte.catch(() => {}); });
   const foutvak = c2.children[0];
@@ -61,8 +61,8 @@ try {
   assert.equal(n, 2, "herstel start een verse import");
   assert.equal(c2.children[0].attrs.class, "wx wx-ph", "tijdens herstel weer de placeholder");
   assert.equal(c2.children[0].attrs["aria-busy"], "true");
-  await act(async () => { pogingen[1].ok({ default: WeatherBox }); await pogingen[1].belofte; });
+  await act(async () => { pogingen[1].ok({ default: WeerStrook }); await pogingen[1].belofte; });
   assert.equal(c2.children[0].attrs.class, "wx");
-  assert.match(tekstVan(c2.children[0]), /Weer · Haarlem/);
+  assert.match(tekstVan(c2.children[0]), /15° Bewolkt/);
   await act(async () => r2.unmount());
 } finally { console.error = oud; }

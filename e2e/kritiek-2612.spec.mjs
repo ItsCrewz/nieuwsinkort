@@ -18,7 +18,7 @@ const items = Array.from({ length: 40 }, (_, i) => ({
 const SVG = (b, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${b}" height="${h}"><rect width="${b}" height="${h}" fill="#4a6fa5"/></svg>`;
 
 test.beforeEach(async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.abort());
+  await page.route(new RegExp("^https?:\\/\\/(?!127\\.0\\.0\\.1:" + (process.env.PW_PORT || "4173") + ")"), (r) => r.abort());
   // Verschillende beeldverhoudingen: het probleem hing af van de natuurlijke afmetingen van de foto.
   await page.route("**/media/beeld/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: r.request().url().length % 2 ? SVG(1200, 800) : SVG(800, 1200) }));
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: new Date(nu).toISOString().slice(0, 10), gegenereerd: new Date(nu).toISOString(), dag_samenvatting: "Het nieuws van vandaag.", items, filmpjes: [], dumpert: [] } }));
@@ -60,7 +60,10 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
     await naar(page, 700); // ook een tweede wissel vanaf een andere plek
     await kiesRubriek(page, "Nederland", mobiel);
     await expect.poll(() => scrollY(page)).toBe(0);
-    await naar(page, 1200);
+    // Zonder dagsamenvatting en groot weerblok is de rubriek korter; scrol naar een haalbare positie boven de onderkant.
+    await layoutStil(page);
+    const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    await naar(page, Math.min(1200, Math.floor(maxScroll - 100)));
     await layoutStil(page);
     const voor = await scrollY(page);
     const id = await openZichtbaar(page);
@@ -283,7 +286,7 @@ test("uitgebreid: alinea's eindigen op een hele zin, kernpunten niet halverwege"
 
 // Overgenomen uit scrollpositie-787 (één viewport): herstel van de kaartfeed en melding van nieuwe artikelen. De kaartfeed is optioneel.
 test("kaartfeed: herstel en nieuwe artikelen", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(new RegExp("^https?:\\/\\/(?!127\\.0\\.0\\.1:" + (process.env.PW_PORT || "4173") + ")"), (route) => route.abort());
   await openKaartFeed(page);
   await expect(page.locator(".nf .nc").nth(3)).toBeAttached();
   const ids = await page.locator(".nf .nc").evaluateAll((kaarten) => kaarten.map((kaart) => kaart.dataset.id));

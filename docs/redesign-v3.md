@@ -2,7 +2,7 @@
 
 De redactionele voorpagina volgt de v3-handoff van 25 december 2026: een fotofeature, Meest besproken op basis van het aantal bronnen en een nieuwsraster met een handmatige briefing. Alle inhoud komt uit de bestaande data- en filterketen. Er worden geen nieuwsfeiten, foto's of populariteitscijfers toegevoegd.
 
-`src/redactie.tsx` wordt afzonderlijk geladen. De bestaande schermvullende kaartfeed blijft beschikbaar via **Lees kaart voor kaart**. Zoeken gebruikt dezelfde zoekselectie, bronfilters, tijdvensters, woordmarkeringen en resultaatnavigatie. Rubriekpills scrollen horizontaal en houden de bestaande pijltjestoetsbediening. Bron- en leesinstellingen en het filterblad zijn bereikbaar via het instellingenicoon. Het landelijke weer en de volledige dagsamenvatting staan in **De dag in het kort**.
+`src/redactie.tsx` wordt afzonderlijk geladen. De bestaande schermvullende kaartfeed blijft beschikbaar via **Lees kaart voor kaart**. Zoeken gebruikt dezelfde zoekselectie, bronfilters, tijdvensters, woordmarkeringen en resultaatnavigatie. Rubriekpills scrollen horizontaal en houden de bestaande pijltjestoetsbediening. Bron- en leesinstellingen en het filterblad zijn bereikbaar via het instellingenicoon. Het landelijke weer staat als compacte strook in de footer (#2812).
 
 Bladwijzers staan onder `nieuwsinkort-bewaard-v3` in lokale opslag. Maximaal honderd artikelen worden inclusief inhoud en Amsterdamse nieuwsdag bewaard, zodat ze na het verdwijnen uit `data.json` leesbaar blijven. Ongeldige opslag wordt genegeerd; bij geweigerde opslag blijft de keuze in het geheugen. Bewaren synchroniseert tussen componenten en tabbladen. Verwijderen gebeurt met hetzelfde bladwijzericoon.
 

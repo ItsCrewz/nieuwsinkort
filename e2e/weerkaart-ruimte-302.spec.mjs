@@ -1,21 +1,19 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openKaartFeed } from "./hulp.mjs";
 
-// #302/#2712: de lazy weerkaart toont placeholder, gevulde kaart, leegstaat en foutuitkomst; sinds #2712 zonder vaste hoogte of interne scroll.
+// #302/#2812: de lazy weerstrook in de footer toont placeholder, gevulde strook, lege staat en foutuitkomst; één regel, nooit horizontale overflow.
 // Deterministisch: geen echte klok, geen waitForTimeout, geen extern netwerk; de chunk wordt met een handmatige poort vastgehouden.
 // Lokaal zonder Playwright-chromium: PW_CHROME=/usr/bin/google-chrome.
 // eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, info) => { test.skip(info.project.name !== "chromium", "alleen het chromium-project"); });
 test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
 
-const GEVULD = JSON.parse(readFileSync("public/data.json", "utf8")).weer; // echte weerdata: de zwaarste inhoud die de kaart toont
-// Lage viewports: de kop (.nc-head) is dan hoger dan het scherm, dus een hoogteverschil schuift het eerste feeditem.
-const VIEWPORTS = { mobiel: { width: 390, height: 600 }, desktop: { width: 1280, height: 500 } };
-// Lange verwachting plus waarschuwing: natuurlijke hoogte ruim boven de vaste ruimte; de kaart scrolt dan zelf.
+const GEVULD = JSON.parse(readFileSync("public/data.json", "utf8")).weer; // echte weerdata
+const VIEWPORTS = { mobiel: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
+// Lange verwachting plus waarschuwing: de verwachting hoort niet in de footer, de waarschuwing wel.
 const ZIN = "In het noorden en westen is het wisselend bewolkt met af en toe een bui, elders blijft het overwegend droog met flinke opklaringen en een matige tot vrij krachtige wind uit zuidwest. ";
-const LANG = { ...GEVULD, verwachting: ZIN.repeat(6).trim(), waarschuwing: "Code oranje: zware windstoten tot 100 km/u in de kustgebieden. " + ZIN.repeat(2).trim() };
-// Gevuld op mobiel en desktop; de lange variant alleen op mobiel, waar de kaart het krapst is.
+const LANG = { ...GEVULD, verwachting: ZIN.repeat(6).trim(), waarschuwing: "Code oranje: zware windstoten tot 100 km/u in de kustgebieden." };
+// Gevuld op mobiel en desktop; de lange variant alleen op mobiel, waar de strook het krapst is.
 const STATEN = { gevuld: GEVULD, lang: LANG };
 
 async function open(page, weer, chunk) {
@@ -32,32 +30,37 @@ async function open(page, weer, chunk) {
     await poort.promise;
     if (chunk === "fout") await route.abort("failed"); else await route.continue();
   });
-  await openKaartFeed(page); // de weerkaart staat in de optionele kaartfeed
+  await page.goto("/");
+  await page.locator("footer.foot .wx.wx-ph").waitFor(); // pas na het laden van de data staat het weervak er
+  await page.locator("footer.foot").scrollIntoViewIfNeeded();
   return poort;
 }
 
 for (const [naam, viewport] of Object.entries(VIEWPORTS)) {
   for (const [staat, weer] of Object.entries(STATEN)) {
     if (staat === "lang" && naam !== "mobiel") continue;
-    test(`weerkaart ${naam}, ${staat}: placeholder, daarna volledige inhoud zonder interne scroll`, async ({ page }) => {
+    test(`weerstrook ${naam}, ${staat}: placeholder, daarna compacte strook in de footer`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const poort = await open(page, weer, "ok");
-      await expect(page.locator(".wx.wx-ph")).toHaveCount(1);
+      await expect(page.locator("footer.foot .wx.wx-ph")).toHaveCount(1);
       poort.resolve();
-      await expect(page.locator(".wx:not(.wx-ph)")).toHaveCount(1);
-      await expect(page.locator(".wx-now")).toBeVisible();
-      // Geen vaste hoogte of interne scroll meer (#2712): niets wordt afgekapt, de pagina scrolt.
-      const scroll = await page.locator(".wx").evaluate((el) => ({ y: getComputedStyle(el).overflowY, past: el.scrollHeight <= el.clientHeight + 1 }));
-      expect(scroll).toEqual({ y: "visible", past: true });
+      await expect(page.locator(".wx:not(.wx-ph)")).toHaveCount(1); // één keer, niet dubbel
+      await expect(page.locator("footer.foot .wx:not(.wx-ph)")).toBeVisible();
+      await expect(page.locator(".wx-nu")).toContainText("°");
+      await expect(page.getByText("De dag in het kort")).toHaveCount(0);
+      await expect(page.locator(".wx-text, .wx-stats, .wx-days")).toHaveCount(0);
+      const m = await page.evaluate(() => ({ b: document.documentElement.scrollWidth - document.documentElement.clientWidth, h: document.querySelector(".wx").getBoundingClientRect().height }));
+      expect(m.b).toBeLessThanOrEqual(0);
+      // Mobiel zijn alle footerlinks minimaal 44px hoog; langere bronnamen kunnen daardoor extra afbreken.
+      expect(m.h).toBeLessThan(staat === "lang" ? 400 : naam === "mobiel" ? 140 : 110);
       if (staat === "lang") {
-        await expect(page.locator(".wx-text")).toContainText("zuidwest");
-        await page.locator(".wx-src").scrollIntoViewIfNeeded();
-        await expect(page.locator(".wx-src")).toBeVisible();
+        await expect(page.locator(".wx .alert")).toContainText("zware windstoten");
+        await expect(page.locator(".wx")).not.toContainText("opklaringen");
       }
     });
   }
 
-  test(`weerkaart ${naam}, foutuitkomst: melding in plaats van de kaart`, async ({ page }) => {
+  test(`weerstrook ${naam}, foutuitkomst: melding in plaats van de kaart`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const poort = await open(page, GEVULD, "fout");
     poort.resolve();

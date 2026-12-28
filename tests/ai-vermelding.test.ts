@@ -10,4 +10,4 @@ for (const f of bestanden("src").filter((p) => /\.(tsx?|css)$/.test(p))) {
   assert.ok(!/ai-vermelding|AiVermelding/.test(tekst), `${f} verwijst nog naar AiVermelding`);
 }
 const app = readFileSync("src/App.tsx", "utf8");
-assert.match(app, /<footer className="foot">[\s\S]*Samenvattingen op nieuwsinkort worden gemaakt met AI en kunnen fouten bevatten\. Lees bij twijfel altijd de bron\.[\s\S]*<\/footer>/);
+assert.match(app, /<footer className="foot">[\s\S]*Het nieuws van vandaag, samengevat met AI\. AI kan fouten maken\. Check bij twijfel de bron\.[\s\S]*<\/footer>/);
