@@ -1,32 +1,235 @@
 // Bewaar de inhoud lokaal, zodat een bericht na een dagwissel leesbaar blijft.
-import type { Item } from "./types";
-import { artikelId } from "./artikelid";
+import type { Data, Item, Meer } from "./types";
+import { artikelId, artikelPad, linkId, oudeLinkId, parsePad } from "./artikelid";
 import { valideer } from "./valideer";
 import { itemKey } from "./nieuws-hulp";
 import { herstelItemTekst } from "./schoon";
-import { corrigeerItem } from "./correcties";
+import { BEWAARDE_CORRECTIES, INGETROKKEN_BERICHTEN, corrigeerItem, corrigeerMeer, pastBij } from "./correcties";
+import { ams } from "./tijd";
 
 export const BEWAARD_SLEUTEL = "nieuwsinkort-bewaard-v3";
 export const bewaarId = (item: Item) => artikelId(item) || itemKey(item);
-export type BewaardBericht = { item: Item; dag: string };
+export type BewaardBericht = {
+  item: Item;
+  dag: string;
+  datum?: string;
+  adres?: string;
+  uitgebreid?: Meer;
+  status?: "gecorrigeerd" | "ingetrokken";
+  /** Oud id waarvan de inhoud (nog) niet kon worden teruggevonden. */
+  ontbreekt?: true;
+};
+const isDag = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const gelijk = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+export function schoonUitgebreid(v: unknown): Meer | undefined {
+  if (!isObj(v)) return undefined;
+  const uit: Meer = {};
+  if (strings(v.uitleg)) uit.uitleg = [...v.uitleg];
+  if (Array.isArray(v.perBron)) uit.perBron = v.perBron.filter((b) => isObj(b) && typeof b.site === "string" && typeof b.href === "string" && strings(b.punten)).map((b) => ({ site: b.site, href: b.href, punten: [...b.punten] }));
+  return uit.uitleg?.length || uit.perBron?.length ? uit : undefined;
+}
+
+/** Alleen de gepubliceerde samenvatting en de gegevens die nodig zijn om het bericht terug te lezen. */
+export function maakBewaard(item: Item, dag: string): BewaardBericht {
+  const id = artikelId(item);
+  const kopie: Item = {
+    ...(id ? { id } : {}),
+    cat: item.cat, kop: item.kop, ai: item.ai, samenvatting: item.samenvatting,
+    punten: [...(item.punten ?? [])], tijd: item.tijd,
+    bronnen: (item.bronnen ?? []).map(({ site, href }) => ({ site, href })),
+  };
+  if (item.t !== undefined) kopie.t = item.t;
+  if (item.meer !== undefined) kopie.meer = item.meer;
+  if (item.ruw !== undefined) kopie.ruw = item.ruw;
+  if (item.beeld !== undefined) kopie.beeld = item.beeld;
+  if (item.beelden !== undefined) kopie.beelden = [...item.beelden];
+  return herstelBewaard({ item: kopie, dag, datum: dag, adres: artikelPad(kopie, dag) });
+}
+
+function trekIn(b: BewaardBericht): BewaardBericht {
+  if (b.status === "ingetrokken") return b;
+  const item: Item = { ...b.item, ai: "", samenvatting: "", punten: [] };
+  delete item.meer; delete item.beeld; delete item.beelden; delete item.feitContext;
+  const uit: BewaardBericht = { ...b, item, status: "ingetrokken" };
+  delete uit.uitgebreid;
+  return uit;
+}
+
 /** Eerder bewaarde berichten tonen met dezelfde tekstregels als verse data (#2612): afgebroken ai/samenvatting/kernpunten worden hersteld. Blijft er
  *  niets heel over, dan houdt het bericht alleen zijn kop en bronlinks (nooit een afgebroken zin); het blijft bewaard, zodat de gebruiker het kan verwijderen. */
 export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
-  const item: any = { ...corrigeerItem(b.item) };
+  const id = bewaarId(b.item);
+  if (b.status === "ingetrokken" || b.item.ingetrokken || INGETROKKEN_BERICHTEN.some((v) => pastBij(v, id, b.dag))) return trekIn(b);
+  let item: Item = { ...corrigeerItem(b.item) };
+  for (const c of BEWAARDE_CORRECTIES) if (pastBij(c, id, b.dag)) item = { ...item, ...c.wijziging, id: b.item.id };
   herstelItemTekst(item);
-  return { ...b, item };
+  const uit: BewaardBericht = { ...b, item };
+  if (b.uitgebreid !== undefined) {
+    const m = schoonUitgebreid(corrigeerMeer(item, b.uitgebreid));
+    if (m) uit.uitgebreid = m; else delete uit.uitgebreid;
+  }
+  if (!b.ontbreekt) {
+    uit.datum = b.dag;
+    const p = typeof b.adres === "string" ? parsePad(b.adres) : null;
+    uit.adres = p && p.dag === b.dag && p.id === artikelId(item) ? b.adres : artikelPad(item, b.dag);
+  }
+  if (inhoud(b.item) !== inhoud(item) || (b.uitgebreid !== undefined && !gelijk(b.uitgebreid, uit.uitgebreid) && corrigeerItem(b.item) !== b.item)) {
+    // Alleen een redactionele correctie is een correctie; het herstellen van afgebroken tekst niet.
+    const redactioneel = corrigeerItem(b.item) !== b.item || BEWAARDE_CORRECTIES.some((c) => pastBij(c, id, b.dag));
+    if (redactioneel) uit.status = "gecorrigeerd";
+  }
+  return uit;
 };
+
+const inhoud = (i: Item) => JSON.stringify([i.kop, i.ai, i.samenvatting, i.punten, (i.bronnen ?? []).map((b) => [b.site, b.href]), i.cat]);
+
+function oudId(id: string, dag?: unknown, adres?: string): BewaardBericht | null {
+  if (!id || id.length > 600) return null;
+  const pad = parsePad(id);
+  if (pad) return oudId(pad.id, pad.dag, id);
+  const d = isDag(dag) ? dag : "";
+  const item: Item = { cat: "nl", kop: "Eerder bewaard bericht", ai: "", samenvatting: "", punten: [], tijd: "", bronnen: [] };
+  if (/^[a-z0-9]{8}$/.test(id)) item.id = id;
+  else item.oudBewaardId = id;
+  return { item, dag: d, ontbreekt: true, ...(adres ? { adres } : {}) };
+}
+
+export const bewaardSleutel = (b: BewaardBericht) => b.ontbreekt && b.item.oudBewaardId ? b.item.oudBewaardId : bewaarId(b.item);
+
+function normaliseer(b: unknown): BewaardBericht | null {
+  try {
+    if (typeof b === "string") return oudId(b);
+    if (!isObj(b)) return null;
+    let item = b.item;
+    let dag = b.dag ?? b.datum;
+    // Een heel oud, los opgeslagen bericht zonder omhulling.
+    if (item === undefined && typeof b.kop === "string") item = b;
+    if (item === undefined && typeof b.id === "string") return oudId(b.id, dag);
+    if (typeof item === "string") return oudId(item, dag);
+    if (!isObj(item)) return null;
+    if (!isDag(dag) && typeof item.t === "number" && Number.isFinite(item.t)) dag = ams(item.t).iso;
+    if (b.ontbreekt === true) {
+      const id = typeof item.id === "string" ? item.id : item.oudBewaardId;
+      return typeof id === "string" ? oudId(id, dag, typeof b.adres === "string" ? b.adres : undefined) : null;
+    }
+    if (!isDag(dag)) return null;
+    const kandidaat: Record<string, any> = { ...item };
+    // Alleen een los opgeslagen oud bericht kan tekstvelden missen.
+    if (item === b) {
+      kandidaat.ai ??= "";
+      kandidaat.samenvatting ??= "";
+      kandidaat.punten ??= [];
+      kandidaat.tijd ??= "";
+      kandidaat.bronnen ??= [];
+      delete kandidaat.dag;
+      delete kandidaat.datum;
+    }
+    if (valideer({ gegenereerd: `${dag}T12:00:00Z`, datum: dag, dag_samenvatting: "", items: [kandidaat], filmpjes: [], dumpert: [] }).data.items.length !== 1) return null;
+    const uit: BewaardBericht = item === b ? { item: kandidaat as Item, dag } : { ...b, item: kandidaat as Item, dag };
+    return herstelBewaard(uit);
+  } catch { return null; }
+}
+
 export function leesBewaard(storage?: Pick<Storage, "getItem"> | null): BewaardBericht[] {
   try {
     const waarde: unknown = JSON.parse(storage?.getItem(BEWAARD_SLEUTEL) || "[]");
     if (!Array.isArray(waarde)) return [];
-    return waarde.filter((b): b is BewaardBericht => {
-      if (!b || typeof b.dag !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.dag)) return false;
-      try { return valideer({ gegenereerd: `${b.dag}T12:00:00Z`, datum: b.dag, dag_samenvatting: "", items: [b.item], filmpjes: [], dumpert: [] }).data.items.length === 1; } catch { return false; }
-    }).slice(0, 100).map(herstelBewaard);
+    return waarde.map(normaliseer).filter((b): b is BewaardBericht => b !== null).slice(0, 100);
   } catch { return []; } // Geblokkeerde of beschadigde opslag mag lezen niet verhinderen.
 }
+
 export function wisselBewaard(lijst: BewaardBericht[], item: Item, dag: string): BewaardBericht[] {
-  const id = bewaarId(item);
-  return lijst.some((b) => bewaarId(b.item) === id) ? lijst.filter((b) => bewaarId(b.item) !== id) : [{ item, dag }, ...lijst].slice(0, 100);
+  const id = item.oudBewaardId || bewaarId(item);
+  return lijst.some((b) => bewaardSleutel(b) === id) ? lijst.filter((b) => bewaardSleutel(b) !== id) : [maakBewaard(item, dag), ...lijst].slice(0, 100);
+}
+
+function vindLive(b: BewaardBericht, items: Item[]): Item | undefined {
+  const id = bewaardSleutel(b);
+  const exact = items.find((i) => bewaarId(i) === id);
+  if (exact) return exact;
+  const alias = items.filter((i) => i.bronnen?.some((s) => linkId(s.href) === id || oudeLinkId(s.href) === id));
+  if (alias.length === 1) return alias[0];
+  if (b.ontbreekt) {
+    const oud = items.filter((i) => itemKey(i) === id);
+    if (oud.length === 1) return oud[0];
+  }
+  return undefined;
+}
+
+/** Verwerk alleen expliciete correcties en intrekkingen; een bericht dat door de dagwissel verdwijnt blijft gewoon bewaard. */
+export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live = true): BewaardBericht[] {
+  let gewijzigd = false;
+  const t = Date.parse(data?.gegenereerd || "");
+  const dag = Number.isFinite(t) ? ams(t).iso : "";
+  const uit = lijst.map((oud) => {
+    let b = herstelBewaard(oud);
+    if (data && live && dag) {
+      const id = bewaardSleutel(b);
+      const intrekkingen = Array.isArray(data.ingetrokken) ? data.ingetrokken : [];
+      if (intrekkingen.some((v) => pastBij(v, id, b.dag))) b = trekIn(b);
+      if (b.status !== "ingetrokken") {
+        const correcties = Array.isArray(data.bewaardeCorrecties) ? data.bewaardeCorrecties : [];
+        // Correcties staan van oud naar nieuw: voeg ze samen, met de nieuwste waarde per veld.
+        let expliciet: Partial<Item> | undefined;
+        for (const c of correcties) if (c && pastBij(c, id, b.dag) && isObj(c.item)) {
+          const wijziging = { ...c.item };
+          // fotos() geeft beelden voorrang: houd beide beeldvelden gelijk aan de nieuwste beeldcorrectie.
+          const heeftBeeld = Object.prototype.hasOwnProperty.call(wijziging, "beeld");
+          const heeftBeelden = Object.prototype.hasOwnProperty.call(wijziging, "beelden");
+          if (heeftBeeld && !heeftBeelden) wijziging.beelden = wijziging.beeld ? [wijziging.beeld] : [];
+          else if (heeftBeelden && !heeftBeeld) wijziging.beeld = wijziging.beelden?.[0];
+          expliciet = { ...expliciet, ...wijziging };
+          // Een intrekking blijft definitief, ook als er later nog een correctie volgt.
+          if (c.item.ingetrokken) break;
+        }
+        let nieuw: Item | undefined;
+        if (expliciet) nieuw = { ...b.item, ...expliciet };
+        // Hetzelfde bericht kan op een latere dag opnieuw, en gecorrigeerd, in de live data staan.
+        else if (!b.dag ? b.ontbreekt : b.dag <= dag) {
+          if (b.dag === dag || b.ontbreekt) nieuw = vindLive(b, data.items ?? []);
+          else nieuw = (data.items ?? []).find((i) => bewaarId(i) === id);
+        }
+        if (nieuw?.ingetrokken) b = trekIn(b);
+        else if (nieuw) {
+          const nieuweDag = b.ontbreekt && !b.dag ? dag : b.dag;
+          if (b.ontbreekt) b = maakBewaard(nieuw, nieuweDag);
+          else {
+            const kandidaat = maakBewaard(nieuw, b.dag);
+            // Het oorspronkelijke id blijft de identiteit van de bladwijzer.
+            if (bewaarId(kandidaat.item) !== id) {
+              if (/^[a-z0-9]{8}$/.test(id)) {
+                kandidaat.item.id = id;
+                kandidaat.adres = artikelPad(kandidaat.item, b.dag);
+              }
+            }
+            const veranderd = inhoud(b.item) !== inhoud(kandidaat.item);
+            const meerVeranderd = b.item.meer !== kandidaat.item.meer;
+            const meta = (i: Item) => [i.tijd, i.t, i.ruw, i.beeld, i.beelden];
+            const metaVeranderd = !!expliciet && !gelijk(meta(b.item), meta(kandidaat.item));
+            if (veranderd || meerVeranderd || metaVeranderd) {
+              const volgende: BewaardBericht = { ...kandidaat, adres: b.adres || kandidaat.adres, status: veranderd || metaVeranderd ? "gecorrigeerd" : b.status };
+              if (!volgende.status) delete volgende.status;
+              if (!veranderd && !meerVeranderd && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;
+              else if (!veranderd && !kandidaat.item.meer && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;
+              b = volgende;
+            }
+          }
+        }
+      }
+    }
+    if (!gelijk(b, oud)) { gewijzigd = true; return b; }
+    return oud;
+  });
+  return gewijzigd ? uit : lijst;
+}
+
+/** Bewaar onleesbare oude invoer ongewijzigd, zodat een migratie niets stil verwijdert. */
+export function onleesbareBewaarde(ruw: string | null): unknown[] {
+  try {
+    const waarde: unknown = JSON.parse(ruw || "[]");
+    return Array.isArray(waarde) ? waarde.filter((b) => normaliseer(b) === null) : [];
+  } catch { return []; }
 }

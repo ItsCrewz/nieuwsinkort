@@ -565,8 +565,14 @@ iframe.f-media{opacity:1}
 @media (min-width:641px){.redactie-raster{column-gap:40px}}
 .kaart.geenbeeld:not(.kort,.rij) .verhaal-tekst::before{content:"";width:32px;height:3px;border-radius:2px;background:var(--accent)}
 .kaart.geenbeeld:not(.kort,.rij) h2{font-size:clamp(1.5rem,.7vw + 1.2rem,1.75rem)}
-.redactie-keuze{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;margin-top:32px}
-.redactie-keuze button{min-height:44px;display:flex;gap:8px;align-items:center}
+.leesrij,.redactie-terug{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.leesrij-sectie{padding:var(--sp6) 0 var(--sp4)}
+.leesrij-sectie .sectiekop{padding:0}
+.leesrij h1,.redactie-terug h1{min-width:0}
+.leesknop{color:var(--ink);min-height:44px;flex:none;justify-content:center;text-align:right;padding:0;border:0;background:none;cursor:pointer}
+.textbtn,.linkbtn{display:inline-flex;align-items:center;gap:6px}
+.redactie-feed{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}.redactie-feed>.nf-box{overflow:clip}
+.kop-bewaard-plek{display:contents}
 .redactie-meer{margin:24px auto;display:flex}
 .redactie-kop{font-size:var(--t-sectie);margin:var(--sp3) 0 var(--sp4)!important}
 .redactie-melding{padding:12px 0 20px;color:var(--soft)}
@@ -576,7 +582,8 @@ iframe.f-media{opacity:1}
 .zweef [aria-current="page"]{color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .zweef [aria-current="page"] .ic{color:var(--accent)}
 .zweef button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.redactie-terug{position:absolute;bottom:94px;left:24px;z-index:9}
+.redactie-terug{max-width:1312px;width:100%;margin:auto;padding:8px clamp(16px,2.5vw,36px);flex:none}
+.redactie-terug h1{font-size:var(--t-sectie);outline:none}
 /* Zoekknop in de glazen kopbalk, ook buiten de React-container bereikbaar. */
 body:has(.redactie) .zoek-knop{top:12px;bottom:auto;left:auto;right:64px;width:44px;height:44px;box-shadow:none;border:0;background:transparent;color:var(--ink)}
 body:has(.redactie) .zoek-terug{bottom:92px}
@@ -651,7 +658,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 }
 @media (min-width:1021px){.zweef{display:none}
               }
-.redactie-keuze .textbtn{color:var(--ink)}
+.kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+@media(max-width:480px){.bar:has(.kop-bewaard){gap:4px}.bar:has(.kop-bewaard) .ctrls{gap:0}.bar:has(.kop-bewaard) .ctrls .iconbtn,.bar:has(.kop-bewaard) .leesinstellingen summary{width:36px;height:44px;flex:none}.kop-bewaard{position:relative;min-width:36px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:3px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar:has(.kop-bewaard) .wx-knop{padding:0 4px;gap:3px}}
 body:has(.redactie) .nf-tabs .fbar{display:none}
 .leesmenu .srcbtn-l{display:block}
 .detail{position:relative}

@@ -48,7 +48,7 @@ for (const [naam, width, height] of [["desktop", 1440, 900], ["tablet", 1000, 80
     await expect(page).toHaveURL(/bericht/);
     await controleer("artikel");
     await page.goto("/#/");
-    await page.getByRole("button", { name: /Lees kaart voor kaart/ }).click();
+    await page.getByRole("button", { name: /Eén voor één lezen/ }).click();
     await expect(page.locator(".nc-end footer.foot")).toHaveCount(1);
     await controleer("kaartfeed");
   });

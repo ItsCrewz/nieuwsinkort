@@ -1,4 +1,6 @@
-import { BewaarKnop } from "./bewaar-knop";
+import { BewaarKnop, KopBewaard, bewaarUitgebreid } from "./bewaar-knop";
+import { bewaardLive } from "./bewaard-live";
+import type { BewaardBericht } from "./bewaard";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +18,7 @@ import { nieuwePunten, zelfdeRuweTekst } from "./dubbel";
 import { stripBronvermelding } from "./bronvermelding";
 import { CAT_LABEL } from "./tabs";
 import { useMeer } from "./meer";
+import { corrigeerMeer } from "./correcties";
 import { artikelUrl, deel } from "./delen";
 import { useTerugvegen } from "./terugvegen";
 import { useKopFocus } from "./kopfocus";
@@ -54,10 +57,19 @@ function zonderBronvermelding(item: Item): Item {
   return { ...item, ai: schoon(item.ai || ""), samenvatting: schoon(item.samenvatting || ""), punten: item.bronnen?.some((b) => verzamelUrl(b.href)) ? relevantePunten((item.punten ?? []).map(schoon), item.kop, item.ai, item.samenvatting) : (item.punten ?? []).map(schoon) };
 }
 
-export function MeerTekst({ item, bionic, meerBronnen, zichtbaar }: { item: Item; bionic: boolean; meerBronnen?: Bron[]; zichtbaar: string[] }) {
+export function MeerTekst({ item, bionic, meerBronnen, zichtbaar, bewaard }: { item: Item; bionic: boolean; meerBronnen?: Bron[]; zichtbaar: string[]; bewaard?: BewaardBericht }) {
   const { meer: opgehaald, laden, fout, opnieuw } = useMeer(item);
-  const meer = filterMeer(opgehaald, meerBronnen);
+  useEffect(() => {
+    if (opgehaald && !laden) bewaarUitgebreid(item, opgehaald);
+  }, [item, opgehaald, laden]);
+  const lokaal = bewaard?.uitgebreid ?? null;
+  const meer = filterMeer(corrigeerMeer(item, opgehaald ?? lokaal), meerBronnen);
+  if (lokaal && laden) return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meerBronnen={meerBronnen} meer={filterMeer(lokaal, meerBronnen)} fout={false} opnieuw={opnieuw} />;
   if (laden) return <div className="d-meer-laden" aria-busy="true" aria-label="Meer tekst laden"><span /><span /><span /></div>;
+  return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meerBronnen={meerBronnen} meer={meer} fout={fout && !lokaal} opnieuw={opnieuw} />;
+}
+
+function MeerInhoud({ item, bionic, zichtbaar, meerBronnen, meer, fout, opnieuw }: { item: Item; bionic: boolean; zichtbaar: string[]; meerBronnen?: Bron[]; meer: import("./types").Meer | null; fout: boolean; opnieuw: () => void }) {
   const sites = (item.bronnen ?? []).map((b) => b.site);
   const o = uitgebreidOntdubbeld(zonderBronvermelding(item), meer && { ...meer, uitleg: meer.uitleg?.map((p) => stripBronvermelding(p, sites)) });
   const uitleg = item.ruw ? o.uitgebreid.filter((p) => !zelfdeRuweTekst(p, item.kop)) : o.uitgebreid;
@@ -171,8 +183,8 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 
 export { escapeSluit } from "./kopfocus";
 
-export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
-  const url = artikelUrl(item, dag);
+export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: { bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
+  const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
   const artRef = useRef<HTMLElement>(null);
   useTerugvegen(artRef, onBack);
@@ -204,6 +216,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
       <header className="d-head">
         <div className="meta">
           <span className="d-cat">{CAT_LABEL[item.cat] ?? item.cat}</span>
+          {bewaard?.dag ? <time dateTime={bewaard.dag}>{new Date(bewaard.dag + "T12:00:00Z").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}</time> : null}
           {item.tijd ? <time className="tnum" dateTime={publicatieIso(item.t)}>{item.tijd}</time> : null}
           {item.ruw ? <span>nog niet samengevat</span> : null}
           {bronnen.length ? <span>{bronnenTekst(bronnen.length)}</span> : null}
@@ -213,13 +226,14 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
         {videobron ? <a className="btn ghost d-more" href={veiligeUrl(videobron.href)} target="_blank" rel="noopener noreferrer">Bekijk video bij {videobron.site}<span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
       </header>
       <BewaarKnop item={item} dag={dag} />
+      {!bewaard && <KopBewaard data={bewaardLive.data} live={bewaardLive.live} />}
       {intro || punten.length ? <section className="d-kort" aria-label={punten.length ? "Belangrijkste punten" : "In het kort"}>
         <h2 className="d-h">In het kort</h2>
         {intro ? <p className="d-lead bn"><BionicText text={intro} on={bionic} /></p> : null}
         {punten.length ? <ol className="points bn">{punten.map((p, i) => <li key={i}><BionicText text={p} on={bionic} /></li>)}</ol> : null}
       </section> : null}
       {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
-      <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} /></Foutgrens>
+      <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} bewaard={bewaard} /></Foutgrens>
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
         <h2 className="d-h">Bronnen</h2>
         {bronnen.length ? (

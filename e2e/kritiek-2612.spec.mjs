@@ -132,7 +132,7 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
     }, items.slice(0, 30));
     await page.goto("#/");
     await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
-    await page.getByRole("button", { name: mobiel ? "Bewaard" : "Bewaarde berichten", exact: true }).last().click();
+    await (mobiel ? page.getByRole("button", { name: "Bewaard", exact: true }).last() : page.locator("header").getByRole("link", { name: /^Bewaard:/ })).click();
     await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
     expect(await page.locator(".redactie-raster .verhaal").count()).toBe(30);
     await naar(page, 1100);
@@ -161,7 +161,7 @@ for (const [b, h, mobiel] of [[390, 844, true], [1363, 936, false]]) {
     await page.addInitScript((lijst) => { localStorage.setItem("nieuwsinkort-bewaard-v3", JSON.stringify(lijst.map((item) => ({ item, dag: new Date().toISOString().slice(0, 10) })))); }, bewaard);
     await page.goto("#/");
     await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
-    await page.getByRole("button", { name: mobiel ? "Bewaard" : "Bewaarde berichten", exact: true }).last().click();
+    await (mobiel ? page.getByRole("button", { name: "Bewaard", exact: true }).last() : page.locator("header").getByRole("link", { name: /^Bewaard:/ })).click();
     await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
     const tekst = await page.locator(".redactie-raster").innerText();
     expect(tekst).toContain("Eerste hele zin over de brug.");
@@ -290,7 +290,7 @@ test("kaartfeed: herstel en nieuwe artikelen", async ({ page }) => {
   const ids = await page.locator(".nf .nc").evaluateAll((kaarten) => kaarten.map((kaart) => kaart.dataset.id));
   await page.evaluate((ids) => sessionStorage.setItem("nieuwsinkort-nieuwspositie:alles", JSON.stringify({ id: ids[2], offset: 0, volgorde: ids.slice(1), nieuw: [] })), ids);
   await page.reload();
-  await page.getByRole("button", { name: /Lees kaart voor kaart/ }).click();
+  await page.getByRole("button", { name: /Eén voor één lezen/ }).click();
   await expect(page.locator(".nf-nieuw")).toContainText("1 nieuwe artikel");
   await expect.poll(() => page.locator(".nf").evaluate((feed) => Math.abs(feed.scrollTop - feed.querySelectorAll(".nc")[2].offsetTop))).toBeLessThan(3);
   await page.locator(".nf-nieuw button").first().click();

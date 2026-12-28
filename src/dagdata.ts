@@ -3,7 +3,8 @@
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
-import { corrigeerData } from "./correcties";
+import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
+import { artikelId } from "./artikelid";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -55,14 +56,28 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
   return `${iso}\n${tag} klaar=${Math.floor(eind)}\n${body}`;
 }
 
+/** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
+function itemIntrekkingen(d: any): string[] {
+  if (!Array.isArray(d?.items)) return [];
+  // Het id is de identiteit van het bericht, ook als de intrekking op een latere dag wordt gepubliceerd.
+  return d.items.filter((i: any) => i?.ingetrokken).map((i: any) => artikelId({ ...i, bronnen: Array.isArray(i.bronnen) ? i.bronnen : [] })).filter(Boolean);
+}
+
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
   const data = corrigeerData(data0); // hotfix #2812: bestaande KV-data meteen corrigeren
   const rawItems = Array.isArray(data?.items) ? data.items : [];
-  const items = rawItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? rawItems : rawItems.filter(magPubliceren).map(schoonPubItem);
+  const d0 = data as any;
+  const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
+  const dagVanData = typeof d0?.gegenereerd === "string" && Number.isFinite(Date.parse(d0.gegenereerd)) ? dag(d0.gegenereerd) : "";
+  const perItem = itemIntrekkingen(data);
+  ingetrokken.push(...perItem);
+  const actief = (i: any) => !i?.ingetrokken && !ingetrokken.some((v) => pastBij(v, artikelId(i ?? {}), dagVanData));
+  const toegestaneItems = ingetrokken.length || rawItems.some((i) => i?.ingetrokken) ? rawItems.filter(actief) : rawItems;
+  const items = toegestaneItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
   const selectie = hoofdselectie(dagItems, nu);
-  return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
+  return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
@@ -198,6 +213,8 @@ export function merge(S: any, H: any) {
   }).slice(0, 25);
   return {
     ...base,
+    ...((Array.isArray(S?.ingetrokken) || Array.isArray(H.ingetrokken) || itemIntrekkingen(S).length || itemIntrekkingen(H).length) ? { ingetrokken: [...(Array.isArray(S?.ingetrokken) ? S.ingetrokken : []), ...(Array.isArray(H.ingetrokken) ? H.ingetrokken : []), ...itemIntrekkingen(S), ...itemIntrekkingen(H)] } : {}),
+    ...((Array.isArray(S?.bewaardeCorrecties) || Array.isArray(H.bewaardeCorrecties)) ? { bewaardeCorrecties: (hNieuwer ? [S, H] : [H, S]).flatMap((d: any) => Array.isArray(d?.bewaardeCorrecties) ? d.bewaardeCorrecties : []) } : {}),
     datum: H.datum || base.datum,
     dag_samenvatting: (hNieuwer && H.dag_samenvatting) || base.dag_samenvatting || H.dag_samenvatting || "",
     tab_samenvatting: tabSam,

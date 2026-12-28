@@ -150,10 +150,16 @@ for (const [naam, viewport] of Object.entries(VIEWPORTS)) {
 }
 
 test("headerweer: plaatsnaam verdwijnt alleen op een te volle mobiele header", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 480, height: 844 });
   await open(page);
   const plaats = page.locator("header .wx-plaats");
   await expect(plaats).toBeVisible();
+  // Met de bewaarknop in de header is er op 390 px geen ruimte meer voor de plaatsnaam.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(plaats).toBeHidden();
+  await expect(page.locator("header .wx-knop")).toBeVisible();
+  await expect(page.locator("header .wx-knop")).toHaveAttribute("aria-label", /Nederland/);
+  await expect(page.locator("header .kop-bewaard")).toBeVisible();
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(plaats).toBeHidden();
   await expect(page.locator("header .wx-knop")).toBeVisible();

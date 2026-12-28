@@ -25,7 +25,8 @@ console.log("✓ v3: bladwijzers bewaren de inhoud en dag, begrenzen opslag en v
 const items = Array.from({ length: 10 }, (_, i) => ({ ...item, id: i.toString(16).padStart(8, "0"), kop: `${item.kop} ${i}` }));
 const data: Data = { datum: dag, gegenereerd: `${dag}T12:00:00Z`, dag_samenvatting: "De dag in het kort.", items, filmpjes: [], dumpert: [], weer: { plaats: "Nederland", bijgewerkt: "", verwachting: "", waarschuwing: "", dagen: [], bronnen: [] } };
 const html = renderToStaticMarkup(createElement(Redactie, { data, items, view: "alles", bionic: false, onOpen() {}, keepOrder: true, zoekterm: "", children: "Kaartfeed", footer: "Voettekst" }));
-for (const tekst of ["bento", "held", "Meest besproken", "Verder vandaag", "Lees kaart voor kaart", "Bewaarde berichten", "Bewaar bericht"]) assert.ok(html.includes(tekst), tekst);
+for (const tekst of ["bento", "held", "Meest besproken", "Verder vandaag", "Eén voor één lezen", "Bewaar bericht"]) assert.ok(html.includes(tekst), tekst);
+assert.ok(!html.includes("redactie-keuze") && !html.includes("Lees kaart voor kaart"), "de oude rij onderaan is weg");
 assert.ok(!html.includes("Snel bijgepraat") && !html.includes("class=\"snel"), "Snel bijgepraat is weg");
 assert.match(html, /href="#\/bericht\/00000000"/);
 assert.doesNotMatch(html, />Kaartfeed</, "de optionele kaartfeed mount pas na een bewuste keuze");

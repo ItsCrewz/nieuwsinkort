@@ -59,6 +59,7 @@ class Knoop {
   setAttributeNS(_ns: string | null, n: string, w: string) { this.attrs[n] = String(w); }
   removeAttribute(n: string) { delete this.attrs[n]; }
   addEventListener() {} removeEventListener() {}
+  remove() { this.ouder?.removeChild(this); }
   focus() {}
   classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
   inhoud(): string { return this.nodeType === 3 ? this.tekst : this.kinderen.map((k) => k.inhoud()).join(""); }
@@ -66,7 +67,7 @@ class Knoop {
 }
 const doc: any = {
   createElement: (n: string) => new Knoop(n.toUpperCase()), createElementNS: (_ns: string, n: string) => new Knoop(n.toUpperCase()), createTextNode: (t: string) => { const k = new Knoop("#text", 3); k.tekst = t; return k; },
-  addEventListener() {}, removeEventListener() {}, body: null,
+  querySelector: () => null, addEventListener() {}, removeEventListener() {}, body: null,
 };
 doc.body = new Knoop("BODY");
 g.document = doc;

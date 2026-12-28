@@ -42,7 +42,7 @@ class Knoop {
 }
 const doc: any = {
   createElement: (n: string) => new Knoop(n.toUpperCase()), createElementNS: (_ns: string, n: string) => new Knoop(n.toUpperCase()), createTextNode: (t: string) => { const k = new Knoop("#text", 3); k.tekst = t; return k; },
-  addEventListener() {}, removeEventListener() {}, body: null,
+  addEventListener() {}, removeEventListener() {}, querySelector() { return null; }, body: null,
 };
 doc.body = new Knoop("BODY");
 g.document = doc;

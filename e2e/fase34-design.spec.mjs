@@ -184,7 +184,7 @@ test("Snel bijgepraat is weg: mobiel volgt Verder vandaag direct op het hoofdver
   await expect(page.locator(".snel")).toHaveCount(0);
   const volgt = await page.evaluate(() => {
     const bento = document.querySelector(".redactie .bento"), kop = [...document.querySelectorAll(".redactie h2.sectiekop")].find((h) => h.textContent === "Verder vandaag");
-    return !!bento && !!kop && bento.nextElementSibling === kop;
+    return !!bento && !!kop && bento.nextElementSibling === kop.closest(".leesrij-sectie");
   });
   expect(volgt).toBe(true);
 });

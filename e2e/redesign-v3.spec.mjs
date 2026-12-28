@@ -31,7 +31,7 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   });
   await page.route("**/data.json", (r) => r.fulfill({ json: { datum: "2026-12-25", gegenereerd: new Date().toISOString(), dag_samenvatting: basis.ai, items: Array.from({ length: 12 }, (_, i) => ({ ...basis, id: (100 + i).toString(16).padStart(8, "0"), cat: i % 2 ? "tech" : "nl", kop: `Nieuwe technologie voor reizigers ${i}`, t: Date.now() - i * 60000 })), filmpjes: [], dumpert: [] } }));
   await page.reload();
-  await page.getByRole("button", { name: "Bewaarde berichten", exact: true }).click();
+  await page.locator("header").getByRole("link", { name: /^Bewaard:/ }).click();
   await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
   await page.locator(".verhaal-link").first().click();
   await expect(page.locator(".d-title")).toHaveText(titel);
@@ -42,7 +42,8 @@ test("v3: thema, rubrieken, bewaren, dagwissel, zoeken en artikelbronnen", async
   const artikelAudit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(artikelAudit.violations.filter((v) => ["serious", "critical"].includes(v.impact))).toEqual([]);
   await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
-  await page.getByRole("button", { name: "Vandaag", exact: true }).last().click();
+  await page.getByRole("tab", { name: "Voor jou" }).click();
+  await expect(page.locator(".redactie .held")).toBeVisible();
   // Pijltjestoets in de rubriekbalk (overgenomen uit de verwijderde contrastvariant; contrast zelf staat in fase678-audit).
   await page.getByRole("tab", { name: "Home" }).focus();
   await page.keyboard.press("ArrowRight");
@@ -72,7 +73,7 @@ test("v3: leesinstellingen en bestaande kaartfeed blijven bereikbaar", async ({ 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByLabel("Leesinstellingen", { exact: true }).click();
-  await page.getByRole("button", { name: "Lees kaart voor kaart" }).click();
+  await page.getByRole("button", { name: "Eén voor één lezen" }).click();
   await expect(page.locator(".nf")).toBeVisible();
   await expect(page.locator(".nc-title a").first()).toBeAttached();
   await page.getByRole("button", { name: "Terug naar overzicht" }).click();

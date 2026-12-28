@@ -167,7 +167,7 @@ for (const [b, h, thema] of MATRIX) {
       await expect(knop).toHaveAttribute("aria-pressed", "true");
       expect(await vastBinnen(page)).toEqual([]);
       if (mobiel(b)) await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Bewaard", exact: true }).click();
-      else await page.getByRole("button", { name: "Bewaarde berichten" }).click();
+      else await page.locator("header").getByRole("link", { name: /^Bewaard:/ }).click();
       await expect(page.getByRole("heading", { name: "Bewaard voor later", level: 1 })).toBeVisible();
       await expect(page.locator(".redactie-raster .verhaal")).toHaveCount(1);
       expect(await geenOverflow(page)).toBe(true);
