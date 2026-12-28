@@ -488,4 +488,67 @@ async function draai(c: any) {
   console.log("✓ redirects op dezelfde host respecteren robots.txt");
 }
 
+// 12. Een mislukte controle is geen toestemming; de volgende run probeert opnieuw.
+{
+  Date.now = () => now;
+  const oud = globalThis.fetch;
+  wisRobotsCache();
+  globalThis.fetch = (async (input: any) => {
+    if (String(input).endsWith("/robots.txt")) return new Response("tijdelijk weg", { status: 503 });
+    throw new Error("artikel mag niet worden opgehaald");
+  }) as typeof fetch;
+  let misluktRes: any;
+  try {
+    misluktRes = await runJob({ url: nos().href, kind: "art" }, 0);
+  } finally {
+    globalThis.fetch = oud;
+    wisRobotsCache();
+  }
+  assert.equal(misluktRes.ok, false);
+  assert.ok(!misluktRes.geblokkeerd);
+
+  const n = nos();
+  const eerste = context([n]);
+  eerste.c.env.FETCHER.get = () => ({ fetch: async (_u: string, init: any) => {
+    const js = JSON.parse(init.body).jobs;
+    return Response.json(js.map((j: any) => ({ ...misluktRes, url: j.url })));
+  } });
+  await draai(eerste.c);
+  assert.equal(eerste.prompts.length, 0);
+  assert.deepEqual(eerste.c.items, []);
+  assert.ok(!(normLink(n.href) in eerste.c.st.art));
+  eerste.c.leesVid = async () => 0;
+  eerste.c.runsLeft = 1;
+  await leesVerder(eerste.c);
+  assert.ok(!(normLink(n.href) in eerste.c.st.art));
+
+  const tweede = context([nos()], { st: eerste.c.st, blok: { [n.href]: "betaalmuur" } });
+  await draai(tweede.c);
+  assert.ok(tweede.jobs.some((j) => j.kind === "art" && j.url === n.href));
+  assert.equal(tweede.prompts.length, 0);
+  assert.equal(tweede.c.items[0].ai, "Lees bij NOS");
+
+  // Ook een bestaande samenvatting verdwijnt tijdelijk als de hercontrole mislukt.
+  const bestaand = context([nos()]);
+  await draai(bestaand.c);
+  bestaand.c.st.art = {};
+  const later = context([nos()], { st: bestaand.c.st });
+  later.c.env.FETCHER.get = () => ({ fetch: async (_u: string, init: any) => {
+    const js = JSON.parse(init.body).jobs;
+    return Response.json(js.map((j: any) => ({ url: j.url, ok: false, status: 500, ms: 1, err: "HTTP 500", json: [] })));
+  } });
+  await draai(later.c);
+  assert.deepEqual(later.c.items, []);
+  later.c.leesVid = async () => 0;
+  later.c.runsLeft = 1;
+  await leesVerder(later.c);
+  assert.ok(!(normLink(n.href) in later.c.st.art));
+  const hersteld = context([nos()], { st: later.c.st });
+  await draai(hersteld.c);
+  assert.equal(hersteld.prompts.length, 0);
+  assert.equal(hersteld.c.items.length, 1);
+  assert.ok(!hersteld.c.items[0].alleenLink);
+  console.log("✓ mislukte broncontrole blijft ongecontroleerd en wordt opnieuw geprobeerd");
+}
+
 Date.now = echteNow;

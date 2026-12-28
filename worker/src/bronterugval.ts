@@ -11,6 +11,14 @@ export function bronGeblokkeerd(st: State, url: string): boolean {
   return bekendeBlokkade(url) || !!st.bronGeblokkeerd?.[normLink(url)];
 }
 
+/** Alleen een geslaagde controle of een expliciet toegestane RSS-feed geldt als gecontroleerd. */
+export function controleMislukt(r: { ok?: boolean; status?: number; geblokkeerd?: boolean; rssToegestaan?: boolean }): boolean {
+  if (r.ok || r.geblokkeerd || r.rssToegestaan) return false;
+  // Een bereikbaar antwoord dat geen HTML is (bijv. PDF): robots.txt stond toegang toe.
+  if (typeof r.status === "number" && r.status >= 200 && r.status < 300) return false;
+  return true;
+}
+
 export function markeerGeblokkeerd(st: State, url: string, reden: string) {
   const l = normLink(url);
   st.bronGeblokkeerd ||= {};

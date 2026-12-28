@@ -1,5 +1,5 @@
 import type { RunCtx } from "./run-ctx";
-import { alleBronnen, bronGeblokkeerd, markeerGeblokkeerd, migreerBronnen } from "./bronterugval";
+import { alleBronnen, bronGeblokkeerd, controleMislukt, markeerGeblokkeerd, migreerBronnen } from "./bronterugval";
 import { bekendeBlokkade, beveiligItem, isPrimair, maakAlleenLink } from "../../src/brontoegang";
 import { dedupVideos } from "../../src/dedup";
 import { verzamelUrl } from "../../src/puntenrelevantie";
@@ -42,7 +42,7 @@ export async function leesVerder(c: RunCtx) {
       .map((b, i) => ({ b, i })).sort((a, b) => Number(isPrimair(b.b.href)) - Number(isPrimair(a.b.href)) || a.i - b.i).map((x) => x.b).slice(0, 3);
     // nieuwste/meeste bronnen eerst; max 120 nieuwe artikelen per run (Fetcher-DO's met robotscontrole)
     const mOrde = [...mc].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t);
-    const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !(normLink(h) in st.art!)))].slice(0, 120);
+    const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !(normLink(h) in st.art!) && !c.bronControleMislukt?.includes(normLink(h))))].slice(0, 120);
     c.nodig = nodig;
     const artB: Job[][] = [];
     const artLijst = [...nodig].sort((a, b) => hp(a).split("/")[0].localeCompare(hp(b).split("/")[0]));
@@ -68,6 +68,7 @@ export async function leesVerder(c: RunCtx) {
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         if (r.uitgesteld) continue;
         if (r.geblokkeerd) markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd");
+        else if (controleMislukt(r)) (c.bronControleMislukt ||= []).push(normLink(r.url));
         else st.art[normLink(r.url)] = al;
         if (al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }

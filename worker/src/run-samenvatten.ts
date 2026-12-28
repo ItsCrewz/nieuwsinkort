@@ -1,6 +1,6 @@
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
-import { alleBronnen, bronGeblokkeerd, feitenBronnen, geldigeHerkomst, heeftBlokkade, markeerGeblokkeerd, migreerBronnen, tekstVan, toegestaneBronnen, zoekAlternatieven } from "./bronterugval";
+import { alleBronnen, bronGeblokkeerd, controleMislukt, feitenBronnen, geldigeHerkomst, heeftBlokkade, markeerGeblokkeerd, migreerBronnen, tekstVan, toegestaneBronnen, zoekAlternatieven } from "./bronterugval";
 import { beveiligItem, isPrimair } from "../../src/brontoegang";
 import { magPubliceren } from "../../src/publicatie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
@@ -111,7 +111,7 @@ export async function voorafArtikels(c: RunCtx) {
     const urls = new Map<string, string>();
     const voeg = (b: Cand) => {
       const l = normLink(b.href);
-      if (urls.size < max && !urls.has(l) && !(l in st.art!) && !bronGeblokkeerd(st, b.href) && controleerbaar(b)) urls.set(l, b.href);
+      if (urls.size < max && !urls.has(l) && !(l in st.art!) && !c.bronControleMislukt?.includes(l) && !bronGeblokkeerd(st, b.href) && controleerbaar(b)) urls.set(l, b.href);
     };
     for (const primair of [true, false]) for (const k of clusters) {
       if (alleenNieuw && !alleenNieuw.has(k)) continue;
@@ -135,6 +135,7 @@ export async function voorafArtikels(c: RunCtx) {
           if (!r || typeof r.url !== "string" || !urls.has(normLink(r.url)) || r.uitgesteld) continue;
           const l = normLink(r.url);
           if (r.geblokkeerd) { markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd"); nieuwGeblokkeerd = true; continue; }
+          if (controleMislukt(r)) { (c.bronControleMislukt ||= []).push(l); continue; }
           (st.art ||= {})[l] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         }
       } catch (e: any) { console.error("vooraf-artikels: direct ophalen mislukt:", String(e?.message || e).slice(0, 80)); }
@@ -178,6 +179,7 @@ export async function voorafArtikels(c: RunCtx) {
           if (!r || typeof r.url !== "string" || !cacheUrls.has(normLink(r.url)) || r.uitgesteld) continue;
           const l = normLink(r.url);
           if (r.geblokkeerd) markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd");
+          else if (controleMislukt(r)) (c.bronControleMislukt ||= []).push(l);
           else (st.art ||= {})[l] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         }
       } catch (e: any) { console.error("vooraf-artikels: controle van cache mislukt:", String(e?.message || e).slice(0, 80)); }

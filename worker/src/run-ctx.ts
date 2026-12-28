@@ -70,6 +70,7 @@ export interface RunCtx {
   broncontroleVooraf?: boolean;
   bronIngetrokken?: boolean;
   bronnenOngecontroleerd?: string[];
+  bronControleMislukt?: string[];
   jinaGebruikt?: number;
   leesVid: () => Promise<number>;
   vidN: number;

@@ -20,7 +20,7 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
@@ -112,21 +112,22 @@ export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Re
   if (bekendeBlokkade(j.url)) return blok("bron niet toegestaan");
   const robots = await controleerRobots(j.url, vb);
   if (!robots.artikel) return robots.bron
-    ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [] }
+    ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [], ...(robots.reden === "robots.txt: artikel niet toegestaan" ? { rssToegestaan: true } : {}) }
     : blok(robots.reden || "robots.txt");
   let r: Response;
   let redirectTijdelijk = "";
+  let redirectRss = false;
   try {
     r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, verzoekBudget: vb, weigerRedirect: async (u) => {
       if (bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u))) return true;
       // Controleer elk redirectdoel, ook op dezelfde host, voordat het wordt opgehaald.
       const doel = await controleerRobots(u, vb);
       if (doel.artikel) return false;
-      if (doel.bron) { redirectTijdelijk = doel.reden || "robots.txt niet beschikbaar"; throw new Error("redirect niet gecontroleerd"); }
+      if (doel.bron) { redirectTijdelijk = doel.reden || "robots.txt niet beschikbaar"; redirectRss = doel.reden === "robots.txt: artikel niet toegestaan"; throw new Error("redirect niet gecontroleerd"); }
       return true;
     } });
   } catch (e: any) {
-    if (redirectTijdelijk) return { url: j.url, ok: false, status: 0, err: redirectTijdelijk, ms: Date.now() - t0, json: [] };
+    if (redirectTijdelijk) return { url: j.url, ok: false, status: 0, err: redirectTijdelijk, ms: Date.now() - t0, json: [], ...(redirectRss ? { rssToegestaan: true } : {}) };
     if (String(e?.message || "").startsWith("geblokkeerde redirect")) return blok(String(e.message));
     throw e;
   }
@@ -148,7 +149,7 @@ export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Re
   if (r.url && r.url !== j.url) {
     if (bekendeBlokkade(r.url)) return blok("bron niet toegestaan");
     const eind = await controleerRobots(r.url, vb);
-    if (!eind.artikel) return eind.bron ? { url: j.url, ok: false, status: r.status, err: eind.reden, ms: Date.now() - t0, json: [] } : blok(eind.reden || "robots.txt");
+    if (!eind.artikel) return eind.bron ? { url: j.url, ok: false, status: r.status, err: eind.reden, ms: Date.now() - t0, json: [], ...(eind.reden === "robots.txt: artikel niet toegestaan" ? { rssToegestaan: true } : {}) } : blok(eind.reden || "robots.txt");
   }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }
