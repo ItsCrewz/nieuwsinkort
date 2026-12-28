@@ -8,7 +8,7 @@ const zoekKnop = (page) => ((page.viewportSize()?.width ?? 1280) <= 1020
   : page.getByRole("button", { name: "Zoeken", exact: true }));
 
 test("Enter tijdens compositie behoudt focus en daarna werkt zoeken en sluiten", async ({ page, isMobile }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   const knop = zoekKnop(page);
   await knop.click();
@@ -40,7 +40,7 @@ test("Enter tijdens compositie behoudt focus en daarna werkt zoeken en sluiten",
 
 test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   await expect(page.locator(ARTIKEL).first()).toBeVisible();
   const opslag = await page.evaluate(() => ({ ...localStorage }));
@@ -92,7 +92,7 @@ test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page
 
 test("sneltoets opent zoeken en Escape brengt focus terug", async ({ page, isMobile }) => {
   test.skip(isMobile, "De sneltoets is voor desktop.");
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   const knop = zoekKnop(page);
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
@@ -108,7 +108,7 @@ test("sneltoets opent zoeken en Escape brengt focus terug", async ({ page, isMob
 });
 
 const bronnenSetup = async (page) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   await expect(zoekKnop(page)).toBeVisible();
   // Fase 4 (#2612): Bronnen staat in het menu Leesinstellingen.
@@ -155,7 +155,7 @@ test("Escape sluit eerst het bronnenvenster en daarna de zoekbalk, met focushers
 
 test("zoekknop opent met toetsenbord (Enter en Space) en het zoekveld krijgt focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   await expect(page.locator(ARTIKEL).first()).toBeVisible();
   const knop = zoekKnop(page);
@@ -172,7 +172,7 @@ test("zoekknop opent met toetsenbord (Enter en Space) en het zoekveld krijgt foc
 
 test("spatie bladert nog door de feed als de focus niet op een bedienbaar element staat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await openKaartFeed(page); // Space/Shift+Space bladeren alleen door de optionele kaartfeed
   await page.evaluate(() => { document.activeElement?.blur?.(); });
   const top = () => page.evaluate(() => document.querySelector(".nf").scrollTop);
@@ -187,7 +187,7 @@ test("spatie bladert nog door de feed als de focus niet op een bedienbaar elemen
 for (const [naam, breedte, hoogte] of [["mobiel", 390, 844], ["desktop", 1280, 800]]) {
   test(`zoeken behoudt toetsenbordfocus na Enter (${naam})`, async ({ page, isMobile }) => {
     await page.setViewportSize({ width: breedte, height: hoogte });
-    await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
     await page.goto("#/");
     const knop = zoekKnop(page);
     await knop.click();
@@ -213,7 +213,7 @@ for (const [naam, breedte, hoogte] of [["mobiel", 390, 844], ["desktop", 1280, 8
 }
 
 test("zoekopdracht blijft bij terug en herladen behouden", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("/?nietmeten=1#/alles");
   const eerste = page.locator(KOP).first();
   await expect(eerste).toBeVisible();
@@ -239,7 +239,8 @@ test("zoekopdracht blijft bij terug en herladen behouden", async ({ page }) => {
 });
 
 test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("#/");
   const smal = (page.viewportSize()?.width ?? 1280) <= 1020;
   const knop = zoekKnop(page);
@@ -247,12 +248,16 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await expect(terug).toHaveCount(0);
   await knop.click();
-  await invoer.fill("nieuws");
+  await invoer.fill("a");
   await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   await page.getByLabel("Vind één van de zoektermen (OF)").check();
+  await expect(terug).toHaveCount(0); // veld is nog zichtbaar
+  await invoer.blur();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(terug).toBeVisible();
   await terug.click();
   await expect(invoer).toBeFocused();
-  await expect(invoer).toHaveValue("nieuws");
+  await expect(invoer).toHaveValue("a");
   await expect(page.getByLabel("Vind één van de zoektermen (OF)")).toBeChecked();
   await knop.click();
   await expect(invoer).toBeHidden();
@@ -263,7 +268,7 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
 
 // ---- Overgenomen uit zoekfocus-761, zoekfocus-769 en zoekmeldingen-711 ----
 for (const verdwenen of [false, true]) test(`zoekresultaat behoudt focus bij terugkeer (verdwenen: ${verdwenen})`, async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   const eerste = page.locator(ARTIKEL).first();
   await expect(eerste).toBeVisible();
@@ -292,7 +297,7 @@ for (const verdwenen of [false, true]) test(`zoekresultaat behoudt focus bij ter
 });
 
 test("artikel sluiten zonder zoekterm zet focus op de hoofdinhoud", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   const eerste = page.locator(ARTIKEL).first();
   await expect(eerste).toBeVisible();
@@ -307,7 +312,7 @@ test("artikel sluiten zonder zoekterm zet focus op de hoofdinhoud", async ({ pag
 });
 
 test("wissen van een zoekopdracht herstelt de focus en de resultaten", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   const resultaat = page.locator(ARTIKEL).first();
   await expect(resultaat).toBeVisible();
@@ -350,7 +355,7 @@ test("zoekmeldingen volgen alleen de laatste zoekterm", async ({ page }) => {
       stop(id);
     };
   });
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   // De bestaande nieuwsfixture blijft actueel voor de datumfilters.
   await page.route("**/data.json", async (route) => {
     const data = await (await route.fetch()).json();
