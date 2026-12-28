@@ -36,7 +36,7 @@ const edge = () => { try { return (globalThis as any).caches?.default as Cache |
 async function metEdge({ request, waitUntil }: Ctx, k: string, bouw: () => Promise<Response>): Promise<Response> {
   const cache = edge();
   if (!cache) return bouw();
-  const sleutel = new Request(`${new URL(request.url).origin}/meer?k=${encodeURIComponent(k)}`);
+  const sleutel = new Request(`${new URL(request.url).origin}/meer?k=${encodeURIComponent(k)}&v=2812`);
   try {
     const hit = await cache.match(sleutel);
     if (hit) {

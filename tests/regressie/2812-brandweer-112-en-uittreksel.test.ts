@@ -10,6 +10,9 @@ import { leesBewaard, BEWAARD_SLEUTEL } from "../../src/bewaard";
 import { leesOffline, bewaarOffline } from "../../src/offline-data";
 import { herstelMeer } from "../../src/afkap";
 import { prefetchMeer } from "../../src/meer";
+import { laadData } from "../../src/vroeg";
+import { onRequestGet as indexGet } from "../../functions/index";
+import { onRequestGet as vandaagGet } from "../../functions/vandaag";
 import { etag } from "../../src/dagdata";
 import { artikelPad } from "../../src/artikelid";
 import { uitgebreidAlineas, uitgebreidOntdubbeld } from "../../src/uitgebreid";
@@ -127,5 +130,41 @@ await t("worker leesVerder: zonder AI-uitleg wordt geen uittreksel opgeslagen", 
   assert.ok(!JSON.stringify(c.meer).includes("uitgever"), "geen brontekst in meer");
   assert.equal(Object.keys(c.meer).length, 0);
   assert.equal(it.meer, undefined);
+});
+
+// Rework 1: oude edge-cache-antwoorden (van vóór de deploy, onder de oude sleutels) mogen na deploy nooit meer worden teruggegeven.
+const oudeCache = new Map<string, Response>();
+(globalThis as any).caches = { default: { match: async (r: Request) => oudeCache.get(r.url)?.clone(), put: async (r: Request, res: Response) => { oudeCache.set(r.url, res.clone()); } } };
+const oud = (url: string, body: string, h: Record<string, string> = {}) => oudeCache.set(url, new Response(body, { headers: { "Cache-Control": "public, max-age=600", ...h } }));
+const ASSETS = { fetch: async (r: any) => String(r?.url ?? r).endsWith("/data.json") ? Response.json({ items: [], filmpjes: [], dumpert: [], gegenereerd: "2020-01-01T00:00:00Z" }) : new Response("<!doctype html><html><body><noscript>x</noscript></body></html>", { headers: { "content-type": "text/html" } }) };
+await t("oude edge-hit /meer (ook met If-None-Match) met uittreksel wordt niet meer geserveerd", async () => {
+  const tag = `W/"oud"`;
+  oud("https://nieuwsinkort.nl/meer?k=abc", JSON.stringify({ uittreksel: "LETTERLIJK UITTREKSEL", uitleg: ["x."] }), { ETag: tag });
+  const kv = { get: async () => ({ items: { abc: { uitleg: ["Eigen uitleg."], uittreksel: "LETTERLIJK UITTREKSEL" } } }) };
+  for (const kop of [{} as Record<string, string>, { "If-None-Match": tag }]) {
+    const r = await meerGet({ request: new Request("https://nieuwsinkort.nl/meer?k=abc", { headers: kop }), env: { NIEUWS: kv }, waitUntil: () => {} } as any);
+    assert.equal(r.status, 200); const b = await r.text();
+    assert.ok(!b.includes("LETTERLIJK") && b.includes("Eigen uitleg"));
+  }
+});
+await t("oude edge-hit /data.json (v. voor de deploy) met foute brandweertekst wordt niet geserveerd", async () => {
+  const nu2 = Date.now(), dag = new Date(nu2).toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
+  for (const v of ["live", "statisch"]) for (const zv of ["", "-zv"]) oud(`https://nieuwsinkort.nl/data.json?_ec=${v}-${dag}${zv}`, JSON.stringify({ ...data, hoofdselectie: { items: [item], tekort: 0 } }), { "X-Edge-Tot": String(nu2 + 600e3), "X-Edge-Hard": String(nu2 + 900e3), "X-Edge-Cc": "public, max-age=0, s-maxage=120" });
+  const r = await dataGet({ request: new Request("https://nieuwsinkort.nl/data.json"), env: { ASSETS, NIEUWS: { get: async (k: string) => (k === "uur" ? data : null) } }, waitUntil: () => {} } as any);
+  assert.ok(!FOUT.test(await r.text()));
+});
+await t("oude edge-hits van / , /vandaag en /bericht/* onder de oude sleutels worden genegeerd", async () => {
+  oud("https://nieuwsinkort.nl/", "OUDE-HTML in plaats van 112");
+  oud("https://nieuwsinkort.nl/vandaag", "OUDE-HTML in plaats van 112");
+  oud("https://nieuwsinkort.nl/bericht/x?versie=3", "OUDE-HTML in plaats van 112");
+  const env = { ASSETS, NIEUWS: { get: async (k: string) => (k === "uur" ? data : null) } };
+  for (const [naam, f, pad] of [["index", indexGet, "/"], ["vandaag", vandaagGet, "/vandaag"], ["bericht", berichtGet, "/bericht/x"]] as const) {
+    const r = await (f as any)({ request: new Request("https://nieuwsinkort.nl" + pad), env, waitUntil: () => {}, params: { pad: ["x"] } });
+    assert.ok(!(await r.text()).includes("OUDE-HTML"), naam);
+  }
+});
+await t("frontend: laadData corrigeert binnenkomende /data.json (oude browser-/edgecache)", async () => {
+  const r = await laadData(null, (async () => Response.json({ ...data, hoofdselectie: { items: [item], tekort: 0 } })) as any);
+  assert.ok(!FOUT.test(JSON.stringify(r))); assert.equal(r.items[0].ai, BRAND_AI);
 });
 console.log(`${n} tests ok`);
