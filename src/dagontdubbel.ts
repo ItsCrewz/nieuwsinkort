@@ -1,11 +1,13 @@
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
+import { bekendeBlokkade } from "./brontoegang";
 import { goedBeeld } from "./beeld";
 
 export type DagKaart = {
   kop?: string; ai?: string; samenvatting?: string; cat?: string; t?: number; tijd?: string;
   bronnen?: { site: string; href: string; ft?: string; fd?: string }[];
   beeld?: string; beelden?: string[]; punten?: string[]; meer?: string; ruw?: boolean;
+  alleenLink?: boolean; broncontrole?: 1; feiten?: string[];
   /** Alleen veto's, ook na JSON/opslag; nooit extra matchbewijs. */
   feitContext?: string[];
   /** Oorspronkelijke tekstleden: uitsluitend om bruggen na opslag te blijven blokkeren. */
@@ -149,6 +151,7 @@ const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i]
 export function dagVergelijker(items: DagKaart[]) {
   const vergelijk = vergelijkEnkel(items.flatMap(delen)), veto = new Map(items.map((i) => [i, context(i)]));
   return (a: DagKaart, b: DagKaart) => {
+    if (a.alleenLink || b.alleenLink) return 0;
     let score = 1;
     for (const x of delen(a)) for (const y of delen(b)) score = Math.min(score, vergelijk(x, y));
     return contextBotst(veto.get(a)!, veto.get(b)!) ? 0 : score;
@@ -245,7 +248,9 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   const dagDelen = [...new Map(leden.flatMap(delen).map(({ kop, ai, samenvatting, t }) => {
     const d: DagKaart = JSON.parse(JSON.stringify({ kop, ai, samenvatting, t })); return [JSON.stringify(d), d];
   })).values()];
-  return { ...hoofd, dagDelen, samenvatting: routine?.samenvatting || beste.samenvatting, ai: routine?.ai || beste.ai,
+  const veilig = (i: DagKaart) => i.broncontrole === 1 || !(i.bronnen || []).some((b: any) => b && (b.alleenLink || bekendeBlokkade(b.href)));
+  const controle = leden.some((i) => i.broncontrole === 1) && leden.every(veilig) ? { broncontrole: 1 as const } : {};
+  return { ...hoofd, ...controle, dagDelen, samenvatting: routine?.samenvatting || beste.samenvatting, ai: routine?.ai || beste.ai,
     ...(volgorde.some((i) => i.punten?.length) ? { punten: routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)!.punten } : {}),
     ...(volgorde.some((i) => i.meer) ? { meer: routine?.meer || hoofd.meer || volgorde.find((i) => i.meer)!.meer } : {}), bronnen,
     ...(beeld ? { beeld } : {}), ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };

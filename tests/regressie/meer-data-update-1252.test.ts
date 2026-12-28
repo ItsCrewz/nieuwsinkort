@@ -22,7 +22,7 @@ const noop = () => {};
 const container = { nodeType: 1, nodeName: "DIV", tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", addEventListener: noop, removeEventListener: noop, ownerDocument: { addEventListener: noop, removeEventListener: noop } } as unknown as Element;
 const fixture = JSON.parse(readFileSync("public/data.json", "utf8"));
 let nieuws = { ...fixture, dag_samenvatting: "oud." };
-let blob = { items: { sleutel: { uitleg: ["oud."] } } };
+let blob = { items: { sleutel: { broncontrole: 1, uitleg: ["oud."] } } };
 const env = { NIEUWS: { get: async () => blob } };
 const fetch0 = globalThis.fetch, nu0 = Date.now;
 let klok = Date.now(), aanvragen = 0;
@@ -46,7 +46,7 @@ try {
   assert.deepEqual(verdieping.meer?.uitleg, ["oud."]);
   await act(async () => { root.render(createElement(Proef, { open: false })); });
   nieuws = { ...nieuws, dag_samenvatting: "nieuw." };
-  blob = { items: { sleutel: { uitleg: ["nieuw."] } } };
+  blob = { items: { sleutel: { broncontrole: 1, uitleg: ["nieuw."] } } };
   await act(async () => { await huidig.reload(); });
   assert.equal(huidig.data?.gegenereerd, fixture.gegenereerd);
   assert.equal(huidig.data?.dag_samenvatting, "nieuw.");

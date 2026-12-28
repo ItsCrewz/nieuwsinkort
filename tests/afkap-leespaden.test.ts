@@ -25,10 +25,10 @@ await t("tabsam-terugval: lange kop op woordgrens met beletselteken, lege invoer
 });
 await t("tabsam-cache: een eerder opgeslagen afgebroken tekst wordt niet hergebruikt", async () => {
   const m = new Map<string, string>();
-  m.set("tabsam:nl:laatste", JSON.stringify({ hash: "x", sam: { tekst: "De brug wordt vervan", ai: true, bron: "cloudflare", gegenereerd: new Date(0).toISOString() } }));
+  m.set("tabsam:nl:laatste-broncontrole", JSON.stringify({ hash: "x", sam: { tekst: "De brug wordt vervan", ai: true, bron: "cloudflare", gegenereerd: new Date(0).toISOString() } }));
   const r = await maakTabSam(kvVan(m), "nl", [{ cat: "nl", kop: "Kop", ai: "Een zin." }], 1000, async () => ({ tekst: "Nieuwe hele tekst.", bron: "x" }));
   assert.equal(r.sam.tekst, "Nieuwe hele tekst.");
-  m.set("tabsam:nl:laatste", JSON.stringify({ hash: "x", sam: { tekst: "Eerste zin. De brug wordt vervan", ai: true, bron: "cloudflare", gegenereerd: new Date(0).toISOString() } }));
+  m.set("tabsam:nl:laatste-broncontrole", JSON.stringify({ hash: "x", sam: { tekst: "Eerste zin. De brug wordt vervan", ai: true, bron: "cloudflare", gegenereerd: new Date(0).toISOString() } }));
   assert.equal((await maakTabSam(kvVan(m), "nl", [{ cat: "nl", kop: "Kop" }], 1000)).sam.tekst, "Eerste zin.");
 });
 

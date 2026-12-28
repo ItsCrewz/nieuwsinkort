@@ -14,6 +14,7 @@ export interface HaalOpties {
   method?: string;
   body?: string;
   extern?: boolean;
+  weigerRedirect?: (url: string) => boolean;
 }
 
 export function haal(url: string, o: HaalOpties = {}): Promise<Response> {
@@ -27,5 +28,5 @@ export function haal(url: string, o: HaalOpties = {}): Promise<Response> {
   if (o.body !== undefined) init.body = o.body;
   if (o.timeout !== undefined) init.signal = AbortSignal.timeout(o.timeout);
   if (o.redirect) init.redirect = o.redirect;
-  return o.extern ? externeFetch(url, init) : fetch(url, init);
+  return o.extern ? externeFetch(url, init, o.weigerRedirect) : fetch(url, init);
 }

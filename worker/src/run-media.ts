@@ -16,6 +16,8 @@ import { ytControleMag } from "./tier";
 import { externeUrl } from "./url";
 import { DUMPERT_URL, YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
+import { alleBronnen, bronGeblokkeerd, heeftBlokkade } from "./bronterugval";
+import { maakAlleenLink } from "../../src/brontoegang";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -47,7 +49,8 @@ export async function filmpjes(c: RunCtx) {
       if (!ytControleMag(bronTier)) return;
       for (const b of batches) {
         // Reserveer per controle ook ruimte voor een eventuele consent-herpoging.
-        const aantal = Math.min(ytNieuw.length - c.ytControles, Math.floor((50 - b.length) / 3));
+        const gebruikt = b.reduce((n, j) => n + (j.kind === "art" ? 3 : 1), 0);
+        const aantal = Math.min(ytNieuw.length - c.ytControles, Math.max(0, Math.floor((50 - gebruikt) / 3)));
         for (const id of ytNieuw.slice(c.ytControles, c.ytControles + aantal)) {
           b.push({ url: `https://www.youtube-nocookie.com/embed/${id}`, kind: "ytembed" }, { url: `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`, kind: "ytoembed" });
         }
@@ -71,8 +74,9 @@ export async function filmpjes(c: RunCtx) {
 
 export async function fotos(c: RunCtx) {
     const { buitenL, env, now, opslag, shown, since, st, sumOf, verwerkYt, voegYtToe } = c;
+    const geweigerd = c.geweigerd;
     // ---- foto's: uit de feeds; ontbreekt die bij een bron, dan og:image van het artikel (gecachet 3 dagen in DO-opslag, niet in KV)
-    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !heeftBruikbaarBeeld(c.img) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
+    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !bronGeblokkeerd(st, c.href) && !heeftBruikbaarBeeld(c.img) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
     c.ogLinks = ogLinks;
     const ogSl = (u: string) => normLink(u).slice(0, 500);
     let ogCache: OgCache = {};
@@ -97,15 +101,30 @@ export async function fotos(c: RunCtx) {
     const items: any[] = [];
     c.items = items;
     for (const k of shown) {
-      const s = sumOf(k);
+      const s = geweigerd?.has(k.key) ? null : sumOf(k);
       const id = linkId(k.c.map((c) => st.links[normLink(c.href)]).find((x) => x && st.sums[x]) || k.key);
-      const buitenland = k.cat === "nl" && isBuitenland({ kop: k.c.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: k.c.map((c) => (c.s || "").slice(0, 300)).join(" "), bronnen: k.c.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
+      const geblokkeerd = heeftBlokkade(st, k);
+      const alle = geblokkeerd ? alleBronnen(k) : k.c;
+      const feiten = geblokkeerd ? alle.filter((b) => !bronGeblokkeerd(st, b.href) && (!s?.feiten || s.feiten.includes(normLink(b.href)))) : k.c;
+      const buitenland = k.cat === "nl" && isBuitenland({ kop: feiten.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: feiten.map((c) => (c.s || "").slice(0, 300)).join(" "), bronnen: alle.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
       const laatst = nieuwsteTijd(k.c);
       if (buitenland) k.cat = "buitenland";
-      const bron = eenPerUitgever(k.c.map((c) => ({ site: c.site, href: c.href, ft: c.t.slice(0, 200), fd: (c.s || "").slice(0, 300) }))).slice(0, 6); // één link per uitgever (#443)
-      const beelden = uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)]));
+      let bron: { site: string; href: string; ft?: string; fd?: string; alleenLink?: boolean }[];
+      if (geblokkeerd) {
+        const gebruikt = feiten.filter((b) => s?.feiten?.includes(normLink(b.href)));
+        const volgorde = [...gebruikt, ...k.c.filter((b) => bronGeblokkeerd(st, b.href)), ...alle.filter((b) => !gebruikt.includes(b) && !bronGeblokkeerd(st, b.href))];
+        bron = eenPerUitgever(volgorde.map((b) => bronGeblokkeerd(st, b.href) ? { site: b.site, href: b.href, alleenLink: true } : { site: b.site, href: b.href, ft: b.t.slice(0, 200), fd: (b.s || "").slice(0, 300) }));
+        // Houd minstens één geblokkeerde uitgever als link zichtbaar binnen de limiet.
+        if (bron.length > 6) {
+          const eersteBlok = bron.find((b) => b.alleenLink);
+          bron = bron.slice(0, 6);
+          if (eersteBlok && !bron.includes(eersteBlok)) bron[5] = eersteBlok;
+        }
+      } else bron = eenPerUitgever(k.c.map((c) => ({ site: c.site, href: c.href, ft: c.t.slice(0, 200), fd: (c.s || "").slice(0, 300) }))).slice(0, 6); // één link per uitgever (#443)
+      const beelden = uniekeBeelden(feiten.flatMap((c) => [c.img, og.get(c.href)]));
       const bb = beelden.length ? { beelden } : {};
-      if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, tijd: hhmm(laatst), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
+      if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, tijd: hhmm(laatst), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true, ...(geblokkeerd ? { broncontrole: 1, feiten: s.feiten } : {}) });
+      else if (geblokkeerd) items.push(maakAlleenLink({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }));
     }
     for (let i = items.length - 1; i >= 0; i--) if (!magPubliceren(items[i])) items.splice(i, 1);
     items.sort((a, b) => b._t - a._t);

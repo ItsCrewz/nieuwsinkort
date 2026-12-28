@@ -9,6 +9,7 @@ type Kaart = Item & { feitContext?: string[]; uur?: boolean };
 const fx: { items: Kaart[]; groepen: { naam: string; ids: string[] }[]; gegenereerd: string } = JSON.parse(readFileSync("tests/fixtures/joey/dagontdubbel-2512.json", "utf8"));
 const label = (id: string) => fx.groepen.find((g) => g.ids.includes(id))?.naam || id;
 const items = fx.items;
+for (const item of items) (item as any).broncontrole = 1;
 const origineel = JSON.stringify(items);
 const uit = ontdubbelDag(items);
 assert.equal(uit.length, 160, "179 -> 160: negen positieve groepen, 19 kaarten minder");

@@ -1,5 +1,6 @@
 import type { RunCtx } from "./run-ctx";
-import { jinaHostToegestaan } from "./jina-hosts";
+import { alleBronnen, bronGeblokkeerd, markeerGeblokkeerd } from "./bronterugval";
+import { bekendeBlokkade, beveiligItem, isPrimair, maakAlleenLink } from "../../src/brontoegang";
 import { dedupVideos } from "../../src/dedup";
 import { verzamelUrl } from "../../src/puntenrelevantie";
 import { herindeel } from "../../src/regio";
@@ -10,7 +11,7 @@ import { hhmm } from "./basis";
 import { kortToegestaan } from "./bundel";
 import { normLink } from "./cluster";
 import { deelIn, groepSleutel, groepeerFilmpjes, leesOpslag, type FilmIn } from "./filmgroep";
-import { Job, Res, haalArtikelBatches } from "./ophalen";
+import { Job, haalArtikelBatches } from "./ophalen";
 import type { MC } from "./run-ctx";
 import { runPlafonds } from "./runslot";
 import { hash } from "./state";
@@ -33,16 +34,17 @@ export async function leesVerder(c: RunCtx) {
     c.mc = mc;
     const mGezien = new Set<string>();
     const pushM = (m: MC) => { if (m.key && !mGezien.has(m.key)) { mGezien.add(m.key); mc.push(m); } };
-    for (const i of items) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
-    for (const i of statItems) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
+    for (const i of items) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
+    for (const i of statItems) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
     const hp = (h: string) => { try { const x = new URL(h); return /^https?:$/.test(x.protocol) ? x.hostname + x.pathname : ""; } catch { return ""; /* ongeldige URL */ } };
-    const artLinks = (m: MC) => m.bronnen.filter((b) => { const x = hp(b.href || ""); return externeUrl(b.href) !== null && x && !SOCIAAL.test(x); }).slice(0, 3);
-    // nieuwste/meeste bronnen eerst; max 120 nieuwe artikelen per run (4 Fetcher-DO's x 30)
+    const artLinks = (m: MC) => m.bronnen.filter((b: any) => { const x = hp(b.href || ""); return externeUrl(b.href) !== null && x && !SOCIAAL.test(x) && !b.alleenLink && !bronGeblokkeerd(st, b.href); })
+      .map((b, i) => ({ b, i })).sort((a, b) => Number(isPrimair(b.b.href)) - Number(isPrimair(a.b.href)) || a.i - b.i).map((x) => x.b).slice(0, 3);
+    // nieuwste/meeste bronnen eerst; max 120 nieuwe artikelen per run (Fetcher-DO's met robotscontrole)
     const mOrde = [...mc].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t);
     const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !(normLink(h) in st.art!)))].slice(0, 120);
     c.nodig = nodig;
     const artB: Job[][] = [];
-    for (let i = 0; i < nodig.length; i += 30) artB.push(nodig.slice(i, i + 30).map((url) => ({ url, kind: "art" as const })));
+    for (let i = 0; i < nodig.length; i += 10) artB.push(nodig.slice(i, i + 10).map((url) => ({ url, kind: "art" as const })));
     if (!c.ytControles) voegYtToe(artB);
     c.artOk = 0;
     c.artFout = 0;
@@ -62,38 +64,42 @@ export async function leesVerder(c: RunCtx) {
       for (const r of artRs) {
         if (!r) continue;
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-        st.art[normLink(r.url)] = al;
+        if (r.geblokkeerd) markeerGeblokkeerd(st, r.url, r.err || "geblokkeerd");
+        else st.art[normLink(r.url)] = al;
         if (al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }
       }
       c.artFout += artRs.length - c.artOk;
     } catch (e: any) { artErr._run = String(e?.message || e).slice(0, 80); }
-    // tweede poging via r.jina.ai voor links zonder tekst (geweigerd/betaalmuur), elk maar één keer;
-    // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
-    const jinaRest = Math.max(0, Math.min(15, 20 - (c.jinaGebruikt || 0)));
-    const jLinks = jinaRest > 0 ? [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, jinaRest) : [];
-    c.jLinks = jLinks;
-    if (jLinks.length) {
-      c.jinaGebruikt = (c.jinaGebruikt || 0) + jLinks.length;
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 130_000);
-      try {
-        const resp = await env.FETCHER.get(env.FETCHER.idFromName("artj")).fetch("https://do/f", { method: "POST", body: JSON.stringify({ jobs: jLinks.map((url) => ({ url, kind: "artj" })), since }), signal: ac.signal });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const rj = (await resp.json()) as Res[];
-        if (!Array.isArray(rj)) throw new Error("ongeldige Jina-respons");
-        for (const r of rj) {
-          if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
-          const l = normLink(r.url);
-          st.artJ[l] = 1;
-          const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-          if (al.join(" ").length >= 300) { st.art[l] = al; c.artJina++; }
-          else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
+    c.jLinks = [];
+    // Een later ontdekte blokkade werkt meteen door in de gepubliceerde kaart.
+    for (let n = 0; n < items.length; n++) {
+      const i = items[n];
+      if (i.alleenLink) continue;
+      const bronnen: any[] = i.bronnen || [];
+      const nieuwBlok = bronnen.filter((b) => !b.alleenLink && bronGeblokkeerd(st, b.href));
+      if (!nieuwBlok.length) continue;
+      // Zonder vastgelegde herkomst weten we niet of de geblokkeerde bron is gebruikt.
+      const cluster = (c.clusters || []).find((k) => k.c.some((b) => bronnen.some((x) => normLink(x.href) === normLink(b.href))));
+      const som = cluster ? c.sumOf?.(cluster) : null;
+      let feiten: string[] | undefined = Array.isArray(i.feiten) ? i.feiten : som?.feiten;
+      if (!feiten) {
+        for (const b of bronnen) {
+          const id = st.links?.[normLink(b.href)];
+          const oud = id ? st.sums?.[id] : undefined;
+          if (oud && oud.kop === i.kop && oud.ai === i.ai) { feiten = oud.feiten; break; }
         }
-      } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
-      finally { clearTimeout(timer); }
+      }
+      const links = new Set(nieuwBlok.map((b) => normLink(b.href)));
+      const geraakt = feiten ? feiten.some((l) => links.has(l)) : true;
+      if (geraakt) {
+        items[n] = maakAlleenLink({ ...i, bronnen: bronnen.map((b) => links.has(normLink(b.href)) ? { site: b.site, href: b.href, alleenLink: true } : b) });
+      } else {
+        items[n] = { ...i, broncontrole: 1, bronnen: bronnen.map((b) => links.has(normLink(b.href)) ? { site: b.site, href: b.href, alleenLink: true } : b) };
+      }
     }
+    for (let n = 0; n < statItems.length; n++) statItems[n] = beveiligItem(statItems[n]);
     const artVan = (m: MC) => artLinks(m).filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),
     // per run een eerlijk deel van wat er tot die grens over is (min 120, max 700 neuronen).
@@ -104,7 +110,15 @@ export async function leesVerder(c: RunCtx) {
     const diepStart = usage.neurons;
     c.diepNieuw = 0;
     c.diepStop = "";
-    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => artVan(m).length);
+    const diepVeilig = (m: MC) => {
+      const d = st.diep![m.key];
+      if (!d) return false;
+      if (d.broncontrole === 1) return (d.feiten || []).every((l) => !st.bronGeblokkeerd?.[l] && !bekendeBlokkade("https://" + l));
+      // Oude uitleg zonder herkomstcontrole niet opnieuw gebruiken.
+      return false;
+    };
+    for (const m of mc) if (st.diep![m.key] && !diepVeilig(m)) delete st.diep![m.key];
+    const diepTodo = zonderUitleg(mOrde.filter((m) => !m.item?.alleenLink), st.diep!).filter((m) => artVan(m).length);
     const dGroepen: MC[][] = [];
     for (let i = 0; i < diepTodo.length; i += 2) dGroepen.push(diepTodo.slice(i, i + 2));
     const doDiep = async (g: MC[]) => {
@@ -119,7 +133,7 @@ export async function leesVerder(c: RunCtx) {
           return { id: i + 1, kop: m.kop, kort: m.kort.slice(0, 500), bronnen: bs.map((b) => ({ site: b.site, tekst: b.al.join(" ").slice(0, Math.min(2000, per)) })) };
         }), usage);
         modelsUsed.add(model);
-        g.forEach((m, i) => { const d = res.get(i + 1); if (d) { st.diep![m.key] = { ...d, at: now }; c.diepNieuw++; } });
+        g.forEach((m, i) => { const d = res.get(i + 1); if (d) { st.diep![m.key] = { ...d, at: now, broncontrole: 1, feiten: artVan(m).map((b) => normLink(b.href)) }; c.diepNieuw++; } });
       } catch (e: any) {
         telAanroepFout(usage, e);
         await aiFoutAf(e);
@@ -136,13 +150,13 @@ export async function leesVerder(c: RunCtx) {
     for (const m of mc) {
       const d = m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
-      if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => ({ ...b, href: href(b.site) })) };
+      if (d && !m.item?.alleenLink && diepVeilig(m)) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => ({ ...b, href: href(b.site) })), broncontrole: 1 };
       if (meer[m.key] && m.item) m.item.meer = m.key;
     }
     const meerKeys = Object.keys(meer);
     c.meerKeys = meerKeys;
     // artikeltekst niet langer bewaren dan nodig (state blijft klein): alleen voor berichten die nu getoond worden
-    const nuLinks = new Set(mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))));
+    const nuLinks = new Set([...mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))), ...(c.clusters || []).flatMap((k) => alleBronnen(k).map((b) => normLink(b.href)))]);
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     for (const k of Object.keys(st.diep)) if (!mGezien.has(k) && now - st.diep[k].at > 6 * 3600e3) delete st.diep[k];
 }
@@ -150,7 +164,7 @@ export async function leesVerder(c: RunCtx) {
 export async function kort(c: RunCtx) {
     const { aiFoutAf, cfStand, env, force, items, modelNu, now, runBudget, st, statItems, tier, usage } = c;
     // ---- In het kort (één keer per run, alleen als de berichten veranderd zijn)
-    const lijst = [...items.filter((i) => !i.ruw), ...statItems].slice(0, 70);
+    const lijst = [...items.filter((i) => !i.ruw), ...statItems].filter((i) => !i.alleenLink).slice(0, 70);
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
@@ -163,7 +177,7 @@ export async function kort(c: RunCtx) {
     }
 
     // Taboverzichten volgen de berichtsamenvattingen en gebruiken alleen resterend budget.
-    const tabItems = [...items, ...statItems.map(herindeel)];
+    const tabItems = [...items, ...statItems.map(herindeel)].filter((i) => !i.alleenLink);
     const tabSam: Record<string, any> = {};
     c.tabSam = tabSam;
     const tabs = [...new Set(tabItems.map((i) => i.cat as string))];

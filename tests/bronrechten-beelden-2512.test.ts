@@ -69,7 +69,7 @@ const draai = async (img: string | undefined) => {
     for (const x of j) jobs.push(x.url);
     return new Response(JSON.stringify(j.map((x: any) => ({ url: x.url, ok: true, status: 200, ms: 1, text: "https://images.fd.nl/og/groot-1200x675.jpg" }))));
   } }) } };
-  const href = "https://fd.nl/economie/123/artikel";
+  const href = "https://nos.nl/economie/123/artikel";
   const c: any = {
     buitenL: new Set(), env, firstSentence: (x: string) => x, now: Date.now(), since: 0,
     opslag: { get: async (k: string) => opgeslagen[k], put: async (k: string, v: unknown) => { opgeslagen[k] = v; } },
@@ -82,7 +82,7 @@ const draai = async (img: string | undefined) => {
 
 await t("FD-feedbeeld 140x140 telt als geen beeld: og:image-fallback draait en levert het grote beeld", async () => {
   const { jobs, items } = await draai("https://images.fd.nl/a/b/c-140x140.jpg");
-  assert.deepEqual(jobs, ["https://fd.nl/economie/123/artikel"]);
+  assert.deepEqual(jobs, ["https://nos.nl/economie/123/artikel"]);
   assert.deepEqual(items[0].beelden, ["https://images.fd.nl/og/groot-1200x675.jpg"]);
 });
 

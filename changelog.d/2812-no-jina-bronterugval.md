@@ -1,0 +1,1 @@
+- Zet r.jina.ai uit. Bij een geblokkeerde, betaalde of niet-toegestane bron gebruikt de samenvatting alleen toegestane bronnen, met voorrang voor primaire bronnen; zonder toegestane bron toont de site een neutrale kop en "Lees bij <uitgever>". Dagelijkse meting in /data.json onder bronterugval.

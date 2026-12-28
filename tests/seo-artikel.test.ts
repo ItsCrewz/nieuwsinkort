@@ -8,7 +8,7 @@ import { berichtHtml, beschrijving } from "../src/berichthtml";
 import { onRequestGet, sitemap } from "../functions/sitemap.xml";
 const sjabloon = readFileSync("index.html", "utf8"), dag = "2026-11-04", t0 = Date.parse("2026-11-04T10:00:00Z");
 const lang = "Het kabinet neemt maatregelen tegen de stijgende energieprijzen en wil huishoudens met een laag inkomen extra steunen. Minister zegt dat dit snel moet gebeuren.";
-const item = { kop: "Kabinet steunt huishoudens", ai: lang, samenvatting: "Meer uitleg", punten: ["Punt een"], cat: "nl", t: t0, beelden: ["https://images.nu.nl/a/b_wd1280.jpg"], bronnen: [{ site: "NU.nl", href: "https://nu.nl/x" }] };
+const item = { kop: "Kabinet steunt huishoudens", ai: lang, samenvatting: "Meer uitleg", punten: ["Punt een"], cat: "nl", t: t0, beelden: ["https://images.nu.nl/a/b_wd1280.jpg"], bronnen: [{ site: "NOS", href: "https://nos.nl/x" }] };
 const ander = { kop: "Ander nieuws", ai: "Tekst", cat: "nl", t: t0, bronnen: [{ site: "NOS", href: "https://nos.nl/y" }] };
 assert.ok(beschrijving(lang).length <= 156 && beschrijving(lang).endsWith("…") && !beschrijving(lang).includes("Minister zegt dat dit snel moet gebeuren"), "knip op woordgrens");
 assert.equal(beschrijving("Kort."), "Kort.");

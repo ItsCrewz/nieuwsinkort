@@ -30,7 +30,7 @@ export function tabZin(i: TabArtikel): string {
 
 export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: number, maak?: () => Promise<{ tekst: string; bron: string }>): Promise<{ sam: TabSam; geschreven: boolean }> {
   const hash = await tabSleutel(tab, items);
-  const key = `tabsam:${tab}:laatste`;
+  const key = `tabsam:${tab}:laatste-broncontrole`;
   try {
     const cached = JSON.parse(await kv.get(key) || "null");
     const leeftijd = now - Date.parse(cached?.sam?.gegenereerd);

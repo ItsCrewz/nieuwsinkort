@@ -1,5 +1,5 @@
 export type Cat = "nl" | "buitenland" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "sport";
-export type Bron = { site: string; href: string };
+export type Bron = { site: string; href: string; alleenLink?: boolean };
 export type Item = {
   id?: string;
   cat: Cat;
@@ -20,6 +20,8 @@ export type Item = {
   feitContext?: string[];
   /** Nog niet door AI samengevat: extractieve tekst uit de feed (uur-Worker). */
   ruw?: boolean;
+  /** Geen toegestane bron: alleen een neutrale kop en links naar de uitgevers. */
+  alleenLink?: boolean;
 };
 /** Extra tekst achter "Lees verder" (/meer). */
 export type Meer = {

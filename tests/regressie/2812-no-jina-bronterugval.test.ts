@@ -1,0 +1,305 @@
+// DO-30: geen r.jina.ai; terugval op toegestane en primaire bronnen, neutrale links en dagelijkse meting.
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server.browser";
+import { runJob, runArtJ } from "../../worker/src/ophalen";
+import { wisRobotsCache, leesRobots } from "../../worker/src/robots";
+import { samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
+import { fotos } from "../../worker/src/run-media";
+import { leesVerder } from "../../worker/src/run-uitleg";
+import { wegschrijven } from "../../worker/src/run-opslaan";
+import { cluster, normLink, type Cand } from "../../worker/src/cluster";
+import { isPrimair, beveiligData } from "../../src/brontoegang";
+import { magPubliceren } from "../../src/publicatie";
+import { metHoofdselectie, berekenBody, voorafTekst, etag, dagdata } from "../../src/dagdata";
+import { berichtHtml } from "../../src/berichthtml";
+import { DetailView } from "../../src/detail";
+import { onRequestGet as meerGet } from "../../functions/meer";
+
+const now = Date.parse("2026-12-28T12:00:00Z");
+const echteNow = Date.now;
+Date.now = () => now;
+
+const primairTekst = "De minister presenteerde vandaag in Den Haag het nieuwe klimaatplan om de uitstoot van broeikasgassen te verminderen. Het plan omvat meer windenergie op zee, elektrische voertuigen en strengere isolatienormen voor woningen.";
+const nosTekst = "De minister presenteerde in Den Haag een nieuw klimaatplan met extra windenergie op zee. Volgens het kabinet moeten ook woningen beter worden geïsoleerd en rijden er meer elektrische voertuigen.";
+const geheim = "GEHEIMBLOKKADE De minister zou volgens onbevestigde berichten ook een belasting van negentig procent invoeren voor alle huishoudens.";
+
+const cand = (site: string, href: string, t: string, s: string, cat = "nl"): Cand => ({ cat, site, href, t, s, d: now });
+const geblokkeerd = () => cand("Telegraaf", "https://www.telegraaf.nl/nieuws/klimaatplan", "Minister presenteert nieuw klimaatplan GEHEIMKOP", geheim);
+const nos = () => cand("NOS", "https://nos.nl/artikel/klimaatplan", "Minister presenteert nieuw klimaatplan", nosTekst);
+const primair = () => cand("Rijksoverheid", "https://www.rijksoverheid.nl/actueel/nieuws/klimaatplan", "Minister presenteert nieuw klimaatplan", primairTekst);
+
+function opslag() {
+  const m = new Map<string, any>();
+  return { m, get: async (k: string) => structuredClone(m.get(k)), put: async (k: string, v: any) => { m.set(k, structuredClone(v)); }, delete: async (k: string) => { m.delete(k); } };
+}
+
+function context(cands: Cand[], opties: { blok?: Record<string, string>; artikelen?: Record<string, string[]>; apart?: boolean; st?: any; opslag?: any } = {}) {
+  const jobs: { url: string; kind: string }[] = [];
+  const prompts: any[] = [];
+  const st: any = opties.st || { datum: "2026-12-28", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} };
+  const clusters = opties.apart ? cands.map((b) => ({ key: normLink(b.href), cat: b.cat, c: [b], tok: new Set<string>(), tokS: new Set<string>(), leden: [] })) : cluster([...cands]);
+  const env: any = {
+    NIEUWS: { get: async () => null, put: async () => {} },
+    FETCHER: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (_u: string, init: any) => {
+          const js = JSON.parse(init.body).jobs as { url: string; kind: string }[];
+          jobs.push(...js);
+          return Response.json(js.map((j) => {
+            if (j.kind === "og") return { url: j.url, ok: true, status: 200, ms: 1, text: "" };
+            if (opties.blok?.[j.url]) return { url: j.url, ok: false, status: 403, ms: 1, err: opties.blok[j.url], geblokkeerd: true, json: [] };
+            return { url: j.url, ok: true, status: 200, ms: 1, json: opties.artikelen?.[j.url] || [] };
+          }));
+        },
+      }),
+    },
+    AI: {
+      run: async (_m: string, opts: any) => {
+        const user = String(opts?.messages?.[1]?.content || "");
+        const m = user.match(/Berichten:\n(\[[\s\S]*\])/);
+        if (!m) return { response: "{}" };
+        const lijst = JSON.parse(m[1]);
+        prompts.push(...lijst);
+        return { response: JSON.stringify({ items: lijst.map((x: any) => ({
+          id: x.id,
+          kop: "Minister presenteert nieuw klimaatplan",
+          ai: "De minister presenteerde in Den Haag een nieuw klimaatplan met meer windenergie op zee.",
+          samenvatting: "Het klimaatplan omvat meer windenergie op zee, elektrische voertuigen en betere isolatie van woningen.",
+          punten: [],
+        })) }) };
+      },
+    },
+  };
+  const c: any = {
+    U: "2026-12-28", A: { iso: "2026-12-28" }, BUDGET: 9000, CAP: 20, env, force: true, interval: 60, model: "m", now, since: now - 3600e3, st,
+    tel: { opslag: {}, kv: {} }, runner: { bewaarLlmDo: async () => {} },
+    clusters, cands, statItems: [], buitenL: new Set(), opslag: opties.opslag || opslag(),
+    ytControles: true, verwerkYt: () => {}, voegYtToe: () => {},
+  };
+  return { c, jobs, prompts };
+}
+
+async function draai(c: any) {
+  await samenvattingen(c);
+  await voorafArtikels(c);
+  await budget(c);
+  await items(c);
+  await fotos(c);
+}
+
+// 1. Geen enkel verzoek naar r.jina.ai, ook niet via een oude artj-job.
+{
+  const oud = globalThis.fetch;
+  const verzoeken: string[] = [];
+  let pagina = "";
+  let robots = "User-agent: *\nAllow: /";
+  let status = 200;
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    verzoeken.push(url);
+    if (url.endsWith("/robots.txt")) return new Response(robots, { headers: { "content-type": "text/plain" } });
+    return new Response(pagina, { status, headers: { "content-type": "text/html" } });
+  }) as typeof fetch;
+  try {
+    wisRobotsCache();
+    assert.equal((await runJob({ url: "https://www.telegraaf.nl/a", kind: "artj" }, 0)).ok, false);
+    assert.equal((await runArtJ({ url: "https://nos.nl/a", kind: "artj" }, 0)).ok, false);
+    assert.equal((await runJob({ url: "https://www.nu.nl/a", kind: "art" }, 0)).geblokkeerd, true);
+    assert.equal(verzoeken.length, 0, "bekende geblokkeerde uitgevers worden niet opgehaald");
+
+    const artikel = "<html><head><title>Klimaatplan</title></head><body><article><p>" + primairTekst + "</p></article></body></html>";
+    pagina = artikel;
+    const goed = await runJob({ url: "https://www.rijksoverheid.nl/a", kind: "art" }, 0);
+    assert.equal(goed.ok, true);
+    assert.ok(goed.json.length > 0);
+
+    status = 403;
+    assert.equal((await runJob({ url: "https://weigert.example/a", kind: "art" }, 0)).geblokkeerd, true);
+    status = 200;
+    pagina = '<html><script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":false}<\/script><body><article><p>' + primairTekst + "</p></article></body></html>";
+    const betaald = await runJob({ url: "https://betaald.example/a", kind: "art" }, 0);
+    assert.equal(betaald.geblokkeerd, true);
+    assert.deepEqual(betaald.json, []);
+    pagina = "<html><head><title>Just a moment...</title></head><body>challenge</body></html>";
+    assert.equal((await runJob({ url: "https://challenge.example/a", kind: "art" }, 0)).geblokkeerd, true);
+
+    robots = "User-agent: *\nDisallow: /prive";
+    const voor = verzoeken.length;
+    assert.equal((await runJob({ url: "https://robots.example/prive/a", kind: "art" }, 0)).geblokkeerd, true);
+    assert.deepEqual(verzoeken.slice(voor), ["https://robots.example/robots.txt"]);
+    assert.equal(leesRobots("User-agent: *\nAllow: /\nContent-Signal: ai-input=no", "https://x.example/a").bron, false);
+    assert.equal(leesRobots("User-agent: *\nDisallow: /prive\nAllow: /prive/open", "https://x.example/prive/open").artikel, true);
+
+    globalThis.fetch = (async (input: any) => {
+      const url = String(input);
+      verzoeken.push(url);
+      if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      return new Response(null, { status: 302, headers: { location: "https://myprivacy.dpgmedia.nl/consent" } });
+    }) as typeof fetch;
+    assert.equal((await runJob({ url: "https://cookie.example/a", kind: "art" }, 0)).geblokkeerd, true);
+    assert.ok(!verzoeken.some((u) => u.includes("myprivacy.dpgmedia.nl")), "cookiemuur wordt niet gevolgd");
+    assert.ok(!verzoeken.some((u) => u.includes("jina.ai")), "geen verzoek naar r.jina.ai");
+  } finally {
+    globalThis.fetch = oud;
+    wisRobotsCache();
+  }
+  console.log("✓ geen Jina; blokkades, betaalmuur, cookiemuur en robots herkend");
+}
+
+// 2. Primaire bron gaat voor, ook als die in een apart cluster staat.
+{
+  for (const u of ["https://www.rijksoverheid.nl/a", "https://www.politie.nl/a", "https://www.veiligheidsregio-kennemerland.nl/a", "https://www.haarlem.nl/a", "https://uitspraken.rechtspraak.nl/a", "https://www.cbs.nl/a", "https://www.knmi.nl/a", "https://bedrijf.example/persberichten/a"]) assert.equal(isPrimair(u), true, u);
+  assert.equal(isPrimair("https://nos.nl/a"), false);
+  assert.equal(isPrimair("https://rijksoverheid.nl.example.com/a"), false);
+
+  const { c, jobs, prompts } = context([geblokkeerd(), nos(), primair()], { apart: true });
+  // Alleen het geblokkeerde cluster samenvatten.
+  c.clusters = [c.clusters[0]];
+  await draai(c);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].bron, "Rijksoverheid");
+  assert.ok(prompts[0].tekst.includes("broeikasgassen"));
+  assert.ok(!prompts[0].tekst.includes("Volgens het kabinet"), "secundaire bron niet nodig als primaire bron bruikbaar is");
+  const prompt = JSON.stringify(prompts);
+  assert.ok(!prompt.includes("GEHEIM") && !prompt.includes("Telegraaf"), "geblokkeerde uitgever levert geen feiten");
+  assert.ok(!jobs.some((j) => j.kind === "artj" || j.url.includes("jina.ai") || j.url.includes("telegraaf.nl")));
+  assert.equal(c.items.length, 1);
+  const i = c.items[0];
+  assert.equal(i.alleenLink, undefined);
+  assert.equal(i.bronnen[0].site, "Rijksoverheid");
+  const link = i.bronnen.find((b: any) => b.site === "Telegraaf");
+  assert.deepEqual(link, { site: "Telegraaf", href: "https://www.telegraaf.nl/nieuws/klimaatplan", alleenLink: true });
+  assert.ok(magPubliceren(i));
+  console.log("✓ primaire bron voor andere toegestane bronnen; geblokkeerde uitgever alleen als link");
+}
+
+// 3. Zonder primaire bron: andere toegestane bron. Dynamisch geblokkeerde alternatieven vallen af.
+{
+  const { c, prompts } = context([geblokkeerd(), nos()]);
+  await draai(c);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].bron, "NOS");
+  assert.ok(!JSON.stringify(prompts).includes("GEHEIM"));
+  assert.ok(c.items[0].bronnen.some((b: any) => b.site === "Telegraaf"));
+
+  const p = primair();
+  const tweede = context([geblokkeerd(), p, nos()], { blok: { [p.href]: "robots.txt" } });
+  await draai(tweede.c);
+  assert.equal(tweede.prompts.length, 1);
+  assert.equal(tweede.prompts[0].bron, "NOS", "geblokkeerde primaire bron wordt overgeslagen");
+  assert.ok(!JSON.stringify(tweede.prompts).includes("broeikasgassen"));
+  console.log("✓ andere toegestane bron als er geen toegankelijke primaire bron is");
+}
+
+// 4. Geen toegestane bron: neutrale kop, uitgever en Lees bij <uitgever>.
+{
+  const b = geblokkeerd();
+  const st: any = { datum: "2026-12-28", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: { [normLink(b.href)]: "oud" }, sums: { oud: { kop: "GEHEIMKOP oude kop", ai: geheim, samenvatting: geheim, punten: [], at: now } }, llm: {}, art: { [normLink(b.href)]: [geheim] }, artJ: { [normLink(b.href)]: 1 } };
+  const { c, prompts, jobs } = context([b], { st });
+  await draai(c);
+  assert.equal(prompts.length, 0);
+  assert.ok(!jobs.some((j) => j.url.includes("telegraaf.nl") || j.kind === "artj"));
+  assert.equal(c.items.length, 1);
+  const i = c.items[0];
+  assert.equal(i.alleenLink, true);
+  assert.equal(i.kop, "Nieuwsbericht van Telegraaf");
+  assert.equal(i.ai, "Lees bij Telegraaf");
+  assert.equal(i.samenvatting, "");
+  assert.deepEqual(i.punten, []);
+  assert.ok(!JSON.stringify(i).includes("GEHEIM"));
+  assert.ok(magPubliceren(i));
+
+  const html = renderToStaticMarkup(createElement(DetailView, { item: i, onBack: () => {}, bionic: false, dag: "2026-12-28" }));
+  assert.match(html, /<h1 class="d-title"[^>]*>Nieuwsbericht van Telegraaf<\/h1>/);
+  assert.match(html, /Lees bij Telegraaf/);
+  assert.doesNotMatch(html, /GEHEIM|In het kort/);
+  const server = berichtHtml('<html><head></head><body><div id="root"></div></body></html>', i, "2026-12-28");
+  assert.match(server, /Lees bij Telegraaf/);
+  assert.match(server, /noindex/);
+
+  const tweede = cand("Telegraaf", "https://www.telegraaf.nl/nieuws/ander", "Ander bericht", "");
+  const twee = context([geblokkeerd(), tweede], { apart: true });
+  await draai(twee.c);
+  assert.equal(metHoofdselectie({ items: twee.c.items }, now).items!.length, 2, "verschillende neutrale verwijzingen blijven apart");
+
+  const oud = { items: [{ id: "abcdefgh", cat: "nl", kop: "GEHEIMKOP", ai: geheim, samenvatting: geheim, punten: [], bronnen: [{ site: "Telegraaf", href: b.href, ft: "GEHEIMKOP", fd: geheim }], meer: normLink(b.href), t: now }], dag_samenvatting: geheim, tab_samenvatting: { nl: { tekst: geheim } } };
+  const schoon = beveiligData(oud);
+  assert.ok(!JSON.stringify(schoon).includes("GEHEIM"), "oude opgeslagen data wordt niet meer geserveerd");
+  const body = JSON.stringify(oud);
+  const kv = { get: async (k: string) => k === "data-vooraf" ? voorafTekst("2026-12-28", await etag(body), body) : null };
+  const resp = await dagdata({ request: new Request("https://nieuwsinkort.nl/data.json"), env: { NIEUWS: kv, ASSETS: { fetch: async () => new Response("", { status: 404 }) } } } as any);
+  assert.ok(!(await resp.text()).includes("GEHEIM"));
+  const gemengd = await berekenBody(null, { gegenereerd: new Date(now).toISOString(), items: oud.items }, null, now);
+  assert.ok(!gemengd.includes("GEHEIM"));
+
+  const meer = await meerGet({ request: new Request("https://nieuwsinkort.nl/meer?k=oud"), env: { NIEUWS: { get: async () => ({ items: { oud: { uitleg: [geheim], perBron: [] } } }) } } } as any);
+  assert.equal(meer.status, 404);
+  console.log("✓ neutrale verwijzing in Worker, server-HTML en frontend; oude caches geschoond");
+}
+
+// 5. Later ontdekte blokkade tijdens Lees verder maakt de kaart direct neutraal.
+{
+  const n = nos();
+  const { c } = context([n], { blok: { [n.href]: "betaalmuur" } });
+  await draai(c);
+  assert.equal(c.items.length, 1);
+  c.leesVid = async () => 0;
+  c.runsLeft = 1;
+  await leesVerder(c);
+  assert.equal(c.items[0].alleenLink, true);
+  assert.equal(c.items[0].ai, "Lees bij NOS");
+  assert.deepEqual(c.meer, {});
+  console.log("✓ later ontdekte betaalmuur werkt direct door");
+}
+
+// 6. Meting: unieke berichten per dag, behouden over runs en middernacht.
+{
+  const alleen = cand("NU.nl", "https://www.nu.nl/a/alleen", "Vissers herstellen beschadigde havenkade", "");
+  const tweede = cand("AD", "https://www.ad.nl/a/klimaat", "Minister presenteert nieuw klimaatplan", "");
+  const ops = opslag();
+  const { c } = context([geblokkeerd(), primair(), tweede, alleen], { opslag: ops });
+  await draai(c);
+
+  // De opslagfase heeft alleen de benodigde contextvelden nodig; vul overige diagnosevelden met lege waarden.
+  const vul = (c: any) => {
+    c.st.somAfgekeurd ||= {}; Object.assign(c, {
+      FACTOR: 1, T0: now, T1: now, W: { weer: {} }, artErr: {}, bronTier: "alles", bronstats: {}, dD: { removed: 0, groups: [] }, somAfgekeurd: {}, dF: { removed: 0, groups: [] }, dOut: [], diepN: 0, diepRun: 0,
+      fOut: [], fg: { nieuw: 0, aiCall: 0, uitgesteld: 0, groups: [] }, gehaaldYt: [], jLinks: [], mc: [], meer: {}, meerKeys: [], nCovered: 0, nodig: [],
+      ogLinks: [], ogOnbekend: [], results: [], stat: null, tabSam: {}, vd: { overgeslagen: [] }, xDiagnose: {}, ytGeblokkeerd: [], ytToegestaan: () => true,
+    });
+    return c;
+  };
+  // Controleer eerst de pure teller; daarna de volledige opslagfase.
+  const { telBronnen, meetOverzicht } = await import("../../worker/src/bronterugval");
+  let m = await telBronnen(undefined, now, [
+    { href: geblokkeerd().href, uitkomst: "samenvatting" },
+    { href: alleen.href, uitkomst: "leesBij" },
+  ]);
+  m = await telBronnen(m, now, [{ href: alleen.href, uitkomst: "leesBij" }]);
+  assert.deepEqual(meetOverzicht(m).dagen["2026-12-28"], { geblokkeerd: 2, samenvatting: 1, leesBij: 1, wachtend: 0 });
+
+  await wegschrijven(vul(c));
+  assert.deepEqual(c.out.bronterugval.dagen["2026-12-28"], { geblokkeerd: 3, samenvatting: 2, leesBij: 1, wachtend: 0 });
+  assert.deepEqual(c.out.meta.bronterugval, c.out.bronterugval);
+
+  // Zelfde dag opnieuw: geen dubbeltelling.
+  const opnieuw = context([geblokkeerd(), primair(), tweede, alleen], { opslag: ops, st: c.st });
+  await draai(opnieuw.c);
+  await wegschrijven(vul(opnieuw.c));
+  assert.deepEqual(opnieuw.c.out.bronterugval.dagen["2026-12-28"], { geblokkeerd: 3, samenvatting: 2, leesBij: 1, wachtend: 0 });
+
+  const morgen = context([alleen], { opslag: ops });
+  morgen.c.now = Date.parse("2026-12-28T23:30:00Z"); // 29 december, 00:30 Nederlandse tijd
+  await draai(morgen.c);
+  await wegschrijven(vul(morgen.c));
+  assert.deepEqual(morgen.c.out.bronterugval.dagen["2026-12-29"], { geblokkeerd: 1, samenvatting: 0, leesBij: 1, wachtend: 0 });
+  assert.equal(morgen.c.out.bronterugval.totaal.geblokkeerd, 4);
+
+  Date.now = () => morgen.c.now; const body = JSON.parse(await berekenBody(null, morgen.c.out, null, morgen.c.now));
+  assert.deepEqual(body.bronterugval, morgen.c.out.bronterugval, "meting is openbaar uitleesbaar via data.json");
+  console.log("✓ dagelijkse meting zonder dubbeltelling, over middernacht en via data.json");
+}
+
+Date.now = echteNow;

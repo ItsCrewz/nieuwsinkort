@@ -52,7 +52,7 @@ assert.equal(r.status, 400);
 r = await meer({ request: req("/meer?k=bericht"), env });
 assert.equal(r.status, 404);
 headers(r, "public, max-age=0, s-maxage=30");
-inhoud.meer = { items: { bericht: { uitleg: ["Extra tekst."] } } };
+inhoud.meer = { items: { bericht: { broncontrole: 1, uitleg: ["Extra tekst."] } } };
 r = await meer({ request: req("/meer?k=bericht"), env });
 assert.equal(r.status, 200);
 headers(r, "public, max-age=0, s-maxage=60, must-revalidate");

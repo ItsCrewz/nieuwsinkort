@@ -153,7 +153,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
 }
 
 export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string };
-export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[] };
+export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; /** genormaliseerde links waarvan de tekst als feitenbron diende */ feiten?: string[] };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
 function leesSommen(txt: string, items: In[]): Map<number, Sum> {
@@ -259,7 +259,7 @@ export async function simpelWeer(ai: Ai, model: string, knmi: string, u: Usage):
 
 // "Lees verder": per bericht een langere uitleg (3–5 alinea's) en per bron de kernpunten, uit de artikeltekst zelf.
 type DiepIn = { id: number; kop: string; kort: string; bronnen: { site: string; tekst: string }[] };
-export type Diep = { uitleg: string[]; perBron: { site: string; punten: string[] }[] };
+export type Diep = { uitleg: string[]; perBron: { site: string; punten: string[] }[]; broncontrole?: 1; feiten?: string[] };
 export async function verdiep(ai: Ai, model: string, items: DiepIn[], u: Usage): Promise<Map<number, Diep>> {
   const sys = STIJL + " Antwoord alleen met geldige JSON, zonder uitleg of markdown.";
   const user =

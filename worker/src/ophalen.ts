@@ -1,8 +1,9 @@
 import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
-import { jinaHostToegestaan } from "./jina-hosts";
+import { bekendeBlokkade, hostVan } from "../../src/brontoegang";
+import { controleerRobots, paginaBeperking } from "./robots";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
-import { artikelTekst, jinaTekst } from "./artikel";
+import { artikelTekst } from "./artikel";
 import { Env, hhmm } from "./basis";
 import { UA, BR_UA, IG_UA } from "./ua";
 import { foutcode, type Broncode } from "./bronfouten";
@@ -18,7 +19,7 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
@@ -96,12 +97,33 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
   return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, text: img, ...(r.ok ? {} : { err: `HTTP ${r.status}` }) };
 }
 
-// "Lees verder": de artikeltekst zelf (alinea's, zonder AI). Browser-UA (DPG e.d. weigeren bots), max 900 kB lezen.
+const cookieMuur = (url: string): boolean => {
+  try {
+    const u = new URL(url);
+    return /(^|[.-])(consent|myprivacy|privacywall|cookiewall)([.-]|$)/i.test(u.hostname) || /^\/(consent|cookie-?consent|cookiewall|privacywall|paywall)(\/|$)/i.test(u.pathname);
+  } catch { return false; }
+};
+
+// Alleen directe artikeltekst van toegestane uitgevers; max 900 kB lezen.
 export async function runArt(j: Job, t0: number): Promise<Res> {
-  const r = await haal(j.url, { ua: BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
+  const blok = (reden: string, status = 403): Res => ({ url: j.url, ok: false, status, err: reden, ms: Date.now() - t0, json: [], geblokkeerd: true });
+  if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
+  if (bekendeBlokkade(j.url)) return blok("bron niet toegestaan");
+  const robots = await controleerRobots(j.url);
+  if (!robots.artikel) return robots.bron
+    ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [] }
+    : blok(robots.reden || "robots.txt");
+  let r: Response;
+  try {
+    r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, weigerRedirect: (u) => bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u)) });
+  } catch (e: any) {
+    if (String(e?.message || "").startsWith("geblokkeerde redirect")) return blok(String(e.message));
+    throw e;
+  }
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort
-    return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
+    if ([401, 402, 403, 451].includes(r.status) || r.headers.get("tdm-reservation") === "1" || r.headers.get("cf-mitigated") === "challenge") return blok("HTTP " + r.status, r.status);
+    return { url: j.url, ok: false, status: r.status, err: "HTTP " + r.status, ms: Date.now() - t0, json: [] };
   }
   const rd = r.body.getReader(), dec = new TextDecoder();
   let html = "";
@@ -111,16 +133,20 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     html += dec.decode(value, { stream: true });
   }
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
+  const beperking = paginaBeperking(r, html);
+  if (beperking) return blok(beperking, r.status);
+  if (r.url && hostVan(r.url) !== hostVan(j.url)) {
+    if (bekendeBlokkade(r.url)) return blok("bron niet toegestaan");
+    const eind = await controleerRobots(r.url);
+    if (!eind.artikel) return eind.bron ? { url: j.url, ok: false, status: r.status, err: eind.reden, ms: Date.now() - t0, json: [] } : blok(eind.reden || "robots.txt");
+  }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }
 
-// Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.
-export async function runArtJ(j: Job, t0: number): Promise<Res> {
+// Oude artj-jobs worden altijd geweigerd; er gaat geen verzoek naar een leesdienst.
+export async function runArtJ(j: Job, _t0: number): Promise<Res> {
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
-  const r = await haal(`https://r.jina.ai/${j.url}`, { accept: "text/plain", headers: { "X-Return-Format": "markdown", "X-Timeout": "15" }, timeout: 25000 });
-  if (!r.ok) { r.body?.cancel().catch(() => {}); /* best-effort */ return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
-  const md = (await r.text()).slice(0, 400000);
-  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, via: "jina", json: jinaTekst(md) };
+  return { url: j.url, ok: false, status: 403, err: "leesdienst uitgeschakeld", ms: 0, json: [] };
 }
 
 // X: fxtwitter -> syndication. Tekstposts als entries (bronstats + politiek), video's van vandaag als filmpjes.
@@ -188,7 +214,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
     if (j.kind === "art") return await runArt(j, t0);
-    if (j.kind === "artj") return jinaHostToegestaan(j.url) ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
+    if (j.kind === "artj") return await runArtJ(j, t0);
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;

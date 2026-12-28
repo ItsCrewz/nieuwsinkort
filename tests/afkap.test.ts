@@ -85,7 +85,7 @@ await t("schoon() toont al gepubliceerde afgekapte samenvatting niet meer afgebr
   eq(D.items[0].ai, lang.trim());
 });
 await t("/meer geeft nooit een afgebroken uitleg terug", async () => {
-  const kv = { get: async () => ({ items: { k1: { uitleg: [afgekapt] } } }) };
+  const kv = { get: async () => ({ items: { k1: { broncontrole: 1, uitleg: [afgekapt] } } }) };
   const r = await onRequestGet({ request: new Request("https://x/meer?k=k1"), env: { NIEUWS: kv as any } });
   const j = await r.json() as any;
   eq(j.uitleg.length, 1);

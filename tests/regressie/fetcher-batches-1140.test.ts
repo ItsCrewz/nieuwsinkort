@@ -39,7 +39,7 @@ try {
       assert.equal(meta.artikelenMetTekst > 0, !alles);
       assert.ok(meta.artikelFouten.batch0);
       assert.equal(Boolean(meta.artikelFouten.batch1), alles);
-      assert.equal(meta.artikelenZonderTekst, alles ? meta.artikelenOpgehaald : 30);
+      assert.equal(meta.artikelenZonderTekst, alles ? meta.artikelenOpgehaald : 10);
     }
   }
   for (const fase of ["og", "art"] as const) {
