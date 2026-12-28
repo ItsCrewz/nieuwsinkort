@@ -5,7 +5,8 @@ const EXACT = new Set([
   "redactie.rtl.nl", "prod-img.telegraaf.nl", "images.nu.nl", "images.cdn.nos.nl", "images.nrc.nl",
   "prod-img.noordhollandsdagblad.nl", "prod-img.dvhn.nl", "www.linda.nl", "images.ad.nl", "image.volkskrant.nl", "image.trouw.nl", "images.pubble.cloud",
 ]);
-const PATRONEN = [/^webp\.[a-z]{2}\.cdn\.pxr\.nl$/, /^cdn-\d{1,3}\.motorsport\.com$/];
+const PXR = /^webp\.[a-z]{2}\.cdn\.pxr\.nl$/;
+const PATRONEN = [PXR, /^cdn-\d{1,3}\.motorsport\.com$/];
 
 // Beperk websites en gedeelde CDN's tot hun beeldpad, zodat de proxy geen open doorgeefluik is.
 const PREFIX: Record<string, string[]> = { "www.linda.nl": ["/lindanl-assets/", "/wp-content/"] };
@@ -46,6 +47,8 @@ function kleinerPad(u: URL, max = MAX_BREEDTE): string {
 // NOS/NU/NRC/AD/Volkskrant hebben de breedte al in het pad (320-1280 px) en worden bewust niet herschreven: we kennen hun andere maten niet.
 /** Hosts met een breedte-parameter in de query: boven 1200 terug naar 1200 (bestaande waarden eronder blijven). */
 function kleinerQuery(u: URL, max = 1200): string {
+  // pxr.nl (AD en verwanten) accepteert alleen de oorspronkelijke breedte: elke herschreven waarde geeft 400 (en dus 502 via de proxy).
+  if (PXR.test(u.hostname)) return u.search;
   // Voor een kleinere (thumbnail)breedte alleen als de breedte de enige parameter is: bij crop/hoogte zou het beeld anders van vorm veranderen.
   if (max < 1200 && !/^\?(?:width|w)=\d+$/.test(u.search)) return u.search;
   return u.search.replace(/([?&](?:width|w)=)(\d+)(?=&|$)/, (m, v, b) => (+b > max ? v + max : m));
