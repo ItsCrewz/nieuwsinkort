@@ -41,6 +41,7 @@ export { useTheme } from "./app-thema";
 export { NewsCard, KaartInhoud } from "./app-kaart";
 
 // Niet-kritiek: pas laden als het blad opengaat (docs/architectuur.md#chunk-indeling)
+const KopBewaard = lazyHerstel(() => import("./bewaar-knop").then((m) => ({ default: m.KopBewaard })));
 const Redactie = lazyHerstel(() => import("./redactie"));
 const NewsFeed = lazyHerstel(() => import("./app-nieuwsfeed").then((m) => ({ default: m.NewsFeed })));
 const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default: m.SourcesSheet })));
@@ -278,6 +279,7 @@ export default function App() {
           />
         )}
       />
+      <Suspense fallback={null}><KopBewaard data={raw} live={!error} /></Suspense>
       {sheet ? (
         <Foutgrens code="CLIENT_SHEET" herstel={SourcesSheet.herstel}><Suspense fallback={null}>
           <SourcesSheet catalogStatus={catalogStatus} onOpnieuw={catalogOpnieuw} groups={groups} weer={raw?.weer?.bronnen ?? []} off={off} setMany={setMany} reset={reset} onClose={() => setSheet(false)} />

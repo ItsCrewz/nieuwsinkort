@@ -646,10 +646,7 @@ iframe.f-media{opacity:1}
 .leesinstellingen{position:relative}
 .leesinstellingen summary{width:44px;height:44px;display:grid;place-items:center;cursor:pointer;list-style:none;border-radius:50%}
 .leesinstellingen summary::-webkit-details-marker{display:none}
-.leesmenu{position:absolute;top:52px;right:0;z-index:var(--z-menu);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--float);padding:16px;min-width:200px}
 .leesinstellingen:not([open]) .leesmenu{display:none}
-.leesmenu .focus,.leesmenu .srcbtn{display:flex;width:100%;min-height:44px;justify-content:space-between}
-.leesmenu .srcbtn{justify-content:flex-start;gap:10px}
 .bar{overflow:visible}
 @media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}.ctrls .iconbtn,.leesinstellingen summary{width:36px;height:40px}}
 @media (min-width:1200px){
@@ -663,9 +660,7 @@ iframe.f-media{opacity:1}
 .kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 @media(max-width:480px){.bar:has(.kop-bewaard){gap:4px}.bar:has(.kop-bewaard) .ctrls{gap:0}.bar:has(.kop-bewaard) .ctrls .iconbtn,.bar:has(.kop-bewaard) .leesinstellingen summary{width:36px;height:44px;flex:none}.kop-bewaard{position:relative;min-width:36px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:3px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar:has(.kop-bewaard) .wx-knop{padding:0 4px;gap:3px}}
 .nf-tabs .fbar{display:none}
-.leesmenu .srcbtn-l{display:block}
 .detail{position:relative}
-.detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}
 @media (min-width:1021px){.redactie .besproken-herhaal{display:none}}
 .d-cat{background:#E11D48;color:#fff;padding:4px 11px;border-radius:8px;font-size:13px;font-weight:600}
 .d-head .meta > :first-child::before{display:none}

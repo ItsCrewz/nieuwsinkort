@@ -1,0 +1,2 @@
+- Integratie na de rebase hersteld: regressietests volgen de tekst-hero en verwijderde dagsamenvattingen; oude overzichten keren niet terug via de dagfeed. Artikelverificatie blijft behouden (#1590).
+- Bewaard staat in de gedeelde header en bewaarde artikelen houden de ondernavigatie. Header met weer en Bewaard gecontroleerd op 360, 390, 768 en 1440 px; leesmenustijlen worden uitgesteld binnen het bestaande CSS-budget (#1590).

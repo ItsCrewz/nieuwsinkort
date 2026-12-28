@@ -5,6 +5,7 @@ import { onRequestGet as meerGet, onRequestHead as meerHead } from "../functions
 import { onRequestGet as sitemapGet, onRequestHead as sitemapHead } from "../functions/sitemap.xml";
 import { metBasisHeaders } from "../functions/_middleware";
 import { onRequestGet as bericht } from "../functions/bericht/[[pad]]";
+import { voorafTekst } from "../src/dagdata";
 import { bearerGeldig } from "../src/bearer";
 import { dataVerouderd, isTerugval, laadData } from "../src/vroeg";
 

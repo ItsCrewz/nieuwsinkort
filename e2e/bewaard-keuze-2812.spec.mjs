@@ -9,7 +9,7 @@ function maakData(nu = begin) {
   return {
     datum: "2026-12-27", gegenereerd: nu.toISOString(), dag_samenvatting: "",
     items: Array.from({ length: 12 }, (_, i) => ({
-      id: i.toString(16).padStart(8, "0"), cat: i % 2 ? "tech" : "nl",
+      geverifieerd: true, id: i.toString(16).padStart(8, "0"), cat: i % 2 ? "tech" : "nl",
       kop: i === 0 ? "Treinen rijden weer na de storing" : "Bericht over de ontwikkelingen van vandaag " + i,
       ai: "Het treinverkeer komt weer op gang na een storing.",
       samenvatting: "De storing is verholpen en reizigers kunnen weer vertrekken.",
@@ -47,9 +47,9 @@ for (const breedte of [1440, 390]) {
       page.on("pageerror", (e) => fouten.push(e.message));
       await bereid(page, { breedte, thema });
       await page.goto("/#/");
-      await expect(page.locator(".redactie .held")).toBeVisible();
-      await page.locator(".held .bewaar").click();
-      await expect(page.locator(".held .bewaar")).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".redactie :is(.held,.held-tekst)")).toBeVisible();
+      await page.locator(":is(.held,.held-tekst) .bewaar").click();
+      await expect(page.locator(":is(.held,.held-tekst) .bewaar")).toHaveAttribute("aria-pressed", "true");
       const foto = async (naam) => {
         await page.mouse.move(0, 0);
         await page.clock.runFor(3000);
@@ -90,7 +90,7 @@ for (const breedte of [1440, 390]) {
       expect(tb.y).toBeLessThan(fb.y + 1);
       await foto("terug");
       await terug.click();
-      await expect(page.locator(".redactie .held")).toBeVisible();
+      await expect(page.locator(".redactie :is(.held,.held-tekst)")).toBeVisible();
 
       if (breedte === 1440) await kopBewaard.click();
       else await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Bewaard", exact: true }).click();
@@ -152,7 +152,7 @@ test("bewaard: opslagfout geeft een melding en de header werkt ook vanaf een art
   await page.locator("header .kop-bewaard").click();
   await expect(page.getByRole("heading", { name: "Bewaard voor later", level: 1 })).toBeVisible();
   await page.locator("header .brand").click();
-  await expect(page.locator(".redactie .held")).toBeVisible();
+  await expect(page.locator(".redactie :is(.held,.held-tekst)")).toBeVisible();
 });
 
 test("bewaard: één voor één lezen toont alleen bewaarde berichten", async ({ page }) => {
@@ -170,6 +170,7 @@ test("bewaard: één voor één lezen toont alleen bewaarde berichten", async ({
 
 test("bewaard: opgehaalde uitgebreide tekst toont de redactionele correctie", async ({ page }) => {
   const fx = JSON.parse(readFileSync(new URL("../tests/fixtures/brandweer-0900-0904-2812.json", import.meta.url), "utf8"));
+  fx.item.geverifieerd = true;
   const staat = await bereid(page, { bewaard: [{ item: fx.item, dag: "2026-12-27" }] });
   staat.data = { ...staat.data, items: [fx.item, ...staat.data.items] };
   await page.route("**/meer?**", (r) => r.fulfill({ json: { uitleg: ["Inwonners kunnen 0900-0904 bellen voor de brandweer in plaats van 112."] } }));

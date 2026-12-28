@@ -6,7 +6,7 @@ import { animatiesKlaar } from "./hulp.mjs";
 const fixture = JSON.parse(readFileSync("public/data.json", "utf8"));
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test("Filmpjes houdt de rubriekenbalk gelijk en opent Bewaard", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.abort());
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
   const filmpjes = fixture.filmpjes.map((v) => ({ ...v, t: Date.now() - 60000 }));
   await page.route("**/data.json*", (r) => r.fulfill({ json: { ...fixture, gegenereerd: new Date().toISOString(), items: fixture.items.map((it) => ({ ...it, t: Date.now() - 60000 })), filmpjes } }));
   await page.goto("/#/");
@@ -29,7 +29,7 @@ test("Filmpjes houdt de rubriekenbalk gelijk en opent Bewaard", async ({ page })
 test.describe("Zoeken vanuit de gedeelde desktopheader", () => {
   test.use({ viewport: { width: 1440, height: 1000 }, hasTouch: false, isMobile: false });
   test("artikel en Over houden de knoppen vast en openen nieuwsresultaten", async ({ page }) => {
-    await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.abort());
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
     await page.route("**/data.json*", (r) => r.fulfill({ json: { ...fixture, gegenereerd: new Date().toISOString(), items: fixture.items.map((it) => ({ ...it, t: Date.now() - 60000 })) } }));
     await page.goto("/#/");
     await expect(page.locator("article.verhaal").first()).toBeVisible();
@@ -65,7 +65,7 @@ for (const breedte of [360, 390, 768, 1440]) {
       const fouten = [];
       page.on("pageerror", (fout) => fouten.push(fout.message));
       await page.addInitScript((waarde) => localStorage.setItem("nieuwsinkort-thema", waarde), thema);
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.abort());
+      await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
       await page.route("**/data.json*", (r) => r.fulfill({ json: { ...fixture, gegenereerd: new Date().toISOString(), items: fixture.items.map((it) => ({ ...it, t: Date.now() - 60000 })) } }));
       for (const over of [false, true]) {
         await page.goto("/#/");
@@ -274,5 +274,39 @@ for (const breedte of [360, 390]) {
     await nav.getByRole("button", { name: "Rubrieken", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Jouw rubrieken", exact: true })).toBeVisible();
     expect(fouten).toEqual([]);
+  });
+}
+
+for (const breedte of [360, 390, 768, 1440]) {
+  test(`Weer, Bewaard en header passen samen op ${breedte}px`, async ({ page }) => {
+    await page.setViewportSize({ width: breedte, height: 1000 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
+    await page.addInitScript((item) => localStorage.setItem("nieuwsinkort-bewaard-v3", JSON.stringify([{ item, dag: "2026-12-28" }])), fixture.items[0]);
+    await page.route("**/data.json*", (r) => r.fulfill({ json: {
+      ...fixture, gegenereerd: new Date().toISOString(),
+      items: fixture.items.map((it) => ({ ...it, t: Date.now() - 60000 })),
+      weer: { ...fixture.weer, plaats: "Nederland", bijgewerkt: new Date().toLocaleTimeString("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" }), nu: { temp: 12, omschrijving: "Bewolkt" } },
+    } }));
+    await page.goto("/#/");
+    await expect(page.locator(".wx-knop")).toBeVisible();
+    await expect(page.locator(".kop-bewaard")).toBeVisible();
+    await animatiesKlaar(page);
+    const vakken = await page.locator(".topbar .brand,.wx-knop,.kop-bewaard,.ctrls > button,.leesinstellingen > summary,.zoek-knop").evaluateAll((els) => els.filter((el) => el.getClientRects().length).map((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    for (let i = 0; i < vakken.length; i++) {
+      const a = vakken[i];
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.width).toBeLessThanOrEqual(breedte);
+      for (const b of vakken.slice(i + 1)) expect(a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator(".wx-knop").click();
+    await expect(page.getByRole("region", { name: "Weer in Nederland", exact: true })).toBeVisible();
+    await page.locator(".wx-knop").click();
+    await page.locator(".kop-bewaard").click();
+    await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
   });
 }

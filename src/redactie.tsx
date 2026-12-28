@@ -12,7 +12,7 @@ import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
 import { laadDetail, ArtikelDetail } from "./app-detail";
 import { laadStijlen } from "./stijlen";
 import { toonBewaard, bewaarId, bewaardSleutel, type BewaardBericht } from "./bewaard";
-import { BewaarKnop, KopBewaard, useBewaard } from "./bewaar-knop";
+import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { ams } from "./tijd";
 import { resultatenId } from "./zoekbalk";
 import { Suspense, lazy } from "react";
@@ -77,7 +77,7 @@ const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()])
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
-export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, live = true }: { live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false }: { live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
   const feedVanuit = useRef<"vandaag" | "bewaard">("vandaag");
@@ -201,7 +201,6 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       </>}
       {footer}
     </div>}
-    {!bewaard && <OnderNavigatie actief={modus === "feed" ? feedVanuit.current : modus} onKies={kiesNav} />}
-    <KopBewaard data={data} live={live} />
+    <OnderNavigatie actief={modus === "feed" ? feedVanuit.current : modus} onKies={kiesNav} />
   </>;
 }

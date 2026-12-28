@@ -428,6 +428,12 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .empty strong{font-size:var(--t-kop);font-weight:600;color:var(--ink);letter-spacing:-.02em}
 .empty .textbtn{min-height:44px;padding:0 var(--sp3)}
 /* Leesinstellingen: één vaste rij-hoogte, scheiding tussen groepen en een menu dat zacht opent. */
+/* Inhoud van het later geopende leesmenu. */
+.leesmenu{position:absolute;top:52px;right:0;z-index:var(--z-menu);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--float);padding:16px;min-width:200px}
+.leesmenu .focus,.leesmenu .srcbtn{display:flex;width:100%;min-height:44px;justify-content:space-between}
+.leesmenu .srcbtn{justify-content:flex-start;gap:10px}
+.leesmenu .srcbtn-l{display:block}
+
 .leesmenu{padding:var(--sp2);border-radius:var(--rad3);min-width:240px;transform-origin:100% 0}
 .leesinstellingen[open] .leesmenu{animation:mni var(--dur-2) var(--ease-in) both}
 .leesmenu .focus,.leesmenu .srcbtn{min-height:48px;padding:0 var(--sp3);border-radius:var(--rad1);font-size:.9375rem;color:var(--ink)}
@@ -462,3 +468,6 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .bewaard-status{font-size:.8125rem;color:var(--soft);font-weight:500}
 .bewaard-detailstatus{max-width:720px;margin:var(--sp3) auto 0}
 .empty :is(a,button),.filternote :is(a,button){display:inline-flex;align-items:center}
+
+
+.detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}

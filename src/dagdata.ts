@@ -66,9 +66,18 @@ function itemIntrekkingen(d: any): string[] {
   return d.items.filter((i: any) => i?.ingetrokken).map((i: any) => artikelId({ ...i, bronnen: Array.isArray(i.bronnen) ? i.bronnen : [] })).filter(Boolean);
 }
 
+// Oude dag- en rubriekoverzichten mogen ook uit bestaande caches niet terugkeren.
+function zonderOverzichten<T>(data: T): T {
+  if (!data || typeof data !== "object") return data;
+  const oud = data as Record<string, unknown>;
+  if (!["dag_samenvatting", "dag_samenvatting_geverifieerd", "tab_samenvatting"].some((k) => k in oud)) return data;
+  const { dag_samenvatting, dag_samenvatting_geverifieerd, tab_samenvatting, ...rest } = oud;
+  return rest as T;
+}
+
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
-  const data = veiligePublicatie(corrigeerData(data0)) as typeof data0;
+  const data = veiligePublicatie(corrigeerData(zonderOverzichten(data0))) as typeof data0;
   const basisItems = Array.isArray(data?.items) ? data.items : [];
   const gecontroleerdeOpen = basisItems.map((i: any) => openPubliekeKaart(i));
   const rawItems = gecontroleerdeOpen.some((i: any, n: number) => i !== basisItems[n]) ? gecontroleerdeOpen : basisItems;
@@ -109,6 +118,8 @@ function etagPast(kop: string | null, tag: string) {
 }
 
 export function merge(S: any, H: any) {
+  S = zonderOverzichten(S);
+  H = zonderOverzichten(H);
   const nu = Date.now(), vandaag = ams(nu).iso;
   const uurTijd = typeof H?.gegenereerd === "string" ? Date.parse(H.gegenereerd) : NaN;
   if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dag(H.gegenereerd) !== vandaag) return S;
@@ -244,8 +255,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
             // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
-            if (ruw.includes("0900-0904")) {
-              const parsed = JSON.parse(ruw), fix = corrigeerData(parsed);
+            if (ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw)) {
+              const parsed = JSON.parse(ruw), fix = zonderOverzichten(corrigeerData(parsed));
               if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
             }
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
