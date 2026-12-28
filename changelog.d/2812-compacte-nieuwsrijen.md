@@ -1,0 +1,1 @@
+- Compacte nieuwsrijen tonen bron, tijd en bladwijzer op één regel onder de kop, met een groter klikvlak voor de bladwijzer en rubrieklabels alleen in gemengde lijsten.

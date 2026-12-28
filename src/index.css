@@ -544,17 +544,25 @@ iframe.f-media{opacity:1}
 .redactie-raster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:var(--sp5)}
 /* Drie niveaus in één raster: middelgrote kaart = 2 kolommen, compacte regel = 3 */
 .redactie-raster > *{grid-column:span var(--c,2);margin-bottom:var(--sp5)}
-.redactie-raster > .rij{--c:3;margin-bottom:0}
-.rij.kaart{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
-.rij .verhaal-link{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-start;gap:var(--sp4);padding-block:var(--sp4)}
+.redactie-raster > .rij{--c:3;margin:0 -12px;align-self:start}
+.rij.kaart{overflow:visible;background:none;border:0;border-bottom:1px solid var(--line);border-radius:var(--rad2);box-shadow:none}
+.rij .verhaal-link{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-start;gap:var(--sp4);padding:12px}
 .rij .verhaal-tekst{flex:1;min-width:0;padding:0;gap:6px}
-.rij h2{font-size:1.125rem;line-height:1.3;letter-spacing:-.01em}
-.rij .row-img{width:88px;height:64px;aspect-ratio:auto;border-radius:var(--rad1);flex:none}
-.rij .bronchips{gap:0;padding-right:var(--sp6)}
-.rij .bron{min-height:0;padding:0;background:none;font-weight:500}
+.rij .row-img{width:88px;height:72px;aspect-ratio:auto;border-radius:var(--rad1);flex:none}
+.rij .row-img + .verhaal-tekst{min-height:72px}
+.rij h2{font-size:1.125rem;line-height:1.3;letter-spacing:-.01em;width:100%;max-width:none;text-wrap:wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.rij .verhaal-meta{line-height:16px}
+.rij .verhaal-meta > span{color:var(--soft)}
+.rij .verhaal-meta > .rij-rubriek{color:var(--ink)}
+.rij-onder{display:flex;align-items:center;gap:6px;margin-top:auto;height:20px;padding-right:36px;font-size:var(--t-meta);line-height:20px;color:var(--soft);white-space:nowrap}
+.rij .bronchips{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;margin:0}
+.rij .bron{display:inline;min-height:0;padding:0;background:none;font-weight:500}
 .rij .bron + .bron::before{content:"·";margin:0 5px}
-.rij .bewaar{bottom:4px;right:calc(88px + var(--sp4) - 8px);min-width:36px;min-height:36px}
-.rij.geenbeeld .bewaar{right:-8px}
+.rij-onder time{flex:none}
+.rij .bronchips:not(:empty) + time::before{content:"·";margin-right:6px}
+.rij .bewaar{top:auto;bottom:0;right:calc(var(--sp4) + 88px);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:0;z-index:1}
+.rij:not(:has(.row-img)) .bewaar{right:0}
+@media (min-width:641px){.redactie-raster{column-gap:40px}}
 .kaart.geenbeeld:not(.kort,.rij) .verhaal-tekst::before{content:"";width:32px;height:3px;border-radius:2px;background:var(--accent)}
 .kaart.geenbeeld:not(.kort,.rij) h2{font-size:clamp(1.5rem,.7vw + 1.2rem,1.75rem)}
 .redactie-keuze{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;margin-top:32px}
