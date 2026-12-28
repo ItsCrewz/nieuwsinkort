@@ -11,11 +11,11 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 
 const MEDIA = readFileSync("tests/fixtures/stil.webm");
 const nu = Date.now();
-const video = (n, bron, embed, extra = {}) => ({ titel: `Testfilmpje ${n}`, ai: "", bron, href: bron === "YouTube" ? `https://www.youtube.com/shorts/yt${n}abcdef` : bron === "Instagram" ? `https://www.instagram.com/reel/Xn${n}abc/` : `https://www.dumpert.nl/item/${n}_abc`, embed, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: nu - n * 60000, ...extra });
+const video = (n, bron, embed, extra = {}) => ({ titel: `Testfilmpje ${n}`, ai: "", bron, href: bron === "YouTube" ? `https://www.youtube.com/shorts/yt${n}abcdef` : bron === "Instagram" ? `https://www.instagram.com/reel/Xn${n}abc/` : `https://video.voorbeeld.test/kijk/${n}_abc`, embed, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: nu - n * 60000, ...extra });
 const mp4 = (n) => `https://media.test/${n}.mp4`;
 const igMp4 = (n) => `https://scontent.cdninstagram.com/v/${n}.mp4`;
 const DATA = {
-  dumpert: Array.from({ length: 6 }, (_, n) => video(n, "Dumpert", mp4(`d${n}`))),
+  native: Array.from({ length: 6 }, (_, n) => video(n, "Voorbeeld", mp4(`d${n}`))),
   filmpjes: [video(0, "Instagram", igMp4("i0")), video(1, "YouTube", `https://www.youtube-nocookie.com/embed/yt1abcdef`), video(2, "Instagram", igMp4("i2")), video(3, "YouTube", `https://www.youtube-nocookie.com/embed/yt3abcdef`), video(4, "Instagram", igMp4("i4"))],
 };
 
@@ -64,8 +64,8 @@ async function start(page, cat, { oudeTik = false } = {}) {
     if (/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(u)) return route.fulfill({ status: 200, contentType: "text/html", body: YT_HTML });
     return route.abort("blockedbyclient");
   });
-  await page.route("**/data.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ gegenereerd: new Date().toISOString(), datum: "31 oktober 2026", dag_samenvatting: "", weer: {}, items: [], ...DATA }) }));
-  await page.goto(`/#/${cat}`);
+  await page.route("**/data.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ gegenereerd: new Date().toISOString(), datum: "31 oktober 2026", dag_samenvatting: "", weer: {}, items: [], filmpjes: cat === "native" ? DATA.native : DATA.filmpjes }) }));
+  await page.goto("/#/filmpjes");
   await page.locator(".vcard-open").first().tap();
   await expect(page.locator('.fslide[aria-current="true"]')).toBeVisible();
   return fouten;
@@ -90,8 +90,8 @@ const verwacht = (page, deel) => expect.poll(() => staat(page), { timeout: 8000 
 // Na een swipe: wacht op de nieuwe slide en op de lopende overgang (geen vaste pauze).
 const naSwipe = async (page, i) => { await swipe(page); await expect.poll(async () => (await actief(page)).i, { timeout: 8000 }).toBe(i); await positieStil(page, '.fslide[aria-current="true"]'); };
 
-test("Dumpert: na de tik blijft het geluid aan bij doorswipen", async ({ page }) => {
-  const fouten = await start(page, "dumpert");
+test("Filmpjes: na de tik blijft het geluid aan bij doorswipen", async ({ page }) => {
+  const fouten = await start(page, "native");
   await page.touchscreen.tap(195, 450);
   await verwacht(page, { muted: false });
   for (let i = 1; i <= 4; i++) {
@@ -117,7 +117,7 @@ test("Instagram → YouTube (geblokkeerd) → Instagram: native slide heeft weer
 });
 
 test("de eerste geluidstik pauzeert de video niet, de tweede wel", async ({ page }) => {
-  await start(page, "dumpert");
+  await start(page, "native");
   expect((await actief(page)).muted).toBe(true);
   await page.touchscreen.tap(195, 450);
   await verwacht(page, { muted: false, paused: false });
@@ -127,7 +127,7 @@ test("de eerste geluidstik pauzeert de video niet, de tweede wel", async ({ page
 });
 
 test("de knop zet het geluid vóór de eerste tik niet uit; een echte muisklik schakelt aan en uit (#446)", async ({ page }) => {
-  await start(page, "dumpert");
+  await start(page, "native");
   expect((await actief(page)).knop).toBe("Tik voor geluid");
   await page.locator(".f-sound").tap();
   await verwacht(page, { muted: false, knop: "Geluid uit" });
@@ -146,7 +146,7 @@ test("de knop zet het geluid vóór de eerste tik niet uit; een echte muisklik s
 });
 
 test("herladen met een oude tikvlag: gedempt start zonder NotAllowedError", async ({ page }) => {
-  const fouten = await start(page, "dumpert", { oudeTik: true });
+  const fouten = await start(page, "native", { oudeTik: true });
   await verwacht(page, { muted: true, paused: false, knop: "Tik voor geluid" });
   const s = await actief(page);
   expect(s.shim).toEqual([]);
@@ -157,7 +157,7 @@ test("herladen met een oude tikvlag: gedempt start zonder NotAllowedError", asyn
 });
 
 test("de volgende video speelt vanzelf na een swipe (#51)", async ({ page }) => {
-  await start(page, "dumpert");
+  await start(page, "native");
   await swipe(page);
   await expect.poll(async () => (await actief(page)).i).toBe(1);
   const volgende = page.locator('.fslide[aria-current="true"] video');
@@ -167,7 +167,7 @@ test("de volgende video speelt vanzelf na een swipe (#51)", async ({ page }) => 
 });
 
 test("de volgende MSE-video speelt binnen twee seconden na een swipe (#51)", async ({ page }) => {
-  await start(page, "dumpert");
+  await start(page, "native");
   const volgende = page.locator('.fslide[data-i="1"] video');
   await expect(volgende).toHaveCount(1);
   await volgende.evaluate(async (v, base64) => {

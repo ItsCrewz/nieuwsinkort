@@ -370,16 +370,6 @@ const str = (x: any, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().s
 // Hele zinnen binnen n tekens (#2612): nooit een harde knip midden in een woord of zin.
 const zin = (x: any, n: number) => kapOpZin(str(x, 100000), n);
 
-export async function inHetKort(ai: Ai, model: string, lines: string[], u: Usage, reden?: string): Promise<string> {
-  const sys = STIJL + " Geef alleen de tekst zelf, geen kopje, geen opsomming.";
-  const user =
-    "Schrijf 'In het kort': een helder overzicht van het nieuws van vandaag in 3 tot 4 korte zinnen (samen max 90 woorden), als één alinea. " +
-    (reden ? "STRENGE HERPOGING: het vorige overzicht is afgekeurd: " + reden + ". Blijf 100% bij de berichten, neem elk nummer letterlijk over en schrijf beweringen expliciet toe aan de bron. " : "") +
-    "Begin met het grootste nieuws. Noem kort ook iets uit Haarlem, tech en showbizz als dat erbij staat. Verzin niets.\n\nBerichten (rubriek: kop — samenvatting):\n" +
-    lines.join("\n");
-  const t = await chat(ai, model, sys, user, 260, u);
-  return heleTekst(t.replace(/^["'\s]*(In het kort:?)?\s*/i, "").replace(/\s+/g, " ").trim(), u.laatsteAfgekapt);
-}
 
 // Prompt-echo (#378): het model herhaalt soms de instructie i.p.v. het bericht te schrijven; zo'n tekst nooit tonen of bewaren.
 export function isPromptEcho(t: string): boolean {

@@ -45,11 +45,11 @@ export function optioneel<T>(b: T): T {
   return c as T;
 }
 
-/** Normaliseert alleen de optionele velden van items, filmpjes en dumpert (niets wordt afgewezen); voor de server vóór dagselectie en linkbouw. Geeft dezelfde verwijzing terug als er niets wijzigt. */
+/** Normaliseert alleen de optionele velden van items en filmpjes (niets wordt afgewezen); voor de server vóór dagselectie en linkbouw. Geeft dezelfde verwijzing terug als er niets wijzigt. */
 export function normaliseerOptioneel<T>(d: T): T {
   if (!obj(d)) return d;
   let c: Record<string, any> = d;
-  for (const k of ["items", "filmpjes", "dumpert"]) {
+  for (const k of ["items", "filmpjes"]) {
     const l = c[k];
     if (!Array.isArray(l)) continue;
     const n = l.map(optioneel);
@@ -60,7 +60,7 @@ export function normaliseerOptioneel<T>(d: T): T {
 
 /** Ongeldige berichten overslaan; een onbruikbare hoofdstructuur geeft een laadfout. */
 export function valideer(v: unknown): { data: Data; afgewezen: number } {
-  if (!obj(v) || !tekst(v.gegenereerd) || !Number.isFinite(Date.parse(v.gegenereerd)) || !tekst(v.datum) || !tekst(v.dag_samenvatting) || !Array.isArray(v.items) || !Array.isArray(v.filmpjes) || !Array.isArray(v.dumpert)) throw new Error("Ongeldige data.json");
-  const items = v.items.filter(item).map(optioneel), filmpjes = v.filmpjes.filter(video).map(optioneel), dumpert = v.dumpert.filter(video).map(optioneel);
-  return { data: { ...v, weer: weer(obj(v.weer) ? v.weer : {}), items, filmpjes, dumpert } as Data, afgewezen: v.items.length + v.filmpjes.length + v.dumpert.length - items.length - filmpjes.length - dumpert.length };
+  if (!obj(v) || !tekst(v.gegenereerd) || !Number.isFinite(Date.parse(v.gegenereerd)) || !tekst(v.datum) || !Array.isArray(v.items) || !Array.isArray(v.filmpjes)) throw new Error("Ongeldige data.json");
+  const items = v.items.filter(item).map(optioneel), filmpjes = v.filmpjes.filter(video).map(optioneel);
+  return { data: { ...v, weer: weer(obj(v.weer) ? v.weer : {}), items, filmpjes } as Data, afgewezen: v.items.length + v.filmpjes.length - items.length - filmpjes.length };
 }

@@ -20,26 +20,25 @@ const PADEN: Record<string, ReactNode> = {
   haarlem: <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>,
   showbizz: <path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" />,
   filmpjes: <><rect x="2" y="2" width="20" height="20" rx="2.18" /><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5" /></>,
-  dumpert: <><circle cx="12" cy="12" r="10" /><path d="m10 8 6 4-6 4z" /></>,
 };
 // [licht, donker]
 const KLEUR: Record<string, [string, string]> = {
   nl: ["#c2410c", "#fb923c"], buitenland: ["#0e7490", "#22d3ee"], politiek: ["#7c3aed", "#a78bfa"], voetbal: ["#15803d", "#4ade80"],
   f1: ["#b91c1c", "#f87171"], auto: ["#475569", "#94a3b8"], sport: ["#b45309", "#fbbf24"], tech: ["#1d4ed8", "#60a5fa"],
-  haarlem: ["#be185d", "#f472b6"], showbizz: ["#a21caf", "#e879f9"], filmpjes: ["#0f766e", "#2dd4bf"], dumpert: ["#854d0e", "#fcd34d"],
+  haarlem: ["#be185d", "#f472b6"], showbizz: ["#a21caf", "#e879f9"], filmpjes: ["#0f766e", "#2dd4bf"],
 };
 const GROEPEN: { titel: string; ids: string[] }[] = [
   { titel: "Nieuws", ids: ["nl", "buitenland", "politiek", "haarlem"] },
   { titel: "Sport en auto", ids: ["voetbal", "f1", "sport", "auto"] },
   { titel: "Tech en cultuur", ids: ["tech", "showbizz"] },
-  { titel: "Video", ids: ["filmpjes", "dumpert"] },
+  { titel: "Video", ids: ["filmpjes"] },
 ];
 
 type Rub = { id: string; label: string; aantal: number; nieuw: number };
 const Ster = ({ vol }: { vol: boolean }) => <svg className="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill={vol ? "currentColor" : "none"}><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1z" /></svg>;
 const Pictogram = ({ id }: { id: string }) => <span className="rub-pict" aria-hidden="true" style={{ "--rc": KLEUR[id]?.[0], "--rcd": KLEUR[id]?.[1] } as React.CSSProperties}><svg viewBox="0 0 24 24" width="22" height="22">{PADEN[id]}</svg></span>;
 
-const video = (id: string) => id === "filmpjes" || id === "dumpert";
+const video = (id: string) => id === "filmpjes";
 const eenheid = (r: Rub) => r.aantal === 0 ? (video(r.id) ? "Nu geen video's" : "Nog geen berichten") : `${r.aantal} ${video(r.id) ? (r.aantal === 1 ? "video" : "video's") : r.aantal === 1 ? "bericht" : "berichten"}`;
 function Tekst({ r }: { r: Rub }) {
   return <span className="rub-tekst"><span className="rub-naam">{r.label}</span><span className="rub-aantal"><span className="tnum">{eenheid(r)}</span>{r.nieuw > 0 ? <span className="rub-nieuw tnum">{r.nieuw} nieuw</span> : null}</span></span>;
@@ -59,7 +58,6 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
     const alle: Rub[] = [
       ...CATS.filter((c) => tel.has(c.id) || c.id === view).map((c) => ({ id: c.id as string, label: c.label, aantal: tel.get(c.id)?.n ?? 0, nieuw: tel.get(c.id)?.nieuw ?? 0 })),
       { id: "filmpjes", label: "Filmpjes", aantal: data.filmpjes.length, nieuw: 0 },
-      { id: "dumpert", label: "Dumpert", aantal: data.dumpert.length, nieuw: 0 },
     ];
     return alle;
   }, [data, gezien, view]);

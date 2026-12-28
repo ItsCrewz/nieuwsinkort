@@ -15,19 +15,19 @@ const hulp: Hulp = {
 };
 
 await test("lege lijsten en dubbele items over beide tabs", () => {
-  assert.deepEqual(planVoorladen([], [], true, hulp), leeg());
+  assert.deepEqual(planVoorladen([], true, hulp), leeg());
   const hls = video("https://media.example/a.m3u8");
   const mp4 = video("https://media.example/a.mp4");
-  assert.deepEqual(planVoorladen([hls, mp4], [hls, mp4], false, hulp), {
+  assert.deepEqual(planVoorladen([hls, mp4], false, hulp), {
     thumbs: [hls.thumb], preconnect: ["https://media.example"], hlsChunk: true,
     hls: [hulp.viaProxy(hls.embed!)], mp4: mp4.embed,
   });
-  assert.deepEqual(planVoorladen([hls, mp4], [hls, mp4], true, hulp).preconnect, ["https://media.example"]);
+  assert.deepEqual(planVoorladen([hls, mp4], true, hulp).preconnect, ["https://media.example"]);
 });
 
 await test("alleen https-thumbnails en https-mp4, eerste geldige mp4", () => {
   const items = [video("http://media.example/a.mp4", "http://img.example/a"), video("https://media.example/b.mp4", "geen-url"), video("https://media.example/c.mp4", "https://img.example/c")];
-  const p = planVoorladen(items, [], false, hulp);
+  const p = planVoorladen(items, false, hulp);
   assert.deepEqual(p.thumbs, ["https://img.example/c"]);
   assert.equal(p.mp4, "https://media.example/b.mp4");
   assert.deepEqual(p.preconnect, ["https://media.example"]);
@@ -80,7 +80,7 @@ try {
       return { ok: true, body: null };
     });
     const v = video("https://mobiel.example/a.mp4", "https://img.example/mobiel.jpg");
-    const p = planVoorladen([v], [], false, hulp);
+    const p = planVoorladen([v], false, hulp);
     voerUit(p);
     await wacht();
     assert.deepEqual(links, [{ rel: "preconnect", href: "https://mobiel.example", crossOrigin: "" }]);

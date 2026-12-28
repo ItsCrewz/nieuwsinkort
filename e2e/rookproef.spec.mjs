@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { ARTIKEL, animatiesKlaar } from "./hulp.mjs";
 
 // Aantallen overtredingen, niet het aantal getroffen elementen.
-const baseline = { home: 4, tech: 3, filmpjes: 4, dumpert: 4, artikel: 1 };
+const baseline = { home: 4, tech: 3, filmpjes: 4, artikel: 1 };
 // De proef blokkeert zelf externe verzoeken; dev-waarschuwing fetchPriority; Firefox-CORS alleen voor video.twimg.com.
 const consoleAllowlist = [
   /Failed to load resource: net::ERR_BLOCKED_BY_CLIENT/,
@@ -15,7 +15,6 @@ for (const [naam, pad, inhoud] of [
   ["home", "#/", ARTIKEL],
   ["tech", "#/tech", ARTIKEL],
   ["filmpjes", "#/filmpjes", ".v-title, .empty"],
-  ["dumpert", "#/dumpert", ".v-title, .empty"],
   ["artikel", "#/", ".detail h1"],
 ]) {
   test(naam, async ({ page }) => {

@@ -1,0 +1,1 @@
+- Zoekknop op artikelen en Over krijgt mobiel een eigen plek naast de headerknoppen; regressiecontrole op vier schermbreedtes in licht en donker. Verouderde architectuurbeschrijving bijgewerkt en afgebroken View Transitions afgehandeld (#2812).

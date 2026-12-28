@@ -33,11 +33,11 @@ export function animeer(el: Element, frames: Keyframe[] | PropertyIndexedKeyfram
 
 import type { Route } from "./route";
 
-type VT = { startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<unknown> } };
+type VT = { startViewTransition?: (cb: () => void | Promise<void>) => { ready?: Promise<unknown>; finished: Promise<unknown> } };
 const overgangen = new WeakMap<Element, object>();
 
 export function kanOvergang(van?: Route | null, naar?: Route, veeg = false): boolean {
-  if (arguments.length && (!van || !naar || veeg || [van.view, naar.view].some((v) => v === "filmpjes" || v === "dumpert") || !!van.selected === !!naar.selected)) return false;
+  if (arguments.length && (!van || !naar || veeg || [van.view, naar.view].some((v) => v === "filmpjes") || !!van.selected === !!naar.selected)) return false;
   const d = typeof document !== "undefined" ? (document as unknown as VT & Document) : null;
   return !!d && !d.hidden && !rustig() && typeof d.startViewTransition === "function" && !d.querySelector?.(".sheet-root,.menu,[role=dialog]");
 }
@@ -66,6 +66,10 @@ export async function metOvergang(update: () => void | Promise<void>, soort: Ove
     let overgang: ReturnType<NonNullable<VT["startViewTransition"]>>;
     try { overgang = d.startViewTransition(voerUit); }
     catch { await voerUit(); return; }
+    // Een ingehaalde overgang weigert ready, ook als finished gewoon slaagt.
+    void overgang.ready?.catch((fout: unknown) => {
+      if (!(fout instanceof DOMException && fout.name === "AbortError")) console.error("ViewTransition ready mislukt", fout);
+    });
     await overgang.finished;
   }
   catch { /* Een afgebroken overgang kan de update nog uitvoeren. */ }

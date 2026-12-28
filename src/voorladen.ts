@@ -1,4 +1,4 @@
-// Filmpjes en Dumpert vooraf warm maken, zodat een klik op die tabs niet op het netwerk hoeft te wachten.
+// Filmpjes vooraf warm maken, zodat een klik op die tab niet op het netwerk hoeft te wachten.
 // Pure keuzelogica (plan) + een kleine browser-runner. Alleen na de load-event, in idle-tijd, alles met lage
 // prioriteit en hooguit 3 requests tegelijk. Geen AI, geen /samenvatting, geen /meer.
 import type { Video } from "./types";
@@ -35,12 +35,11 @@ const origin = (u: string) => {
 const httpsUrl = (u: string) => !!origin(u);
 
 /** Apple-apparaten spelen HLS doorgaans zelf af. Zonder `video` (Home, nog geen intentie) alleen thumbs: geen chunk, playlists, segmenten of mp4. */
-export function planVoorladen(filmpjes: Video[], dumpert: Video[], apple: boolean, h: Hulp, video = true): Plan {
+export function planVoorladen(filmpjes: Video[], apple: boolean, h: Hulp, video = true): Plan {
   const n = THUMBS;
-  // Dumpert-posters via onze proxy (media.dumpert.nl sluit rechtstreekse verbindingen soms en logt dan console-errors)
-  const thumbs = uniek([...filmpjes.slice(0, n), ...dumpert.slice(0, n)].map((v) => v.thumb).filter(httpsUrl).map(h.viaProxy));
+  const thumbs = uniek(filmpjes.slice(0, n).map((v) => v.thumb).filter(httpsUrl).map(h.viaProxy));
   if (!video) return { thumbs, preconnect: [], hlsChunk: false, hls: [], mp4: null };
-  const eerste = [...filmpjes.slice(0, KIJK), ...dumpert.slice(0, KIJK)];
+  const eerste = filmpjes.slice(0, KIJK);
   const sp = eerste.map((v) => h.playerFor(v)).filter((s): s is NonNullable<Speler> => !!s);
   const hlsAll = uniek(sp.filter((s) => s.kind === "hls").map((s) => s.src));
   const mp4 = sp.find((s) => s.kind === "mp4" && httpsUrl(s.src))?.src ?? null;

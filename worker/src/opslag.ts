@@ -96,19 +96,17 @@ export async function bewaarKvStand(opslag: Opslag, wijz: KvStand) {
  *  en de weervelden die bij elke Buienradar-update (±10 min) wisselen: weer.bijgewerkt, weer.nu (actuele meting) en weer.vandaag (neerslagkans, wind). Die gaan mee met de hartslag of een andere wijziging (#461).
  *  Verwachting, dagen en vooral waarschuwing (KNMI-code) tellen wel mee, zodat een waarschuwing direct live gaat. */
 export function uurInhoud(out: any): string {
-  const { gegenereerd: _g, meta: _m, bronstats, weer, tab_samenvatting, ...rest } = out;
-  const tabs: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(tab_samenvatting || {})) { const { gegenereerd: _t, ...r } = (v || {}) as any; tabs[k] = r; }
+  const { gegenereerd: _g, meta: _m, bronstats, weer, ...rest } = out;
   const bs: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(bronstats || {})) { const { ok: _ok, laatsteFout: _lf, storing, ...r } = v as any; if (storing) delete r.fout; bs[k] = r; }
   let w = weer;
   if (weer && typeof weer === "object") { const { bijgewerkt: _b, nu: _n, vandaag: _v, ...r } = weer; w = r; }
-  return JSON.stringify({ ...rest, tab_samenvatting: tabs, bronstats: bs, weer: w });
+  return JSON.stringify({ ...rest, bronstats: bs, weer: w });
 }
 
 /** Gisteren-terugval verandert de publicatiehash van vandaag niet. */
 export function uurInhoudVandaag(out: any): string {
-  return uurInhoud({ ...out, filmpjes: out.filmpjes.filter((v: any) => !v.gisteren), dumpert: out.dumpert.filter((v: any) => !v.gisteren) });
+  return uurInhoud({ ...out, filmpjes: out.filmpjes.filter((v: any) => !v.gisteren) });
 }
 
 // ---------------------------------------------------------------- state in DO-opslag

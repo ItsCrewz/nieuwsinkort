@@ -1,6 +1,5 @@
 import { useEffect, type MutableRefObject, type RefObject } from "react";
 import { viaProxy } from "./videosoort";
-import { dumpertRoute, isDumpertBron } from "./dumpertroute";
 import { gebruiktNativeHls, maakBronvrij } from "./videopool";
 import { maxBufferSeconden, niveauVan, planVoor } from "./buffer";
 import { debug as DEBUG, debugEvent } from "./debug";
@@ -41,7 +40,6 @@ export function useBronKoppeling({ ref, gen, pool, slot, kind, src, onFail, relo
     video.playsInline = true;
     video.setAttribute("webkit-playsinline", "");
     delete video.dataset.mse;
-    delete video.dataset.dumpertRoute;
     let destroyed = false;
     let recovered = false;
     let cancelWait = () => {};
@@ -67,26 +65,13 @@ export function useBronKoppeling({ ref, gen, pool, slot, kind, src, onFail, relo
     pool.eigenaars.zetOpruim(slot, g, opruimen);
     const koppelNative = () => {
       delete video.dataset.mse;
-      const dumpert = kind === "hls" && isDumpertBron(src);
-      if (dumpert) {
-        video.dataset.dumpertRoute = route.current.gewisseld ? "proxy" : "direct";
-        wisselRoute.current = () => {
-          if (destroyed || !pool.eigenaars.actueel(slot, g) || dumpertRoute({ src, nativeHls: true, fout: true, msSindsStart: 0, heeftFrame: false, alGewisseld: route.current.gewisseld }) !== "proxy" || route.current.gewisseld) return;
-          route.current.gewisseld = true;
-          video.dataset.dumpertRoute = "proxy";
-          debugEvent("dumpert proxy");
-          video.src = viaProxy(src);
-          video.load();
-          if (activeNow.current && !pausedRef.current) speelRef.current();
-        };
-      }
       video.addEventListener("error", fout);
-      video.src = dumpert && route.current.gewisseld ? viaProxy(src) : src;
+      video.src = src;
       video.load();
       if (activeNow.current && !pausedRef.current && !resumeAt.current) speelRef.current();
     };
     // Native HLS alleen op Apple (Safari/iOS). Chrome zegt sinds kort ook "maybe" op HLS, maar zijn eigen
-    // speler blijft op Dumpert-streams vaak op 0:00 hangen; daar dus altijd hls.js (MSE) via onze proxy.
+    // speler blijft op HLS-streams vaak op 0:00 hangen; daar dus altijd hls.js (MSE) via onze proxy.
     const native = kind === "hls" && !!video.canPlayType("application/vnd.apple.mpegurl");
     const mse = typeof window !== "undefined" && ("MediaSource" in window || "ManagedMediaSource" in window);
     if (kind === "mp4" || gebruiktNativeHls(native, navigator.vendor || "", navigator.userAgent, mse)) {
@@ -94,7 +79,6 @@ export function useBronKoppeling({ ref, gen, pool, slot, kind, src, onFail, relo
       return () => { pool.eigenaars.ruimOp(slot, g); };
     }
     video.dataset.mse = "1";
-    if (isDumpertBron(src)) video.dataset.dumpertRoute = "proxy";
     import("hls.js").then(({ default: Hls }) => {
       if (destroyed || !pool.eigenaars.actueel(slot, g)) return;
       if (!Hls.isSupported()) {

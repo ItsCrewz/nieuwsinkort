@@ -55,7 +55,7 @@ test("aantallen komen uit de data, zonder emoji en met lijniconen in SVG", async
     await expect(rij.locator(".rub-pict svg")).toBeVisible();
   }
   await expect(page.locator('.rub-rij[data-rub="filmpjes"] .rub-aantal')).toHaveText("2 video's");
-  await expect(page.locator('.rub-rij[data-rub="dumpert"] .rub-aantal')).toHaveText("1 video");
+  await expect(page.locator('.rub-rij[data-rub="dumpert"] .rub-aantal')).toHaveCount(0);
   await expect(page.locator('.rub-rij[data-rub="politiek"]')).toHaveCount(0); // geen berichten: geen verzonnen rij
   const tekst = await page.locator(".rub-pagina").innerText();
   expect(tekst).not.toMatch(/\p{Extended_Pictographic}/u);

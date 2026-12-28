@@ -7,8 +7,8 @@ const alle = ["App.tsx", "redactie.tsx", "index.css", "uitgesteld.css"].map(lees
 assert.doesNotMatch(alle, /dagbrief|De dag in het kort/, "dagbrief");
 assert.doesNotMatch(lees("redactie.tsx"), /WeerKaart/, "redactie toont geen weer meer");
 assert.doesNotMatch(alle, /\.wx-(stats|days|head|top|main|text|temp|cond|now|upd|empty)\b|\.day\b/, "oude weer-CSS");
-const app = lees("App.tsx");
-assert.equal((app.match(/<WeerKaart\b/g) || []).length, 1, "één weerplek in App.tsx");
+const app = lees("app-frame.tsx");
+assert.equal((app.match(/<WeerKaart\b/g) || []).length, 1, "één weerplek in app-frame.tsx");
 const foot = /<footer className="foot">([\s\S]*?)<\/footer>/.exec(app)?.[1] ?? "";
 assert.match(app, /<TopBar weer=\{raw\?\.weer \? <WeerKaart W=\{raw\.weer\} gegenereerd=\{raw\.gegenereerd\}/, "het weer staat in de header");
 assert.doesNotMatch(foot, /Weer|weer|Buienradar|Open-Meteo|KNMI/, "geen weer of weerbronnen in de footer");

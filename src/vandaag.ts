@@ -38,9 +38,9 @@ export function alleenVandaag(data: any, now: number) {
   const vandaag = Number.isFinite(gen) && ams(gen).iso === ams(now).iso;
   const grens = vandaag ? ams(gen).h * 60 + ams(gen).min + 20 : 0;
   const dagBegin = vandaag ? midnight(now) : 0;
-  const oud = { items: 0, filmpjes: 0, dumpert: 0 };
+  const oud = { items: 0, filmpjes: 0 };
   const out = { ...data, oud };
-  for (const key of ["items", "filmpjes", "dumpert"] as const) {
+  for (const key of ["items", "filmpjes"] as const) {
     const lijst = Array.isArray(data[key]) ? data[key] : [];
     const gefilterd = lijst.filter((x: any) => {
       let keep = false;
@@ -71,10 +71,10 @@ export function kiesNieuweData<T extends { gegenereerd?: string }>(vorig: T | nu
   return vorig && vorig.gegenereerd && vorig.gegenereerd === nieuw.gegenereerd && JSON.stringify(vorig) === JSON.stringify(nieuw) ? vorig : nieuw;
 }
 
-export function verwijderGisteren<T extends { filmpjes?: { gisteren?: boolean }[]; dumpert?: { gisteren?: boolean }[] }>(data: T, now: number): T {
+export function verwijderGisteren<T extends { filmpjes?: { gisteren?: boolean }[] }>(data: T, now: number): T {
   if (ams(now).h < 10) return data;
-  const filmpjes = data.filmpjes?.filter((v) => !v.gisteren), dumpert = data.dumpert?.filter((v) => !v.gisteren);
-  return filmpjes?.length === data.filmpjes?.length && dumpert?.length === data.dumpert?.length ? data : { ...data, filmpjes, dumpert };
+  const filmpjes = data.filmpjes?.filter((v) => !v.gisteren);
+  return filmpjes?.length === data.filmpjes?.length ? data : { ...data, filmpjes };
 }
 
 // Eerstvolgende 10:00 Amsterdam na `now` (ook op zomer-/wintertijdwisseldagen).
@@ -89,7 +89,7 @@ export function volgende6(now: number): number {
   if (vandaag != null && vandaag > now) return vandaag;
   return amsTijdstip(midnight(now) + 36 * 3600e3, 6, 0) as number;
 }
-export const heeftGisteren = (data: any) => ["filmpjes", "dumpert"].some((k) => Array.isArray(data?.[k]) && data[k].some((v: any) => v?.gisteren));
+export const heeftGisteren = (data: any) => Array.isArray(data?.filmpjes) && data.filmpjes.some((v: any) => v?.gisteren);
 // Hoe lang (ms) een respons met deze data gecachet mag blijven: zonder gisteren-video's onbegrensd, anders tot 10:00.
 export const videoCacheMs = (data: any, now: number) => heeftGisteren(data) ? volgende10(now) - now : Infinity;
 

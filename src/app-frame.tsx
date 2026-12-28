@@ -6,11 +6,6 @@ import { afgewezenBerichten } from "./app-data";
 
 export const appStatus = { introDone: false };
 
-export function Front({ children }: { children: ReactNode }) {
-  const [enter] = useState(() => !appStatus.introDone && !rustig());
-  return <div className={`front ${enter ? "enter" : ""}`}>{children}</div>;
-}
-
 export function Frame({ children, top, feed }: { children: ReactNode; top: ReactNode; feed?: boolean }) {
   return (
     <div className={`app ${feed ? "app-feed" : ""}`}>
@@ -22,6 +17,35 @@ export function Frame({ children, top, feed }: { children: ReactNode; top: React
         {children}
       </div>
     </div>
+  );
+}
+
+/** Gedeelde rubriekenbalk voor Home, rubrieken, Filmpjes en kaart-voor-kaart. */
+export function RubriekenBalk({ children }: { children: ReactNode }) {
+  return (
+    <div className="nf-tabs">
+      <div className="wrap">{children}</div>
+    </div>
+  );
+}
+
+/** Gedeelde voettekst voor alle pagina's (Home, rubrieken, Filmpjes, kaart-voor-kaart, artikel en /over). */
+export function Footer() {
+  return (
+    <footer className="foot">
+      <div className="foot-top">
+        <div>
+          <a className="brand" href="/#/">Nieuws in Kort<span className="brand-punt" aria-hidden="true">.</span></a>
+          <p>Het nieuws van vandaag, samengevat met AI. AI kan fouten maken. Check bij twijfel de bron.</p>
+        </div>
+        <nav className="foot-links" aria-label="Informatie over de website">
+          <a href="/over">Over deze site</a>
+        </nav>
+      </div>
+      <div className="foot-bottom">
+        <p>Elk kwartier bijgewerkt tussen 06:00 en 23:00</p>
+      </div>
+    </footer>
   );
 }
 

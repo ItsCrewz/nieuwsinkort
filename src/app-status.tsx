@@ -1,28 +1,9 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Frame } from "./app-frame";
-import type { Data } from "./types";
-import { amsterdamTime, cap } from "./nieuws-hulp";
 import { Icon } from "./icons";
 
-export function Dateline({ raw, error }: { raw: Data | null; error: boolean }) {
-  return (
-      <div className="dateline">
-        <span className="date">{raw ? cap(raw.datum) : "\u00a0"}</span>
-        {raw ? (
-          <span className="upd">
-            <i className={`live ${error ? "off" : ""}`} />
-            {amsterdamTime(raw.gegenereerd) ? (
-              <>
-                Bijgewerkt om <span className="tnum">{amsterdamTime(raw.gegenereerd)}</span>
-              </>
-            ) : (
-              "Bijgewerkt vandaag"
-            )}
-          </span>
-        ) : null}
-      </div>
-  );
-}
+const OnderNavigatie = lazy(() => import("./ondernavigatie"));
+const StatusNavigatie = () => <Suspense fallback={null}><OnderNavigatie /></Suspense>;
 
 export function LaadStatus({ error, reload }: { error: boolean; reload: () => void }) {
   return (
@@ -50,7 +31,7 @@ export function LaadStatus({ error, reload }: { error: boolean; reload: () => vo
                 <div key={i} className="skel" style={{ height: 96, marginTop: 20 }} />
               ))}
             </div>
-          )}</>
+          )}<StatusNavigatie /></>
   );
 }
 
@@ -79,6 +60,7 @@ export function GedeeldVerlopen({ dag, top, footer }: { dag: string; top: ReactN
             <a className="linkbtn" href="#/">Bekijk het actuele overzicht</a>
           </div>
           {footer}
+          <StatusNavigatie />
         </main>
       </Frame>
     );

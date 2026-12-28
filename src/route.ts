@@ -16,8 +16,8 @@ export function parseHash(hash: string): Route {
   if (pad === "rubrieken" && !parameter) return { view: "alles", selected: null, video: null, rubrieken: true };
   const c = parameter === undefined && CATS.find((c) => c.slug === pad);
   if (c) return { view: c.id, selected: null, video: null };
-  if ((pad === "filmpjes" || pad === "dumpert") && parameter !== "") {
-    return { view: pad, selected: null, video: parameter ?? null };
+  if (pad === "filmpjes" && parameter !== "") {
+    return { view: "filmpjes", selected: null, video: parameter ?? null };
   }
   return { view: "alles", selected: null, video: null };
 }
@@ -33,6 +33,6 @@ export const HOME_TITEL = "Nieuwsinkort - Het nieuws van vandaag samengevat";
 
 export function viewTitel(view: View): string {
   if (view === "alles") return HOME_TITEL;
-  const label = CATS.find((cat) => cat.id === view)?.label ?? (view === "filmpjes" ? "Filmpjes" : "Dumpert");
+  const label = CATS.find((cat) => cat.id === view)?.label ?? "Filmpjes";
   return `${label} · Nieuws in het kort`;
 }

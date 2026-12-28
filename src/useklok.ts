@@ -4,7 +4,7 @@ import { midnight } from "./tijd";
 import { publicatieTijd } from "./vandaag";
 import type { Item, Video } from "./types";
 
-type Klokdata = { items: Item[]; filmpjes: Video[]; dumpert: Video[]; gegenereerd?: string };
+type Klokdata = { items: Item[]; filmpjes: Video[]; gegenereerd?: string };
 
 export function volgendeGrens(data: Klokdata, tijd: Tijd, vorig: number, nu: number): number {
   const gen = Date.parse(data.gegenereerd || "") || nu;
@@ -17,7 +17,7 @@ export function volgendeGrens(data: Klokdata, tijd: Tijd, vorig: number, nu: num
   }
   if (tijd === "1u" || tijd === "3u") {
     const duur = tijd === "1u" ? 3600e3 : 3 * 3600e3;
-    for (const video of [...data.filmpjes, ...data.dumpert]) {
+    for (const video of data.filmpjes) {
       const t = publicatieTijd(video.t, nu) ?? (video.gisteren ? null : tijdstip(video.tijd, gen));
       if (t != null) voegToe(t + duur + 1);
     }

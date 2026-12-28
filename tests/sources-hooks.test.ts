@@ -310,7 +310,6 @@ const catalog: Catalog = {
   groepen: [
     { id: "nl", label: "Nederland", bronnen: [{ id: "nos", naam: "NOS", hosts: ["nos.nl"] }, { id: "nu", naam: "NU.nl", hosts: ["nu.nl"] }] },
     { id: "filmpjes", label: "Filmpjes", bronnen: [{ id: "yt", naam: "YouTube", hosts: ["youtube.com"] }] },
-    { id: "dumpert", label: "Dumpert", bronnen: [{ id: "dumpert", naam: "Dumpert", hosts: ["dumpert.nl"] }] },
   ],
 };
 const alleenNos = item("nl", [{ site: "NOS", href: "https://nos.nl/1" }]);
@@ -324,7 +323,6 @@ const data: Data = {
   weer: {} as Data["weer"],
   items: [alleenNos, beide, alleenNu, zonderBron, buitenland],
   filmpjes: [video("YouTube", "https://youtube.com/watch?v=1"), video("Nieuwe zender", "https://video.example/1")],
-  dumpert: [video("", "https://dumpert.nl/item/1")],
 };
 const { index } = buildSources(catalog, data);
 
@@ -338,7 +336,7 @@ await t("gedeeld suffix houdt tellingen en bronfilter gescheiden", async () => {
   ] }] };
   const berichten = ["eerste.co.uk", "nieuws.eerste.co.uk", "tweede.co.uk", "derde.co.uk", "feeds.nos.nl", "www.nu.nl"]
     .map((host) => item("nl", [{ site: "", href: `https://${host}/bericht` }]));
-  const invoer = { ...data, items: berichten, filmpjes: [], dumpert: [] };
+  const invoer = { ...data, items: berichten, filmpjes: [] };
   const resultaat = buildSources(catalogus, invoer);
   assert.deepEqual(Object.fromEntries(resultaat.groups[0].sources.map((bron) => [bron.id, bron.count])),
     { eerste: 2, tweede: 1, "derde.co.uk": 1, nos: 1, nu: 1, oud: 0 });
@@ -355,7 +353,7 @@ await t("gedeeld suffix houdt tellingen en bronfilter gescheiden", async () => {
 await t("onbekende hosts behouden aparte filtersleutels", async () => {
   const berichten = ["feeds.voorbeeld.nl", "www.voorbeeld.nl"]
     .map((host) => item("nl", [{ site: "", href: `https://${host}/bericht` }]));
-  const invoer = { ...data, items: berichten, filmpjes: [], dumpert: [] };
+  const invoer = { ...data, items: berichten, filmpjes: [] };
   const resultaat = buildSources(null, invoer);
   assert.deepEqual(Object.fromEntries(resultaat.groups[0].sources.map((bron) => [bron.key, bron.count])),
     { "nl|feeds.voorbeeld.nl": 1, "nl|voorbeeld.nl": 1 });
@@ -369,7 +367,7 @@ await t("onbekende naam valt alleen bij passende catalogushost terug", () => {
   ] }] };
   const berichten = ["Voorbeeld", "Afwijkend"].map((site) =>
     item("nl", [{ site, href: "https://feeds.voorbeeld.nl/bericht" }]));
-  const resultaat = buildSources(catalogus, { ...data, items: berichten, filmpjes: [], dumpert: [] });
+  const resultaat = buildSources(catalogus, { ...data, items: berichten, filmpjes: [] });
   assert.deepEqual(Object.fromEntries(resultaat.groups[0].sources.map((bron) => [bron.key, bron.count])),
     { "nl|bron": 1, "nl|afwijkend": 1 });
 });
@@ -404,12 +402,11 @@ await t("bronfilter werkt door in aantal en sortering van samengevoegde berichte
   assert.ok(h.result.current!.data.items.includes(zonderBron));
   await h.unmount();
 });
-await t("useFiltered filtert filmpjes en Dumpert (lege bron = Dumpert)", async () => {
-  const h = await renderHook(() => useFiltered(data, index, new Set(["filmpjes|nieuwezender", "dumpert|dumpert"])), null);
+await t("useFiltered filtert filmpjes", async () => {
+  const h = await renderHook(() => useFiltered(data, index, new Set(["filmpjes|nieuwezender"])), null);
   const r = h.result.current!;
-  assert.equal(r.hidden, 2);
+  assert.equal(r.hidden, 1);
   assert.deepEqual(r.data.filmpjes.map((v) => v.bron), ["YouTube"]);
-  assert.deepEqual(r.data.dumpert, []);
   assert.equal(r.data.items.length, data.items.length);
   await h.unmount();
 });

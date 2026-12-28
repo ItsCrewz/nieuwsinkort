@@ -172,7 +172,6 @@ try {
     assert.deepEqual(met(/api\.(?:groq|mistral)\.(?:ai|com)\/[^"'`]*chat\/completions/), ["worker/src/llm.ts"]);
     assert.deepEqual(met(/api\.(?:groq|mistral)\.(?:ai|com)/), ["src/samenvatting-audio.ts", "worker/src/llm.ts"]);
     // De andere LLM-gebruikers lopen via chat() uit ai.ts.
-    for (const f of ["worker/src/tabsam.ts", "worker/src/filmgroep.ts"]) assert.match(readFileSync(f, "utf8"), /import \{ chat\b[^}]*\} from "\.\/ai"/);
     assert.ok(met(/\bketen\(/).every((f) => ["functions/samenvatting.ts", "worker/src/ai.ts", "worker/src/llm.ts"].includes(f)));
   });
 } finally {

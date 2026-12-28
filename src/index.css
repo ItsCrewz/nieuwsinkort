@@ -12,9 +12,9 @@
   --card:#FFFFFF; --cl:rgba(15,23,42,.06); --seg:#F1F4F8; --seg-on:#FFFFFF; --ss:0 1px 2px rgba(0,0,0,.08),0 1px 1px rgba(0,0,0,.04);
   --pp:#fff; --ps:0 12px 32px -8px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.06);
   --r:20px;
-  --sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px;--sp6:32px;--rad1:8px;--rad2:12px;--rad3:16px;--rad4:20px;--hh:68px;
+  --sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px;--sp6:32px;--rad1:8px;--rad2:12px;--rad3:16px;--rad4:20px;--hh:68px;--page-max:1312px;--page-pad:clamp(16px,2.5vw,36px);--read-max:720px;--held-bg:color-mix(in srgb,var(--a) 5%,var(--card));--held-border:color-mix(in srgb,var(--a) 16%,var(--line));
   --z-tabs:21;--z-balk:22;--z-nav:25;--z-menu:40;
-  --t-meta:.8125rem;--t-tekst:1rem;--t-kop:1.25rem;--t-sectie:clamp(1.5rem,1.6vw + .9rem,2rem);--t-held:clamp(2.125rem,2.4vw + 1.375rem,3.5rem);
+  --t-over-kop:clamp(2rem,1.8rem + 1.2vw,2.75rem);--t-lees:1.0625rem;--t-meta:.8125rem;--t-tekst:1rem;--t-kop:1.25rem;--t-sectie:clamp(1.5rem,1.6vw + .9rem,2rem);--t-held:clamp(2.125rem,2.4vw + 1.375rem,3.5rem);
   --a:#E11D48;
   --w:#a15c00; --wb:#fdf5e8; --rd:#b3261e; --rb:#fcecea; --o:#b35400; --ob:#fdf0e6;
   --sn:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -32,7 +32,7 @@
   --rl:rgba(255,255,255,.05); --r2:#1D2028; --glans:rgba(255,255,255,.05); --h:rgba(255,255,255,.045);
   --card:#15171C; --cl:rgba(255,255,255,.05); --seg:#1D2028; --seg-on:#1D2028; --ss:0 1px 2px rgba(0,0,0,.5);
   --pp:#1c1c1c; --ps:0 16px 40px -8px rgba(0,0,0,.7),0 0 0 1px #2a2a2a;
-  --a:#FB7185;
+  --a:#FB7185;--held-bg:color-mix(in srgb,var(--a) 8%,var(--card));--held-border:color-mix(in srgb,var(--a) 22%,var(--line));
   --top:rgba(255,255,255,.1); --glass:rgba(11,12,15,.78); --bar:rgba(29,32,40,.76); --on:#F8FAFC; --onink:#0B0C0F; --shadow:none; --float:0 18px 40px -10px rgba(0,0,0,.8);
   --w:#e9b04f; --wb:#241c0e; --rd:#ff7b6b; --rb:#2e1411; --o:#ff9a47; --ob:#2a190c;
   color-scheme:dark;
@@ -100,13 +100,12 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .sw.mixed::before{opacity:.45}
 .sw.mixed .sw-k{transform:translateX(7px)}
 
-.dateline{max-width:1120px;margin:0 auto;padding:40px 32px 0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
 .date{font-size:1.75rem;font-weight:600;letter-spacing:-.025em;line-height:1.15;color:var(--ink)}
 .upd{display:inline-flex;align-items:center;gap:8px;font-size:0.8125rem;color:var(--muted)}
 .live{width:6px;height:6px;border-radius:50%;background:#22a05a}
 .live.off{background:var(--muted)}
 
-.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+.wrap{max-width:var(--page-max);margin:0 auto;padding:0 var(--page-pad)}
 
 /* ---------- Rubrieken ---------- */
 .tabs{margin:44px -32px 0;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:10;background:var(--p);padding:10px 32px;border-bottom:1px solid var(--rl);touch-action:pan-x pan-y pinch-zoom}
@@ -245,9 +244,6 @@ iframe.f-media{opacity:1}
 @keyframes up{from{opacity:0;transform:translate3d(0,8px,0)}}
 /* intro: eerste ~12 items, 16ms na elkaar (max ~200ms), 220ms per item */
 .enter{animation:up 220ms var(--e) backwards;animation-delay:calc(var(--i,0) * 16ms)}
-.front.enter > *:not(.brief){animation:up 220ms var(--e) backwards}
-.front.enter{animation:none}
-.front.enter > :nth-child(2){animation-delay:40ms}
 .swap{animation:fadein var(--f) var(--e) both}
 .page-in{animation:up var(--pg) var(--e) both}
 /* Shimmer (#538): alleen transform (compositor), 300ms vertraging tegen een flits bij snel laden */
@@ -269,8 +265,7 @@ iframe.f-media{opacity:1}
   .rows{grid-template-columns:minmax(0,1fr)}
 }
 @container (max-width: 560px){
-  .bar,.dateline,.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-  .dateline{padding-top:28px}
+  .bar,.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   .tabs{top:calc(56px + env(safe-area-inset-top));margin:32px -16px 0;padding:8px 16px}
   .seg{display:flex;width:100%}
   .seg-tabs > .tab,.seg > .more-wrap{flex:1 1 auto;justify-content:center}
@@ -279,7 +274,6 @@ iframe.f-media{opacity:1}
   .date{font-size:1.5rem}
   .wrap{--g:12px}
   .front{padding-top:20px}
-  .brief-text{font-size:1.09375rem}
   .lead{padding:28px var(--g)}
   .lead-sum{font-size:1rem}
   .row{padding:22px var(--g) 24px}
@@ -313,16 +307,6 @@ iframe.f-media{opacity:1}
 .app-feed .filternote{border-bottom:0}
 .nf-box{position:relative;flex:1;min-height:0}
 .nf{position:absolute;inset:0;overflow-anchor:auto;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:none}
-.nc-head{min-height:100%;scroll-snap-align:start;padding-bottom:72px}
-.nc-head .dateline{padding-left:0;padding-right:0;padding-top:28px}
-.nc-head .front{padding-bottom:0}
-/* Tab zonder samenvatting: compacte datumregel, eerste bericht meteen in beeld (#150) */
-.nc-head.kompakt{min-height:0;height:var(--kp);padding-bottom:0;overflow:hidden}
-.nc-head.kompakt .dateline{padding-top:12px;padding-bottom:0}
-.nc-head.kompakt+.nc{height:calc(100% - var(--kp))}
-.nc-head.kompakt.samenvatting{height:auto;max-height:60%;overflow-y:auto;padding-bottom:24px}
-.nc-head.kompakt.samenvatting+.nc{height:100%}
-.nf{--kp:72px}
 .nf:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
 .nc-end{scroll-snap-align:end}
 .nc-end .foot{margin-top:0}
@@ -390,7 +374,6 @@ iframe.f-media{opacity:1}
   .nc-body{gap:14px}
   .nc-title{font-size:clamp(1.625rem,calc(8.4cqw + 1rem - 12pt),2.125rem)}
   .nc-sum{font-size:1.03125rem}
-  .nc-head .dateline{padding-top:22px}
   .nf-btn{display:none}
   .nf-pos{right:22px;bottom:20px;height:30px;padding:0 6px}
   .nf-pos > span{min-width:40px}
@@ -423,7 +406,6 @@ iframe.f-media{opacity:1}
 .lead-img.bl{width:100%;aspect-ratio:16/9;max-height:52vh;margin-bottom:16px}
 .d-img.bl{width:100%;aspect-ratio:16/9;margin:18px 0 6px}
 .f-ook{font-size:0.78125rem;line-height:1.4;color:rgba(255,255,255,.72);margin-top:-2px}
-.brief-note{margin-top:10px;font-size:0.84375rem;line-height:1.5;color:var(--muted)}
 
 /* ---------- Filters: één knop onder de rubrieken, onderblad met chips ---------- */
 .fbar{display:flex;align-items:center;gap:8px;padding:6px 0 8px;min-width:0}
@@ -487,20 +469,21 @@ iframe.f-media{opacity:1}
 .kaart{background:var(--card);border:1px solid var(--line);border-top-color:var(--top);border-radius:20px;box-shadow:var(--shadow)}
 .brand{gap:0;font-size:20px;font-weight:700;letter-spacing:-.045em}
 .brand-punt{color:#E11D48;font-size:32px;line-height:0}
-.bar{max-width:1312px;height:var(--hh);padding-inline:clamp(16px,2.5vw,36px)}
+.bar{max-width:var(--page-max);height:var(--hh);padding-inline:var(--page-pad)}
 .iconbtn{width:44px;height:44px}
 /* Lijstpagina's scrollen natuurlijk; de optionele kaartfeed houdt zijn eigen scrolgebied. */
 .app-feed:has(.redactie){height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .shell{height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .nf-main,.app-feed:has(.redactie) .nf-panel{display:block}
 .app-feed:has(.redactie) .nf-tabs{position:sticky;top:calc(var(--hh) + env(safe-area-inset-top));z-index:var(--z-tabs);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6)}
-.nf-tabs .wrap{max-width:1312px;padding-inline:clamp(16px,2.5vw,36px)}
+.nf-tabs{background:var(--glass);backdrop-filter:blur(20px) saturate(1.6)}
+.nf-tabs .wrap{max-width:var(--page-max);padding-inline:var(--page-pad)}
 .app-feed .tabs{margin:0;padding:4px 0 8px;background:transparent}
 .seg{background:none;box-shadow:none;padding:0;gap:8px;overflow:visible}
 .tab,.tab-m{height:36px;border-radius:22px;background:var(--card);font-weight:600}
 .tab[aria-selected="true"]{background:var(--on);color:var(--onink)}
 .seg-ind{display:none}
-.redactie{max-width:1312px;width:100%;margin:auto;padding:20px clamp(16px,2.5vw,36px) calc(112px + env(safe-area-inset-bottom))}
+.redactie{max-width:var(--page-max);width:100%;margin:auto;padding:20px var(--page-pad) calc(112px + env(safe-area-inset-bottom))}
 .redactie-laden{padding:32px;color:var(--soft)}
 .redactie .nc{height:auto;padding:0;container-type:normal;scroll-snap-align:none;display:block}
 .bento{display:grid;grid-template-columns:7fr 5fr;gap:24px}
@@ -514,7 +497,7 @@ iframe.f-media{opacity:1}
 .verhaal-meta > span:first-child{color:var(--ink)}
 .verhaal h2{font-size:clamp(1.25rem,.5vw + 1.05rem,1.5rem);line-height:1.22;letter-spacing:-.02em}
 .verhaal-som{font-size:var(--t-tekst);line-height:1.6;color:var(--soft);text-wrap:pretty}
-.verhaal:not(.held) .verhaal-som{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.verhaal:not(.held,.held-tekst) .verhaal-som{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .verhaal .row-img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:0;margin:0;box-shadow:none}
 .bronchips{display:flex;flex-wrap:wrap;gap:6px;padding-right:56px}
 .bron{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:var(--rad1);background:var(--tint);color:var(--soft);font-size:var(--t-meta);font-weight:600}
@@ -532,6 +515,24 @@ iframe.f-media{opacity:1}
 .bewaar[aria-pressed="true"]{color:var(--accent)}
 .bewaar[aria-pressed="true"] svg{fill:currentColor}
 .held .bewaar{color:#fff}
+.held-tekst{background:var(--held-bg);border:1px solid var(--held-border);border-radius:var(--rad4);color:var(--ink);box-shadow:var(--shadow)}
+.held-tekst.held-kort{align-self:start}
+.held-tekst .verhaal-link{display:flex;flex-direction:column;height:100%}
+.held-tekst .verhaal-tekst{flex:1;padding:var(--sp6);gap:var(--sp4);width:100%}
+.held-tekst .verhaal-meta > span:first-child{background:#E11D48;color:#fff;padding:4px 11px;border-radius:var(--rad1)}
+.held-tekst h2{font-size:var(--t-held);line-height:1.08;color:var(--ink)}
+.held-tekst .verhaal-som{font-size:1.0625rem;line-height:1.6;color:var(--soft);max-width:62ch;display:block;-webkit-line-clamp:unset}
+.held-punten{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;max-width:60ch}
+.held-punten li{position:relative;padding-left:18px;font-size:0.96875rem;line-height:1.5;color:var(--ink)}
+.held-punten li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--a)}
+.held-tekst .bronchips{margin-top:auto;padding-top:var(--sp2)}
+.held-tekst .bron{background:var(--tint);color:var(--ink)}
+.over{max-width:var(--read-max);margin:0 auto;padding:var(--sp5) 0 var(--sp6);display:flex;flex-direction:column;gap:var(--sp4)}
+.over h1{font-size:var(--t-over-kop);line-height:1.12;color:var(--ink)}
+.over h2{font-size:var(--t-kop);font-weight:600;letter-spacing:-.02em;color:var(--ink);margin-top:var(--sp2)}
+.over p{font-size:var(--t-lees);line-height:1.65;color:var(--soft);max-width:62ch}
+.over a:not(.textbtn){color:var(--a);text-decoration:underline;text-underline-offset:3px}
+.over-terug{margin-top:var(--sp3)}
 .besproken{display:flex;flex-direction:column;gap:14px;min-width:0}
 .besproken > h2{font-size:var(--t-kop);font-weight:600;letter-spacing:-.025em}
 .besproken .verhaal{flex:1 0 auto}
@@ -585,14 +586,13 @@ iframe.f-media{opacity:1}
 .redactie-terug{max-width:1312px;width:100%;margin:auto;padding:8px clamp(16px,2.5vw,36px);flex:none}
 .redactie-terug h1{font-size:var(--t-sectie);outline:none}
 /* Zoekknop in de glazen kopbalk, ook buiten de React-container bereikbaar. */
-body:has(.redactie) .zoek-knop{top:12px;bottom:auto;left:auto;right:64px;width:44px;height:44px;box-shadow:none;border:0;background:transparent;color:var(--ink)}
-body:has(.redactie) .zoek-terug{bottom:92px}
-body:has(.redactie) .ctrls{padding-right:0}
-
-body:has(.redactie) .fbar{padding:0 0 6px}
-body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;background:transparent}
+.zoek-knop{top:12px;bottom:auto;left:auto;right:64px;width:44px;height:44px;box-shadow:none;border:0;background:transparent;color:var(--ink)}
+.zoek-terug{bottom:92px}
+.ctrls{padding-right:0}
+.fbar{padding:0 0 6px}
+.fpill{min-height:28px;font-size:11px;padding:3px 9px;background:transparent}
 /* Leesweergave: dezelfde redactionele kop en zachte samenvattingskaart. */
-.detail{max-width:720px;margin:auto;padding:var(--sp1) 0 calc(112px + env(safe-area-inset-bottom))}
+.detail{max-width:var(--read-max);margin:auto;padding:var(--sp1) 0 calc(112px + env(safe-area-inset-bottom))}
 .d-title{font-size:clamp(2.25rem,1.9rem + 1.4vw,3.25rem);line-height:1.1}
 .d-img.bl{border-radius:20px;max-height:420px}
 .d-lead{font-size:17px;line-height:1.62;color:var(--soft)}
@@ -610,8 +610,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   :root{--glass:rgba(248,249,251,.82);--shadow:0 1px 2px rgba(15,23,42,.04),0 14px 32px -18px rgba(15,23,42,.14);--float:0 1px 2px rgba(15,23,42,.06),0 24px 48px -20px rgba(15,23,42,.32)}
   :root[data-theme="dark"]{--glass:rgba(11,12,15,.8);--shadow:none;--float:0 24px 48px -12px rgba(0,0,0,.8)}
   :root{--hh:76px}
-  body:has(.redactie) .ctrls{padding-right:52px}
-  body:has(.redactie) .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:44px;border:0;background:transparent;box-shadow:none}
+  body:has(.zoek-knop) .ctrls{padding-right:52px}
+  .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:44px;border:0;background:transparent;box-shadow:none}
   .zweef{width:354px;opacity:.98}
 }
 @media (max-width:1020px){
@@ -620,7 +620,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   .redactie-raster > :not(.rij){--c:3}
   .held{min-height:480px}
   /* Zoeken zit in de onderste navigatie (ook voor toetsenbord en schermlezer); de kopknop is hier weg, dus niet focusbaar. */
-  body:has(.redactie) .zoek-knop{display:none}
+  .zoek-knop{display:none}
+  main.wrap:has(> .foot){padding-bottom:calc(112px + env(safe-area-inset-bottom))}
   html[data-balk="weg"] .topbar{transform:translateY(-100%)}
   html[data-balk="weg"] .nf-tabs{transform:translateY(calc(-1 * var(--hh)))}
 }
@@ -628,7 +629,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
   :root{--hh:52px}
   .redactie{padding-top:10px}
   .held{min-height:420px}
-  .held .verhaal-tekst{padding:var(--sp4) var(--sp4) var(--sp5);gap:var(--sp3)}
+  .held .verhaal-tekst,.held-tekst .verhaal-tekst{padding:var(--sp4) var(--sp4) var(--sp5);gap:var(--sp3)}
+  .held-tekst h2{font-size:clamp(1.625rem,4vw + 1rem,2.25rem)}
   .held .verhaal-som{font-size:var(--t-tekst);line-height:1.5}
   .redactie-raster > *{grid-column:1/-1}
   .redactie-raster > :not(.rij){margin-bottom:var(--sp4)}
@@ -652,15 +654,15 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 @media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}.ctrls .iconbtn,.leesinstellingen summary{width:36px;height:40px}}
 @media (min-width:1200px){
   /* Een eigen rij houdt alle rubrieken vrij van de kopknoppen, ook zonder glasfilter. */
-  body:has(.redactie) .tab{height:44px;background:transparent}
-  body:has(.redactie) .tab[aria-selected="true"]{background:var(--on)}
-  body:has(.redactie) .redactie{padding-top:16px}
+  .tab{height:44px;background:transparent}
+  .tab[aria-selected="true"]{background:var(--on)}
+  .redactie{padding-top:16px}
 }
 @media (min-width:1021px){.zweef{display:none}
               }
 .kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 @media(max-width:480px){.bar:has(.kop-bewaard){gap:4px}.bar:has(.kop-bewaard) .ctrls{gap:0}.bar:has(.kop-bewaard) .ctrls .iconbtn,.bar:has(.kop-bewaard) .leesinstellingen summary{width:36px;height:44px;flex:none}.kop-bewaard{position:relative;min-width:36px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:3px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar:has(.kop-bewaard) .wx-knop{padding:0 4px;gap:3px}}
-body:has(.redactie) .nf-tabs .fbar{display:none}
+.nf-tabs .fbar{display:none}
 .leesmenu .srcbtn-l{display:block}
 .detail{position:relative}
 .detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}

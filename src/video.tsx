@@ -1,5 +1,6 @@
 import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import OnderNavigatie from "./ondernavigatie";
 import type { Soort, Video } from "./types";
 import { BionicText } from "./ui";
 import { Icon } from "./icons";
@@ -70,7 +71,7 @@ function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; 
             <span className="v-pop tnum"><Icon name={popIcon(v.populariteit)} className="sm" />{v.populariteit}</span>
           ) : <span />}
           <a href={veiligeUrl(v.href)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="v-ext">
-            {cat === "dumpert" ? "Bekijk op Dumpert" : "Open bij bron (nieuw tabblad)"} <Icon name="ext" className="sm" />
+            {"Open bij bron (nieuw tabblad)"} <Icon name="ext" className="sm" />
           </a>
         </div>
       </div>
@@ -78,7 +79,7 @@ function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; 
   );
 }
 
-export function volgFeedHerstel(video: string, cat: "filmpjes" | "dumpert", feedVideos: Video[], start: string | null, saved: ReturnType<typeof leesFeed>) {
+export function volgFeedHerstel(video: string, cat: "filmpjes", feedVideos: Video[], start: string | null, saved: ReturnType<typeof leesFeed>) {
   let vorigeSlug = "";
   let positie = 0;
   let speelt = true;
@@ -137,7 +138,7 @@ export function VideoGrid({
   zoek,
 }: {
   list: Video[];
-  cat: "filmpjes" | "dumpert";
+  cat: "filmpjes";
   bionic: boolean;
   bronFilter: boolean;
   enter: boolean;
@@ -195,10 +196,13 @@ export function VideoGrid({
     : undefined;
   if (list.length === 0 && !video) {
     return (
-      <div className="empty">
-        <Icon name="film" />
-        {cat === "dumpert" ? "Nog geen Dumpert-filmpjes vandaag." : "Nog geen filmpjes vandaag."} Kom straks nog eens kijken.
-      </div>
+      <>
+        <div className="empty">
+          <Icon name="film" />
+          {"Nog geen filmpjes vandaag."} Kom straks nog eens kijken.
+        </div>
+        <OnderNavigatie />
+      </>
     );
   }
   return (
@@ -273,6 +277,7 @@ export function VideoGrid({
         </div>
       )}
       </div>
+      {!(video && touch && !dubbelzinnig) && <OnderNavigatie />}
       {video && touch && !dubbelzinnig ? (
         <Foutgrens code="CLIENT_FILMPJES" herstel={Feed.herstel}><Suspense fallback={null}>
           <Feed

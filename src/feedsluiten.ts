@@ -38,7 +38,7 @@ export function maakFeedNavigatie(w: Venster) {
   let intern = false;
   return {
     geopend: (vanuitOverzicht: boolean) => { intern = vanuitOverzicht; },
-    sluit: (cat: "filmpjes" | "dumpert") => {
+    sluit: (cat: "filmpjes") => {
       if (intern) { intern = false; w.history.back(); }
       else w.location.replace(`${w.location.pathname}${w.location.search}#/${cat}`);
     },

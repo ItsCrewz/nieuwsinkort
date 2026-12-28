@@ -6,7 +6,7 @@ import { heeftBruikbaarBeeld, uniekeBeelden } from "../../src/beeld";
 import { begrensOg } from "../../src/kv";
 import { relevantePunten, verzamelUrl } from "../../src/puntenrelevantie";
 import { isBuitenland } from "../../src/regio";
-import { nieuwsteTijd, publicatieTijd, vanVandaag } from "../../src/vandaag";
+import { nieuwsteTijd } from "../../src/vandaag";
 import { hhmm } from "./basis";
 import { eenPerUitgever, normLink } from "./cluster";
 import { Job, Res, haalArtikelBatches } from "./ophalen";
@@ -15,19 +15,14 @@ import { sportCatItem } from "./sportcat";
 import { ontdubbelSport } from "./sportdubbel";
 import { ytControleMag } from "./tier";
 import { externeUrl } from "./url";
-import { DUMPERT_URL, YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
+import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
 import { maakControleTerugval } from "../../src/controle-terugval";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
-    // ---- filmpjes + dumpert
-    let dumpert = (R.get(DUMPERT_URL)?.videos || []) as (Video & { _pub: number })[];
-    dumpert = dumpert.filter((v) => vanVandaag(v._pub, now)).slice(0, 25);
-    const statD = new Map<string, any>((stat?.dumpert || []).map((v: any) => [v.href, v]));
+    // ---- filmpjes
     const kortAi = (s: string) => (s.length > 140 ? s.slice(0, 137).replace(/\s+\S*$/, "") + "…" : s);
-    const dOut = dumpert.map(({ _score, _pub, ...v }) => ({ ...v, t: publicatieTijd(_pub, now), tijd: hhmm(publicatieTijd(_pub, now)!), ai: statD.get(v.href)?.ai || kortAi(v.ai) }));
-    c.dOut = dOut;
     const fv: Video[] = [];
     c.fv = fv;
     for (const [naam, cid] of Object.entries(YT_NIEUWS)) for (const v of R.get(ytUrl(cid))?.videos || []) fv.push({ ...v, ai: kortAi(v.ai), ...({ _k: naam } as any) });
@@ -37,7 +32,7 @@ export async function filmpjes(c: RunCtx) {
     const polHref = new Set<string>();
     c.polHref = polHref; // kanalen uit de rubriek Politiek: terugvalgroep van de filmpje-indeling (#459)
     for (const f of srcFeeds) if (f.g === "politiek") for (const u of f.urls) if (/youtube\.com\/feeds/.test(u)) for (const v of (R.get(u)?.videos || []).slice(0, 2)) { polHref.add(v.href); fv.push({ ...v, ai: kortAi(v.ai) }); }
-    const ytIds = [...new Set([...dOut, ...fv, ...(stat?.filmpjes || []), ...(stat?.dumpert || [])].map(ytVideoId).filter((id): id is string => !!id))];
+    const ytIds = [...new Set([...fv, ...(stat?.filmpjes || [])].map(ytVideoId).filter((id): id is string => !!id))];
     c.ytIds = ytIds;
     const ytKanaalBlokkades = ytGeblokkeerdeShorts(fv);
     c.ytKanaalBlokkades = ytKanaalBlokkades;

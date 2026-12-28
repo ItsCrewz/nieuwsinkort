@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-// Vaste data: twee shorts, twee journaals en twee Dumpert-items, zodat de tablijst altijd bestaat.
+// Vaste data: twee shorts, twee journaals, zodat de tablijst altijd bestaat.
 const yt = (id, titel, soort) => ({ titel, bron: "YouTube", href: `https://www.youtube.com/watch?v=${id}`, embed: `https://www.youtube-nocookie.com/embed/${id}`, ai: "Korte uitleg.", thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, populariteit: "1k views", tijd: "12:00", soort, t: Date.now() - 60e3 });
-const dumpert = (n) => ({ titel: `Dumpert ${n}`, bron: "Dumpert", href: `https://www.dumpert.nl/item/${n}_abcdef12`, ai: "Korte uitleg.", thumb: "https://media.dumpert.nl/p.jpg", populariteit: "1 views", embed: `https://media.dumpert.nl/dmp/media/video/${n}/index.m3u8`, tijd: "12:00", t: Date.now() - 60e3 });
 
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort());
@@ -15,7 +14,6 @@ test.beforeEach(async ({ page }) => {
       yt("bbbbbbbbbb1", "Journaal een", "journaal"),
       yt("bbbbbbbbbb2", "Journaal twee", "journaal"),
     ];
-    data.dumpert = [dumpert(1), dumpert(2)];
     data.gegenereerd = new Date().toISOString();
     data.samenvattingen = {};
     await route.fulfill({ response, json: data });
@@ -50,11 +48,8 @@ test("filmpjespaneel verwijst naar het gekozen tabblad, ook met de pijltoetsen",
   await expect(paneel).toHaveAttribute("aria-labelledby", eerste);
 });
 
-test("Dumpert heeft geen los tabpanel", async ({ page }) => {
+test("oude Dumpert-route opent Home", async ({ page }) => {
   await page.goto("/#/dumpert");
-  await expect(page.getByText("Dumpert 1").first()).toBeVisible();
-  await expect(page.locator("#video-paneel")).toBeAttached();
-  await expect(page.getByRole("tablist", { name: "Soort filmpjes" })).toHaveCount(0);
-  await expect(page.locator("#video-paneel[role=tabpanel]")).toHaveCount(0);
-  await expect(page.locator("#video-paneel[aria-labelledby]")).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.locator("#video-paneel")).toHaveCount(0);
 });

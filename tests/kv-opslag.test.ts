@@ -93,7 +93,7 @@ try {
   });
 
   await t("uurInhoud: gegenereerd, meta, bronstats-ok en weer.bijgewerkt tellen niet mee; echte inhoud wel", async () => {
-    const basis = (g: string, ok: string, bij: string, extra = {}) => ({ datum: "d", gegenereerd: g, meta: { x: g }, tab_samenvatting: { nl: { tekst: "t", ai: false, bron: "extractief", gegenereerd: g } }, weer: { bijgewerkt: bij, nu: { temp: 9 } }, items: [{ kop: "a" }], bronstats: { "nl|nu": { vandaag: 3, ok, laatste: "l" } }, ...extra });
+    const basis = (g: string, ok: string, bij: string, extra = {}) => ({ datum: "d", gegenereerd: g, meta: { x: g }, weer: { bijgewerkt: bij, nu: { temp: 9 } }, items: [{ kop: "a" }], bronstats: { "nl|nu": { vandaag: 3, ok, laatste: "l" } }, ...extra });
     assert.equal(uurInhoud(basis("1", "o1", "10:00")), uurInhoud(basis("2", "o2", "10:05")));
     assert.notEqual(uurInhoud(basis("1", "o1", "10:00")), uurInhoud(basis("1", "o1", "10:00", { items: [{ kop: "b" }] })));
     // #461: de snel wisselende weervelden (nu, vandaag) tellen niet mee; verwachting, dagen en waarschuwing wel
@@ -805,12 +805,12 @@ try {
     await h.opslag.put("vooraf", { uur: A10, n: 0 });
     await h.opslag.put("st:rest", JSON.stringify({ datum: "2026-11-02", neuronDag: "2026-11-02", neurons: 0, calls: 0, runs: 1 }));
     h.kv.m.set("uur", JSON.stringify({ gegenereerd: iso(0), datum: "x", items: [], filmpjes: [], dumpert: [], meta: { aiStand: "normaal" } }));
-    const film = { titel: "Een filmpje", href: "https://www.dumpert.nl/item/1_abc", embed: "https://media.test/a.mp4", bron: "Dumpert" };
+    const film = { titel: "Een filmpje", href: "https://instagram.com/reel/1_abc", embed: "https://media.test/a.mp4", bron: "Instagram" };
     let samenvattingen = 0;
     globalThis.fetch = (async (u: any) => {
       const url = String(u);
       if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: iso(-240), items: [], filmpjes: [], dumpert: [] });
-      if (url.includes("/data.json?vooraf=")) return Response.json({ filmpjes: [], dumpert: [film] });
+      if (url.includes("/data.json?vooraf=")) return Response.json({ filmpjes: [film] });
       if (url.endsWith("/samenvatting")) { samenvattingen++; return Response.json({ ok: true, punten: ["a", "b"], bron: "spraak", sec: 30, neuronen: 5 }); }
       return new Response("nee", { status: 404 });
     }) as any;

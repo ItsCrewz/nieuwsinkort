@@ -4,10 +4,10 @@ import type { Video } from "./types";
 import { naIdle, planVoorladen, voerUit } from "./voorladen";
 import { playerFor, soortVan, startSoort, viaProxy } from "./videosoort";
 
-type Lijsten = { filmpjes: Video[]; dumpert: Video[] } | null;
+type Lijsten = { filmpjes: Video[] } | null;
 let laatste = "";
 let laatsteVideo = "";
-// Intentie om naar Filmpjes/Dumpert te gaan: aanraken, aanwijzen of focussen van die tab (data-video-tab)
+// Intentie om naar Filmpjes te gaan: aanraken, aanwijzen of focussen van die tab (data-video-tab)
 const INTENTIE = ["pointerdown", "touchstart", "focusin", "mouseover"];
 const opTab = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("[data-video-tab]");
 
@@ -23,7 +23,7 @@ export function useVoorladen(vids: Lijsten, gegenereerd: string | undefined, opV
       // zoals de UI het toont: Filmpjes opent in de startsoort, met de actieve filters
       const s = startSoort(l.filmpjes);
       const apple = /Apple/.test(navigator.vendor || "") || /iP(hone|ad|od)/.test(navigator.userAgent);
-      const plan = planVoorladen(l.filmpjes.filter((v) => soortVan(v) === s), l.dumpert, apple, { playerFor, viaProxy }, video);
+      const plan = planVoorladen(l.filmpjes.filter((v) => soortVan(v) === s), apple, { playerFor, viaProxy }, video);
       voerUit(plan);
       // een intentie telt pas als er videowerk is gestart; bij een leeg plan blijft een latere intentie mogelijk
       return !video || plan.hlsChunk || plan.hls.length > 0 || !!plan.mp4 || plan.preconnect.length > 0;

@@ -41,7 +41,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       // CSS krijgt een eigen naampatroon: de edge cachete de oude URL als HTML (immutable), een nieuwe URL omzeilt dat (#419).
-      output: { assetFileNames: (a) => (a.names?.some((n) => n.endsWith(".css")) ? "assets/[name]-[hash]-s419.css" : "assets/[name]-[hash][extname]") },
+      output: {
+        manualChunks: (id) => (id.endsWith("/src/icons.tsx") ? "icons" : undefined),
+        assetFileNames: (a) => (a.names?.some((n) => n.endsWith(".css")) ? "assets/[name]-[hash]-s419.css" : "assets/[name]-[hash][extname]"),
+      },
     },
   },
 });

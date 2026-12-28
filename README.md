@@ -1,6 +1,6 @@
 # nieuwsinkort
 
-Mobiele nieuwssite in het Nederlands ("Nieuws in het kort"), gemaakt voor iPhone Safari. Nieuws per rubriek (Nederland, Buitenland, Politiek, Voetbal, Formule 1, Auto, Sport, Tech, Haarlem, Showbizz; lege rubrieken worden verborgen) met ontdubbelde berichten uit meerdere bronnen, korte AI-samenvatting in eenvoudig Nederlands voor volwassenen (ongeveer B1; zinnen liefst hooguit 15 woorden, nooit meer dan 20), "In het kort", landelijk weer (heel Nederland, bron KNMI), fotocarrousels en Filmpjes/Dumpert (journaals, shorts): op touchschermen een verticale swipe-feed, op desktop (muis/trackpad) de gewone weergave met kopjes, tabbladen en kaarten; een kaart opent daar het filmpje bij de bron.
+Mobiele nieuwssite in het Nederlands ("Nieuws in het kort"), gemaakt voor iPhone Safari. Nieuws per rubriek (Nederland, Buitenland, Politiek, Voetbal, Formule 1, Auto, Sport, Tech, Haarlem, Showbizz; lege rubrieken worden verborgen) met ontdubbelde berichten uit meerdere bronnen, korte AI-samenvatting in eenvoudig Nederlands voor volwassenen (ongeveer B1; zinnen liefst hooguit 15 woorden, nooit meer dan 20), "In het kort", landelijk weer (heel Nederland, bron KNMI), fotocarrousels en Filmpjes (journaals, shorts): op touchschermen een verticale swipe-feed, op desktop (muis/trackpad) de gewone weergave met kopjes, tabbladen en kaarten; een kaart opent daar het filmpje bij de bron.
 
 Video-samenvattingen gebruiken met de Pages-secret `GROQ_API_KEY` Groq voor transcriptie en punten; bij ontbrekende sleutel of uitputting volgt de bestaande Cloudflare-route binnen het budget. Groq-tellers in KV zijn een rem zonder atomaire garantie.
 
@@ -23,16 +23,16 @@ Kies bij Volgorde voor Nieuwste eerst (standaard), Oudste eerst of Meeste bronne
 Bij Nieuwste eerst staat het openingsartikel met de meeste bronnen bovenaan, gevolgd door de overige artikelen op tijd.
 Bij Oudste eerst en Meeste bronnen geldt de gekozen volgorde ook voor het openingsartikel.
 Je filters worden in localStorage onthouden.
-Vandaag begint om middernacht in Amsterdam, ook op zomer- en wintertijdwisseldagen. Artikelen en video's van eerdere dagen verdwijnen dan, ook vóór de eerste uurrun; Dumpert valt niet terug op gisteren. Berichttijden gebruiken de dag van `gegenereerd` met 20 minuten toekomstmarge; Laatste uur en Laatste 3 uur rekenen vanaf nu.
+Vandaag begint om middernacht in Amsterdam, ook op zomer- en wintertijdwisseldagen. Artikelen en video's van eerdere dagen verdwijnen dan, ook vóór de eerste uurrun. Berichttijden gebruiken de dag van `gegenereerd` met 20 minuten toekomstmarge; Laatste uur en Laatste 3 uur rekenen vanaf nu.
 
 ## Indeling
 
 | Map / bestand | Inhoud |
 |---|---|
 | `src/` | Frontend (React, feed, filters, video, ontdubbelen, `buffer.ts` = bufferregels voor de videofeed) |
-| `functions/` | Pages Functions: `data.json.ts`, `samenvatting.ts`, `meer.ts`, `media/dumpert/[[path]].ts`, `media/beeld/[[path]].ts` |
+| `functions/` | Pages Functions: `data.json.ts`, `samenvatting.ts`, `meer.ts`, `media/beeld/[[path]].ts` |
 | `worker/` | Uur-Worker `nieuwsinkort-uur` (eigen `package.json` en `wrangler.toml`) |
-| `scripts/` | Hulpscripts (bronnenlijst, Dumpert-fix, foto's/hash) |
+| `scripts/` | Hulpscripts (bronnenlijst, foto's/hash) |
 | `public/` | Statische bestanden, o.a. `data.json` en `bronnen.json` |
 | `prod-frozen/` | Bevroren oude productiebuild (zie deploy) |
 | `tests/` | Alle `*.test.ts` draaien met `npm test`, waaronder `dedup.test.ts`, `extractief.test.ts`, `regio.test.ts`, `cluster.test.ts`, `cluster-randgevallen.test.ts`, `worker-hulpmodules.test.ts`, `x-artikel-foutpaden.test.ts`, `stall.test.ts`, `videopool.test.ts`, `sources.test.ts`, `sources-hooks.test.ts`, `rooktest-app-feed.test.ts` (rendert `App` en `Feed` via de nep-DOM in `tests/hulp/nepdom.ts`), `ui-host.test.ts` en `preload-beeld.test.ts`; Pages Functions worden getest met lokale nep-KV en nep-AI; X-foutpaden gebruiken een lokale fetch-mock en de beeldpreloadtest een nep-`Image` zonder netwerk. De `*-randgevallen.test.ts`-bestanden testen onder meer randgevallen bij parsing, filters, tijd en URL's. `live-dedup.ts` en `live-cluster.ts` zijn handmatige checks op echte data |
@@ -69,7 +69,7 @@ npm run build    # bronnen.json + tsc + vite build -> dist/
 
 De TypeScript-controles voor frontend, Worker en Functions gebruiken `strict` en controleren ook ongebruikte declaraties en parameters en ontbrekende `break`-instructies in switches. De losse testtypecheck gebruikt een declaratie voor `react-dom/server.browser` in `tests/`.
 
-Pages Functions lokaal (incl. Dumpert-proxy): `npx wrangler pages dev dist --port 4173`.
+Pages Functions lokaal: `npx wrangler pages dev dist --port 4173`.
 Worker lokaal: `cd worker && npm ci && npx wrangler dev --test-scheduled` met lokaal ingestelde `RUN_KEY`, dan `/run` en `/uur` met de header `Authorization: Bearer <RUN_KEY>`. Sleutels in queryparameters worden niet geaccepteerd. `force=1` geeft 429 als de laatste runstart minder dan tien minuten geleden was. Workers AI is altijd remote en kost dus echte neuronen.
 
 ## Deployen
@@ -137,11 +137,11 @@ De bronnenlijst gebruikt standaard `scripts/pipeline/feeds.json` en `filmpjes.py
 
 Direct starten (#51): de volgende speler staat vooraf in de slide en start direct bij swipen. De poster blijft zichtbaar tot er beelddata is. De vaste pool houdt maximaal twee bronnen actief, ook bij mobiele data en Save-Data. `src/buffer.ts` begrenst de volgende hls.js-speler op 12 s / 4 MB (ruim), 6 s / 2 MB (mobiel of 3g) of 2 s / 1 MB (Save-Data of 2g); de actieve speler krijgt 30 s / 60 MB. Hele HLS-segmenten kunnen de grenzen overschrijden. Native HLS en mp4 gebruiken preload=auto en volgen deze limieten niet. Niet op een echte iPhone geverifieerd.
 
-Video-debug (#50): open `/?debug=1#/dumpert` voor de verborgen diagnose-overlay; alternatief: zet localStorage `nieuwsinkort-debug` op `1`. De overlay toont spelers, balkstand en recente media-events.
+Video-debug (#50): open `/?debug=1#/filmpjes` voor de verborgen diagnose-overlay; alternatief: zet localStorage `nieuwsinkort-debug` op `1`. De overlay toont spelers, balkstand en recente media-events.
 
 Nieuwsberichten krijgen een samenvatting van 2–3 korte zinnen en hooguit twee aanvullende punten. De Worker hergebruikt samenvattingen via bronlinks en via een rubriekgebonden titelwoordenset, maximaal 24 uur; dit beperkt AI-uitvoer en nieuwe aanvragen.
 
-Geluid (#66): `src/geluid.ts` onthoudt de keuze voor filmpjes, shorts en Dumpert in sessie- en localStorage, met een geheugenfallback. Bij een gebruikersgebaar worden alle drie poolelementen vrijgegeven; weigert autoplay geluid, dan verschijnt „Tik voor geluid” zonder de keuze te wissen. YouTube krijgt de keuze via zijn iframe. Sinds #437 geldt de blokkade per bron (een geblokkeerde YouTube-slide dempt Dumpert en Instagram niet) en geldt „getikt” per document; zie [architectuur](docs/architectuur.md). Dit is nog niet op een echte iPhone geverifieerd.
+Geluid (#66): `src/geluid.ts` onthoudt de keuze voor shorts en journaals in sessie- en localStorage, met een geheugenfallback. Bij een gebruikersgebaar worden alle drie poolelementen vrijgegeven; weigert autoplay geluid, dan verschijnt „Tik voor geluid” zonder de keuze te wissen. YouTube krijgt de keuze via zijn iframe. Sinds #437 geldt de blokkade per bron (een geblokkeerde YouTube-slide dempt Instagram niet) en geldt „getikt” per document; zie [architectuur](docs/architectuur.md). Dit is nog niet op een echte iPhone geverifieerd.
 
 Browserrookproeven staan beschreven in [docs/browser-tests.md](docs/browser-tests.md).
 
@@ -152,5 +152,3 @@ Bij het afdrukken van een bericht verdwijnen navigatie, bediening en media. De t
 Zoeken filtert lokaal op alle zoekwoorden, ongeacht hoofdletters en accenten. Overeenkomsten in titel en samenvatting worden gemarkeerd; bij geen resultaten wist de knop de zoekopdracht en brengt de focus terug naar het zoekveld.
 
 Na een deploy kan de orchestrator `npm run rooktest:live` uitvoeren (of `npm run rooktest:live -- https://voorbeeld.nl` voor een andere basis-URL). De rooktest controleert de kernpagina's, minstens 20 feeditems, minstens 10 koppen en een berichtpagina; elk verzoek heeft een timeout van 10 seconden. De test wordt niet automatisch bij deploy uitgevoerd en start geen AI.
-
-De Python-pipeline en Worker lezen Dumpert uit dezelfde RSS-feed. Items verschijnen als linkkaarten; een thumbnail ontbreekt als de feed die niet levert.

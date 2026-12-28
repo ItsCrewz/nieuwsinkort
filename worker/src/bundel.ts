@@ -2,7 +2,6 @@
 // Bij uurlijks draaien (interval 60) is de tweede voorwaarde altijd waar, dus dan verandert er niets.
 export const BATCH = 5; // clusters per AI-aanroep (zie `groups` in index.ts)
 export const WACHT_MAX_MS = 10 * 60e3;
-export const KORT_MIN_MS = 30 * 60e3;
 
 /** "Eerst gezien" per cluster: nieuwe sleutels krijgen `nu`, sleutels die niet meer zonder samenvatting zijn vallen weg (blijft klein, alleen vandaag). */
 export function bijwerkGezien(gezien: Record<string, number>, todoKeys: string[], nu: number): void {
@@ -18,6 +17,3 @@ export function bundelBeslis(gezien: Record<string, number>, pickKeys: string[],
   const oudste = Math.min(...pickKeys.map((k) => gezien[k] ?? nu));
   return { wachtend, uitgesteld: nu + intervalMin * 60e3 - oudste <= WACHT_MAX_MS };
 }
-
-/** "In het kort" hooguit eens per 30 minuten (behalve force). */
-export const kortToegestaan = (kortAt: number | undefined, nu: number, force: boolean): boolean => force || nu - (kortAt || 0) >= KORT_MIN_MS;

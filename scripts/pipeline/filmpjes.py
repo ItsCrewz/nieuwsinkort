@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Kandidaten voor de tabbladen 'Filmpjes' (nieuwsfilmpjes) en 'Dumpert' op de Dagelijks Nieuws-Page.
+"""Kandidaten voor het tabblad 'Filmpjes' (nieuwsfilmpjes) op de Dagelijks Nieuws-Page.
 
 Gebruik:
-  python3 filmpjes.py              -> JSON {"filmpjes": [...], "dumpert": [...], "status": {...}}
-  python3 filmpjes.py --dumpert    -> alleen de Dumpert-lijst
+  python3 filmpjes.py              -> JSON {"filmpjes": [...], "status": {...}}
   python3 filmpjes.py --filmpjes   -> alleen de nieuwsfilmpjes
   python3 filmpjes.py --uren 24    -> tijdvenster van N uur terug i.p.v. de standaard
                                       (standaard: vanaf 00:00 vandaag, Europe/Amsterdam)
 
 Velden per filmpje: titel, ai, bron, href, embed, thumb, populariteit, tijd (HH:MM Europe/Amsterdam),
-embed = afspeel-URL: Dumpert HLS-stream (.m3u8), YouTube youtube-nocookie-embed (een Canvas staat geen <iframe> toe, dus YouTube
+embed = afspeel-URL: HLS-stream (.m3u8) of YouTube youtube-nocookie-embed (een Canvas staat geen <iframe> toe, dus YouTube
 speelt daar niet af en de Page valt terug op de link; de Page speelt alleen .m3u8/.mp4 af in <video>).
 plus hulpvelden _kanaal, _score, _gepubliceerd (weghalen voor de Page). 'ai' is ruwe brontekst
 (beschrijving); de routine maakt er één korte, neutrale zin van en filtert op echt nieuws.
 
 Bronnen:
-  Dumpert   RSS-feed van Dumpert (geen itempagina-opvragingen)
   YouTube   kanaal-RSS van nieuwskanalen (met views uit media:statistics)
   YouTube trending NL via Invidious: overgeslagen (geeft alleen livestreams met 0 views).
   TikTok: geen snelle open route; overgeslagen.
@@ -91,7 +89,7 @@ def soort_van(f):
     u = f"{f.get('href') or ''} {f.get('embed') or ''}"
     if re.search(r"youtube\.com/shorts/", u, re.I):
         return "short"
-    if re.search(r"youtube(?:-nocookie)?\.com/(?:watch|embed|live)|youtu\.be/", u, re.I) and "dumpert" not in (f.get("bron") or "").lower():
+    if re.search(r"youtube(?:-nocookie)?\.com/(?:watch|embed|live)|youtu\.be/", u, re.I):
         return "journaal"
     return "short"
 
@@ -128,37 +126,6 @@ def strip(h):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h or ""))).strip()
 
 
-# ---------------- Dumpert ----------------
-DUMPERT_MIN = 8  # minder Dumpert-toppers vanaf 00:00? dan terugval naar de laatste 24 uur
-
-
-def dumpert(since):
-    """Lees de RSS-feed; gegevens ontbreken wanneer de feed ze niet levert."""
-    try:
-        root = ET.fromstring(get("https://api-live.dumpert.nl/mobile_api/json/rss"))
-    except ET.ParseError as exc:
-        raise ValueError("ongeldige Dumpert-feed") from exc
-    if root.tag != "rss" or root.find("channel") is None:
-        raise ValueError("geen Dumpert RSS-feed")
-    out = []
-    for item in root.findall("./channel/item"):
-        title = (item.findtext("title") or "").strip()
-        href = (item.findtext("link") or "").strip()
-        try:
-            u = urllib.parse.urlsplit(href)
-            pub = parsedate_to_datetime(item.findtext("pubDate") or "")
-            if pub.tzinfo is None or pub < since:
-                continue
-        except (ValueError, TypeError):
-            continue
-        if not title or u.scheme != "https" or u.hostname not in ("dumpert.nl", "www.dumpert.nl") or not re.fullmatch(r"/item/[\w-]+/?", u.path):
-            continue
-        thumb = item.find("{http://search.yahoo.com/mrss/}thumbnail")
-        image = thumb.get("url", "") if thumb is not None else ""
-        out.append({"titel": title, "ai": "", "bron": "Dumpert", "href": href,
-                    "thumb": image if image.startswith("https://") else "", "populariteit": "",
-                    "tijd": hhmm(pub), "_score": 0, "_gepubliceerd": pub.isoformat()})
-    return out
 
 
 # ---------------- YouTube nieuwskanalen ----------------
@@ -203,13 +170,9 @@ def main():
     if "--uren" in sys.argv:
         uren = int(sys.argv[sys.argv.index("--uren") + 1])
         since = nu - timedelta(hours=uren)
-        since_dump = since - timedelta(hours=24)
     else:  # standaard: alleen nieuws van vandaag, vanaf 00:00 Europe/Amsterdam
         since = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
-        since_dump = since  # Dumpert: vanaf 00:00 vandaag, met terugval naar 24 uur (zie onder)
-    alleen_d = "--dumpert" in sys.argv
-    alleen_f = "--filmpjes" in sys.argv
-    status, filmpjes, dump = {}, [], []
+    status, filmpjes = {}, []
 
     def run(naam, fn, *a):
         try:
@@ -221,31 +184,20 @@ def main():
             return []
 
     with ThreadPoolExecutor(12) as ex:
-        fut_d = None if alleen_f else ex.submit(run, "Dumpert", dumpert, since_dump)
-        fut_y = [] if alleen_d else [ex.submit(run, f"YouTube {n}", yt_kanaal, n, c, since) for n, c in YT_NIEUWS.items()]
-        if not alleen_d:  # politiek: max 2 per account
-            fut_y += [ex.submit(run, f"YouTube politiek {n}", lambda n, c, s_: yt_kanaal(n, c, s_)[:2], n, c, since) for n, c in YT_POLITIEK.items()]
+        fut_y = [ex.submit(run, f"YouTube {n}", yt_kanaal, n, c, since) for n, c in YT_NIEUWS.items()]
+        fut_y += [ex.submit(run, f"YouTube politiek {n}", lambda n, c, s_: yt_kanaal(n, c, s_)[:2], n, c, since) for n, c in YT_POLITIEK.items()]
         for f in fut_y:
             filmpjes += f.result()
-        if fut_d:
-            dump = fut_d.result()
-            if "--uren" not in sys.argv and len(dump) < DUMPERT_MIN:
-                dump = run("Dumpert (terugval 24 uur)", dumpert, nu - timedelta(hours=24))
 
     status["YouTube trending (Invidious)"] = "overgeslagen: alleen livestreams met 0 views, niet NL-specifiek"
     status["TikTok"] = "overgeslagen: geen snelle open route"
     # strenge ontdubbeling (zelfde regels als src/dedup.ts): zelfde id/link/stream of bijna-gelijke titel
-    dump, _ = ontdubbel(dump)
     filmpjes = [f for f in filmpjes if toegelaten_filmpje(f)]
     for f in filmpjes:
         f["soort"] = soort_van(f)
-    ff, weg = ontdubbel(sorted(filmpjes, key=lambda x: -x["_score"]), dump)
+    ff, weg = ontdubbel(sorted(filmpjes, key=lambda x: -x["_score"]))
     status["Ontdubbeld"] = f"{weg} dubbele filmpjes weggehaald"
-    out = {"filmpjes": ff, "dumpert": dump, "status": status}
-    if alleen_d:
-        out = {"dumpert": dump, "status": status}
-    if alleen_f:
-        out = {"filmpjes": ff, "status": status}
+    out = {"filmpjes": ff, "status": status}
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 

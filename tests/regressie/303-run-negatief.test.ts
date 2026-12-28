@@ -83,7 +83,7 @@ const runner = new Runner({ storage: store, blockConcurrencyWhile: async (fn: ()
 globalThis.fetch = (async (u: any) => {
   const url = String(u);
   if (url.includes("/bronnen.json")) return Response.json(bronnen);
-  if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: new EchteDate(T0 - 240 * MIN).toISOString(), items: [], filmpjes: [], dumpert: [] });
+  if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: new EchteDate(T0 - 240 * MIN).toISOString(), items: [], filmpjes: [] });
   return new Response("nee", { status: 404 });
 }) as any;
 

@@ -1,4 +1,4 @@
-// TikTok-achtige verticale feed voor Filmpjes en Dumpert.
+// TikTok-achtige verticale feed voor Filmpjes.
 // - Eén video per scherm, CSS scroll-snap (y mandatory); swipen, scrollen, pijltjes of J/K.
 // - Alleen huidige ±1 heeft een speler; de volgende wordt vooraf geladen, de rest is alleen een poster.
 // - Actieve video via IntersectionObserver (60%); die speelt (standaard zonder geluid), de rest pauzeert.
@@ -48,7 +48,7 @@ export function Feed({
   zoek,
 }: {
   list: Video[];
-  cat: "filmpjes" | "dumpert";
+  cat: "filmpjes";
   start: string | null;
   startGepauzeerd?: boolean; // hersteld bewust gepauzeerd filmpje (#1419)
   onClose: () => void;
@@ -84,7 +84,7 @@ export function Feed({
   const [verborgen, setVerborgen] = useState(() => document.hidden);
   const verborgenRef = useRef(document.hidden);
   const zichtGeneratie = useRef(0);
-  // want = jouw keuze (onthouden); nativeBlocked = de browser weigerde geluid op een poolvideo (Dumpert, Instagram);
+  // want = jouw keuze (onthouden); nativeBlocked = de browser weigerde geluid op een poolvideo (Instagram);
   // ytBlok = YouTube-slides die geluid weigerden (per slide, dempt nooit een native slide).
   const [want, setWant] = useState(soundOn);
   useEffect(() => volgGeluid(setWant), []);
@@ -285,7 +285,7 @@ export function Feed({
   const onBlocked = useCallback(() => setBlocked(true), []);
 
   const geluidHint = activeKind === "youtube" && ytBlok.has(active) ? "Tik in de video voor geluid" : "Tik voor geluid";
-  const label = cat === "dumpert" ? "Dumpert" : gs ? gs[gi].label : "Filmpjes";
+  const label = gs ? gs[gi].label : "Filmpjes";
   return createPortal(
     <div className="app modal-root">
       {DEBUG && <DebugOverlay />}

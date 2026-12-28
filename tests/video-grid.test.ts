@@ -20,7 +20,6 @@ const render = (list: Video[], extra: Partial<Parameters<typeof VideoGrid>[0]> =
 
 const leeg = render([]);
 assert.match(leeg, /Nog geen filmpjes vandaag/);
-assert.match(render([], { cat: "dumpert" }), /Nog geen Dumpert-filmpjes vandaag/);
 
 const kaarten = render([
   filmpje(),
@@ -41,11 +40,6 @@ assert.match(kaarten, /loading="eager"/);
 const groepen = render([filmpje({ groep: "Sport" }), filmpje({ titel: "Nieuwsbericht", groep: "Nieuws" })]);
 assert.ok(groepen.indexOf('id="vgroep-Nieuws"') < groepen.indexOf('id="vgroep-Sport"'));
 assert.match(groepen, /Nieuwsbericht/);
-const dumpert = render([filmpje({ titel: "Dumpertclip", embed: undefined })], { cat: "dumpert" });
-assert.match(dumpert, /Dumpertclip/);
-assert.doesNotMatch(dumpert, /Soort filmpjes/);
-assert.match(dumpert, /speelt alleen bij Bron A/);
-assert.match(dumpert, /Bekijk op Dumpert/);
 
 const journaal = render([filmpje({ titel: "Uitzending", soort: "journaal" })]);
 assert.match(journaal, /Uitzending/);
@@ -67,8 +61,6 @@ for (const html of [kaarten, render([filmpje({ titel: "Uitzending", soort: "jour
   assert.ok(actief, "actieve tab heeft id");
   assert.match(kaarten, new RegExp(`id="video-paneel"[^>]*aria-labelledby="${actief}"|aria-labelledby="${actief}"[^>]*id="video-paneel"`));
   assert.match(kaarten, /role="tabpanel"/);
-  assert.doesNotMatch(dumpert, /role="tabpanel"/);
-  assert.match(dumpert, /id="video-paneel"/);
 }
 
 // ---- samengevoegd uit tests/regressie/1341-videobron-nieuw-tabblad.test.ts (eigen scope) ----

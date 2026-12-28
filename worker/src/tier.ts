@@ -1,6 +1,6 @@
 import { openBron, OPEN_INTERVAL_MS } from "../../src/open-bronnen";
 // Bronnen in tiers (#465): de cron draait elke 5 minuten, maar niet elke bron hoeft zo vaak.
-// core (gewone nieuwsfeeds, dumpert, weer): elke run; zwaar (YouTube-feeds): elke 15 minuten; social (Instagram, X): elke 30 minuten.
+// core (gewone nieuwsfeeds, weer): elke run; zwaar (YouTube-feeds): elke 15 minuten; social (Instagram, X): elke 30 minuten.
 // Overgeslagen bronnen leveren hun laatst gelukte resultaat uit de Runner-opslag, zodat er niets uit de feed verdwijnt.
 // Pure logica (geen Cloudflare-imports), getest in tests/tier.test.ts.
 

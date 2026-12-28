@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { artikelId } from "./artikelid";
 import type { Bron, Data, Item, Video } from "./types";
 
-export type GroupId = "nl" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "filmpjes" | "dumpert";
+export type GroupId = "nl" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "filmpjes";
 export type CatSource = { id: string; naam: string; alias?: string[]; hosts?: string[]; info?: string };
 export type Catalog = { gegenereerd?: string; groepen: { id: GroupId; label: string; bronnen: CatSource[] }[] };
 export type SourceRow = CatSource & {
   key: string;
-  /** aantal verhalen in het overzicht (data.items/filmpjes/dumpert) dat deze bron noemt */
+  /** aantal verhalen in het overzicht (data.items/filmpjes) dat deze bron noemt */
   count: number;
   fromData: boolean;
   /** door de pipeline geteld uit de feed zelf; undefined = geen bronstats in data.json */
@@ -32,7 +32,6 @@ export const GROUP_ORDER: { id: GroupId; label: string }[] = [
   { id: "haarlem", label: "Haarlem" },
   { id: "showbizz", label: "Showbizz" },
   { id: "filmpjes", label: "Filmpjes" },
-  { id: "dumpert", label: "Dumpert" },
 ];
 const FILTER_KEY = "nieuwsinkort-bronnen-uit";
 // Buitenland en Sport zijn rubrieken, maar geen bronnengroepen: die bronnen staan onder "nl".
@@ -165,7 +164,6 @@ export function buildSources(catalog: Catalog | null, data: Data | null): { grou
     }
   }
   for (const v of data?.filmpjes ?? []) add("filmpjes", v.bron, v.href);
-  for (const v of data?.dumpert ?? []) add("dumpert", v.bron || "Dumpert", v.href);
   const stats = data?.bronstats;
   if (stats) for (const ix of index.values()) for (const row of ix.rows.values()) if (stats[row.key]) row.stat = stats[row.key];
   const pub = (s: SourceRow) => telling(s.stat?.vandaag) ?? -1;
@@ -222,10 +220,10 @@ export function filterArtikelBronnen(it: Item, index: Index, off: Set<string>): 
   return active.length === bronnen.length ? it : { ...it, id: artikelId(it), bronnen: active };
 }
 
-function readOff(): Set<string> {
+export function readOff(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(FILTER_KEY) || "[]");
-    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : []);
+    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string" && !x.startsWith("dumpert|")) : []);
   } catch {
     return new Set();
   }
@@ -284,11 +282,11 @@ export function useFiltered(data: Data | null, index: Index, off: Set<string>) {
     }
     const vid = (list: Video[], gid: GroupId) =>
       list.filter((v) => {
-        const keep = !off.has(sourceKey(index, gid, v.bron || (gid === "dumpert" ? "Dumpert" : ""), v.href));
+        const keep = !off.has(sourceKey(index, gid, v.bron || "", v.href));
         if (!keep) hidden++;
         return keep;
       });
-    return { data: { ...data, items, filmpjes: vid(data.filmpjes, "filmpjes"), dumpert: vid(data.dumpert, "dumpert") }, hidden };
+    return { data: { ...data, items, filmpjes: vid(data.filmpjes, "filmpjes") }, hidden };
   }, [data, index, off]);
 }
 
@@ -307,7 +305,6 @@ export function migreerBronKeuzes(off: Set<string>, data: Data | null, catalog: 
   };
   for (const it of data.items ?? []) for (const b of it.bronnen ?? []) noteer(groepVan(it), b.site, b.href);
   for (const v of data.filmpjes ?? []) noteer("filmpjes", v.bron, v.href);
-  for (const v of data.dumpert ?? []) noteer("dumpert", v.bron || "Dumpert", v.href);
   const nieuweSleutels = new Set(paren.values());
   for (const [o, n] of paren) {
     if (!off.has(o)) continue;

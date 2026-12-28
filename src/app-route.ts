@@ -8,7 +8,7 @@ import { laadDetail } from "./app-detail";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
 export function huidigeRoute(): AppRoute {
-  if (window.location.hash === "#/alles") {
+  if (window.location.hash === "#/alles" || /^#\/dumpert(?:\/.*)?$/i.test(window.location.hash)) {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
   }
   const route = parseHash(window.location.hash);
@@ -43,7 +43,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       geveegd.current = false;
       const openen = !prev.selected && !!next.selected;
       const sluiten = !!back;
-      const video = [prev.view, next.view].some((v) => v === "filmpjes" || v === "dumpert");
+      const video = [prev.view, next.view].some((v) => v === "filmpjes");
       if (openen && !video) {
         try { await laadDetail(); } catch { /* Suspense toont de bestaande foutafhandeling. */ }
         if (nummer !== volgnummer) return;

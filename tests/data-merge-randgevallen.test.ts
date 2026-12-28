@@ -1,4 +1,3 @@
-import { overzichtMerk } from "../src/overzicht-merk";
 // Draai: npm run test  (bundelt met esbuild en draait met node)
 // Randgevallen van merge() in functions/data.json.ts, met vaste klok en zonder netwerk.
 import assert from "node:assert/strict";
@@ -19,27 +18,27 @@ const item = (kop: string, href: string, extra: any = {}) => ({ geverifieerd: tr
 const clip = (i: number, extra: any = {}) => ({ titel: `Clip ${i}`, href: `https://v.nl/${i}`, bron: "YouTube", tijd: "10:00", ...extra });
 
 t("uur-data van gisteren wordt genegeerd: statische data blijft ongewijzigd", () => {
-  const S = { gegenereerd: ROUTINE, items: [item("A", "https://nos.nl/1")], filmpjes: [], dumpert: [] };
+  const S = { gegenereerd: ROUTINE, items: [item("A", "https://nos.nl/1")], filmpjes: [] };
   const H = { gegenereerd: GISTEREN, items: [item("B", "https://nos.nl/2")], filmpjes: [clip(1)] };
   assert.equal(merge(S, H), S);
   assert.equal(merge(S, null), S);
 });
 
 t("statische data van gisteren met verse uur-data: alleen uur-data, geen routine", () => {
-  const S = { gegenereerd: GISTEREN, items: [item("Oud", "https://nos.nl/oud")], filmpjes: [clip(9, { tijd: "23:00" })], dumpert: [], dag_samenvatting: "oud", dag_samenvatting_geverifieerd: overzichtMerk("oud") };
-  const H = { gegenereerd: UUR, datum: "29 oktober", items: [item("Nieuw", "https://nos.nl/nieuw")], filmpjes: [clip(1, { tijd: "00:01" })], dumpert: [], dag_samenvatting: "vers", dag_samenvatting_geverifieerd: overzichtMerk("vers") };
+  const S = { gegenereerd: GISTEREN, items: [item("Oud", "https://nos.nl/oud")], filmpjes: [clip(9, { tijd: "23:00" })] };
+  const H = { gegenereerd: UUR, datum: "29 oktober", items: [item("Nieuw", "https://nos.nl/nieuw")], filmpjes: [clip(1, { tijd: "00:01" })] };
   const out = merge(S, H);
   assert.equal(out.routine_gegenereerd, null);
   assert.equal(out.gegenereerd, UUR);
-  assert.equal(out.dag_samenvatting, "vers");
+  assert.equal(out.datum, "29 oktober");
   // zonder routine van vandaag telt de tijdgrens niet: alle uur-filmpjes blijven
   assert.deepEqual(out.filmpjes.map((v: any) => v.href), ["https://v.nl/1"]);
   assert.deepEqual(out.items.map((i: any) => i.kop), ["Nieuw"]);
 });
 
 t("dubbele berichten via genormaliseerde bronlinks (www, https, query, slash, hoofdletters)", () => {
-  const S = { gegenereerd: ROUTINE, items: [item("A", "https://www.nos.nl/artikel/1/"), item("B", "http://Krant.nl/b?utm_source=1#x")], filmpjes: [], dumpert: [] };
-  const H = { gegenereerd: UUR, dumpert: [], filmpjes: [], items: [
+  const S = { gegenereerd: ROUTINE, items: [item("A", "https://www.nos.nl/artikel/1/"), item("B", "http://Krant.nl/b?utm_source=1#x")], filmpjes: [] };
+  const H = { gegenereerd: UUR, filmpjes: [], items: [
     item("A2", "http://nos.nl/artikel/1"), item("B2", "https://www.krant.nl/b/"), item("C", "https://nos.nl/artikel/3"),
     { geverifieerd: true, cat: "nl", kop: "Zonder bronnen", ai: "Korte uitleg zonder bronnen.", tijd: "10:00" },
     { geverifieerd: true, cat: "nl", kop: "Tweede bron dubbel", ai: "Korte uitleg tweede bron.", bronnen: [{ href: "https://x.nl/uniek" }, { href: "https://nos.nl/artikel/1?utm_source=2" }] }] };
@@ -49,23 +48,23 @@ t("dubbele berichten via genormaliseerde bronlinks (www, https, query, slash, ho
 });
 
 t("filmpjes: Shorts begrensd op 12, Journaals op 10, onafhankelijk van elkaar", () => {
-  const S = { gegenereerd: ROUTINE, items: [], filmpjes: [clip(900, { tijd: "07:00" })], dumpert: [] };
+  const S = { gegenereerd: ROUTINE, items: [], filmpjes: [clip(900, { tijd: "07:00" })] };
   const shorts = Array.from({ length: 15 }, (_, i) => clip(i));
   const journaals = Array.from({ length: 13 }, (_, i) => clip(100 + i, { soort: "journaal" }));
-  const out = merge(S, { gegenereerd: UUR, items: [], dumpert: [], filmpjes: [...journaals, ...shorts] });
+  const out = merge(S, { gegenereerd: UUR, items: [], filmpjes: [...journaals, ...shorts] });
   const nieuw = out.filmpjes.slice(0, -1);
   assert.equal(nieuw.filter((v: any) => v.soort !== "journaal").length, 12);
   assert.equal(nieuw.filter((v: any) => v.soort === "journaal").length, 10);
   assert.equal(out.filmpjes.at(-1).href, "https://v.nl/900"); // routine-filmpjes blijven achteraan
   assert.equal(nieuw[0].href, "https://v.nl/0"); // eerst Shorts, dan Journaals
   // veel journaals drukken de Shorts niet weg
-  const alleenJ = merge(S, { gegenereerd: UUR, items: [], dumpert: [], filmpjes: [...journaals, clip(1)] });
+  const alleenJ = merge(S, { gegenereerd: UUR, items: [], filmpjes: [...journaals, clip(1)] });
   assert.equal(alleenJ.filmpjes.length, 1 + 10 + 1);
 });
 
 t("filmpjes: tijdgrens van de routine, bestaande hrefs en Instagram van vóór de routine", () => {
-  const S = { gegenereerd: ROUTINE, items: [], filmpjes: [clip(1, { tijd: "07:00" })], dumpert: [] };
-  const H = { gegenereerd: UUR, items: [], dumpert: [], filmpjes: [
+  const S = { gegenereerd: ROUTINE, items: [], filmpjes: [clip(1, { tijd: "07:00" })] };
+  const H = { gegenereerd: UUR, items: [], filmpjes: [
     clip(1, { tijd: "10:00" }), // al in routine
     clip(2, { tijd: "07:59" }), // vóór routine (08:00): weg
     clip(3, { tijd: "08:00" }), // precies op de grens: blijft
@@ -77,8 +76,8 @@ t("filmpjes: tijdgrens van de routine, bestaande hrefs en Instagram van vóór d
 });
 
 t("meerKeys: routine-berichten krijgen meer-sleutel; bestaande meer blijft; meta/meerKeys lekken niet", () => {
-  const S = { gegenereerd: ROUTINE, items: [item("A", "https://www.nos.nl/a/"), item("B", "https://nos.nl/b", { meer: "eigen" }), item("C", "https://nos.nl/c")], filmpjes: [], dumpert: [] };
-  const H = { gegenereerd: UUR, dumpert: [], filmpjes: [], meta: { model: "m", aiStand: "ok" }, meerKeys: ["nos.nl/a", "nos.nl/b", "x.nl/d?z=1"],
+  const S = { gegenereerd: ROUTINE, items: [item("A", "https://www.nos.nl/a/"), item("B", "https://nos.nl/b", { meer: "eigen" }), item("C", "https://nos.nl/c")], filmpjes: [] };
+  const H = { gegenereerd: UUR, filmpjes: [], meta: { model: "m", aiStand: "ok" }, meerKeys: ["nos.nl/a", "nos.nl/b", "x.nl/d?z=1"],
     items: [item("D", "https://x.nl/d?z=1&utm_source=1")] };
   const out = merge(S, H);
   const per = Object.fromEntries(out.items.map((i: any) => [i.kop, i.meer]));

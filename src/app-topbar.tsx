@@ -44,7 +44,9 @@ export function TopBar({
   filtered,
   zoeken,
   weer,
+  filters,
 }: {
+  filters?: boolean;
   zoeken?: ReactNode;
   weer?: ReactNode;
   theme: Theme;
@@ -95,7 +97,7 @@ export function TopBar({
             <span className="srcbtn-l">Bronnen</span>
             {filtered ? <span key={filtered} className={`badge tnum${pop ? " pop" : ""}`}>{filtered}</span> : null}
           </button>
-          {zoeken && <button type="button" className="srcbtn" onClick={() => document.querySelector<HTMLButtonElement>(".fpill")?.click()}><Icon name="sliders" />Filters</button>}
+          {filters && <button type="button" className="srcbtn" onClick={() => document.querySelector<HTMLButtonElement>(".fpill")?.click()}><Icon name="sliders" />Filters</button>}
           </div></details>
           {zoeken}
         </div>

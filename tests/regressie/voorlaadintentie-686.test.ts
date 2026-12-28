@@ -72,8 +72,7 @@ function maakHook() {
 const vid = (id: string, embed: string, soort?: Video["soort"]): Video =>
   ({ titel: id, ai: "", bron: "x", href: `https://x.nl/${id}`, embed, thumb: `https://img.example/${id}.jpg`, populariteit: "", tijd: "", soort });
 const lijsten = (p: string) => ({
-  filmpjes: [vid(`${p}f0`, `https://cdn.example/${p}f0.mp4`, "short"), vid(`${p}j0`, `https://www.youtube.com/embed/${p}jjjjjjj`, "journaal")],
-  dumpert: [vid(`${p}d0`, `https://hls.example/v/${p}/index.m3u8`)],
+  filmpjes: [vid(`${p}f0`, `https://cdn.example/${p}f0.mp4`, "short"), vid(`${p}d0`, `https://hls.example/v/${p}/index.m3u8`, "short"), vid(`${p}j0`, `https://www.youtube.com/embed/${p}jjjjjjj`, "journaal")],
 });
 const reset = () => { links.length = plaatjes.length = fetches.length = 0; zichtbaar = "visible"; klaarState = "complete"; navVendor = "Google Inc."; navUa = "Mozilla/5.0 (X11; Linux x86_64)"; saveData = false; for (const k in abonnees) delete abonnees[k]; };
 
@@ -84,7 +83,7 @@ const alsVideo = (u: string) => /hls\.example\/v\//.test(u);
 t("overgeslagen intentie op videoroute blijft mogelijk na terugkeer en bij nieuwe data", async () => {
   reset();
   const h = maakHook();
-  const l = { filmpjes: [], dumpert: [{ ...fixture, embed: "https://hls.example/v/fixture/index.m3u8" }] };
+  const l = { filmpjes: [{ ...fixture, embed: "https://hls.example/v/fixture/index.m3u8", soort: "short" as const }] };
   h.render(l, "2026-03-01T10:00", true);
   intentie("focusin");
   intentie("mouseover");
@@ -111,7 +110,7 @@ t("overgeslagen intentie op videoroute blijft mogelijk na terugkeer en bij nieuw
 t("leeg plan: een intentie zonder videowerk telt niet; met data volgt de start alsnog", async () => {
   reset();
   const h = maakHook();
-  h.render({ filmpjes: [], dumpert: [] }, "2026-03-02T10:00", false);
+  h.render({ filmpjes: [] }, "2026-03-02T10:00", false);
   intentie("pointerdown");
   await wacht();
   assert.equal(fetches.length, 0);

@@ -1,6 +1,6 @@
-// Dubbele filmpjes eruit, over alle bronnen heen (YouTube, Instagram, X, Dumpert, Politiek).
+// Dubbele filmpjes eruit, over alle bronnen heen (YouTube, Instagram, X, Politiek).
 // Gedeeld door de site (src/), de Pages Function (functions/data.json.ts) en de uur-Worker (worker/).
-// Twee filmpjes zijn hetzelfde als ze een sleutel delen: video-id (YouTube/Instagram/X/Dumpert),
+// Twee filmpjes zijn hetzelfde als ze een sleutel delen: video-id (YouTube/Instagram/X),
 // hetzelfde mediabestand of dezelfde thumbnail zonder tracking, dezelfde URL zonder tracking, of aanvullend bewijs uit beschrijving en uitgever.
 // Van elke groep blijft de beste kopie over (in de site afspeelbaar, beste kwaliteit, populairst);
 // de andere bronnen komen in `ook`.
@@ -48,8 +48,6 @@ export function videoKeys(v: DVideo): string[] {
       if (m) k.add(`ig:${m[1]}`);
       m = (videoHost(x.hostname, "x.com") || videoHost(x.hostname, "twitter.com")) && /^\/[^/]+\/status(?:es)?\/(\d+)/.exec(x.pathname);
       if (m) k.add(`x:${m[1]}`);
-      m = videoHost(x.hostname, "dumpert.nl") && /^\/(?:item|mediabase)\/([\w_-]+)/.exec(x.pathname);
-      if (m) k.add(`dp:${m[1].replace(/_/g, "-")}`);
       m = videoHost(x.hostname, "twimg.com") && /^\/(?:amplify_video|ext_tw_video)\/(\d+)/.exec(x.pathname);
       if (m) k.add(`xv:${m[1]}`);
     }
@@ -140,7 +138,7 @@ const ident = (ks: string[]): Ident => {
 };
 const conflict = (a: Ident, b: Ident) => { for (const [p, x] of a) { const y = b.get(p); if (y && ![...x].some((v) => y.has(v))) return true; } return false; };
 
-/** Ontdubbelt `list` (volgorde van de beste kopie blijft). Alles wat ook in `against` staat (bijv. Dumpert) valt weg. */
+/** Ontdubbelt `list` (volgorde van de beste kopie blijft). Alles wat ook in `against` staat valt weg. */
 export function dedupVideos<T extends DVideo>(list: T[], against: DVideo[] = []): { list: T[]; removed: number; groups: string[][] } {
   const blocked = new Set(against.flatMap(videoKeys));
   const aids = against.map((v) => ident(videoKeys(v)));
@@ -165,7 +163,7 @@ export function dedupVideos<T extends DVideo>(list: T[], against: DVideo[] = [])
   for (const idx of groups.values()) {
     const gid = ids[find(idx[0])];
     const zwak = (i: number) => against.some((v, n) => sameCaption(list[i], v) && !conflict(gid, aids[n]));
-    if (idx.some((i) => keys[i].some((k) => blocked.has(k)) || zwak(i))) { removed += idx.length; report.push(idx.map((i) => `${list[i].bron}: ${list[i].titel} (al bij Dumpert)`)); continue; }
+    if (idx.some((i) => keys[i].some((k) => blocked.has(k)) || zwak(i))) { removed += idx.length; report.push(idx.map((i) => `${list[i].bron}: ${list[i].titel} (duplicaat)`)); continue; }
     const best = idx.reduce((a, b) => (quality(list[b]) > quality(list[a]) ? b : a), idx[0]);
     const ook = [...(list[best].ook || [])];
     for (const i of idx) if (i !== best) {

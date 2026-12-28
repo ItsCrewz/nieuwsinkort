@@ -216,7 +216,7 @@ export function indexNaVerwijderen(i: number, weg: number, nieuweLengte: number)
   return Math.max(0, Math.min(nieuweLengte - 1, n));
 }
 
-export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = eager, className = "", onChange }: { urls: string[]; eager?: boolean; voorrang?: boolean; className?: string; onChange?: () => void }) {
+export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = eager, className = "", onChange, onLeeg }: { urls: string[]; eager?: boolean; voorrang?: boolean; className?: string; onChange?: () => void; onLeeg?: () => void }) {
   const [bespaar, setBespaar] = useState(bespaarData);
   useEffect(() => {
     const v = verbinding();
@@ -226,6 +226,7 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
   }, []);
   const [list, setList] = useState(urls);
   const [i, setI] = useState(0);
+  useEffect(() => { if (!list.length) onLeeg?.(); }, [list.length, onLeeg]);
   const zichtbare = list.slice(0, 6);
   const multi = zichtbare.length > 1; // bij één foto is er niets om te scrollen: geen observer en geen scrollLeft-writes (forced layout)
   const instructieId = useId();

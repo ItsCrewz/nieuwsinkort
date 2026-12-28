@@ -212,11 +212,6 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 /* ---------- Voorpagina: in het kort + weer ---------- */
 .front{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:48px;padding:24px 0 8px;align-items:start}
 @container (max-width: 860px){.front{grid-template-columns:minmax(0,1fr);gap:28px}} /* na .front hierboven, anders wint de tweekolomsregel op mobiel */
-.brief{display:flex;flex-direction:column;gap:12px;padding-top:8px}
-.brief > .kicker{color:var(--a);font-weight:600}
-.brief-text{font-size:1.1875rem;line-height:1.65;font-weight:400;color:var(--ink);max-width:62ch}
-.brief-text.bn b{font-weight:600;color:var(--ink)}
-.brief-meta{font-size:0.8125rem;color:var(--muted)}
 
 .wx{position:relative;flex:none}
 .wx-plaats[hidden]{display:none}
@@ -291,7 +286,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
   @page{size:A4;margin:15mm}
   html,body,#root,.app,.shell{min-height:0;height:auto;overflow:visible;background:#fff;color:#000}
   .app *{color:#000!important;box-shadow:none!important;text-shadow:none!important}
-  .topbar,.dateline,.foot,nav,button,.deel-melding,video,iframe,.feed,[data-testid="video-debug"],.d-img,.d-meer-laden{display:none!important}
+  .topbar,.foot,nav,button,.deel-melding,video,iframe,.feed,[data-testid="video-debug"],.d-img,.d-meer-laden{display:none!important}
   .wrap,.detail{width:auto;max-width:none;margin:0;padding:0}
   .page-in{animation:none!important}
   .d-head{margin:0;gap:8px}

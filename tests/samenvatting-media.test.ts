@@ -6,7 +6,7 @@ try {
   for (const scenario of ["hls", "fmp4", "groot", "http"] as const) {
     const data = new Map<string, string>();
     const embed = scenario === "hls" || scenario === "fmp4" ? "https://media.example/test.m3u8" : "https://media.example/test.mp4";
-    data.set("uur", JSON.stringify({ dumpert: [{ href: "https://www.dumpert.nl/item/test", embed, titel: "Test", bron: "Test" }] }));
+    data.set("uur", JSON.stringify({ filmpjes: [{ href: "https://instagram.com/reel/test", embed, titel: "Test", bron: "Test" }] }));
     let ai = 0;
     const env: any = { RUN_KEY: "testsleutel", NIEUWS: {
       get: async (k: string, type: any) => (typeof type === "object" ? type.type : type) === "json" ? JSON.parse(data.get(k) || "null") : data.get(k) || null,
@@ -24,7 +24,7 @@ try {
       if (u.endsWith("laag.m3u8")) return new Response("#EXTM3U\n#EXTINF:10,\nsegment.ts\n");
       return new Response(new Uint8Array([1, 2, 3]));
     }) as typeof fetch;
-    const request = new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer testsleutel" }, body: JSON.stringify({ id: "d-test", pre: true }) });
+    const request = new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer testsleutel" }, body: JSON.stringify({ id: "ig-test", pre: true }) });
     const result: any = await (await onRequestPost({ request, env })).json();
     if (scenario === "hls") { assert.equal(result.ok, true); assert.equal(ai, 2); assert.equal(result.sec, 20); }
     else {

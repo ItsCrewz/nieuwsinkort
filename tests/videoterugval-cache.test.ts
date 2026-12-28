@@ -21,7 +21,7 @@ await t("videoCacheMs: onbegrensd zonder terugval, anders tot 10:00", () => {
   const nu = iso("2026-07-01T09:58:00+02:00");
   assert.equal(videoCacheMs({ filmpjes: [{ t: 1 }], dumpert: [] }, nu), Infinity);
   assert.equal(videoCacheMs({ filmpjes: [{ gisteren: true }] }, nu), 120e3);
-  assert.equal(videoCacheMs({ dumpert: [{ gisteren: true }] }, nu), 120e3);
+  assert.equal(videoCacheMs({ filmpjes: [{ gisteren: true }] }, nu), 120e3);
 });
 
 await t("videoCacheMs: 09:59:59 en wisseldagen", () => {

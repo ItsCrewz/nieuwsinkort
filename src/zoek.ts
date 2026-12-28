@@ -1,5 +1,5 @@
 import { CAT_LABEL } from "./tabs";
-import type { Bron, Item } from "./types";
+import type { Bron, Item, Video } from "./types";
 
 export type Zoekselectie = { term: string; rubriek: string; filters: object; bronnen: object };
 
@@ -205,7 +205,7 @@ export type Zoekmodus = "alle" | "of";
 // BOM is een onzichtbaar zoekteken, ook al beschouwt trim het als witruimte.
 export const heeftZoekinvoer = (query: string): boolean => /[^\s]|\ufeff/u.test(query);
 
-export function zoekItems(items: Item[], query: string, modusOfKoppen: Zoekmodus | boolean = "alle", alleenKoppen = false, heleWoorden = false): Item[] {
+export function zoekItems<T extends Item>(items: T[], query: string, modusOfKoppen: Zoekmodus | boolean = "alle", alleenKoppen = false, heleWoorden = false): T[] {
   const modus = typeof modusOfKoppen === "boolean" ? "alle" : modusOfKoppen;
   if (typeof modusOfKoppen === "boolean") alleenKoppen = modusOfKoppen;
   const invoer = begrensZoekterm(query);
@@ -223,6 +223,12 @@ export function zoekItems(items: Item[], query: string, modusOfKoppen: Zoekmodus
     const kand = termen.map((delen) => kandidaten(delen, woorden, lijm, heleWoorden));
     return modus === "of" && kand.length ? kand.some((k) => k.length > 0) : kand.every((k) => k.length) && alleTermenPassen(kand, woorden.length);
   });
+}
+
+// Video's gebruiken dezelfde velden en zoekregels als nieuws; de originele spelersdata blijft behouden.
+export function zoekVideos(videos: Video[], query: string, modus: Zoekmodus = "alle", alleenKoppen = false, heleWoorden = false): Video[] {
+  const kaarten = videos.map((video) => ({ video, kop: video.titel, ai: video.ai, samenvatting: video.groep || "", cat: "" as Item["cat"], punten: [], tijd: video.tijd, bronnen: [{ site: video.bron, href: video.href }] }));
+  return zoekItems(kaarten, query, modus, alleenKoppen, heleWoorden).map((item) => item.video);
 }
 
 // Eén invoeging, weglating, vervanging of verwisseling van aangrenzende letters.

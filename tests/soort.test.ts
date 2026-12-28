@@ -24,8 +24,6 @@ const fixtures: [string, F, "short" | "journaal"][] = [
   ["youtube embed in embed-veld", { titel: "Clip", embed: "https://www.youtube-nocookie.com/embed/abcdefghijk" }, "journaal"],
   ["youtu.be-link", { titel: "Clip", href: "https://youtu.be/abcdefghijk" }, "journaal"],
   ["youtube live-link", { titel: "Clip", href: "https://youtube.com/live/abcdefghijk" }, "journaal"],
-  ["dumpert via youtube-link blijft short", { titel: "Clip", href: "https://youtube.com/watch?v=abcdefghijk", bron: "Dumpert" }, "short"],
-  ["dumpert-bron hoofdletterongevoelig", { titel: "Clip", href: "https://youtu.be/abcdefghijk", bron: "DUMPERT.nl" }, "short"],
   ["instagram", { titel: "Reel", href: "https://instagram.com/reel/ABC", bron: "Instagram" }, "short"],
   ["x", { titel: "Post", href: "https://x.com/a/status/1", bron: "X" }, "short"],
   ["leeg object", {}, "short"],

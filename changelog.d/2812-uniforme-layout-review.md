@@ -1,0 +1,4 @@
+- Bestaande reviewfixes behouden: volledige teksthero, gedeelde paginabreedte, werkende Bewaard-navigatie en Python-pipeline met expliciet urenvenster. Filmpjes toont het tijdfilter in de inhoud, zodat de rubriekenbalk overal gelijk blijft.
+- Verouderde Dumpert-export en scriptaanroepen verwijderd; actieve documentatie en browserdekking bijgewerkt voor Filmpjes. Oude routes en voorkeuren blijven veilig genegeerd.
+- Zoekknop op artikelen en Over gelijkgetrokken met Home; invoer opent de bestaande nieuwsresultaten zonder het zoekveld te vervangen. Videozoeken gebruikt dezelfde zoekregels en opties als nieuws, met een kloppende melding en regressiedekking.
+- Ongebruikte dagsamenvattingsrem verwijderd; de front-layout blijft behouden voor het laadscherm. Lettergroottes van Over staan in centrale variabelen.

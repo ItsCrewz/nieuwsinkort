@@ -48,7 +48,7 @@ const bericht: Item = {
 };
 const data: Data = {
   datum: "2026-10-30", dag_samenvatting: "", weer: {} as Data["weer"],
-  items: [bericht], filmpjes: [], dumpert: [],
+  items: [bericht], filmpjes: [],
 };
 const zonderCatalogus = buildSources({ groepen: [] }, data);
 assert.deepEqual(zonderCatalogus.groups.map((groep) => [groep.id, groep.total, groep.published]), [["nl", 1, null]]);

@@ -4,7 +4,7 @@ import { onRequestPost } from "../../functions/samenvatting";
 const origineel = globalThis.fetch;
 async function scenario(lengte: string | null, grootte: number, fout = false) {
   const opslag = new Map<string, string>();
-  opslag.set("uur", JSON.stringify({ filmpjes: [{ href: "https://www.dumpert.nl/item/test", embed: "https://media.example/test.m3u8", titel: "Test", bron: "Test" }] }));
+  opslag.set("uur", JSON.stringify({ filmpjes: [{ href: "https://instagram.com/reel/test", embed: "https://media.example/test.m3u8", titel: "Test", bron: "Test" }] }));
   let ai = 0, segmenten = 0, geannuleerd = false;
   const env: any = { NIEUWS: {
     get: async (k: string, type: any) => (typeof type === "object" ? type.type : type) === "json" ? JSON.parse(opslag.get(k) || "null") : opslag.get(k) || null,
@@ -22,7 +22,7 @@ async function scenario(lengte: string | null, grootte: number, fout = false) {
   }) as typeof fetch;
   // Een afgesloten stream is nodig voor de normale playlist.
   if (grootte < 1000) globalThis.fetch = (async (url: any) => String(url).endsWith(".m3u8") ? new Response("#EXTM3U\n#EXTINF:10,\n1.ts\n#EXTINF:10,\n2.ts") : (segmenten++, new Response(new Uint8Array(grootte)))) as typeof fetch;
-  const request = new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "d-test" }) });
+  const request = new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "ig-test" }) });
   const response = await onRequestPost({ request, env });
   return { response, body: await response.json() as any, ai, segmenten, geannuleerd };
 }

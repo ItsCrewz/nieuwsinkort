@@ -131,7 +131,7 @@ t("dedupVideos haalt items met gedeelde URL uit against weg en bewaart gelijke t
   assert.deepEqual(r.list.map((x) => x.href), ["https://www.youtube.com/shorts/aaaaaaaaaaa", "https://nos.nl/b"]);
   assert.equal(r.removed, 1);
   assert.equal(r.groups.length, 1);
-  for (const g of r.groups) assert.match(g[0], /\(al bij Dumpert\)$/);
+  for (const g of r.groups) assert.match(g[0], /\(duplicaat\)$/);
 });
 
 t("dedupVideos telt bij against de hele groep dubbelen als verwijderd", () => {

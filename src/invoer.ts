@@ -1,4 +1,4 @@
-// Invoertype: touch (swipe-feed voor Filmpjes en Dumpert) of muis/trackpad (gewone weergave met kopjes).
+// Invoertype: touch (swipe-feed voor Filmpjes) of muis/trackpad (gewone weergave met kopjes).
 // Alleen een grof primair aanwijsapparaat telt: "hover: none" alleen is ook waar zonder pointer (toetsenbord).
 // Beslist op het primaire invoerapparaat, niet op schermbreedte: een smal desktopvenster blijft desktop.
 export const TOUCH_QUERIES = ["(pointer: coarse)"] as const;

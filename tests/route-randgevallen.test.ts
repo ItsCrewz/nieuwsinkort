@@ -30,14 +30,14 @@ t("dubbele en afsluitende slashes blijven onderdeel van het huidige routegedrag"
   assert.deepEqual(parseHash("#/bericht/"), { view: "alles", selected: "", video: null });
   assert.deepEqual(parseHash("#/bericht//artikel/"), { view: "alles", selected: "/artikel/", video: null });
   assert.deepEqual(parseHash("#/filmpjes//video/"), { view: "filmpjes", selected: null, video: "/video/" });
-  assert.deepEqual(parseHash("#/dumpert//"), { view: "dumpert", selected: null, video: "/" });
+  assert.deepEqual(parseHash("#/dumpert//"), home);
 });
 
 t("viewHash en parseHash vormen een round-trip voor iedere view", () => {
   const hashes: Record<View, string> = {
     alles: "#/", nl: "#/nederland", buitenland: "#/buitenland", politiek: "#/politiek",
     voetbal: "#/voetbal", sport: "#/sport", f1: "#/formule-1", auto: "#/auto", tech: "#/tech",
-    haarlem: "#/haarlem", showbizz: "#/showbizz", filmpjes: "#/filmpjes", dumpert: "#/dumpert",
+    haarlem: "#/haarlem", showbizz: "#/showbizz", filmpjes: "#/filmpjes",
   };
   for (const [view, hash] of Object.entries(hashes) as [View, string][]) {
     assert.equal(viewHash(view), hash, view);
@@ -46,7 +46,7 @@ t("viewHash en parseHash vormen een round-trip voor iedere view", () => {
 });
 
 t("gereserveerde tekens blijven bij roundtrip in de videoparameter", () => {
-  for (const view of ["filmpjes", "dumpert"] as const) {
+  for (const view of ["filmpjes"] as const) {
     for (const id of ["a/b", "a?b", "a%b", "a%2Fb", "bericht/x?y%z"]) {
       assert.deepEqual(parseHash(`#/${view}/${encodeURIComponent(id)}`), { view, selected: null, video: id });
     }

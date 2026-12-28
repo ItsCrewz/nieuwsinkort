@@ -1,7 +1,7 @@
 import type { Soort, Video } from "./types";
 import { oudeSlug, videoSlug, vindSlug } from "./slug";
 
-export type FeedStatus = { cat: "filmpjes" | "dumpert"; slug: string; soort: Soort; positie: number; speelt: boolean; lijst: Video[] };
+export type FeedStatus = { cat: "filmpjes"; slug: string; soort: Soort; positie: number; speelt: boolean; lijst: Video[] };
 const KEY = "nieuwsinkort-feedstatus";
 
 export function herstelFeed(status: FeedStatus | null, cat: FeedStatus["cat"], slug: string, lijst: Video[] | null): { lijst: Video[]; slug: string | null } {
@@ -27,7 +27,7 @@ export function leesFeed(): FeedStatus | null {
   const geldig = (waarde: unknown): waarde is FeedStatus => {
     if (!waarde || typeof waarde !== "object") return false;
     const s = waarde as Partial<FeedStatus>;
-    return (s.cat === "dumpert" || s.cat === "filmpjes") && typeof s.slug === "string"
+    return s.cat === "filmpjes" && typeof s.slug === "string"
       && (s.soort === "short" || s.soort === "journaal") && typeof s.positie === "number" && Number.isFinite(s.positie) && s.positie >= 0
       && typeof s.speelt === "boolean" && Array.isArray(s.lijst)
       && s.lijst.every((v) => v && typeof v === "object" && typeof v.titel === "string" && typeof v.href === "string");

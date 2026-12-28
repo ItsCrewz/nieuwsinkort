@@ -22,7 +22,6 @@ const data: Data = {
   dag_samenvatting: "Dagsamenvatting van de wisseltest.",
   weer: { plaats: "Nederland", bijgewerkt: iso, verwachting: "Droog.", waarschuwing: "", dagen: [], bronnen: [] },
   filmpjes: [],
-  dumpert: [],
   items: [item(1, "nl"), item(2, "nl"), item(3, "sport"), item(4, "sport")],
   gegenereerd: iso,
 };

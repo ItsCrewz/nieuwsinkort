@@ -44,7 +44,6 @@ Alleen `env.AI.run` telt; vijf onderdelen praten er rechtstreeks of via `chat()`
 | Plek | Model | Meting | Opmerkingen |
 |---|---|---|---|
 | `worker/src/ai.ts` `chat()` (via `summarize`, `inHetKort`, `simpelWeer`, `verdiep`; aangeroepen vanuit `worker/src/index.ts`) | gemma-4-26b of llama-3.2-1b | `usage` → `state` + `meta` | succes én fout geteld sinds #79 |
-| `worker/src/tabsam.ts` (`chat()`, samenvatting per tab, #134) | gemma-4-26b of llama-3.2-1b | `usage` → `state` + `meta` | zie Samenvattingen per tab |
 | `functions/samenvatting.ts` `chat()` (video-punten) | idem | `u` → `vid-neurons:<UTC-dag>` via DO | succes én fout geteld sinds #79 |
 | `functions/samenvatting.ts` Whisper (`whisper-large-v3-turbo`) | Whisper | duur × 46,64 neuronen/min; vooraf gereserveerd, achteraf verrekend | geen `usage` in de respons; duur uit `transcription_info`, anders schatting (`geschat`) |
 | `worker/src/vooraf.ts` | geen eigen AI | roept `/samenvatting` met `pre:true` aan; neuronen komen uit het antwoord (`neuronen`) en dit is alleen een lokale rem per alarm | telt dus via de Function, niet dubbel |
