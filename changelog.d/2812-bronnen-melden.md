@@ -1,0 +1,1 @@
+- Artikelpagina: "Wat de bronnen melden" toont alleen aanvullende bronpunten, met een enkelvoudskop bij één bron; de Worker gebruikt ook leesbare latere bronnen als eerdere bronnen geen tekst geven.

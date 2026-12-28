@@ -20,6 +20,7 @@ import { artikelUrl, deel } from "./delen";
 import { useTerugvegen } from "./terugvegen";
 import { useKopFocus } from "./kopfocus";
 import { bronVolgnummers } from "./bronnaam";
+import { bronpuntenKop, filterBronpunten } from "./bronpunten";
 
 function publicatieIso(t: number | undefined): string | undefined {
   if (typeof t !== "number" || !Number.isFinite(t) || Math.abs(t) > 8.64e15) return undefined;
@@ -53,14 +54,15 @@ function zonderBronvermelding(item: Item): Item {
   return { ...item, ai: schoon(item.ai || ""), samenvatting: schoon(item.samenvatting || ""), punten: item.bronnen?.some((b) => verzamelUrl(b.href)) ? relevantePunten((item.punten ?? []).map(schoon), item.kop, item.ai, item.samenvatting) : (item.punten ?? []).map(schoon) };
 }
 
-function MeerTekst({ item, bionic, meerBronnen }: { item: Item; bionic: boolean; meerBronnen?: Bron[] }) {
+export function MeerTekst({ item, bionic, meerBronnen, zichtbaar }: { item: Item; bionic: boolean; meerBronnen?: Bron[]; zichtbaar: string[] }) {
   const { meer: opgehaald, laden, fout, opnieuw } = useMeer(item);
   const meer = filterMeer(opgehaald, meerBronnen);
   if (laden) return <div className="d-meer-laden" aria-busy="true" aria-label="Meer tekst laden"><span /><span /><span /></div>;
   const sites = (item.bronnen ?? []).map((b) => b.site);
   const o = uitgebreidOntdubbeld(zonderBronvermelding(item), meer && { ...meer, uitleg: meer.uitleg?.map((p) => stripBronvermelding(p, sites)) });
   const uitleg = item.ruw ? o.uitgebreid.filter((p) => !zelfdeRuweTekst(p, item.kop)) : o.uitgebreid;
-  const per = (meer?.perBron ?? []).filter((b) => b.punten?.length);
+  const per = filterBronpunten(meer, item, [...zichtbaar, ...uitleg]);
+  const perKop = bronpuntenKop(per);
   // Zonder AI-uitleg: alleen de bronlinks; nooit letterlijke artikeltekst van de uitgever.
   const heeftUitleg = o.uitleg && uitleg.length > 0;
   const toegestaan = meerBronnen ? new Set(meerBronnen.map((b) => b.href)) : null;
@@ -87,8 +89,8 @@ function MeerTekst({ item, bionic, meerBronnen }: { item: Item; bionic: boolean;
         </section>
       ) : null}
       {per.length ? (
-        <section className="d-sec" aria-label="Wat elke bron meldt">
-          <h2 className="d-h">Wat elke bron meldt</h2>
+        <section className="d-sec" aria-label={perKop}>
+          <h2 className="d-h">{perKop}</h2>
           <div className="perbron">
             {per.map((b, n) => (
               <div className="pb" key={b.site + n}>
@@ -217,7 +219,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
         {punten.length ? <ol className="points bn">{punten.map((p, i) => <li key={i}><BionicText text={p} on={bionic} /></li>)}</ol> : null}
       </section> : null}
       {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
-      <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} /></Foutgrens>
+      <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} /></Foutgrens>
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
         <h2 className="d-h">Bronnen</h2>
         {bronnen.length ? (
