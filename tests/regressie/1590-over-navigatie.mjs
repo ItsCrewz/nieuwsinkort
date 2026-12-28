@@ -2,6 +2,21 @@
 import { expect } from "@playwright/test";
 
 export async function controleerOverNavigatie(page, fixture) {
+  await page.goto("/?q=nieuws#/");
+  const bewaard = page.locator("header .kop-bewaard");
+  await expect(bewaard).toBeVisible();
+  // Een documentkenmerk verdwijnt bij herladen, maar blijft staan bij hashnavigatie.
+  await page.evaluate(() => { document.documentElement.dataset.zoekcontext = "behouden"; });
+  let documentVerzoeken = 0;
+  const telDocument = (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentVerzoeken++; };
+  page.on("request", telDocument);
+  await bewaard.click();
+  await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
+  await expect(page).toHaveURL(/\/\?q=nieuws#\/bewaard$/);
+  await expect(page.locator("html")).toHaveAttribute("data-zoekcontext", "behouden");
+  expect(documentVerzoeken).toBe(0);
+  page.off("request", telDocument);
+
   // build-over.mjs levert de app op /over; Vite serveert hier anders de losse HTML-fallback.
   await page.route(/\/over(?:\.html|\/)?$/, async (route) => {
     const response = await route.fetch({ url: new URL("/", route.request().url()).href });
