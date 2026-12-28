@@ -13,26 +13,26 @@ t("meer null, undefined en {} geven dezelfde eigen tekst", () => {
   assert.deepEqual(uitgebreidAlineas(i, {}), ["Eigen tekst."]);
 });
 t("lege uitleg en lege uittreksel-lijst vallen door naar het bericht", () => {
-  assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), { uitleg: [], uittreksel: [] }), ["Eigen."]);
+  assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), { uitleg: [], uittreksel: [] } as any), ["Eigen."]);
   assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), { uitleg: ["", "  "] }), ["Eigen."]);
 });
 t("alleen perBron: uitleg ontbreekt, uittreksel telt niet mee", () => {
   const m = { perBron: [{ site: "A", href: "https://a.nl", tekst: "Bron." }] } as any;
   assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), m), ["Eigen."]);
 });
-t("alleen uittreksel: alineas van meerdere bronnen achter elkaar, getrimd, lege weg", () => {
-  const m = { uittreksel: [bron([" Een. ", ""]), bron(undefined), bron(["Twee."])] };
-  assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), m), ["Een.", "Twee."]);
+t("alleen uittreksel: wordt genegeerd, het bericht zelf blijft over", () => {
+  const m = { uittreksel: [bron([" Een. ", ""]), bron(undefined), bron(["Twee."])] } as any;
+  assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), m), ["Eigen."]);
 });
 t("uittreksel met alleen lege alineas valt door naar het bericht", () => {
-  assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), { uittreksel: [bron(["  "]), bron([])] }), ["Eigen."]);
+  assert.deepEqual(uitgebreidAlineas(item({ ai: "Eigen." }), { uittreksel: [bron(["  "]), bron([])] } as any), ["Eigen."]);
 });
 t("dubbele alinea's in het bericht worden ontdubbeld, in volgorde", () => {
   const i = item({ samenvatting: "A.", ai: "A.\n\nB.", punten: ["B.", "C."] });
   assert.deepEqual(uitgebreidAlineas(i, null), ["A.", "B.", "C."]);
 });
-t("dubbele alinea's uit de bron blijven ongemoeid", () => {
-  assert.deepEqual(uitgebreidAlineas(item(), { uittreksel: [bron(["X.", "X."])] }), ["X.", "X."]);
+t("bronalinea's worden nooit getoond, ook niet dubbel", () => {
+  assert.deepEqual(uitgebreidAlineas(item(), { uittreksel: [bron(["X.", "X."])] } as any), ["Kop van het bericht"]);
 });
 t("item zonder ai-tekst gebruikt samenvatting of punten, anders de kop", () => {
   assert.deepEqual(uitgebreidAlineas(item({ samenvatting: "Sam." }), null), ["Sam."]);

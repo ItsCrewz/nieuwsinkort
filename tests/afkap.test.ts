@@ -71,12 +71,12 @@ await t("herstelTekst knipt een afgebroken tekst terug tot de laatste hele zin",
 await t("herstelAlineas laat een alinea zonder enige hele zin weg", () => {
   eq(herstelAlineas([lang.trim(), "Een zin die midden in een wo".repeat(4)]), [lang.trim()]);
 });
-await t("herstelMeer: uitleg, kernpunten en uittreksel opgeschoond", () => {
+await t("herstelMeer: uitleg en kernpunten opgeschoond, uittreksel gestript", () => {
   const m = herstelMeer({ uitleg: [afgekapt, lang.trim()], perBron: [{ site: "NOS", href: "x", punten: ["Heel kort punt", "Punt dat eindigt op een komma,"] }, { site: "NU", href: "y", punten: ["Of een streepje –"] }], uittreksel: [{ site: "NOS", alineas: [lang.trim() + " Half wo".repeat(8)] }] });
   eq(m.uitleg!.every(eindigtNetjes), true);
   eq(m.perBron!.length, 1);
   eq(m.perBron![0].punten, ["Heel kort punt"]);
-  eq(m.uittreksel![0].alineas.every(eindigtNetjes), true);
+  eq("uittreksel" in m, false);
 });
 await t("schoon() toont al gepubliceerde afgekapte samenvatting niet meer afgebroken", () => {
   const D = schoon({ items: [{ id: "a", ai: lang.trim(), samenvatting: afgekapt, punten: ["Goed punt", "Eindigt op een komma,"], bronnen: [] }], dumpert: [], filmpjes: [] });

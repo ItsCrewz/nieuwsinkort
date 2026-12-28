@@ -1,5 +1,6 @@
 // Vroege data.json-fetch: index.html start hem al tijdens het parsen (parallel aan het JS-bundel);
 // de eerste load() in useData neemt die promise over; latere verversingen halen zelf op (zonder no-cache: ETag en edgecache volstaan).
+import { corrigeerData } from "./correcties";
 export function neemVroegeData(w: { __vroegData?: Promise<Response> } = window as any): Promise<Response> | null {
   const p = w.__vroegData;
   delete w.__vroegData; // eenmalig: latere verversingen halen zelf op
@@ -27,7 +28,7 @@ async function leesData(start: (signal: AbortSignal) => Promise<Response>, tijd:
         if (!r.ok) throw new LaadFout(String(r.status), tijdelijkeStatus(r.status));
         const data = await r.json();
         if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Ongeldige data");
-        return data;
+        return corrigeerData(data); // hotfix #2812: ook oude edge-/browsercache-antwoorden corrigeren
       })(),
       new Promise<never>((_, afwijs) => { timer = setTimeout(() => { ctl.abort(); try { bijTijd?.(); } catch { /* afbreken is best effort */ } afwijs(new LaadFout("Laadtijd verstreken", true)); }, tijd); }),
     ]);

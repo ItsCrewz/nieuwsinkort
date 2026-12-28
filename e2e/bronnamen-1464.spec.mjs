@@ -25,7 +25,7 @@ test("bronlinks en toetsenbord bij één en bij meerdere verwijzingen", async ({
     const data = JSON.parse(await readFile("public/data.json", "utf8"));
     await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
     await page.route("**/data.json", route => route.fulfill({ json: { ...data, gegenereerd: nu.toISOString(), items: [item] } }));
-    await page.route("**/meer?**", route => route.fulfill({ json: { uittreksel: bronnen.map(b => ({ ...b, alineas: ["Artikeltekst."] })) } }));
+    await page.route("**/meer?**", route => route.fulfill({ status: 404, json: { fout: "niet gevonden" } }));
     await page.goto(`/#/bericht/${artikelId(item)}`);
     const lijst = page.locator(".srclist a");
     const verder = page.locator("a.d-more");

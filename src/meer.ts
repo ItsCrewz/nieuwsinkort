@@ -14,12 +14,12 @@ export function meerVoor(st: MeerState, k: string | undefined): { meer: Meer | n
 const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const tekstlijst = (v: unknown): v is string[] => Array.isArray(v) && v.every((p) => typeof p === "string");
 function geldigMeer(v: unknown): v is Meer {
-  if (!object(v) || !("uitleg" in v || "perBron" in v || "uittreksel" in v)) return false;
+  if (!object(v) || !("uitleg" in v || "perBron" in v || "uittreksel" in v)) return false; // oude cache met uittreksel blijft geldig, maar wordt door herstelMeer gestript
   const bronnen = (lijst: unknown, veld: "punten" | "alineas") => Array.isArray(lijst) && lijst.every((b) =>
     object(b) && typeof b.site === "string" && typeof b.href === "string" && tekstlijst(b[veld]));
   return (v.uitleg === undefined || tekstlijst(v.uitleg))
     && (v.perBron === undefined || bronnen(v.perBron, "punten"))
-    && (v.uittreksel === undefined || bronnen(v.uittreksel, "alineas"));
+    && (v.uittreksel === undefined || bronnen(v.uittreksel, "alineas")); // alleen om oude cache te herkennen; nooit doorgegeven
 }
 
 // Per sessie bewaard, maar na VERS ms hervalideerd (#840): de server kan de verdieping onder dezelfde sleutel wijzigen.
@@ -63,7 +63,9 @@ export function prefetchMeer(item: Item): Promise<Meer | null> {
       if (r.status === 404) return { m: null, fout: false, geen: true };
       if (!r.ok) return { m: null, fout: true };
       const data = await r.json() as unknown;
-      return geldigMeer(data) ? { m: herstelMeer(data), fout: false } : { m: null, fout: true };
+      if (!geldigMeer(data)) return { m: null, fout: true };
+      const m = herstelMeer(data);
+      return m.uitleg?.length || m.perBron?.length ? { m, fout: false } : { m: null, fout: false, geen: true }; // alleen een oud uittreksel = geen verdieping
     })
     .catch((): Uitslag => ({ m: null, fout: true }));
   nieuw.p = Promise.race([aanvraag, timeout]).then(({ m, fout, geen }) => {

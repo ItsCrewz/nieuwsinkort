@@ -1,0 +1,2 @@
+- Hotfix: brandweerbericht over 0900-0904 zegt niet meer "in plaats van 112" (bestaande data wordt bij het uitgeven en uit lokale kopieën gecorrigeerd); letterlijke artikeluittreksels worden nooit meer opgeslagen, teruggegeven of getoond: zonder AI-uitleg alleen een neutrale melding en de bronlink(s) (#2812).
+- Na deploy: edge-cachesleutels voorzien van versie 2812 (/meer, /data.json, /, /vandaag, /bericht) en frontend corrigeert binnenkomende data.

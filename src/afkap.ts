@@ -91,12 +91,12 @@ export const eersteZin = (t: string): string => { const s = herstelTekst(t); con
 /** Alinea's: afgebroken alinea's worden tot de laatste hele zin ingekort of vallen weg. */
 export const herstelAlineas = (l: string[] | undefined): string[] => (l ?? []).map(herstelTekst).filter(Boolean);
 
-/** Het /meer-antwoord opschonen (server en client): uitleg en uittreksel hele zinnen, kernpunten niet afgebroken. */
-export function herstelMeer<T extends { uitleg?: string[]; perBron?: { punten: string[] }[]; uittreksel?: { alineas: string[] }[] }>(m: T): T {
+/** Het /meer-antwoord opschonen (server en client): uitleg hele zinnen, kernpunten niet afgebroken. Letterlijke uitgeversuittreksels (`uittreksel`, ook uit oude cache) worden nooit doorgegeven. */
+export function herstelMeer<T extends { uitleg?: string[]; perBron?: { punten: string[] }[] }>(m: T): Omit<T, "uittreksel"> {
   if (!m || typeof m !== "object") return m;
   const uit: any = { ...m };
+  delete uit.uittreksel;
   if (Array.isArray(m.uitleg)) uit.uitleg = herstelAlineas(m.uitleg);
   if (Array.isArray(m.perBron)) uit.perBron = m.perBron.map((b) => ({ ...b, punten: b.punten.map((p) => puntKlaar(p)).filter(Boolean) })).filter((b: any) => b.punten.length);
-  if (Array.isArray(m.uittreksel)) uit.uittreksel = m.uittreksel.map((b) => ({ ...b, alineas: herstelAlineas(b.alineas) })).filter((b: any) => b.alineas.length);
   return uit;
 }

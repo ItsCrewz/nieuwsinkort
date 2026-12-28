@@ -3,6 +3,7 @@
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
+import { corrigeerData } from "./correcties";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -55,7 +56,8 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
 }
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
-export function metHoofdselectie<T extends { items?: unknown }>(data: T, nu: number) {
+export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
+  const data = corrigeerData(data0); // hotfix #2812: bestaande KV-data meteen corrigeren
   const rawItems = Array.isArray(data?.items) ? data.items : [];
   const items = rawItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? rawItems : rawItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
@@ -231,8 +233,14 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
           const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+)$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
+            const ruw = vooraf.slice(einde + 1);
+            // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
+            if (ruw.includes("0900-0904")) {
+              const parsed = JSON.parse(ruw), fix = corrigeerData(parsed);
+              if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
+            }
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
-            return new Response(vooraf.slice(einde + 1), { headers: { ...kop, ETag: tag } });
+            return new Response(ruw, { headers: { ...kop, ETag: tag } });
           }
           let g = voorafGeheugen;
           if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
@@ -331,7 +339,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

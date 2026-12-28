@@ -11,7 +11,6 @@ const [a, b] = item.bronnen;
 const meer: Meer = {
   uitleg: ["Algemene uitleg blijft beschikbaar."],
   perBron: [{ ...a, punten: ["Eerste bron meldt iets."] }, { ...b, punten: ["Tweede bron meldt iets."] }],
-  uittreksel: [{ ...a, alineas: ["Eerste brontekst."] }, { ...b, alineas: ["Tweede brontekst."] }],
 };
 const data = { items: [item], filmpjes: [], dumpert: [] } as unknown as Data;
 const { index } = buildSources(null, data);
@@ -21,12 +20,10 @@ assert.equal(filterMeer(meer, undefined), meer);
 const gefilterd = filterMeer(meer, actieveBronnen(item, index, off))!;
 assert.deepEqual(gefilterd.uitleg, meer.uitleg);
 assert.deepEqual(gefilterd.perBron?.map((bron) => bron.href), [a.href]);
-assert.deepEqual(gefilterd.uittreksel?.map((bron) => bron.href), [a.href]);
-assert.deepEqual(uitgebreidOntdubbeld(item, { ...gefilterd, uitleg: [] }).uitgebreid, ["Eerste brontekst."]);
+assert.ok(!JSON.stringify(uitgebreidOntdubbeld(item, { ...gefilterd, uitleg: [] })).includes("brontekst"), "geen letterlijke brontekst");
 // Een nieuwe filterstand terwijl hetzelfde bericht open is levert meteen andere tekst op.
 const omgewisseld = filterMeer(meer, actieveBronnen(item, index, new Set([sourceKey(index, groep, a.site, a.href)])))!;
 assert.deepEqual(omgewisseld.perBron?.map((bron) => bron.href), [b.href]);
-assert.deepEqual(omgewisseld.uittreksel?.map((bron) => bron.href), [b.href]);
 assert.deepEqual(filterMeer({ perBron: [{ ...b, site: a.site, punten: ["Ander artikel"] }] }, [a])?.perBron, []);
-assert.deepEqual(filterMeer(meer, [])?.uittreksel, []);
+assert.deepEqual(filterMeer(meer, [])?.perBron, []);
 console.log("bronnenfilter extra tekst: regressie geslaagd");

@@ -130,20 +130,13 @@ export async function leesVerder(c: RunCtx) {
     usage.llm!.groqEerst = false;
     const diepN = usage.neurons - diepStart;
     c.diepN = diepN;
-    // "meer" per bericht: AI-uitleg + kernpunten per bron, anders (zonder AI) het begin van het artikel zelf.
+    // "meer" per bericht: alleen AI-uitleg + kernpunten per bron. Zonder AI-uitleg geen entry: nooit letterlijke uitgeverstekst bewaren of serveren.
     const meer: Record<string, any> = {};
     c.meer = meer;
     for (const m of mc) {
       const d = m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
-      const art = artVan(m);
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
-      const uittreksel = art.slice(0, 2).map((b) => {
-        const al: string[] = [];
-        for (const p of b.al) { if (al.length && al.join(" ").length + p.length > 1100) break; al.push(p); }
-        return { site: b.site, href: b.href, alineas: al };
-      });
       if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => ({ ...b, href: href(b.site) })) };
-      else if (uittreksel.length) meer[m.key] = { uittreksel };
       if (meer[m.key] && m.item) m.item.meer = m.key;
     }
     const meerKeys = Object.keys(meer);
