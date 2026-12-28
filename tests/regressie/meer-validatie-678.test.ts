@@ -5,7 +5,7 @@ import { uitgebreidOntdubbeld } from "../../src/uitgebreid";
 import type { Item, Meer } from "../../src/types";
 
 const fixture = JSON.parse(readFileSync("tests/fixtures/joey/icculture.json", "utf8")) as { item: Item; meer: Meer };
-const geldig: Meer = { ...fixture.meer, perBron: [{ site: "iCulture", href: "https://www.iculture.nl/", punten: ["Een punt"] }], uittreksel: [{ site: "iCulture", href: "https://www.iculture.nl/", alineas: ["Een alinea."] }] };
+const geldig: Meer = { ...fixture.meer, perBron: [{ site: "iCulture", href: "https://www.iculture.nl/", punten: ["Een punt"] }] };
 const fout = ["{", "null", "[]", JSON.stringify({ uitleg: "tekst" }), JSON.stringify({ uitleg: [1] }), JSON.stringify({ perBron: [null] }), JSON.stringify({ perBron: [{ site: 1, href: "x", punten: [] }] }), JSON.stringify({ perBron: [{ site: "x", href: null, punten: [] }] }), JSON.stringify({ perBron: [{ site: "x", href: "x", punten: [null] }] }), JSON.stringify({ uittreksel: [{ site: "x", href: "x", alineas: "tekst" }] }), JSON.stringify({ uittreksel: [{ site: "x", href: "x", alineas: [1] }] })];
 const echteFetch = globalThis.fetch;
 try {

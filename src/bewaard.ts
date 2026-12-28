@@ -4,6 +4,7 @@ import { artikelId } from "./artikelid";
 import { valideer } from "./valideer";
 import { itemKey } from "./nieuws-hulp";
 import { herstelItemTekst } from "./schoon";
+import { corrigeerItem } from "./correcties";
 
 export const BEWAARD_SLEUTEL = "nieuwsinkort-bewaard-v3";
 export const bewaarId = (item: Item) => artikelId(item) || itemKey(item);
@@ -11,7 +12,7 @@ export type BewaardBericht = { item: Item; dag: string };
 /** Eerder bewaarde berichten tonen met dezelfde tekstregels als verse data (#2612): afgebroken ai/samenvatting/kernpunten worden hersteld. Blijft er
  *  niets heel over, dan houdt het bericht alleen zijn kop en bronlinks (nooit een afgebroken zin); het blijft bewaard, zodat de gebruiker het kan verwijderen. */
 export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
-  const item: any = { ...b.item };
+  const item: any = { ...corrigeerItem(b.item) };
   herstelItemTekst(item);
   return { ...b, item };
 };

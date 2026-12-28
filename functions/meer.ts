@@ -1,6 +1,6 @@
 import { alsHead } from "../src/head";
 // /meer?k=<sleutel>: de extra tekst achter "Lees verder" voor één bericht (uur-Worker zet alles in KV "meer").
-// { uitleg?: string[], perBron?: {site,href,punten[]}[], uittreksel?: {site,href,alineas[]}[] }, 404 of 503.
+// { uitleg?: string[], perBron?: {site,href,punten[]}[] }, 404 of 503. Oude KV-entries met `uittreksel` (letterlijke uitgeverstekst) worden bij het lezen gestript.
 import { etag } from "../src/dagdata";
 import { herstelMeer } from "../src/afkap";
 interface KV { get(key: string, opts: { type: "json"; cacheTtl?: number }): Promise<any> }
@@ -67,9 +67,10 @@ const meerAntwoord = async (request: Request, env: { NIEUWS: KV }, k: string): P
     return new Response('{"fout":"tijdelijk niet beschikbaar"}', { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
   }
   const m0 = M?.items?.[k];
-  if (!m0) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${NIET_GEVONDEN_S}` } });
+  // Een oude entry met alleen uittreksel is geen verdieping (404).
+  const m = m0 && typeof m0 === "object" ? herstelMeer(m0) : null; // al gepubliceerde, afgebroken tekst niet meer tonen (#2612); uittreksel nooit teruggeven
+  if (!m || ("uittreksel" in m0 && !(Array.isArray(m.uitleg) && m.uitleg.length || Array.isArray(m.perBron) && m.perBron.length))) return new Response('{"fout":"niet gevonden"}', { status: 404, headers: { ...HDR, "Cache-Control": `public, max-age=0, s-maxage=${NIET_GEVONDEN_S}` } });
   // Inhoud onder dezelfde sleutel kan wijzigen (#840): de browser hervalideert altijd (ETag, 304) in plaats van 10 minuten oude tekst te tonen.
-  const m = herstelMeer(m0); // al gepubliceerde, afgebroken tekst niet meer tonen (#2612)
   const body = JSON.stringify(m), tag = await etag(body);
   const koppen = { ...HDR, ETag: tag, "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" };
   if (request.headers.get("If-None-Match")?.split(",").some((t) => t.trim() === tag)) return new Response(null, { status: 304, headers: koppen });

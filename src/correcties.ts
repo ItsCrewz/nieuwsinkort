@@ -1,0 +1,35 @@
+// Gerichte correctie (hotfix #2812): het brandweerbericht over 0900-0904 stelde dat dit nummer "in plaats van 112" is. Dat is onjuist:
+// 0900-0904 is alleen voor niet-spoedeisende meldingen. Bestaande data in KV/DO blijft zo staan; daarom wordt hier bij het uitgeven
+// (data.json, SSR, metadata, dag-/tabsamenvatting) en bij het lezen van lokale kopieën (offline, bewaard) gecorrigeerd.
+// Verwijder deze module als de verkeerde tekst overal is verlopen.
+const HREF = "wel-brandweer-maar-geen-spoed-bel-0900-0904";
+export const BRAND_AI = "Brandweer Kennemerland vraagt inwoners om 0900-0904 alleen te bellen voor niet-spoedeisende meldingen. Bij brand, gewonden of direct gevaar bel je altijd 112.";
+export const BRAND_SAMENVATTING = "Rond de jaarwisseling is het druk bij de hulpdiensten. Het nummer 0900-0904 is alleen voor niet-spoedeisende meldingen, zoals een omgevallen boom. Bij brand, gewonden of direct gevaar bel je altijd 112, zodat de meldkamer bereikbaar blijft voor echte noodsituaties.";
+export const BRAND_ZIN = "In Haarlem vraagt de brandweer om 0900-0904 alleen te bellen voor niet-spoedeisende meldingen; bij brand, gewonden of direct gevaar bel je altijd 112.";
+// Zin met 0900-0904 die het nummer als vervanging van 112 voorstelt (met de vaste vervolgzin van de oude tekst).
+const FOUT_ZIN = /[^.!?\n]*0900-0904[^.!?\n]*in plaats van 112[^.!?\n]*[.!?]?(?:\s*Dit is om de meldkamer bereikbaar te houden\.)?/g;
+
+const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === "object" && !Array.isArray(x);
+const isBrand = (i: any) => isObj(i) && Array.isArray(i.bronnen) && i.bronnen.some((b: any) => typeof b?.href === "string" && b.href.includes(HREF));
+
+export function corrigeerItem<T>(i: T): T {
+  if (!isBrand(i)) return i;
+  const x: any = i;
+  return { ...x, ai: BRAND_AI, samenvatting: BRAND_SAMENVATTING } as T;
+}
+const zin = (s: string) => s.includes("0900-0904") ? s.replace(FOUT_ZIN, BRAND_ZIN) : s;
+const diep = (v: any, n = 0): any => typeof v === "string" ? zin(v) : n < 4 && Array.isArray(v) ? v.map((x) => diep(x, n + 1)) : n < 4 && isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, diep(w, n + 1)])) : v;
+
+/** Dagdata (data.json): items, hoofdselectie, dag- en tabsamenvatting. Geeft hetzelfde object terug als er niets te corrigeren valt. */
+export function corrigeerData<T>(d: T): T {
+  if (!isObj(d)) return d;
+  const x: any = d;
+  let uit = x;
+  const zet = (k: string, w: unknown) => { if (w !== x[k]) uit = uit === x ? { ...x, [k]: w } : { ...uit, [k]: w }; };
+  const items = (l: any) => { if (!Array.isArray(l)) return l; const n = l.map(corrigeerItem); return n.some((v, k) => v !== l[k]) ? n : l; };
+  zet("items", items(x.items));
+  if (isObj(x.hoofdselectie)) { const h = items(x.hoofdselectie.items); if (h !== x.hoofdselectie.items) zet("hoofdselectie", { ...x.hoofdselectie, items: h }); }
+  if (typeof x.dag_samenvatting === "string") zet("dag_samenvatting", zin(x.dag_samenvatting));
+  if (x.tab_samenvatting != null && JSON.stringify(x.tab_samenvatting).includes("in plaats van 112")) zet("tab_samenvatting", diep(x.tab_samenvatting));
+  return uit;
+}

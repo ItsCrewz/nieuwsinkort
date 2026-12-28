@@ -61,10 +61,10 @@ for (const f of bestanden) {
     if (it.meer) {
       t.meerKey++;
       meer = await meerVan(it.meer);
-      if (meer) { t.meerOk++; bron = schoon(meer.uitleg).length ? "uitleg" : schoon(meer.uittreksel?.flatMap((b) => b.alineas ?? [])).length ? "bron" : "terugval"; }
+      if (meer) { t.meerOk++; bron = schoon(meer.uitleg).length ? "uitleg" : "terugval"; }
     }
     const o = U.uitgebreidOntdubbeld(it, meer);
-    const voorAlineas = bron === "uitleg" ? schoon(meer.uitleg) : bron === "bron" ? schoon(meer.uittreksel.flatMap((b) => b.alineas ?? [])) : U.uitgebreidAlineas(it, meer);
+    const voorAlineas = bron === "uitleg" ? schoon(meer.uitleg) : U.uitgebreidAlineas(it, meer);
     const bekendUit = [it.ai || "", ...schoon([it.samenvatting]).flatMap((s) => s.split(/\n\s*\n/)), ...D.nieuwePunten(punten, it.ai, it.samenvatting)];
     const herhaling = bron === "terugval" || !D.nieuweAlineas(voorAlineas, bekendUit).length;
     let uitStatus = "ongewijzigd";

@@ -25,7 +25,6 @@ export type Item = {
 export type Meer = {
   uitleg?: string[];
   perBron?: { site: string; href: string; punten: string[] }[];
-  uittreksel?: { site: string; href: string; alineas: string[] }[];
 };
 export type WeerDag = { dag: string; min: number; max: number; omschrijving?: string };
 export type Weer = {
