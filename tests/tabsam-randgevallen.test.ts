@@ -46,12 +46,12 @@ assert.match(await tabSleutel("nl", []), /^tabsam:nl:[0-9a-f]{64}$/);
   const r = await maakTabSam(kv, "nl", data, 1e6, async () => ({ tekst: "Tekst.", bron: "extern" }));
   assert.equal(r.geschreven, true);
   assert.equal(r.sam.gegenereerd, new Date(1e6).toISOString());
-  assert.ok(m.has("tabsam:nl:laatste-broncontrole"));
+  assert.ok(m.has("tabsam:nl:laatste"));
 }
 // Kapotte cache, niet-AI cache en cache uit de toekomst worden genegeerd
 for (const cache of ["{kapot", JSON.stringify({ hash: "x", sam: { tekst: "Oud.", ai: false, bron: "extractief", gegenereerd: new Date(0).toISOString() } }), JSON.stringify({ hash: "x", sam: { tekst: "Oud.", ai: true, bron: "c", gegenereerd: new Date(5e6).toISOString() } }), JSON.stringify({ sam: { tekst: "Oud.", ai: true, bron: "c" } })]) {
   const { m, kv } = geheugen();
-  m.set("tabsam:nl:laatste-broncontrole", cache);
+  m.set("tabsam:nl:laatste", cache);
   let calls = 0;
   const r = await maakTabSam(kv, "nl", data, 1e6, async () => { calls++; return { tekst: "Nieuw.", bron: "c" }; });
   assert.equal(calls, 1);

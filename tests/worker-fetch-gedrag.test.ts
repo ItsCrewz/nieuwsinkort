@@ -57,18 +57,18 @@ try {
     await runOg({ url: "https://nieuws.nl/a", kind: "og" } as any, NU);
     assert.deepEqual(opnames, [{ url: "https://nieuws.nl/a", method: "GET", headers: { "user-agent": UA, accept: "text/html" }, timeout: 8000, redirect: "manual", body: null }]);
   });
-  await t("runArt (externeFetch): robotscontrole, eigen UA, Accept en taal, 10 s, redirect manual", async () => {
+  await t("runArt (externeFetch): browser-UA, Accept en taal, 10 s, redirect manual", async () => {
     await runArt({ url: "https://nieuws.nl/b", kind: "art" } as any, NU);
-    assert.deepEqual(opnames, [{ url: "https://nieuws.nl/robots.txt", method: "GET", headers: { "user-agent": UA, accept: "text/plain" }, timeout: 5000, redirect: "manual", body: null }, { url: "https://nieuws.nl/b", method: "GET", headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml", "accept-language": taal }, timeout: 10000, redirect: "manual", body: null }]);
+    assert.deepEqual(opnames, [{ url: "https://nieuws.nl/b", method: "GET", headers: { "user-agent": BR_UA, accept: "text/html,application/xhtml+xml", "accept-language": taal }, timeout: 10000, redirect: "manual", body: null }]);
   });
   await t("externeFetch: redirect wordt per hop opnieuw gecontroleerd en krijgt dezelfde init", async () => {
     antwoord = (url) => url.endsWith("/a") ? new Response(null, { status: 302, headers: { location: "/b" } }) : new Response("<html></html>", { headers: { "content-type": "text/html" } });
     await runOg({ url: "https://nieuws.nl/a", kind: "og" } as any, NU);
     assert.deepEqual(opnames.map((o) => [o.url, o.headers["user-agent"], o.timeout, o.redirect]), [["https://nieuws.nl/a", UA, 8000, "manual"], ["https://nieuws.nl/b", UA, 8000, "manual"]]);
   });
-  await t("runArtJ: uitgeschakeld, geen verzoek", async () => {
+  await t("runArtJ (Jina): geen UA, Accept text/plain, markdown, X-Timeout 15, 25 s, geen redirect-optie", async () => {
     await runArtJ({ url: "https://nieuws.nl/c", kind: "artj" } as any, NU);
-    assert.deepEqual(opnames, []);
+    assert.deepEqual(opnames, [{ url: "https://r.jina.ai/https://nieuws.nl/c", method: "GET", headers: { accept: "text/plain", "x-return-format": "markdown", "x-timeout": "15" }, timeout: 25000, redirect: null, body: null }]);
   });
   await t("ytembed/ytoembed: alleen Referer (geen UA), 5 s, redirect manual; consent geeft tweede aanroep met Cookie", async () => {
     await runJob({ url: "https://www.youtube.com/embed/dQw4w9WgXcQ", kind: "ytoembed" } as any, 0);

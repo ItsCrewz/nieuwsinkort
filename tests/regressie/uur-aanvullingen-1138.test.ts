@@ -6,7 +6,7 @@ const origineel = Date.now;
 Date.now = () => nu;
 try {
   const bron = { site: "NOS", href: "https://nos.nl/artikel/123" };
-  const extra = { site: "Hart van Nederland", href: "https://www.hartvannederland.nl/artikel/456" };
+  const extra = { site: "RTL", href: "https://rtl.nl/artikel/456" };
   const item = { cat: "nl", kop: "Een bericht", ai: "Oude kern.", samenvatting: "Oude samenvatting.", punten: ["Bestaand punt"], bronnen: [bron], t: nu - 3600000 };
   const routine = { gegenereerd: "2026-11-17T09:00:00Z", items: [item] };
   const uur = { gegenereerd: "2026-11-17T11:00:00Z", items: [{ ...item, ai: "Nieuwe kern.", samenvatting: "Nieuwe samenvatting.", punten: [], bronnen: [{ ...bron, href: `${bron.href}?utm_source=test` }, extra] }, { ...item, kop: "Ander verhaal", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/ander" }] }] };
@@ -27,7 +27,7 @@ try {
   // Gedeelde bronlinks dragen sinds #1558 ook beelden van een Worker-bundel over.
   assert.deepEqual(gedeeld.items[0].beelden, [ander.beelden[0], ander.beeld]);
   assert.deepEqual(gedeeld.items[0].bronnen, [bron, extra]);
-  const tweedeBron = { site: "Hart van Nederland", href: "https://www.hartvannederland.nl/artikel/789" };
+  const tweedeBron = { site: "AD", href: "https://ad.nl/artikel/789" };
   const tweede = { ...item, kop: "Tweede routinebericht", bronnen: [tweedeBron] };
   const meerdere = await lees({ ...routine, items: [item, tweede] }, { ...uur, items: [{ ...ander, bronnen: [bron, tweedeBron, extra] }] });
   assert.equal(meerdere.items.length, 2);

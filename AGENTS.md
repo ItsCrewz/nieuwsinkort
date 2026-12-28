@@ -14,7 +14,7 @@ Regels voor Codex en andere agents in deze repo (nieuwsinkort, Nederlandstalige 
 
 ## Artikel-fetches
 
-Behoud de controle via `worker/src/url.ts` bij og- en artikeljobs: HTTP(S), poort 80/443, geen IP-literals of lokale/interne hostnamen. Geweigerde redirect-eind-URL's leveren geen resultaat op.
+Behoud de controle via `worker/src/url.ts` bij og/artikel/Jina-jobs: HTTP(S), poort 80/443, geen IP-literals of lokale/interne hostnamen. Geweigerde redirect-eind-URL's leveren geen resultaat op.
 
 ## Essentials
 

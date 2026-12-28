@@ -26,7 +26,7 @@ await t("geen sleutel, lege sleutel en te lange sleutel geven 400", async () => 
 
 await t("sleutel van precies 600 tekens wordt nog opgezocht", async () => {
   const k = "a".repeat(600);
-  const r = await meer({ request: req(`/meer?k=${k}`), env: { NIEUWS: kvMet({ items: { [k]: { broncontrole: 1, uitleg: ["x."] } } }) } });
+  const r = await meer({ request: req(`/meer?k=${k}`), env: { NIEUWS: kvMet({ items: { [k]: { uitleg: ["x."] } } }) } });
   assert.equal(r.status, 200);
 });
 
@@ -38,7 +38,7 @@ await t("ontbrekende KV-binding geeft 400", async () => {
 
 await t("KV-fout geeft 503 en na herstel is de inhoud beschikbaar", async () => {
   let reads = 0;
-  const inhoud = { broncontrole: 1, uitleg: ["Extra tekst."] };
+  const inhoud = { uitleg: ["Extra tekst."] };
   const kv = { async get(_k: string, _o: any) { if (++reads === 1) throw new Error("KV down"); return { items: { bericht: inhoud } }; } };
   const err = console.error; console.error = () => {};
   try {
@@ -50,13 +50,13 @@ await t("KV-fout geeft 503 en na herstel is de inhoud beschikbaar", async () => 
     const herstel = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kv } });
     assert.equal(herstel.status, 200);
     check(herstel, "public, max-age=0, s-maxage=60, must-revalidate");
-    assert.deepEqual(await herstel.json(), { uitleg: inhoud.uitleg });
+    assert.deepEqual(await herstel.json(), inhoud);
     assert.equal(reads, 2);
   } finally { console.error = err; }
 });
 
 await t("onbekende sleutel, lege KV en zonder items geven 404 met korte s-maxage", async () => {
-  for (const data of [{ items: { ander: { broncontrole: 1, uitleg: ["x."] } } }, null, {}, { items: null }]) {
+  for (const data of [{ items: { ander: { uitleg: ["x."] } } }, null, {}, { items: null }]) {
     const r = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kvMet(data) } });
     assert.equal(r.status, 404);
     check(r, "public, max-age=0, s-maxage=30");
@@ -66,22 +66,22 @@ await t("onbekende sleutel, lege KV en zonder items geven 404 met korte s-maxage
 });
 
 await t("bekende sleutel geeft 200 met hervalidatie en beveiligingsheaders", async () => {
-  const m = { broncontrole: 1, uitleg: ["Extra tekst."], perBron: [{ site: "a.nl", href: "https://a.nl/x", punten: ["p"] }] };
+  const m = { uitleg: ["Extra tekst."], perBron: [{ site: "a.nl", href: "https://a.nl/x", punten: ["p"] }] };
   const r = await meer({ request: req("/meer?k=bericht"), env: { NIEUWS: kvMet({ items: { bericht: m } }) } });
   assert.equal(r.status, 200);
   check(r, "public, max-age=0, s-maxage=60, must-revalidate");
-  assert.deepEqual(await r.json(), { uitleg: m.uitleg, perBron: m.perBron });
+  assert.deepEqual(await r.json(), m);
 });
 
 await t("sleutel met speciale tekens wordt gedecodeerd opgezocht", async () => {
   const k = "https://a.nl/x?y=1 &z";
-  const r = await meer({ request: req(`/meer?k=${encodeURIComponent(k)}`), env: { NIEUWS: kvMet({ items: { [k]: { broncontrole: 1, uitleg: ["ok"] } } }) } });
+  const r = await meer({ request: req(`/meer?k=${encodeURIComponent(k)}`), env: { NIEUWS: kvMet({ items: { [k]: { uitleg: ["ok"] } } }) } });
   assert.equal(r.status, 200);
 });
 
 await t("de meer-blob wordt per KV-binding 60 s hergebruikt (één KV-lezing/parse voor veel verzoeken)", async () => {
   let reads = 0;
-  const kv = { async get(_k: string, _o: any) { reads++; return { items: { a: { broncontrole: 1, uitleg: ["x."] } } }; } };
+  const kv = { async get(_k: string, _o: any) { reads++; return { items: { a: { uitleg: ["x."] } } }; } };
   const t0 = performance.now();
   for (let i = 0; i < 200; i++) {
     const r = await meer({ request: req("/meer?k=a"), env: { NIEUWS: kv } });
@@ -98,7 +98,7 @@ const traag = (data: () => any, teller: { n: number }) => ({ async get(_k: strin
 
 await t("gelijktijdige missers delen één lopende KV-lezing (#1049)", async () => {
   const teller = { n: 0 };
-  const kv = traag(() => ({ items: { a: { broncontrole: 1, uitleg: ["x."] } } }), teller);
+  const kv = traag(() => ({ items: { a: { uitleg: ["x."] } } }), teller);
   const rs = await Promise.all(Array.from({ length: 20 }, () => meer({ request: req("/meer?k=a"), env: { NIEUWS: kv } })));
   assert.equal(teller.n, 1);
   for (const r of rs) { assert.equal(r.status, 200); assert.deepEqual(await r.json(), { uitleg: ["x."] }); }
@@ -106,7 +106,7 @@ await t("gelijktijdige missers delen één lopende KV-lezing (#1049)", async () 
 
 await t("gelijktijdige verzoeken voor verschillende sleutels delen één lezing en krijgen elk hun eigen verdieping", async () => {
   const teller = { n: 0 };
-  const kv = traag(() => ({ items: { a: { broncontrole: 1, uitleg: ["een."] }, b: { broncontrole: 1, uitleg: ["twee."] }, c: { broncontrole: 1, uitleg: ["drie."] } } }), teller);
+  const kv = traag(() => ({ items: { a: { uitleg: ["een."] }, b: { uitleg: ["twee."] }, c: { uitleg: ["drie."] } } }), teller);
   const sleutels = ["a", "b", "c", "d"];
   const rs = await Promise.all(sleutels.map((k) => meer({ request: req(`/meer?k=${k}`), env: { NIEUWS: kv } })));
   assert.equal(teller.n, 1);
@@ -118,7 +118,7 @@ await t("gelijktijdige verzoeken voor verschillende sleutels delen één lezing 
 
 await t("verschillende bindings blijven gescheiden bij gelijktijdige lezing", async () => {
   const teller = { n: 0 };
-  const kv1 = traag(() => ({ items: { a: { broncontrole: 1, uitleg: ["een."] } } }), teller), kv2 = traag(() => ({ items: { a: { broncontrole: 1, uitleg: ["twee."] } } }), teller);
+  const kv1 = traag(() => ({ items: { a: { uitleg: ["een."] } } }), teller), kv2 = traag(() => ({ items: { a: { uitleg: ["twee."] } } }), teller);
   const [r1, r2] = await Promise.all([meer({ request: req("/meer?k=a"), env: { NIEUWS: kv1 } }), meer({ request: req("/meer?k=a"), env: { NIEUWS: kv2 } })]);
   assert.equal(teller.n, 2);
   assert.deepEqual(await r1.json(), { uitleg: ["een."] });
@@ -128,7 +128,7 @@ await t("verschillende bindings blijven gescheiden bij gelijktijdige lezing", as
 await t("mislukte gedeelde lezing geeft overal 503 en een volgende aanvraag probeert opnieuw", async () => {
   const teller = { n: 0 };
   let stuk = true;
-  const kv = traag(() => { if (stuk) throw new Error("KV down"); return { items: { a: { broncontrole: 1, uitleg: ["x."] } } }; }, teller);
+  const kv = traag(() => { if (stuk) throw new Error("KV down"); return { items: { a: { uitleg: ["x."] } } }; }, teller);
   const err = console.error; console.error = () => {};
   try {
     const rs = await Promise.all(Array.from({ length: 5 }, () => meer({ request: req("/meer?k=a"), env: { NIEUWS: kv } })));
@@ -148,7 +148,7 @@ await t("mislukte gedeelde lezing geeft overal 503 en een volgende aanvraag prob
 await t("synchroon gooiende KV-get geeft 503 en blijft niet hangen", async () => {
   const teller = { n: 0 };
   let stuk = true;
-  const kv = { get(_k: string, _o: any) { teller.n++; if (stuk) throw new Error("KV down"); return Promise.resolve({ items: { a: { broncontrole: 1, uitleg: ["x."] } } }); } };
+  const kv = { get(_k: string, _o: any) { teller.n++; if (stuk) throw new Error("KV down"); return Promise.resolve({ items: { a: { uitleg: ["x."] } } }); } };
   const err = console.error; console.error = () => {};
   try {
     assert.equal((await meer({ request: req("/meer?k=a"), env: { NIEUWS: kv } })).status, 503);

@@ -73,7 +73,7 @@ const antwoorden = [
   await dataGet({ request: req("/data.json"), env: { ASSETS: { fetch: async () => new Response("{}", { status: 404 }) } } }),
   await meerGet({ request: req("/meer"), env: {} }),
   await meerGet({ request: req("/meer?k=test"), env: { NIEUWS: kv } }),
-  await meerGet({ request: req("/meer?k=test"), env: { NIEUWS: { get: async () => ({ items: { test: { broncontrole: 1, uitleg: ["tekst"] } } }) } } }),
+  await meerGet({ request: req("/meer?k=test"), env: { NIEUWS: { get: async () => ({ items: { test: { uitleg: ["tekst"] } } }) } } }),
   await samGet({ request: req("/samenvatting"), env: { NIEUWS: kv, ASSETS: assets, AI: {} } }),
   await samPost({ request: new Request("https://voorbeeld.test/samenvatting", { method: "POST", body: "{}" }), env: { NIEUWS: kv, ASSETS: assets, AI: {} } }),
   await dumpert({ request: req("/media/dumpert/ongeldig"), params: { path: "ongeldig" } }),

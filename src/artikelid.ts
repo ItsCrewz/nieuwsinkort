@@ -16,4 +16,4 @@ export function artikelSlug(s: string): string { return s.normalize("NFD").repla
 export function artikelPad(item: { id?: string; kop: string; bronnen?: { href: string }[] }, dag: string): string { if (!heeftArtikelId(item)) return ""; return `/bericht/${dag}/${artikelId(item)}-${artikelSlug(item.kop) || "bericht"}`; }
 export function parsePad(pad: string) { const m = /^\/bericht\/(\d{4}-\d{2}-\d{2})\/([a-z0-9]{8})-([a-z0-9-]+)$/.exec(pad); return m ? { dag: m[1], id: m[2], slug: m[3] } : null; }
 // Zelfde regel als de artikelpagina: letterlijke feedtekst (ruw) en partijtekst (politiek) niet laten indexeren.
-export const indexeerbaar = (item: { ruw?: boolean; cat?: string; alleenLink?: boolean }) => !item.ruw && !item.alleenLink && item.cat !== "politiek";
+export const indexeerbaar = (item: { ruw?: boolean; cat?: string }) => !item.ruw && item.cat !== "politiek";

@@ -1,10 +1,8 @@
 import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
-import { bekendeBlokkade, hostVan } from "../../src/brontoegang";
-import { controleerRobots, paginaBeperking } from "./robots";
-import { BUDGET_OP, type VerzoekBudget } from "./subrequests";
+import { jinaHostToegestaan } from "./jina-hosts";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
-import { artikelTekst } from "./artikel";
+import { artikelTekst, jinaTekst } from "./artikel";
 import { Env, hhmm } from "./basis";
 import { UA, BR_UA, IG_UA } from "./ua";
 import { foutcode, type Broncode } from "./bronfouten";
@@ -20,7 +18,7 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
@@ -98,43 +96,12 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
   return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, text: img, ...(r.ok ? {} : { err: `HTTP ${r.status}` }) };
 }
 
-const cookieMuur = (url: string): boolean => {
-  try {
-    const u = new URL(url);
-    return /(^|[.-])(consent|myprivacy|privacywall|cookiewall)([.-]|$)/i.test(u.hostname) || /^\/(consent|cookie-?consent|cookiewall|privacywall|paywall)(\/|$)/i.test(u.pathname);
-  } catch { return false; }
-};
-
-// Alleen directe artikeltekst van toegestane uitgevers; max 900 kB lezen.
-export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Res> {
-  const blok = (reden: string, status = 403): Res => ({ url: j.url, ok: false, status, err: reden, ms: Date.now() - t0, json: [], geblokkeerd: true });
-  if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
-  if (bekendeBlokkade(j.url)) return blok("bron niet toegestaan");
-  const robots = await controleerRobots(j.url, vb);
-  if (!robots.artikel) return robots.bron
-    ? { url: j.url, ok: false, status: 0, err: robots.reden, ms: Date.now() - t0, json: [], ...(robots.reden === "robots.txt: artikel niet toegestaan" ? { rssToegestaan: true } : {}) }
-    : blok(robots.reden || "robots.txt");
-  let r: Response;
-  let redirectTijdelijk = "";
-  let redirectRss = false;
-  try {
-    r = await haal(j.url, { ua: UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, verzoekBudget: vb, weigerRedirect: async (u) => {
-      if (bekendeBlokkade(u) || cookieMuur(u) || /(?:^|\.)jina\.ai$/i.test(hostVan(u))) return true;
-      // Controleer elk redirectdoel, ook op dezelfde host, voordat het wordt opgehaald.
-      const doel = await controleerRobots(u, vb);
-      if (doel.artikel) return false;
-      if (doel.bron) { redirectTijdelijk = doel.reden || "robots.txt niet beschikbaar"; redirectRss = doel.reden === "robots.txt: artikel niet toegestaan"; throw new Error("redirect niet gecontroleerd"); }
-      return true;
-    } });
-  } catch (e: any) {
-    if (redirectTijdelijk) return { url: j.url, ok: false, status: 0, err: redirectTijdelijk, ms: Date.now() - t0, json: [], ...(redirectRss ? { rssToegestaan: true } : {}) };
-    if (String(e?.message || "").startsWith("geblokkeerde redirect")) return blok(String(e.message));
-    throw e;
-  }
+// "Lees verder": de artikeltekst zelf (alinea's, zonder AI). Browser-UA (DPG e.d. weigeren bots), max 900 kB lezen.
+export async function runArt(j: Job, t0: number): Promise<Res> {
+  const r = await haal(j.url, { ua: BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort
-    if ([401, 402, 403, 451].includes(r.status) || r.headers.get("tdm-reservation") === "1" || r.headers.get("cf-mitigated") === "challenge") return blok("HTTP " + r.status, r.status);
-    return { url: j.url, ok: false, status: r.status, err: "HTTP " + r.status, ms: Date.now() - t0, json: [] };
+    return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
   }
   const rd = r.body.getReader(), dec = new TextDecoder();
   let html = "";
@@ -144,20 +111,16 @@ export async function runArt(j: Job, t0: number, vb?: VerzoekBudget): Promise<Re
     html += dec.decode(value, { stream: true });
   }
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
-  const beperking = paginaBeperking(r, html);
-  if (beperking) return blok(beperking, r.status);
-  if (r.url && r.url !== j.url) {
-    if (bekendeBlokkade(r.url)) return blok("bron niet toegestaan");
-    const eind = await controleerRobots(r.url, vb);
-    if (!eind.artikel) return eind.bron ? { url: j.url, ok: false, status: r.status, err: eind.reden, ms: Date.now() - t0, json: [], ...(eind.reden === "robots.txt: artikel niet toegestaan" ? { rssToegestaan: true } : {}) } : blok(eind.reden || "robots.txt");
-  }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }
 
-// Oude artj-jobs worden altijd geweigerd; er gaat geen verzoek naar een leesdienst.
-export async function runArtJ(j: Job, _t0: number): Promise<Res> {
+// Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.
+export async function runArtJ(j: Job, t0: number): Promise<Res> {
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
-  return { url: j.url, ok: false, status: 403, err: "leesdienst uitgeschakeld", ms: 0, json: [] };
+  const r = await haal(`https://r.jina.ai/${j.url}`, { accept: "text/plain", headers: { "X-Return-Format": "markdown", "X-Timeout": "15" }, timeout: 25000 });
+  if (!r.ok) { r.body?.cancel().catch(() => {}); /* best-effort */ return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
+  const md = (await r.text()).slice(0, 400000);
+  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, via: "jina", json: jinaTekst(md) };
 }
 
 // X: fxtwitter -> syndication. Tekstposts als entries (bronstats + politiek), video's van vandaag als filmpjes.
@@ -195,7 +158,7 @@ export async function get(url: string, timeout = 15000, ua = UA, extra: Record<s
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function runJob(j: Job, since: number, ig?: IgCache, vb?: VerzoekBudget): Promise<Res> {
+export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> {
   const t0 = Date.now();
   let status = 0;
   try {
@@ -204,7 +167,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache, vb?: VerzoekBu
       let r: Response;
       let redirectHost = "";
       try {
-        const ophalen = (cookie = false) => haal(j.url, { verzoekBudget: vb, headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, timeout: 5000, redirect: "manual" });
+        const ophalen = (cookie = false) => haal(j.url, { headers: cookie ? { Referer: "https://nieuwsinkort.nl/", Cookie: "CONSENT=YES+; SOCS=CAI" } : { Referer: "https://nieuwsinkort.nl/" }, timeout: 5000, redirect: "manual" });
         r = await ophalen();
         if (j.kind === "ytoembed") return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0 };
         let html = r.ok ? await r.text() : "";
@@ -224,8 +187,8 @@ export async function runJob(j: Job, since: number, ig?: IgCache, vb?: VerzoekBu
     }
     if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
-    if (j.kind === "art") return await runArt(j, t0, vb);
-    if (j.kind === "artj") return await runArtJ(j, t0);
+    if (j.kind === "art") return await runArt(j, t0);
+    if (j.kind === "artj") return jinaHostToegestaan(j.url) ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "x") return await runX(j, since, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;
@@ -260,7 +223,6 @@ export async function runJob(j: Job, since: number, ig?: IgCache, vb?: VerzoekBu
     base.ms = Date.now() - t0;
     return base;
   } catch (e: any) {
-    if (e?.message === BUDGET_OP) return { url: j.url, ok: false, status: 0, err: BUDGET_OP, ms: Date.now() - t0, uitgesteld: true };
     return { url: j.url, ok: false, status, code: foutcode(e, status), err: String(e?.message || e).slice(0, 120), ms: Date.now() - t0, ...(j.kind === "x" && e instanceof XFout ? { xFout: { fx: e.fx, syn: e.syn } } : {}) };
   }
 }
@@ -275,8 +237,7 @@ export class Fetcher extends DurableObject<Env> {
       try { ig = { map: ((await this.ctx.storage.get("igcache")) as IgCache["map"] | undefined) || {}, vuil: false }; } catch { console.error("igcache lezen mislukt"); }
     }
     const rest = jobs.map((j, i) => [j, i] as const);
-    const vb: VerzoekBudget | undefined = jobs.some((j) => j.kind === "art") ? { gebruikt: 0, max: 50 } : undefined;
-    const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig, vb), since); };
+    const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig), since); };
     await Promise.all(Array.from({ length: 4 }, pool));
     if (ig?.vuil) await this.ctx.storage.put("igcache", ruimIg(ig.map, Date.now())).catch(() => console.error("igcache schrijven mislukt"));
     return Response.json(out);

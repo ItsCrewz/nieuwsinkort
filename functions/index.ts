@@ -8,7 +8,7 @@ type CacheMetDefault = CacheStorage & { default?: Cache };
 
 export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const u = new URL(ctx.request.url), cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
-  const sleutel = new Request(`${u.origin}/?v=2812-bronnen`);
+  const sleutel = new Request(`${u.origin}/?v=2812`);
   const bestaand = await cache?.match(sleutel).catch(() => undefined); // cachefout mag de pagina niet breken
   if (bestaand) return bestaand;
   const sjabloon = await ctx.env.ASSETS.fetch(new Request(`${u.origin}/`));

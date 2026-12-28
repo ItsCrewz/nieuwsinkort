@@ -1,4 +1,4 @@
-// Regressie #2512: lege RSS-tekst haalt toegestane artikelen direct op, hergebruikt artikelcache en bereikt AI-samenvatting.
+// Regressie #2512: lege RSS-tekst bereikt Jina, hergebruikt artikelcache en bereikt AI-samenvatting.
 import assert from "node:assert/strict";
 import { bruikbareInvoer } from "../../worker/src/weigering";
 import { jinaTekst } from "../../worker/src/artikel";
@@ -21,14 +21,14 @@ const now = Date.parse("2026-12-25T12:00:00Z");
 const jinaAangeroepen: string[] = [];
 const aiPrompts: string[] = [];
 
-const vkUrl = "https://www.androidplanet.nl/nieuws/klimaatplan-2030";
-const trouwUrl = "https://www.iculture.nl/binnenland/cached-artikel";
+const vkUrl = "https://www.volkskrant.nl/nieuws/klimaatplan-2030";
+const trouwUrl = "https://www.trouw.nl/binnenland/cached-artikel";
 const anderUrl = "https://onbekende-bron.example/geen-rss";
 
 const st: any = {
-  datum: "2026-12-25", broncontrole: 1, neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {},
+  datum: "2026-12-25", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {},
   art: {
-    "iculture.nl/binnenland/cached-artikel": [
+    "trouw.nl/binnenland/cached-artikel": [
       "De gemeenteraad van Haarlem bespreekt vanavond een nieuw plan voor betaalbare huurwoningen in het centrum van de stad. Volgens de wethouder komen er vierhonderd extra woningen bij in de komende drie jaar en investeren woningcorporaties samen met de gemeente in duurzame nieuwbouw voor starters en gezinnen in de regio.",
     ],
   },
@@ -69,20 +69,20 @@ const c: any = {
   tel: { opslag: {}, kv: {} },
   runner: { bewaarLlmDo: async () => {} },
   clusters: [
-    { key: "k-vk", cat: "nl", tok: new Set(["klimaatplan"]), c: [{ cat: "nl", site: "AndroidPlanet", href: vkUrl, t: "Minister presenteert nieuw klimaatplan", s: "", d: now }] },
-    { key: "k-trouw", cat: "haarlem", tok: new Set(["haarlem"]), c: [{ cat: "haarlem", site: "iCulture", href: trouwUrl, t: "Haarlem bespreekt nieuw woonplan", s: "", d: now }] },
+    { key: "k-vk", cat: "nl", tok: new Set(["klimaatplan"]), c: [{ cat: "nl", site: "Volkskrant", href: vkUrl, t: "Minister presenteert nieuw klimaatplan", s: "", d: now }] },
+    { key: "k-trouw", cat: "haarlem", tok: new Set(["haarlem"]), c: [{ cat: "haarlem", site: "Trouw", href: trouwUrl, t: "Haarlem bespreekt nieuw woonplan", s: "", d: now }] },
     { key: "k-ander", cat: "nl", tok: new Set(["onbekend"]), c: [{ cat: "nl", site: "Onbekend", href: anderUrl, t: "Korte kop zonder tekst", s: "", d: now }] },
   ],
 };
 
 await samenvattingen(c as RunCtx);
-assert.equal(c.todo.length, 3, "alle lege-RSS-clusters bereiken de artikelfase vóór bruikbareInvoer()");
+assert.equal(c.todo.length, 3, "alle lege-RSS-clusters bereiken de Jina-fase vóór bruikbareInvoer()");
 
 await voorafArtikels(c as RunCtx);
-assert.deepEqual([...jinaAangeroepen].sort(), [vkUrl, anderUrl].sort(), "alleen niet-gecachete artikelen worden vóór de AI direct gecontroleerd");
-assert.equal(c.jinaGebruikt, 0, "geen Jina gebruikt");
-assert.ok((c.artVooraf.get("androidplanet.nl/nieuws/klimaatplan-2030") || "").includes("CO2-uitstoot"), "Jina-tekst staat in artVooraf");
-assert.ok((c.artVooraf.get("iculture.nl/binnenland/cached-artikel") || "").includes("huurwoningen"), "bestaande artikelcache staat in artVooraf");
+assert.deepEqual(jinaAangeroepen, [vkUrl], "alleen de niet-gecachete Jina-host wordt via Jina opgehaald");
+assert.equal(c.jinaGebruikt, 1, "gedeelde Jina-teller bijgewerkt");
+assert.ok((c.artVooraf.get("volkskrant.nl/nieuws/klimaatplan-2030") || "").includes("CO2-uitstoot"), "Jina-tekst staat in artVooraf");
+assert.ok((c.artVooraf.get("trouw.nl/binnenland/cached-artikel") || "").includes("huurwoningen"), "bestaande artikelcache staat in artVooraf");
 
 await budget(c as RunCtx);
 assert.equal(aiPrompts.length, 1, "AI wordt aangeroepen voor de verrijkte clusters");
@@ -98,14 +98,14 @@ console.log("✓ 2512 jina-lege-rss (integratie: Jina + cache + AI-selectie)");
 // Echte leesVerder-fase, gevolgd door voorafArtikels met nieuwe én vervuilde oude cache.
 {
   const { leesVerder } = await import("../../worker/src/run-uitleg");
-  const url = "https://www.androidplanet.nl/nieuws/test-null-element";
-  const sleutel = "androidplanet.nl/nieuws/test-null-element";
+  const url = "https://www.volkskrant.nl/nieuws/test-null-element";
+  const sleutel = "volkskrant.nl/nieuws/test-null-element";
   const langeTekst = jinaAlineas.join(" ");
-  const st: any = { art: {}, artJ: {}, diep: {} };
+  const st: any = { art: { [sleutel]: [] }, artJ: {}, diep: {} };
   let fetches = 0;
   const ctx: any = {
     A: { iso: "2026-12-25" }, BUDGET: 9000, now, since: 0, st,
-    items: [{ kop: "Klimaatplan", ai: "Nieuwe plannen", bronnen: [{ site: "AndroidPlanet", href: url }] }],
+    items: [{ kop: "Klimaatplan", ai: "Nieuwe plannen", bronnen: [{ site: "Volkskrant", href: url }] }],
     statItems: [], ytControles: true, verwerkYt: () => {},
     env: { FETCHER: {
       idFromName: () => "id",
@@ -119,8 +119,8 @@ console.log("✓ 2512 jina-lege-rss (integratie: Jina + cache + AI-selectie)");
     todo: [{ c: [{ href: url, s: "" }] }],
   };
   await leesVerder(ctx);
-  assert.equal(fetches, 1, "leesVerder heeft de directe fetch echt uitgevoerd");
-  assert.equal(ctx.artJina, 0);
+  assert.equal(fetches, 1, "leesVerder heeft de Jina-fetch echt uitgevoerd");
+  assert.equal(ctx.artJina, 1);
   assert.deepEqual(st.art[sleutel], [langeTekst], "Jina-cache bevat uitsluitend tekst");
   await voorafArtikels(ctx);
   assert.equal(ctx.artVooraf.get(sleutel), langeTekst);

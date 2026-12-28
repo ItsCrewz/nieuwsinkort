@@ -8,7 +8,7 @@ const MAX_PAREN = 80, MAX_KAARTEN = 64;
 const sleutel = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
 
 /** Alleen grijs; automatische treffers en expliciete veto's kosten geen AI. */
-const mag = (a: DagKaart, b: DagKaart) => !a.alleenLink && !b.alleenLink && !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
+const mag = (a: DagKaart, b: DagKaart) => !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
   ams(a.t).iso === ams(b.t).iso && !dagFeitenBotsen(a, b) && !/\blive(?:blog)?\b|;/i.test(`${a.kop} ${b.kop}`);
 const tokens = (s: string) => new Set(dagWoorden(s));
 const gemeen = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w) && !/^\d+$/.test(w)).length;

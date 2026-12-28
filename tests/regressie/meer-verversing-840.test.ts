@@ -4,7 +4,7 @@ import { onRequestGet as meerGet } from "../../functions/meer";
 import { prefetchMeer } from "../../src/meer";
 import type { Item } from "../../src/types";
 
-let blob: any = { items: { a: { broncontrole: 1, uitleg: ["oud."] } } };
+let blob: any = { items: { a: { uitleg: ["oud."] } } };
 let env = { NIEUWS: { get: async () => blob } }; // nieuwe binding = verse isolate (de functie bewaart de blob 60 s per binding)
 const vraag = (h: Record<string, string> = {}) => meerGet({ request: new Request("https://x.nl/meer?k=a", { headers: h }), env });
 
@@ -14,7 +14,7 @@ assert.equal(r.headers.get("Cache-Control"), "public, max-age=0, s-maxage=60, mu
 const tag = r.headers.get("ETag")!;
 assert.ok(tag);
 assert.equal((await vraag({ "If-None-Match": tag })).status, 304);
-blob = { items: { a: { broncontrole: 1, uitleg: ["nieuw."] } } };
+blob = { items: { a: { uitleg: ["nieuw."] } } };
 env = { NIEUWS: { get: async () => blob } };
 r = await vraag({ "If-None-Match": tag });
 assert.equal(r.status, 200);
@@ -28,7 +28,7 @@ globalThis.fetch = (async (_u: any, o: any) => {
   calls++;
   assert.equal(o?.cache, undefined, "geen no-cache meer (H3): ETag en s-maxage volstaan");
   if (stuk) throw new Error("netwerk");
-  return new Response(JSON.stringify({ broncontrole: 1, uitleg: [tekst] }));
+  return new Response(JSON.stringify({ uitleg: [tekst] }));
 }) as any;
 try {
   const item = { meer: "k840" } as Item;
