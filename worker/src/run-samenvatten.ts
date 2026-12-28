@@ -80,6 +80,7 @@ export async function routine(c: RunCtx) {
     const covered = (k: Cluster) => k.c.some((c) => statLinks.has(normLink(c.href))) || statTok.some((t) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; });
     const nCovered = c.clusters.filter(covered).length;
     c.nCovered = nCovered;
+    c.routineClusters = c.clusters.filter(covered);
     c.clusters = c.clusters.filter((k) => !covered(k));
 }
 
@@ -191,6 +192,33 @@ export async function voorafArtikels(c: RunCtx) {
     }
   }
 
+  // Een routinekaart waarvan de feitenbron is geblokkeerd, krijgt alsnog een toegestane vervanger.
+  const herstelRoutine = () => {
+    const bewaard = c.routineClusters || [];
+    if (!bewaard.length) return;
+    const ingetrokken = (c.statItems || []).filter((i: any) => {
+      if (!i || !Array.isArray(i.bronnen)) return false;
+      if (i.alleenLink) return true;
+      return i.bronnen.some((b: any) => {
+        if (!b || typeof b.href !== "string" || !bronGeblokkeerd(st, b.href)) return false;
+        return !Array.isArray(i.feiten) || i.feiten.includes(normLink(b.href));
+      });
+    });
+    if (!ingetrokken.length) return;
+    const links = new Set<string>(ingetrokken.flatMap((i: any) => i.bronnen.map((b: any) => normLink(b?.href || ""))));
+    const tokens = ingetrokken.filter((i: any) => !i.alleenLink).map((i: any) => toks(i.kop + " " + i.ai));
+    const terug = bewaard.filter((k) => k.c.some((b) => links.has(normLink(b.href))) || tokens.some((t: Set<string>) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; }));
+    if (!terug.length) return;
+    c.routineClusters = bewaard.filter((k) => !terug.includes(k));
+    for (const k of terug) if (!c.clusters.includes(k)) c.clusters.push(k);
+    c.nCovered = c.routineClusters.length;
+    zoekAlternatieven(st, c.clusters, c.cands || []);
+    for (const k of terug) {
+      if (!c.sumOf?.(k) && k.cat !== "politiek" && !c.geweigerd?.has(k.key) && !c.opgegeven?.(k) && !todo.includes(k)) todo.push(k);
+    }
+  };
+  herstelRoutine();
+
   // Verdeel de controles over rubrieken, net als de AI-selectie.
   const perCat: Record<string, Cluster[]> = {};
   for (const k of [...todo].sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((x) => x.d)) - Math.max(...a.c.map((x) => x.d)))) (perCat[k.cat] ||= []).push(k);
@@ -203,6 +231,9 @@ export async function voorafArtikels(c: RunCtx) {
   const nieuwGeblokkeerd = await haalRonde(clusters, 120);
   {
     if (nieuwGeblokkeerd) zoekAlternatieven(st, c.clusters || [], c.cands || []);
+    const voorHerstel = new Set(c.clusters || []);
+    herstelRoutine();
+    for (const k of c.clusters || []) if (!voorHerstel.has(k)) { clusters.push(k); herzien.add(k); }
     const nieuw = new Set(clusters.filter((k) => heeftBlokkade(st, k) && !eerder.has(k) && (nieuwGeblokkeerd || herzien.has(k))));
     if (nieuw.size) await haalRonde(clusters, 40, nieuw);
   }

@@ -4,9 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
 import { Fetcher, runJob, runArtJ } from "../../worker/src/ophalen";
 import { wisRobotsCache, leesRobots } from "../../worker/src/robots";
-import { samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
+import { routine, samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
 import { fotos } from "../../worker/src/run-media";
-import { leesVerder } from "../../worker/src/run-uitleg";
+import { kort, leesVerder } from "../../worker/src/run-uitleg";
 import { wegschrijven } from "../../worker/src/run-opslaan";
 import { cluster, normLink, type Cand } from "../../worker/src/cluster";
 import { isPrimair, beveiligData } from "../../src/brontoegang";
@@ -549,6 +549,70 @@ async function draai(c: any) {
   assert.equal(hersteld.c.items.length, 1);
   assert.ok(!hersteld.c.items[0].alleenLink);
   console.log("✓ mislukte broncontrole blijft ongecontroleerd en wordt opnieuw geprobeerd");
+}
+
+// 13. Blokkade tijdens de voorcontrole maakt ook dag- en rubriekoverzichten ongeldig.
+{
+  Date.now = () => now;
+  const eerste = context([nos()]);
+  await draai(eerste.c);
+  const st = eerste.c.st;
+  st.art = {};
+  st.kort = "INGETROKKEN FEIT uit de eerdere dagoverzichttekst.";
+  st.kortHash = "oud";
+  st.kortAt = now;
+  const kv = new Map<string, string>();
+  const ander = cand("Hart", "https://www.hartvannederland.nl/ander", "Gemeente opent nieuwe bibliotheek", "De gemeente opent vandaag een nieuwe bibliotheek in het centrum.");
+  const volgende = context([nos(), ander], { st, apart: true, blok: { [nos().href]: "betaalmuur" } });
+  const c = volgende.c;
+  c.env.NIEUWS = {
+    get: async (k: string) => kv.get(k) ?? null,
+    put: async (k: string, v: string) => { kv.set(k, v); },
+  };
+  await draai(c);
+  assert.ok(c.items.some((i: any) => i.alleenLink && i.ai === "Lees bij NOS"));
+  const veilig = { id: "veilig12", cat: "nl", kop: "Gemeente opent nieuwe bibliotheek", ai: "De gemeente opent vandaag een nieuwe bibliotheek in het centrum.", samenvatting: "De gemeente opent vandaag een nieuwe bibliotheek in het centrum.", punten: [], tijd: "13:00", t: now, bronnen: [{ site: "Hart", href: ander.href }] };
+  c.statItems = [veilig];
+  st.art[normLink(ander.href)] = [];
+  const { tabSleutel } = await import("../../worker/src/tabsam");
+  kv.set("tabsam:nl:laatste-broncontrole", JSON.stringify({
+    hash: await tabSleutel("nl", [veilig]),
+    sam: { tekst: "INGETROKKEN FEIT uit de eerdere rubriektekst.", ai: true, bron: "ai", gegenereerd: new Date(now).toISOString() },
+  }));
+  Object.assign(c, { tier: () => 4, quotaOut: true, runBudget: 0, force: false, modelNu: () => "m", aiFoutAf: async () => {}, cfStand: async () => {} });
+  c.leesVid = async () => 0;
+  c.runsLeft = 1;
+  await leesVerder(c);
+  await kort(c);
+  assert.ok(!JSON.stringify([c.kort, c.tabSam]).includes("INGETROKKEN"), "ingetrokken feiten verdwijnen uit overzichten");
+  await kort(c);
+  assert.ok(!JSON.stringify([c.kort, c.tabSam]).includes("INGETROKKEN"), "oude rubriekcache komt niet terug");
+  console.log("✓ blokkade vóór de AI maakt dag- en rubriekoverzichten blijvend ongeldig");
+}
+
+// 14. Geblokkeerde routinekaart zoekt alsnog een primaire vervanger.
+{
+  Date.now = () => now;
+  const eerste = context([nos()]);
+  await draai(eerste.c);
+  const oud = structuredClone(eerste.c.items[0]);
+  const st = eerste.c.st;
+  st.art = {};
+  const p = primair();
+  const volgende = context([nos()], { st, blok: { [nos().href]: "betaalmuur" } });
+  const c = volgende.c;
+  c.cands = [nos(), p];
+  c.stat = { gegenereerd: new Date(now).toISOString(), items: [oud] };
+  await routine(c);
+  assert.equal(c.clusters.length, 0);
+  await draai(c);
+  assert.ok(volgende.jobs.some((j) => j.kind === "art" && j.url === p.href));
+  assert.equal(volgende.prompts.length, 1);
+  assert.equal(volgende.prompts[0].bron, "Rijksoverheid");
+  assert.equal(c.items.length, 1);
+  assert.ok(!c.items[0].alleenLink);
+  assert.ok(c.items[0].bronnen.some((b: any) => b.href === nos().href && b.alleenLink));
+  console.log("✓ geblokkeerde routinekaart krijgt een primaire vervanger");
 }
 
 Date.now = echteNow;

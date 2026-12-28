@@ -233,6 +233,13 @@ export async function kort(c: RunCtx) {
     const order = ["nl", "buitenland", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz"];
     const lines = order.flatMap((c) => lijst.filter((i) => i.cat === c).slice(0, c === "nl" ? 22 : 10)).map((i) => `${i.cat}: ${i.kop} — ${i.ai}`);
     const kh = await hash(lines.join("\n"));
+    if (st.overzichtIngetrokken) {
+      c.bronIngetrokken = true;
+      delete st.kort;
+      delete st.kortHash;
+      delete st.kortAt;
+      delete st.overzichtIngetrokken;
+    }
     c.kort = herstelTekst(st.kort || "");
     if (c.bronIngetrokken) c.kort = lijst.slice(0, 3).map((i) => i.ai).filter(Boolean).join(" "); // al opgeslagen, afgebroken tekst nooit hergebruiken (#2612)
     // trap 1: elke keer als het nieuws verandert; trap 2: klein model, hooguit elke 3 uur; trap 3+: niet meer
@@ -261,7 +268,7 @@ export async function kort(c: RunCtx) {
         } catch (e) { telAanroepFout(usage, e); await aiFoutAf(e); throw e; }
         finally { await cfStand(); }
       } : undefined;
-      const resultaat = await maakTabSam(env.NIEUWS, tab, berichten, now, maak, !!c.bronIngetrokken);
+      const resultaat = await maakTabSam(env.NIEUWS, tab, berichten, now, maak, !!c.bronIngetrokken, st.overzichtRevisie);
       tabSam[tab] = resultaat.sam;
     }
 }

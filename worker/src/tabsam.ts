@@ -28,14 +28,15 @@ export function tabZin(i: TabArtikel): string {
   return `${kop.slice(0, 159).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`;
 }
 
-export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: number, maak?: () => Promise<{ tekst: string; bron: string }>, vernieuw = false): Promise<{ sam: TabSam; geschreven: boolean }> {
+export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: number, maak?: () => Promise<{ tekst: string; bron: string }>, vernieuw = false, revisie?: string): Promise<{ sam: TabSam; geschreven: boolean }> {
   const hash = await tabSleutel(tab, items);
   const key = `tabsam:${tab}:laatste-broncontrole`;
   try {
     const cached = JSON.parse(await kv.get(key) || "null");
     const leeftijd = now - Date.parse(cached?.sam?.gegenereerd);
     const hersteld = typeof cached?.sam?.tekst === "string" ? herstelTekst(cached.sam.tekst) : ""; // een eerder opgeslagen afgebroken tekst telt niet als cachetreffer
-    if (hersteld && cached.sam.ai === true && leeftijd >= 0 && (cached.hash === hash || (!vernieuw && leeftijd < 6 * 3600e3))) return { sam: { ...cached.sam, tekst: hersteld }, geschreven: false };
+    const actueel = revisie === undefined || cached.revisie === revisie;
+    if (actueel && hersteld && cached.sam.ai === true && leeftijd >= 0 && (cached.hash === hash || (!vernieuw && leeftijd < 6 * 3600e3))) return { sam: { ...cached.sam, tekst: hersteld }, geschreven: false };
   } catch { /* zonder cache verder */ }
   let tekst = "", bron = "extractief";
   if (maak) try { ({ tekst, bron } = await maak()); } catch { /* extractieve terugval */ }
@@ -43,7 +44,7 @@ export async function maakTabSam(kv: KV, tab: string, items: TabArtikel[], now: 
   if (!tekst) tekst = items.slice(0, 3).map(tabZin).filter(Boolean).join(" ");
   const sam = { tekst, ai, bron, gegenereerd: new Date(now).toISOString() };
   // Extractieve tekst niet cachen: bij een volgende run mag AI opnieuw proberen.
-  if (ai) try { await kv.put(key, JSON.stringify({ hash, sam }), { expirationTtl: 7 * 86400 }); return { sam, geschreven: true }; } catch { console.error("KV-schrijffout tabsamenvatting"); }
+  if (ai) try { await kv.put(key, JSON.stringify({ hash, sam, ...(revisie !== undefined ? { revisie } : {}) }), { expirationTtl: 7 * 86400 }); return { sam, geschreven: true }; } catch { console.error("KV-schrijffout tabsamenvatting"); }
   return { sam, geschreven: false };
 }
 

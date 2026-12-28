@@ -22,6 +22,11 @@ export function controleMislukt(r: { ok?: boolean; status?: number; geblokkeerd?
 export function markeerGeblokkeerd(st: State, url: string, reden: string) {
   const l = normLink(url);
   st.bronGeblokkeerd ||= {};
+  if (!st.bronGeblokkeerd[l]) {
+    // Geldt voor elke fase: dag- en rubriekoverzichten kunnen deze bron bevatten.
+    st.overzichtIngetrokken = true;
+    st.overzichtRevisie = Date.now() + "-" + l;
+  }
   st.bronGeblokkeerd[l] = reden.slice(0, 100);
   if (st.art) st.art[l] = [];
 }
@@ -34,6 +39,8 @@ export function migreerBronnen(st: State) {
     st.art = {};
     st.artJ = {};
     // Oude dagoverzichten kunnen op niet-toegestane bronnen berusten.
+    st.overzichtIngetrokken = true;
+    st.overzichtRevisie = Date.now() + "-migratie";
     delete st.kort;
     delete st.kortHash;
     delete st.kortAt;

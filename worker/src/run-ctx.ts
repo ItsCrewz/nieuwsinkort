@@ -70,6 +70,7 @@ export interface RunCtx {
   broncontroleVooraf?: boolean;
   bronIngetrokken?: boolean;
   bronnenOngecontroleerd?: string[];
+  routineClusters?: import("./cluster").Cluster[];
   bronControleMislukt?: string[];
   jinaGebruikt?: number;
   leesVid: () => Promise<number>;

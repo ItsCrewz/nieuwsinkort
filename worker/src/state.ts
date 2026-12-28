@@ -17,6 +17,8 @@ export type State ={ llm?: LlmState; okAt?: Record<string, string>; kortAt?: num
   /** artikeltekst per link (normLink); [] = niets bruikbaars/geweigerd */ art?: Record<string, string[]>;
   /** al via r.jina.ai geprobeerd (alleen oude state) */ artJ?: Record<string, 1>;
   broncontrole?: 1;
+  overzichtIngetrokken?: boolean;
+  overzichtRevisie?: string;
   /** links die tijdens het ophalen geblokkeerd, betaald of niet toegestaan bleken */ bronGeblokkeerd?: Record<string, string>;
   /** uitgebreide uitleg per bericht (sleutel = normLink van de eerste bron) */ diep?: Record<string, Diep & { at: number }> };
 
