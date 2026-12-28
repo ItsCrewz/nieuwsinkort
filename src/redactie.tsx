@@ -10,7 +10,7 @@ import { feedModus } from "./app-route";
 import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
 import { laadDetail, ArtikelDetail } from "./app-detail";
 import { laadStijlen } from "./stijlen";
-import { bewaarId, bewaardSleutel, type BewaardBericht } from "./bewaard";
+import { toonBewaard, bewaarId, bewaardSleutel, type BewaardBericht } from "./bewaard";
 import { BewaarKnop, KopBewaard, useBewaard } from "./bewaar-knop";
 import { ams } from "./tijd";
 import { resultatenId } from "./zoekbalk";
@@ -74,7 +74,8 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const setLimiet = (n: number) => { lijstGeheugen.sleutel = sleutel; lijstGeheugen.limiet = n; zetLimiet(n); };
   const vorige = useRef(sleutel);
   const bewaardPlek = useRef(0); // scrollY van de bewaardlijst vóór het openen van een bewaard bericht
-  const { lijst } = useBewaard();
+  const { lijst: opgeslagen } = useBewaard();
+  const lijst = useMemo(() => opgeslagen.map(toonBewaard), [opgeslagen]);
   const kop = useRef<HTMLHeadingElement>(null);
   const sorted = useMemo(() => {
     const s = keepOrder ? items : view === "alles" ? sortBelang(items) : sortItems(items); // Home: belangrijkste eerst, tenzij de gebruiker zelf sorteert of zoekt

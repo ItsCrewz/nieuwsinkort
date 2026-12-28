@@ -1,5 +1,5 @@
 export type Cat = "nl" | "buitenland" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "sport";
-export type Bron = { site: string; href: string; alleenLink?: boolean };
+export type Bron = { ft?: string; site: string; href: string; alleenLink?: boolean };
 export type Item = {
   id?: string;
   cat: Cat;

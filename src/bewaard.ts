@@ -5,6 +5,7 @@ import { valideer } from "./valideer";
 import { itemKey } from "./nieuws-hulp";
 import { herstelItemTekst } from "./schoon";
 import { BEWAARDE_CORRECTIES, INGETROKKEN_BERICHTEN, corrigeerItem, corrigeerMeer, pastBij } from "./correcties";
+import { maakControleTerugval } from "./controle-terugval";
 import { ams } from "./tijd";
 
 export const BEWAARD_SLEUTEL = "nieuwsinkort-bewaard-v3";
@@ -39,14 +40,28 @@ export function maakBewaard(item: Item, dag: string): BewaardBericht {
     ...(id ? { id } : {}),
     cat: item.cat, kop: item.kop, ai: item.ai, samenvatting: item.samenvatting,
     punten: [...(item.punten ?? [])], tijd: item.tijd,
-    bronnen: (item.bronnen ?? []).map(({ site, href }) => ({ site, href })),
+    bronnen: (item.bronnen ?? []).map(({ site, href, ft }) => ({ site, href, ...(ft ? { ft } : {}) })),
   };
+  if (item.geverifieerd !== undefined) kopie.geverifieerd = item.geverifieerd;
+  if (item.alleenLink !== undefined) kopie.alleenLink = item.alleenLink;
+  if (item.bijgewerkt !== undefined) kopie.bijgewerkt = item.bijgewerkt;
   if (item.t !== undefined) kopie.t = item.t;
   if (item.meer !== undefined) kopie.meer = item.meer;
   if (item.ruw !== undefined) kopie.ruw = item.ruw;
   if (item.beeld !== undefined) kopie.beeld = item.beeld;
   if (item.beelden !== undefined) kopie.beelden = [...item.beelden];
   return herstelBewaard({ item: kopie, dag, datum: dag, adres: artikelPad(kopie, dag) });
+}
+
+/** Beveilig alleen de weergave; de lokale kopie blijft beschikbaar voor correcties en verwijderen. */
+export function toonBewaard(b: BewaardBericht): BewaardBericht {
+  if (b.ontbreekt || b.status === "ingetrokken") return b;
+  if (b.item.geverifieerd === true && !b.item.alleenLink) return b;
+  const item = b.item.alleenLink ? b.item : maakControleTerugval(b.item, b.item.bronnen.find((s) => typeof s.ft === "string" && s.ft.trim())?.ft);
+  if (!b.item.alleenLink) { delete item.meer; delete item.bijgewerkt; }
+  const uit = { ...b, item };
+  delete uit.uitgebreid;
+  return uit;
 }
 
 function trekIn(b: BewaardBericht): BewaardBericht {
@@ -207,9 +222,11 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
             }
             const veranderd = inhoud(b.item) !== inhoud(kandidaat.item);
             const meerVeranderd = b.item.meer !== kandidaat.item.meer;
+            const controle = (i: Item) => [i.geverifieerd, i.alleenLink, i.bijgewerkt];
+            const controleVeranderd = !gelijk(controle(b.item), controle(kandidaat.item));
             const meta = (i: Item) => [i.tijd, i.t, i.ruw, i.beeld, i.beelden];
             const metaVeranderd = !!expliciet && !gelijk(meta(b.item), meta(kandidaat.item));
-            if (veranderd || meerVeranderd || metaVeranderd) {
+            if (veranderd || meerVeranderd || metaVeranderd || controleVeranderd) {
               const volgende: BewaardBericht = { ...kandidaat, adres: b.adres || kandidaat.adres, status: veranderd || metaVeranderd ? "gecorrigeerd" : b.status };
               if (!volgende.status) delete volgende.status;
               if (!veranderd && !meerVeranderd && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;

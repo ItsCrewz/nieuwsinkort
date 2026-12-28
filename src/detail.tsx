@@ -1,6 +1,6 @@
 import { BewaarKnop, KopBewaard, bewaarUitgebreid } from "./bewaar-knop";
 import { bewaardLive } from "./bewaard-live";
-import type { BewaardBericht } from "./bewaard";
+import { toonBewaard, type BewaardBericht } from "./bewaard";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -184,6 +184,7 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 export { escapeSluit } from "./kopfocus";
 
 export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: { bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
+  if (bewaard) { bewaard = toonBewaard(bewaard); item = bewaard.item; }
   const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
   const artRef = useRef<HTMLElement>(null);
