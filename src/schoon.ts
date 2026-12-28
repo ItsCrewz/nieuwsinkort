@@ -46,13 +46,12 @@ export function herstelDag<T = any>(D: T): T {
   return { ...herstelOverzicht(d), items: d.items.map((i: any) => (obj(i) ? herstelItem(i) : i)).filter((i: any) => i !== null) } as T;
 }
 
-/** Laatste stap, ook zonder uur-data: geen dubbele filmpjes (ook niet tussen Filmpjes en Dumpert), foto's opgeschoond, bronnen zonder http(s)-href weg. */
+/** Laatste stap, ook zonder uur-data: geen dubbele filmpjes , foto's opgeschoond, bronnen zonder http(s)-href weg. */
 export function schoon<T = any>(D: T): T;
 export function schoon(D: any) {
   if (!D || typeof D !== "object") return D;
-  const d = dedupVideos(lijst(D.dumpert));
   const films = lijst(D.filmpjes);
-  const f = dedupVideos(films, films.some((v: any) => !v.gisteren) ? d.list.filter((v: any) => !v.gisteren) : d.list);
+  const f = dedupVideos(films);
   const items = Array.isArray(D.items) ? D.items.filter(obj).map((i: any) => {
     const b = uniekeBeelden([...(Array.isArray(i.beelden) ? i.beelden : []), i.beeld]);
     const { beeld, beelden, ...rest } = i;
@@ -61,6 +60,6 @@ export function schoon(D: any) {
     if (!h) return null; // niets heels over van ai én samenvatting: item verbergen
     return b.length ? { ...h, beelden: b } : h;
   }).filter((i: any) => i !== null) : D.items;
-  return { ...herstelOverzicht(D), items, dumpert: d.list, filmpjes: f.list, ontdubbeld: { filmpjes: f.removed, dumpert: d.removed } };
+  return { ...herstelOverzicht(D), items, filmpjes: f.list, ontdubbeld: { filmpjes: f.removed } };
 }
 

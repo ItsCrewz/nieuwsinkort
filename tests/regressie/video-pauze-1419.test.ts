@@ -56,7 +56,7 @@ assert.equal(speeltNu(), true);
 stop();
 // Zelfde slug maar andere rubriek: ook niet.
 g.location.hash = "#/filmpjes/b";
-stop = volgFeedHerstel("b", "filmpjes", [], "b", { ...status("b", false), cat: "dumpert" });
+stop = volgFeedHerstel("b", "filmpjes", [], "b", { ...status("b", false), cat: "filmpjes" });
 assert.equal(speeltNu(), true);
 stop();
 

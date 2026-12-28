@@ -18,13 +18,13 @@ const item = (n: number): Item => ({
 const video = (n: number): Video => ({
   titel: `Rooktest video ${n}`,
   ai: `Video ${n} kort`,
-  bron: "Dumpert",
-  href: `https://www.dumpert.nl/item/${n}_abc`,
-  thumb: `https://media.dumpert.nl/thumb/${n}.jpg`,
+  bron: "Voorbeeld",
+  href: `https://video.voorbeeld.test/kijk/${n}_abc`,
+  thumb: `https://video.voorbeeld.test/thumb/${n}.jpg`,
   populariteit: "1000",
   tijd: iso,
   soort: "short",
-  embed: `https://media.dumpert.nl/video/${n}.mp4`,
+  embed: `https://video.voorbeeld.test/video/${n}.mp4`,
 });
 const DAG = "De dagsamenvatting van de rooktest is hier.";
 const data: Data = {
@@ -32,7 +32,6 @@ const data: Data = {
   dag_samenvatting: DAG,
   weer: { plaats: "Nederland", bijgewerkt: iso, verwachting: "Droog.", waarschuwing: "", dagen: [], bronnen: [] },
   filmpjes: [],
-  dumpert: [],
   items: [item(1), item(2), item(3)],
   gegenereerd: iso,
 };
@@ -65,7 +64,7 @@ const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
   dom.doc.body.appendChild(container);
   const root = createRoot(container as unknown as Element);
   const list = [1, 2, 3].map(video);
-  await act(async () => root.render(createElement(Feed, { list, cat: "dumpert", start: null, onClose: () => {} })));
+  await act(async () => root.render(createElement(Feed, { list, cat: "filmpjes", start: null, onClose: () => {} })));
   await act(async () => wacht(20));
   const slides = dom.doc.body.vind((n: any) => n.nodeType === 1 && (n.attrs.get("class") ?? "").split(" ").includes("fslide"));
   assert.equal(slides.length, 3, "3 slides in de DOM");

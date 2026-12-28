@@ -9,14 +9,14 @@ const ids = (v: ReturnType<typeof tabOpties>) => v.map((o) => o.value);
 
 t("tabvolgorde met alle rubrieken gevuld", () => {
   assert.deepEqual(ids(tabOpties(items(...ALLE), "alles")),
-    ["alles", "nl", "buitenland", "politiek", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz", "filmpjes", "dumpert"]);
+    ["alles", "nl", "buitenland", "politiek", "voetbal", "f1", "auto", "sport", "tech", "haarlem", "showbizz", "filmpjes"]);
 });
-t("lege nieuws-tabs verborgen; Home, Filmpjes en Dumpert blijven", () => {
-  assert.deepEqual(ids(tabOpties(items("nl", "auto"), "alles")), ["alles", "nl", "auto", "filmpjes", "dumpert"]);
-  assert.deepEqual(ids(tabOpties([], "alles")), ["alles", "filmpjes", "dumpert"]);
+t("lege nieuws-tabs verborgen; Home en Filmpjes blijven", () => {
+  assert.deepEqual(ids(tabOpties(items("nl", "auto"), "alles")), ["alles", "nl", "auto", "filmpjes"]);
+  assert.deepEqual(ids(tabOpties([], "alles")), ["alles", "filmpjes"]);
 });
 t("actieve lege tab blijft zichtbaar, op de juiste plek", () => {
-  assert.deepEqual(ids(tabOpties(items("nl", "tech"), "f1")), ["alles", "nl", "f1", "tech", "filmpjes", "dumpert"]);
+  assert.deepEqual(ids(tabOpties(items("nl", "tech"), "f1")), ["alles", "nl", "f1", "tech", "filmpjes"]);
 });
 t("slug en label voor de nieuwe rubrieken", () => {
   const slug = (id: Cat) => CATS.find((c) => c.id === id)?.slug;
@@ -31,8 +31,8 @@ t("slug en label voor de nieuwe rubrieken", () => {
 t("Sport-tab: slug, label en positie na Auto", () => {
   assert.equal(CATS.find((c) => c.id === "sport")?.slug, "sport");
   assert.equal(CAT_LABEL.sport, "Sport");
-  assert.deepEqual(ids(tabOpties(items("auto", "sport", "tech"), "alles")), ["alles", "auto", "sport", "tech", "filmpjes", "dumpert"]);
-  assert.deepEqual(ids(tabOpties(items("nl"), "alles")), ["alles", "nl", "filmpjes", "dumpert"]);
+  assert.deepEqual(ids(tabOpties(items("auto", "sport", "tech"), "alles")), ["alles", "auto", "sport", "tech", "filmpjes"]);
+  assert.deepEqual(ids(tabOpties(items("nl"), "alles")), ["alles", "nl", "filmpjes"]);
 });
 
 t("eerste tab heet Home", () => {
@@ -75,7 +75,6 @@ t("rubriektab-id's zijn uniek en stabiel (aria-labelledby van het paneel)", () =
   const idl = opts.map((o) => rubriekTabId(o.value));
   assert.equal(new Set(idl).size, idl.length);
   assert.equal(rubriekTabId("nl"), "rubriek-tab-nl");
-  assert.ok(idl.includes(rubriekTabId("dumpert")));
 });
 
 // ---- samengevoegd uit tests/tabs-randgevallen.test.ts (eigen scope) ----
@@ -85,14 +84,14 @@ const items = (...cats: Cat[]) => cats.map((cat) => ({ cat }));
 const ids = (v: ReturnType<typeof tabOpties>) => v.map((o) => o.value);
 
 t("dubbele categorieën geven één tab, volgorde volgt CATS", () => {
-  assert.deepEqual(ids(tabOpties(items("tech", "nl", "tech", "nl"), "alles")), ["alles", "nl", "tech", "filmpjes", "dumpert"]);
+  assert.deepEqual(ids(tabOpties(items("tech", "nl", "tech", "nl"), "alles")), ["alles", "nl", "tech", "filmpjes"]);
 });
 t("actieve video-view of Home voegt geen nieuws-tab toe", () => {
-  assert.deepEqual(ids(tabOpties([], "filmpjes")), ["alles", "filmpjes", "dumpert"]);
-  assert.deepEqual(ids(tabOpties([], "dumpert")), ["alles", "filmpjes", "dumpert"]);
+  assert.deepEqual(ids(tabOpties([], "filmpjes")), ["alles", "filmpjes"]);
+  assert.deepEqual(ids(tabOpties([], "alles")), ["alles", "filmpjes"]);
 });
 t("actieve lege tab is de enige lege die zichtbaar blijft", () => {
-  assert.deepEqual(ids(tabOpties([], "haarlem")), ["alles", "haarlem", "filmpjes", "dumpert"]);
+  assert.deepEqual(ids(tabOpties([], "haarlem")), ["alles", "haarlem", "filmpjes"]);
 });
 t("korte labels: NL en Tech ingekort, rest gelijk aan label", () => {
   const o = tabOpties(items(...CATS.map((c) => c.id)), "alles");
@@ -102,12 +101,12 @@ t("korte labels: NL en Tech ingekort, rest gelijk aan label", () => {
   assert.equal(kort("f1"), "Formule 1");
   assert.equal(kort("buitenland"), "Buitenland");
 });
-t("Home blijft eerste, Filmpjes en Dumpert laatste; invoer blijft ongewijzigd", () => {
+t("Home blijft eerste, Filmpjes laatste; invoer blijft ongewijzigd", () => {
   const invoer = items("auto", "nl");
   const kopie = JSON.stringify(invoer);
   const o = tabOpties(invoer, "alles");
   assert.equal(o[0].value, "alles");
-  assert.deepEqual(ids(o).slice(-2), ["filmpjes", "dumpert"]);
+  assert.deepEqual(ids(o).slice(-1), ["filmpjes"]);
   assert.equal(JSON.stringify(invoer), kopie);
 });
 }

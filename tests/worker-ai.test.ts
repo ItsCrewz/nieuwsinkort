@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { kiesVoorAI } from "../worker/src/index";
-import { summarize, inHetKort, verdiep } from "../worker/src/ai";
+import { summarize, verdiep } from "../worker/src/ai";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 let n = 0;
@@ -13,9 +13,8 @@ await t("artikelprompts vragen B1 en behouden één call per groep", async () =>
   await summarize(ai, "model", [{ id: 1, cat: "nl", bronnen: ["Bron"], titels: ["Kop"], tekst: "Tekst" }, { id: 2, cat: "nl", bronnen: [], titels: [], tekst: "Tekst" }], usage);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].max_tokens, 440);
-  await inHetKort(ai, "model", ["Bericht"], usage);
   await verdiep(ai, "model", [{ id: 1, kop: "Kop", kort: "Kort", bronnen: [] }], usage);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
   for (const call of calls) {
     const stijl = call.messages[0].content;
     assert.match(stijl, /volwassenen.*B1/);

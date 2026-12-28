@@ -2,63 +2,32 @@ import { test, expect } from "@playwright/test";
 import { deflateSync } from "node:zlib";
 import { eersteArtikel } from "./hulp.mjs";
 
-// #439: Home laadt bij de eerste lading geen hls-chunk, playlists, segmenten of mp4 en praat niet met media.dumpert.nl;
-// Dumpert-posters lopen via /media/dumpert. Fixture-data, alle externe verzoeken geblokkeerd; nooit productie.
-// Lokaal zonder Playwright-chromium: PW_CHROME=/usr/bin/google-chrome.
-test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
-
-const nu = Date.now();
-const dumpert = (n) => ({ titel: `Dumpertje ${n}`, ai: "", bron: "Dumpert", href: `https://www.dumpert.nl/item/${n}_abc`, embed: `https://media.dumpert.nl/dmp/media/video/ab12-cd${n}/index.m3u8`, thumb: `https://media.dumpert.nl/dmp/media/video/ab12-cd${n}/poster-small.jpg`, populariteit: "1 views", tijd: "12:00", soort: "short", t: nu - n * 60000 });
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-
-test("Home: eerste lading zonder video-verkeer, posters via de proxy", async ({ page }) => {
-  const verzoeken = [];
-  page.on("request", (r) => verzoeken.push(r.url()));
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => route.abort("blockedbyclient"));
-  await page.route("**/media/dumpert/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-  await page.route("**/data.json*", async (route) => {
-    const r = await route.fetch();
-    const d = await r.json();
-    d.gegenereerd = new Date().toISOString(); // verse dag, anders filtert het dagfilter de Dumpert-items weg
-    d.dumpert = Array.from({ length: 6 }, (_, n) => ({ ...dumpert(n), t: Date.now() - n * 1000 }));
-    await route.fulfill({ response: r, json: d });
+const video = { titel: "Testvideo", bron: "Voorbeeld", href: "https://video.voorbeeld.test/kijk/1", embed: "https://video.voorbeeld.test/hls/1/index.m3u8", thumb: "", soort: "short" };
+for (const intentie of [false, true]) {
+  test(`Home: HLS wordt ${intentie ? "na aanwijzen Filmpjes" : "bij eerste lading niet"} geladen`, async ({ page }) => {
+    const verzoeken = [];
+    page.on("request", (r) => verzoeken.push(r.url()));
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (r) => r.fulfill({ contentType: "application/vnd.apple.mpegurl", body: "#EXTM3U\n" }));
+    await page.route("**/data.json*", async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      await route.fulfill({ response, json: { ...data, gegenereerd: new Date().toISOString(), filmpjes: [{ ...video, t: Date.now() - 1000 }] } });
+    });
+    await page.clock.install();
+    await page.goto("#/");
+    await expect(eersteArtikel(page)).toBeVisible();
+    await page.waitForLoadState("load");
+    await page.clock.runFor(7000);
+    if (intentie) {
+      await page.locator("[data-video-tab]").filter({ hasText: "Filmpjes" }).first().hover();
+      await expect.poll(() => verzoeken.filter((u) => u.includes("video.voorbeeld.test/hls/")).length).toBeGreaterThan(0);
+    } else {
+      expect(verzoeken.filter((u) => /\.(m3u8|ts|m4s|mp4)(\?|$)/.test(u))).toEqual([]);
+      expect(verzoeken.filter((u) => /hls.*\.js/.test(u))).toEqual([]);
+    }
   });
-  await page.clock.install(); // gecontroleerde klok: de idle-timeout van 5 s van het voorladen loopt zonder echte wachttijd af
-  await page.goto("#/");
-  await expect(eersteArtikel(page)).toBeVisible();
-  await page.waitForLoadState("load");
-  await page.clock.runFor(7000); // voorbij de idle-timeout (5 s) van het voorladen
-  await page.waitForLoadState("networkidle");
-  const proxy = verzoeken.filter((u) => u.includes("/media/dumpert/"));
-  expect(proxy.some((u) => u.endsWith("poster-small.jpg")), "posters via de proxy").toBe(true);
-  expect(proxy.filter((u) => /\.(m3u8|ts|m4s|mp4)(\?|$)/.test(u)), "geen playlists/segmenten").toEqual([]);
-  expect(verzoeken.filter((u) => /hls/i.test(new URL(u).pathname)), "geen hls-chunk").toEqual([]);
-  expect(verzoeken.filter((u) => u.includes("media.dumpert.nl")), "niets rechtstreeks").toEqual([]);
-});
-
-// Sinds #1542 is Dumpert een linkkaart: embeds op media.dumpert.nl hebben geen speler en worden nooit als HLS voorgeladen.
-// Video-voorladen op intentie (aanwijzen van de tab) geldt nog voor andere HLS-bronnen in Filmpjes.
-test("Home: tab Dumpert aanwijzen start het voorladen van een HLS-filmpje, niet van media.dumpert.nl", async ({ page }) => {
-  const verzoeken = [];
-  page.on("request", (r) => verzoeken.push(r.url()));
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173)/, (route) => (/^https:\/\/video\.voorbeeld\.test\//.test(route.request().url()) ? route.fulfill({ status: 200, contentType: "application/vnd.apple.mpegurl", body: "#EXTM3U\n" }) : route.abort("blockedbyclient")));
-  await page.route("**/media/dumpert/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-  await page.route("**/data.json*", async (route) => {
-    const r = await route.fetch();
-    const d = await r.json();
-    d.gegenereerd = new Date().toISOString(); // verse dag, anders filtert het dagfilter de video's weg
-    d.dumpert = Array.from({ length: 6 }, (_, n) => ({ ...dumpert(n), t: Date.now() - n * 1000 }));
-    d.filmpjes = [0, 1, 2].map((n) => ({ titel: `Filmpje ${n}`, ai: "", bron: "Voorbeeld", href: `https://video.voorbeeld.test/kijk/${n}`, embed: `https://video.voorbeeld.test/hls/${n}/index.m3u8`, thumb: "", populariteit: "", tijd: "12:00", soort: "short", t: Date.now() - n * 1000 }));
-    await route.fulfill({ response: r, json: d });
-  });
-  await page.goto("#/");
-  await expect(eersteArtikel(page)).toBeVisible();
-  await page.waitForLoadState("networkidle"); // de intentielistener hangt pas na load + idle
-  await page.locator('[data-video-tab]').filter({ hasText: "Dumpert" }).first().hover();
-  await expect.poll(() => verzoeken.filter((u) => u.includes("video.voorbeeld.test") && /\.m3u8/.test(u)).length).toBeGreaterThan(0);
-  await expect.poll(() => verzoeken.filter((u) => /hls/i.test(new URL(u).pathname) && /\.js(\?|$)/.test(new URL(u).pathname)).length, "hls-chunk").toBeGreaterThan(0);
-  expect(verzoeken.filter((u) => /\.m3u8/.test(u) && (u.includes("/media/dumpert/") || u.includes("media.dumpert.nl"))), "geen Dumpert-playlists").toEqual([]);
-});
+}
 
 // #473: artikelfoto's lopen via /media/beeld (geen cookies van derden); Home en artikel praten niet rechtstreeks met uitgeversbeeldhosts.
 const BEELDHOSTS = ["prod-img.telegraaf.nl", "redactie.rtl.nl", "images.nu.nl", "images.cdn.nos.nl", "webp.br.cdn.pxr.nl", "cdn-2.motorsport.com", "images.ad.nl"];

@@ -2,7 +2,7 @@
 // Draait als alarm van de Runner-DO ná de uurrun (het uurnieuws gaat dus altijd voor) en roept per filmpje
 // de Pages Function /samenvatting aan met pre:true. Die bewaakt het gedeelde dagbudget (max 85%, 600 marge,
 // boven 70% klein model + korter luisteren) en bewaart de uitkomst in KV (vs:<id>, vs2:v-<hash>).
-// Volgorde: wat bovenaan staat eerst, om en om Shorts / Journaals / Dumpert; goedkope YouTube-ondertiteling vóór
+// Volgorde: wat bovenaan staat eerst, om en om Shorts / Journaals; goedkope YouTube-ondertiteling vóór
 // Whisper. Per alarm hooguit MAX_CALLS verzoeken (free plan: 50 subrequests) en PER_ALARM neuronen; daarna
 // eventueel een volgend alarm (max 3 per uur) zodat het werk over het uur verspreid wordt.
 import { svSleutel, videoSlug } from "../../src/slug";
@@ -20,7 +20,7 @@ const isYT = (v: V) => /youtube\.com|youtu\.be/.test(`${v.embed || ""} ${v.href}
 /** Filmpjes in de volgorde waarin de site ze toont (eerste kaart van elke feed eerst). */
 export function volgorde(d: any): V[] {
   const f: V[] = (d?.filmpjes || []).filter((v: V) => !v.gisteren).map((v: V) => ({ ...v, soort: soortVan(v) }));
-  const feeds = [f.filter((v) => v.soort !== "journaal"), f.filter((v) => v.soort === "journaal"), ((d?.dumpert || []) as V[]).filter((v) => !v.gisteren)];
+  const feeds = [f.filter((v) => v.soort !== "journaal"), f.filter((v) => v.soort === "journaal")];
   const out: V[] = [], gezien = new Set<string>();
   for (let i = 0; feeds.some((l) => i < l.length); i++)
     for (const l of feeds) { const v = l[i]; if (v?.href && !gezien.has(videoSlug(v as any))) { gezien.add(videoSlug(v as any)); out.push(v); } }

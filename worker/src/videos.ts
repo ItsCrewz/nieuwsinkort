@@ -1,4 +1,4 @@
-// Port van /workspace/nieuws/filmpjes.py (Dumpert-toppers, YouTube-nieuwskanalen).
+// Port van /workspace/nieuws/filmpjes.py (YouTube-nieuwskanalen).
 import { decode, stripHtml } from "./parse";
 import { youtubeId } from "../../src/slug";
 import { soortVan } from "../../src/soort";
@@ -20,7 +20,6 @@ export const YT_NIEUWS: Record<string, string> = {
   "Autovisie": "UCAkqAwuyz_qu3vfgAMQPCBw",
 };
 export const ytUrl = (cid: string) => `https://www.youtube.com/feeds/videos.xml?channel_id=${cid}`;
-export const DUMPERT_URL = "https://api-live.dumpert.nl/mobile_api/json/rss";
 
 export type Video = { titel: string; ai: string; bron: string; href: string; embed?: string; thumb: string; populariteit: string; tijd: string; _score?: number; _pub?: number; soort?: Soort };
 
@@ -87,22 +86,6 @@ export function ytNieuweControles(ids: string[], cache: YtCache, max = 15): stri
   return [...new Set(ids)].filter((id) => !cache[id]).slice(0, max);
 }
 
-/** Lees uitsluitend openbare RSS-velden; ontbrekende thumbnails blijven leeg. */
-export function parseDumpert(xml: string, hhmm: (t: number) => string): (Video & { _pub: number })[] {
-  if (!/<rss\b/i.test(xml) || !/<channel\b/i.test(xml)) throw new Error("geen Dumpert RSS-feed");
-  const out: (Video & { _pub: number })[] = [];
-  for (const item of xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || []) {
-    const veld = (naam: string) => decode((new RegExp(`<${naam}[^>]*>([\\s\\S]*?)<\/${naam}>`, "i").exec(item)?.[1] || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")).trim();
-    const titel = veld("title"), href = veld("link"), pub = Date.parse(veld("pubDate"));
-    try {
-      const u = new URL(href);
-      if (!titel || !Number.isFinite(pub) || u.protocol !== "https:" || u.username || u.password || u.port || !["dumpert.nl", "www.dumpert.nl"].includes(u.hostname) || !/^\/item\/[\w-]+\/?$/.test(u.pathname)) continue;
-    } catch { continue; }
-    const thumb = decode(/<media:thumbnail\b[^>]*\burl=["']([^"']+)["']/i.exec(item)?.[1] || "");
-    out.push({ titel, ai: "", bron: "Dumpert", href, thumb: /^https:\/\//i.test(thumb) ? thumb : "", populariteit: "", tijd: hhmm(pub), _pub: pub });
-  }
-  return out;
-}
 
 /** Bronbeschrijving inkorten op een woordgrens met "…" (geen half woord, #2612). */
 const woordKap = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`);

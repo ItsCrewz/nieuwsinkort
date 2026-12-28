@@ -12,25 +12,25 @@ t("null, undefined en primitieve waarden blijven onveranderd", () => {
 
 t("ontbrekende lijsten leveren lege videolijsten en ongedefinieerde items", () => {
   assert.deepEqual(schoon({}), {
-    items: undefined, dumpert: [], filmpjes: [], ontdubbeld: { filmpjes: 0, dumpert: 0 },
+    items: undefined, filmpjes: [], ontdubbeld: { filmpjes: 0 },
   });
-  assert.deepEqual(schoon({ items: [], dumpert: [], filmpjes: [] }), {
-    items: [], dumpert: [], filmpjes: [], ontdubbeld: { filmpjes: 0, dumpert: 0 },
+  assert.deepEqual(schoon({ items: [], filmpjes: [] }), {
+    items: [], filmpjes: [], ontdubbeld: { filmpjes: 0 },
   });
 });
 
 t("verkeerd getypte items blijven behouden", () => {
   for (const items of [null, undefined, "berichten", 42, false, { kop: "Bericht" }]) {
     assert.deepEqual(schoon({ items }), {
-      items, dumpert: [], filmpjes: [], ontdubbeld: { filmpjes: 0, dumpert: 0 },
+      items, filmpjes: [], ontdubbeld: { filmpjes: 0 },
     });
   }
 });
 
 t("verkeerd getypte videolijsten worden leeg zonder items te verliezen", () => {
   for (const lijst of [null, undefined, "filmpjes", 42, false, { titel: "Filmpje" }]) {
-    assert.deepEqual(schoon({ items: [{ kop: "Bericht" }], dumpert: lijst, filmpjes: lijst }), {
-      items: [{ kop: "Bericht" }], dumpert: [], filmpjes: [], ontdubbeld: { filmpjes: 0, dumpert: 0 },
+    assert.deepEqual(schoon({ items: [{ kop: "Bericht" }], filmpjes: lijst }), {
+      items: [{ kop: "Bericht" }], filmpjes: [], ontdubbeld: { filmpjes: 0 },
     });
   }
 });
@@ -66,14 +66,13 @@ t("opschonen en ontdubbelen muteren de invoer niet", () => {
   const bronnen = Object.freeze([Object.freeze({ href: "https://voorbeeld.nl" }), Object.freeze({ href: "javascript:alert(1)" })]);
   const beelden = Object.freeze(["http://voorbeeld.nl/foto.jpg", "https://voorbeeld.nl/logo.png"]);
   const item = Object.freeze({ kop: "Bericht", beeld: "https://voorbeeld.nl/foto.jpg", beelden, bronnen });
-  const invoer = Object.freeze({ items: Object.freeze([item]), dumpert: Object.freeze([video, video]), filmpjes: Object.freeze([video, video]) });
+  const invoer = Object.freeze({ items: Object.freeze([item]), filmpjes: Object.freeze([video, video]) });
   const origineel = structuredClone(invoer);
   const resultaat = schoon(invoer);
   assert.deepEqual(invoer, origineel);
   assert.deepEqual(resultaat.items, [{ kop: "Bericht", beelden: ["https://voorbeeld.nl/foto.jpg"], bronnen: [{ href: "https://voorbeeld.nl" }] }]);
-  assert.deepEqual(resultaat.dumpert, [{ ...video, ook: [{ bron: "Bron", href: "https://voorbeeld.nl/video.mp4" }] }]);
-  assert.deepEqual(resultaat.filmpjes, []);
-  assert.deepEqual((resultaat as any).ontdubbeld, { filmpjes: 2, dumpert: 1 });
+  assert.deepEqual(resultaat.filmpjes, [{ ...video, ook: [{ bron: "Bron", href: "https://voorbeeld.nl/video.mp4" }] }]);
+  assert.deepEqual((resultaat as any).ontdubbeld, { filmpjes: 1 });
 });
 
 t("ongeldige lijstleden worden overgeslagen (#1441); niet-string hrefs geven nog de huidige fout door", () => {

@@ -2,16 +2,16 @@
 // Per swipe: tijd van eerste touchmove tot actief, play(), playing, eerste nieuw gepresenteerd frame (rVFC) en poster weg,
 // plus layout shift (PerformanceObserver) en de zichtbare beeldrechthoek van poster en video (beeldsprong in px).
 //
-// Gebruik: PW=/pad/naar/playwright-core/index.mjs node scripts/meet-swipe.mjs http://127.0.0.1:4173/ dumpert 6 uit.json
+// Gebruik: PW=/pad/naar/playwright-core/index.mjs node scripts/meet-swipe.mjs http://127.0.0.1:4173/ filmpjes 6 uit.json
 // BEWAAR_DATA=pad bewaart de publieke feed; DATA=pad hergebruikt die voor een vergelijkbare nameting.
-// Alleen lokale preview: /data.json en de Dumpert-proxy komen van productie; geen AI of /samenvatting.
+// Alleen lokale preview: /data.json komt van productie; geen AI of /samenvatting.
 import { readFileSync, writeFileSync } from "node:fs";
 
-const [BASE = "http://localhost:4173/", CAT = "dumpert", N = "6", UIT] = process.argv.slice(2);
+const [BASE = "http://localhost:4173/", CAT = "filmpjes", N = "6", UIT] = process.argv.slice(2);
 const LIVE = "https://nieuwsinkort.nl";
 const url = new URL(BASE);
 if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || !["http:", "https:"].includes(url.protocol)) throw new Error("gebruik een lokale Vite-preview");
-if (!["dumpert", "filmpjes"].includes(CAT) || !Number.isInteger(+N) || +N < 5) throw new Error("gebruik dumpert of filmpjes en minstens 5 swipes");
+if (CAT !== "filmpjes" || !Number.isInteger(+N) || +N < 5) throw new Error("gebruik filmpjes en minstens 5 swipes");
 const { chromium } = await import(process.env.PW || "playwright-core");
 const response = process.env.DATA ? null : await fetch(`${LIVE}/data.json`, { signal: AbortSignal.timeout(30000) });
 if (response && !response.ok) throw new Error(`data.json: HTTP ${response.status}`);
@@ -19,8 +19,8 @@ const ruw = process.env.DATA ? JSON.parse(readFileSync(process.env.DATA, "utf8")
 if (process.env.BEWAAR_DATA) writeFileSync(process.env.BEWAAR_DATA, JSON.stringify(ruw, null, 2));
 const native = (v) => /\.(m3u8|mp4)(\?|$)/i.test(v.embed || "") && !/youtu/.test(v.embed || "");
 ruw[CAT] = ruw[CAT].filter(native);
-const lijst = CAT === "dumpert" ? ruw.dumpert : ruw.filmpjes;
-const slug = (v) => { let m; if ((m = /dumpert\.nl\/item\/([\w-]+)/.exec(v.href))) return "d-" + m[1]; if ((m = /\/status\/(\d+)/.exec(v.href))) return "x-" + m[1]; if ((m = /instagram\.com\/(?:reel|p)\/([\w-]+)/.exec(v.href))) return "ig-" + m[1]; return null; };
+const lijst = ruw.filmpjes;
+const slug = (v) => { let m; if ((m = /\/status\/(\d+)/.exec(v.href))) return "x-" + m[1]; if ((m = /instagram\.com\/(?:reel|p)\/([\w-]+)/.exec(v.href))) return "ig-" + m[1]; return null; };
 const eerste = lijst[0];
 if (lijst.length < 2 || !slug(eerste)) throw new Error("minstens twee native video's en een herkenbare eerste link nodig in " + CAT);
 
@@ -30,7 +30,6 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bi
 try {
 const ctx = await b.newContext(iphone);
 await ctx.route(/\/data\.json(\?|$)/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ruw), headers: { "cache-control": "no-store" } }));
-await ctx.route(/\/media\/dumpert(?:-proxy)?(?:\/|\?|$)/, async (r) => { const u = new URL(r.request().url()); await r.fulfill({ response: await r.fetch({ url: LIVE + u.pathname + u.search }) }); });
 await ctx.route(/\/(samenvatting|meer)(\?|$)/, (r) => r.abort());
 
 // In de pagina: tijdlijn van gebaren, play()-aanroepen, media-events, poster-klasse en actieve slide.

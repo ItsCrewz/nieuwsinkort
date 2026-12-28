@@ -62,10 +62,10 @@ const items = [
   { id: "middernacht", t: vandaag0 },
   { id: "gisteren", t: vandaag0 - 1 },
 ];
-const r = alleenVandaag({ gegenereerd: gen, dag_samenvatting: "x", items, filmpjes: [], dumpert: [] }, now);
+const r = alleenVandaag({ gegenereerd: gen, dag_samenvatting: "x", items, filmpjes: [] }, now);
 assert.deepEqual(r.items.map((x: any) => x.id), ["marge", "middernacht"]);
 assert.equal(r.items[0].t, now + TZ_MARGE, "t wordt niet herschreven");
-assert.deepEqual(r.oud, { items: 4, filmpjes: 0, dumpert: 0 });
+assert.deepEqual(r.oud, { items: 4, filmpjes: 0 });
 assert.equal(r.dag_samenvatting, "x");
 console.log("✓ alleenVandaag met t en ontbrekende datum");
 
@@ -75,8 +75,8 @@ assert.deepEqual(metTijd.items, [{ tijd: "10:00" }, { tijd: "00:00" }]);
 assert.equal(metTijd.oud.items, 6);
 console.log("✓ alleenVandaag met hh:mm-tijd");
 
-// Dumpert: alleen vandaag, met dezelfde toekomstregels.
-const dumpert = [
+// Filmpjes: alleen vandaag, met dezelfde toekomstregels.
+const lijst = [
   { href: "a", t: now - 3600e3 },
   { href: "b", t: gisteren },
   { href: "c", t: now + TOEKOMST_MARGE + 1 },
@@ -85,18 +85,18 @@ const dumpert = [
   { href: "f", tijd: "23:00" },
   { href: "g" },
 ];
-const d = alleenVandaag({ gegenereerd: gen, items: [], filmpjes: [], dumpert }, now);
-assert.deepEqual(d.dumpert.map((x: any) => x.href), ["a", "c", "e"]);
-assert.deepEqual(d.oud, { items: 0, filmpjes: 0, dumpert: 4 });
-const dOud = alleenVandaag({ gegenereerd: "2026-10-29T22:00:00+01:00", dag_samenvatting: "x", dumpert }, now);
-assert.deepEqual([dOud.dumpert, dOud.oud.dumpert, dOud.dag_samenvatting], [[], dumpert.length, ""]);
-const dGeen = alleenVandaag({ gegenereerd: gen, dumpert: "geen lijst" }, now);
-assert.deepEqual([dGeen.dumpert, dGeen.oud.dumpert], [[], 0]);
-console.log("✓ Dumpert alleen vandaag");
+const d = alleenVandaag({ gegenereerd: gen, items: [], filmpjes: lijst }, now);
+assert.deepEqual(d.filmpjes.map((x: any) => x.href), ["a", "c", "e"]);
+assert.deepEqual(d.oud, { items: 0, filmpjes: 4 });
+const dOud = alleenVandaag({ gegenereerd: "2026-10-29T22:00:00+01:00", filmpjes: lijst }, now);
+assert.deepEqual([dOud.filmpjes, dOud.oud.filmpjes], [[], lijst.length]);
+const dGeen = alleenVandaag({ gegenereerd: gen, filmpjes: "geen lijst" }, now);
+assert.deepEqual([dGeen.filmpjes, dGeen.oud.filmpjes], [[], 0]);
+console.log("✓ Filmpjes alleen vandaag");
 
 // Zonder geldige gegenereerd-datum is niets van vandaag; geen object blijft ongemoeid.
-const geenGen = alleenVandaag({ dag_samenvatting: "x", items: [{ t: now }], dumpert: [{ t: now }] }, now);
-assert.deepEqual([geenGen.items, geenGen.dumpert, geenGen.dag_samenvatting], [[], [], ""]);
+const geenGen = alleenVandaag({ dag_samenvatting: "x", items: [{ t: now }], filmpjes: [{ t: now }] }, now);
+assert.deepEqual([geenGen.items, geenGen.filmpjes], [[], []]);
 assert.equal(alleenVandaag(null, now), null);
 assert.equal(alleenVandaag("tekst", now), "tekst");
 console.log("✓ ongeldige invoer");
@@ -105,12 +105,12 @@ console.log("vandaag-randgevallen: geslaagd");
 
 // #605: dezelfde generatietijd en video's, maar gewijzigde inhoud moet zichtbaar worden; identiek blijft hetzelfde object.
 {
-  const basis = { gegenereerd: "2026-10-30T09:00:00Z", items: [{ kop: "A" }], dag_samenvatting: "Briefing", weer: { tekst: "zon" }, filmpjes: [{ id: "x" }], dumpert: [] };
+  const basis = { gegenereerd: "2026-10-30T09:00:00Z", items: [{ kop: "A" }], dag_samenvatting: "Briefing", weer: { tekst: "zon" }, filmpjes: [{ id: "x" }] };
   assert.equal(kiesNieuweData(basis, JSON.parse(JSON.stringify(basis))), basis, "identiek: oud object");
   assert.deepEqual(kiesNieuweData(basis, { ...basis, items: [{ kop: "B" }] }).items, [{ kop: "B" }], "artikelen");
   assert.equal(kiesNieuweData(basis, { ...basis, dag_samenvatting: "Nieuw" }).dag_samenvatting, "Nieuw", "briefing");
   assert.deepEqual(kiesNieuweData(basis, { ...basis, weer: { tekst: "regen" } }).weer, { tekst: "regen" }, "weer");
-  const ander = { ...basis, filmpjes: [] };
+  const ander = { ...basis, filmpjes: [{ id: "y" }] };
   assert.equal(kiesNieuweData(basis, ander), ander, "andere video's");
   assert.equal(kiesNieuweData(null, basis), basis);
 }

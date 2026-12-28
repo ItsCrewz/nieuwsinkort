@@ -212,11 +212,6 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 /* ---------- Voorpagina: in het kort + weer ---------- */
 .front{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:48px;padding:24px 0 8px;align-items:start}
 @container (max-width: 860px){.front{grid-template-columns:minmax(0,1fr);gap:28px}} /* na .front hierboven, anders wint de tweekolomsregel op mobiel */
-.brief{display:flex;flex-direction:column;gap:12px;padding-top:8px}
-.brief > .kicker{color:var(--a);font-weight:600}
-.brief-text{font-size:1.1875rem;line-height:1.65;font-weight:400;color:var(--ink);max-width:62ch}
-.brief-text.bn b{font-weight:600;color:var(--ink)}
-.brief-meta{font-size:0.8125rem;color:var(--muted)}
 
 .wx{position:relative;flex:none}
 .wx-plaats[hidden]{display:none}
@@ -291,7 +286,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
   @page{size:A4;margin:15mm}
   html,body,#root,.app,.shell{min-height:0;height:auto;overflow:visible;background:#fff;color:#000}
   .app *{color:#000!important;box-shadow:none!important;text-shadow:none!important}
-  .topbar,.dateline,.foot,nav,button,.deel-melding,video,iframe,.feed,[data-testid="video-debug"],.d-img,.d-meer-laden{display:none!important}
+  .topbar,.foot,nav,button,.deel-melding,video,iframe,.feed,[data-testid="video-debug"],.d-img,.d-meer-laden{display:none!important}
   .wrap,.detail{width:auto;max-width:none;margin:0;padding:0}
   .page-in{animation:none!important}
   .d-head{margin:0;gap:8px}
@@ -433,6 +428,12 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .empty strong{font-size:var(--t-kop);font-weight:600;color:var(--ink);letter-spacing:-.02em}
 .empty .textbtn{min-height:44px;padding:0 var(--sp3)}
 /* Leesinstellingen: één vaste rij-hoogte, scheiding tussen groepen en een menu dat zacht opent. */
+/* Inhoud van het later geopende leesmenu. */
+.leesmenu{position:absolute;top:52px;right:0;z-index:var(--z-menu);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--float);padding:16px;min-width:200px}
+.leesmenu .focus,.leesmenu .srcbtn{display:flex;width:100%;min-height:44px;justify-content:space-between}
+.leesmenu .srcbtn{justify-content:flex-start;gap:10px}
+.leesmenu .srcbtn-l{display:block}
+
 .leesmenu{padding:var(--sp2);border-radius:var(--rad3);min-width:240px;transform-origin:100% 0}
 .leesinstellingen[open] .leesmenu{animation:mni var(--dur-2) var(--ease-in) both}
 .leesmenu .focus,.leesmenu .srcbtn{min-height:48px;padding:0 var(--sp3);border-radius:var(--rad1);font-size:.9375rem;color:var(--ink)}
@@ -467,3 +468,6 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .bewaard-status{font-size:.8125rem;color:var(--soft);font-weight:500}
 .bewaard-detailstatus{max-width:720px;margin:var(--sp3) auto 0}
 .empty :is(a,button),.filternote :is(a,button){display:inline-flex;align-items:center}
+
+
+.detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}

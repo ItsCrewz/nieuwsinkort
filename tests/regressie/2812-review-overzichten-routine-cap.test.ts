@@ -1,7 +1,7 @@
-// Regressie PR #1585: gecontroleerde overzichten, bronwijzigingen bij routineartikelen en één maximum per run.
+// Regressie PR #1585: verwijderde overzichten, bronwijzigingen bij routineartikelen en één maximum per run.
 import assert from "node:assert/strict";
 import { routine, samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
-import { kort, leesVerder } from "../../worker/src/run-uitleg";
+import { leesVerder } from "../../worker/src/run-uitleg";
 import { fotos } from "../../worker/src/run-media";
 import { cluster, normLink, type Cand } from "../../worker/src/cluster";
 import { dagdata, merge, voorafTekst, etag, berekenBody } from "../../src/dagdata";
@@ -23,146 +23,28 @@ function kv() {
   };
 }
 
-const goedeZin = "Volgens de brandweer moeten inwoners bij stormschade zonder spoed 0900-0904 bellen en 112 alleen bij spoed.";
-const fouteZin = "Bel bij geen spoed 112 en bij spoed 0900-0904. De brandweer vraagt inwoners om het juiste nummer te gebruiken.";
-const andereZin = "Volgens de brandweer moeten inwoners bij stormschade zonder spoed 0900-0904 bellen. Bij spoed kunnen zij 112 bellen.";
-
-function overzichtWereld() {
-  const w = {
-    st: {} as any,
-    kv: kv(),
-    mode: "ok" as "ok" | "deterministisch" | "ai" | "herstel" | "uitval" | "ontbreekt",
-    gegenereerd: 0,
-    controles: 0,
-    streng: 0,
-    item: {
-      cat: "nl", geverifieerd: true, kop: "Brandweer geeft advies bij stormschade",
-      ai: "Volgens de brandweer moeten inwoners bij stormschade zonder spoed 0900-0904 bellen en 112 alleen bij spoed.",
-    } as any,
-  };
-  async function run(force = true, min = 0) {
-    const c: any = {
-      now: t0 + min * MIN, force, items: [structuredClone(w.item)], statItems: [], st: w.st,
-      tier: () => 1, modelNu: () => "m", runBudget: 9000,
-      usage: { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0 },
-      cfStand: async () => {}, aiFoutAf: async () => {},
-      env: {
-        NIEUWS: w.kv,
-        AI: {
-          run: async (_m: string, o: any) => {
-            const user = String(o?.messages?.[1]?.content || "");
-            if (user.includes("Te controleren:\n")) {
-              w.controles++;
-              if (w.mode === "uitval") throw new Error("timeout");
-              if (w.mode === "ontbreekt") return { response: JSON.stringify({ items: [] }) };
-              const arr = JSON.parse(user.slice(user.indexOf("Te controleren:\n") + 16));
-              const af = w.mode === "ai" || (w.mode === "herstel" && arr.some((x: any) => x.samenvatting.ai === andereZin));
-              return { response: JSON.stringify({ items: arr.map((x: any) => ({ id: x.id, ok: !af, reden: "niet onderbouwd" })) }) };
-            }
-            w.gegenereerd++;
-            const streng = user.includes("STRENGE HERPOGING");
-            if (streng) w.streng++;
-            let tekst = goedeZin;
-            if (w.mode === "deterministisch") tekst = fouteZin;
-            if (w.mode === "herstel") tekst = streng ? goedeZin : andereZin;
-            return { response: tekst };
-          },
-        },
-      },
-    };
-    await kort(c);
-    w.st = JSON.parse(JSON.stringify(c.st));
-    return c;
-  }
-  return { w, run };
-}
-
+// Ook oude, eerder geverifieerde overzichten mogen niet terugkeren via publicatiepaden.
 {
-  const { w, run } = overzichtWereld();
-  const c = await run();
-  assert.equal(c.kort, goedeZin);
-  assert.equal(c.tabSam.nl.tekst, goedeZin);
-  assert.equal(w.controles, 2, "dag- en taboverzicht krijgen beide een AI-controle");
-  assert.ok(c.kortGeverifieerd);
-  assert.ok(c.tabSam.nl.geverifieerd);
-
-  const cache = await run(false, 5);
-  assert.equal(cache.kort, goedeZin);
-  assert.equal(cache.tabSam.nl.tekst, goedeZin);
-  assert.equal(w.controles, 2, "gecontroleerde caches worden hergebruikt");
-
-  // Oude, nog niet gecontroleerde caches mogen niet rechtstreeks worden gepubliceerd.
-  w.st.kort = fouteZin;
-  delete w.st.kortGeverifieerd;
-  const tabKey = "tabsam:nl:laatste";
-  const tab = JSON.parse(w.kv.m.get(tabKey)!);
-  tab.sam.tekst = fouteZin;
-  delete tab.sam.geverifieerd;
-  w.kv.m.set(tabKey, JSON.stringify(tab));
-  w.mode = "deterministisch";
-  const oud = await run(false, 10);
-  assert.ok(!oud.kort.includes("bij geen spoed 112"));
-  assert.ok(!oud.tabSam.nl.tekst.includes("bij geen spoed 112"));
-  assert.equal(oud.kort, goedeZin, "terugval gebruikt het gecontroleerde bericht");
-
-  // Publicatie van oude KV-data en statische data laat ongecontroleerde overzichten weg.
   const orig = Date.now;
-  Date.now = () => t0 + 10 * MIN;
+  Date.now = () => t0;
   try {
-    const artikel = { id: "a", cat: "nl", kop: w.item.kop, ai: w.item.ai, samenvatting: "", punten: [], tijd: "11:00", t: t0, geverifieerd: true, bronnen: [{ site: "Brandweer", href: "https://www.brandweer.nl/nieuws/storm" }] };
-    const basis = { datum: dag, gegenereerd: new Date(t0).toISOString(), items: [artikel], filmpjes: [], dumpert: [] };
-    const onveilig = { ...basis, dag_samenvatting: fouteZin, tab_samenvatting: { nl: { tekst: fouteZin, ai: true, bron: "ai", gegenereerd: basis.gegenereerd } } };
-    const veilig = {
-      ...basis, gegenereerd: new Date(t0 + MIN).toISOString(),
-      dag_samenvatting: c.kort, dag_samenvatting_geverifieerd: c.kortGeverifieerd, tab_samenvatting: c.tabSam,
-    };
-    const vraag = async (store: Record<string, any>, stat: any, query = "") => {
-      const r = await dagdata({
-        request: new Request("https://nieuwsinkort.nl/data.json" + query),
-        env: { ASSETS: { fetch: async () => Response.json(stat) }, NIEUWS: { get: async (k: string) => store[k] ?? null } },
-      } as any);
-      return await r.json() as any;
-    };
-    for (const d of [
-      merge(onveilig, { ...onveilig, gegenereerd: veilig.gegenereerd }),
-      await vraag({}, onveilig, "?statisch=1"),
-      await vraag({ uur: onveilig }, onveilig),
-      await vraag({ "data-vooraf": dag + "\n" + 'W/"' + "a".repeat(40) + '" klaar=' + (t0 + 3600e3) + " v=1\n" + JSON.stringify(onveilig) }, onveilig),
-    ]) {
-      assert.equal(d.dag_samenvatting, "");
-      assert.equal(d.tab_samenvatting?.nl, undefined);
-      assert.equal(d.items.length, 1, "artikelen blijven staan");
+    const artikel = { id: "a", cat: "nl", kop: "Brandweer geeft advies", ai: "Lees bij Brandweer", alleenLink: true, punten: [], tijd: "11:00", t: t0, bronnen: [{ site: "Brandweer", href: "https://www.brandweer.nl/nieuws/storm" }] };
+    for (const geverifieerd of [false, true]) {
+      const oud = { datum: dag, gegenereerd: new Date(t0).toISOString(), items: [artikel], filmpjes: [], dag_samenvatting: "Oud dagoverzicht", dag_samenvatting_geverifieerd: geverifieerd, tab_samenvatting: { nl: { tekst: "Oud rubriekoverzicht", geverifieerd } } };
+      const vraag = async (store: Record<string, any>, query = "") => {
+        const r = await dagdata({ request: new Request("https://nieuwsinkort.nl/data.json" + query), env: { ASSETS: { fetch: async () => Response.json(oud) }, NIEUWS: { get: async (k: string) => store[k] ?? null } } } as any);
+        return await r.json() as any;
+      };
+      const body = await berekenBody(oud, oud, null, t0);
+      for (const d of [merge(oud, oud), await vraag({}, "?statisch=1"), await vraag({ uur: oud }), await vraag({ "data-vooraf": voorafTekst(dag, await etag(body), body, t0) })]) {
+        assert.equal(d.dag_samenvatting, undefined);
+        assert.equal(d.tab_samenvatting, undefined);
+        assert.equal(d.items.length, 1, "artikelen blijven staan");
+      }
     }
-    const samen = merge(onveilig, veilig);
-    assert.equal(samen.dag_samenvatting, goedeZin);
-    assert.equal(samen.tab_samenvatting.nl.tekst, goedeZin);
-    const body = await berekenBody(onveilig, veilig, null, Date.now());
-    const gepubliceerd = await vraag({ "data-vooraf": voorafTekst(dag, await etag(body), body) }, onveilig);
-    assert.equal(gepubliceerd.dag_samenvatting, goedeZin);
-    assert.equal(gepubliceerd.tab_samenvatting.nl.tekst, goedeZin);
   } finally { Date.now = orig; }
-  console.log("✓ dag- en taboverzichten en hun caches worden gecontroleerd");
+  console.log("✓ oude dag- en rubriekoverzichten blijven weg via alle publicatiepaden");
 }
-
-for (const mode of ["deterministisch", "ai", "herstel", "uitval", "ontbreekt"] as const) {
-  const { w, run } = overzichtWereld();
-  w.mode = mode;
-  const c = await run();
-  if (mode === "herstel") {
-    assert.equal(c.kort, goedeZin);
-    assert.equal(c.tabSam.nl.tekst, goedeZin);
-    assert.equal(w.streng, 2);
-  } else {
-    assert.equal(c.tabSam.nl.ai, false, mode);
-    assert.equal(c.tabSam.nl.tekst, goedeZin, mode);
-    assert.equal(c.kort, goedeZin, mode);
-    assert.equal(w.st.kort || "", "", "afgekeurd overzicht wordt niet als AI-cache bewaard");
-    assert.equal(w.kv.m.has("tabsam:nl:laatste"), false);
-    if (mode === "uitval" || mode === "ontbreekt") assert.equal(w.streng, 0, "bij uitval direct terugvallen");
-    else assert.equal(w.streng, 2, "hooguit één strengere herpoging per overzicht");
-  }
-}
-console.log("✓ overzichten vallen veilig terug bij afkeuring of uitval");
 
 const rss = "De politie in Haarlem meldt dat de vermiste man van 72 jaar is gevonden. Hij droeg een blauwe jas en is gezond thuis aangekomen bij zijn familie.";
 const negatief = rss.replace("is gevonden", "is niet gevonden");

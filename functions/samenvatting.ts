@@ -1,7 +1,7 @@
 // Cloudflare Pages Function: POST /samenvatting {id} -> samenvatting van één filmpje, op verzoek.
 // 1. KV-cache per video (vs:<id>), dus elk filmpje kost hooguit één keer AI.
 // 2. Tekst: YouTube-ondertiteling (ook automatische), anders spraak-naar-tekst met Whisper op de eerste
-//    paar minuten geluid (Dumpert-HLS: eerste stukjes; Instagram/X-mp4: alleen korte filmpjes).
+//    paar minuten geluid (Instagram/X-mp4: alleen korte filmpjes).
 // 3. Samenvatten in simpele, informele punten. Zelfde dagbudget als de uur-Worker: het uurnieuws gaat voor
 //    (er blijft ruimte gereserveerd voor de rest van de dag), boven 70% het kleine model, pas bij het plafond een nette melding.
 // Alleen filmpjes die nu op de site staan (geen willekeurige URL's ophalen).
@@ -183,8 +183,8 @@ async function vindVideo(env: Env, req: Request, id: string): Promise<{ v: any |
   if (!c || Date.now() - c.at >= 60e3) {
     const lists: any[] = [];
     let ok = true;
-    try { const H = await env.NIEUWS.get("uur", { type: "json", cacheTtl: 60 }); if (H) lists.push(...(H.filmpjes || []), ...(H.dumpert || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
-    try { const res = await env.ASSETS.fetch(new URL("/data.json", req.url).toString()); if (!res.ok) throw new Error("status"); const S: any = await res.json(); lists.push(...(S.filmpjes || []), ...(S.dumpert || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
+    try { const H = await env.NIEUWS.get("uur", { type: "json", cacheTtl: 60 }); if (H) lists.push(...(H.filmpjes || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
+    try { const res = await env.ASSETS.fetch(new URL("/data.json", req.url).toString()); if (!res.ok) throw new Error("status"); const S: any = await res.json(); lists.push(...(S.filmpjes || [])); } catch { ok = false; console.error("samenvatting: fout bij fallback"); }
     c = { at: Date.now(), lists, ok };
     if (ok) lijstCache.set(env.NIEUWS, c);
   }

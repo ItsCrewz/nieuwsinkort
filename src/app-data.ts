@@ -62,7 +62,6 @@ export function useData() {
       d.items = d.items.map(herindeel); // ook statische/oude data: buitenland uit "nl" halen
       d.filmpjes ??= [];
       zaaiSamenvattingen(d.samenvattingen);
-      d.dumpert ??= [];
       d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken
       const nieuw = !!generatie.current && Date.parse(d.gegenereerd || "") > Date.parse(generatie.current);
       if (!generatie.current || nieuw) generatie.current = d.gegenereerd;

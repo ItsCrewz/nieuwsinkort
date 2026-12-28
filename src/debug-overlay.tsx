@@ -32,8 +32,7 @@ export function DebugOverlay() {
         const balk = balkTijden.get(v)?.();
         return `#${i} slot ${v.dataset.slot ?? "-"} slide ${slide?.dataset.i ?? "geparkeerd"} actief ${actief ? "ja" : "nee"} ${type}\n src ${(v.getAttribute("src") || "-").slice(0, 60)}\n cur ${(v.currentSrc || "-").slice(0, 60)}\n autoplay geblokkeerd: ${v.dataset.autoplayBlokkade ? `ja (${v.dataset.autoplayBlokkade})` : "nee"}\n paused ${v.paused} muted ${v.muted} seeking ${v.seeking} ready ${v.readyState} net ${v.networkState} tijd ${getal(v.currentTime)}/${getal(v.duration)}\n${frameRegel(v.videoWidth, v.videoHeight, frameTijden.get(v)?.(), nu)}\n buffer ${buffer}${actief && balk !== undefined ? `\n balk ${getal(balk)} drift ${getal(balk - v.currentTime)}` : ""}`;
       });
-      const actieveVideo = videos.find((v) => v.closest<HTMLElement>(".fslide")?.getAttribute("aria-current") === "true");
-      const routeRegel = actieveVideo?.dataset.dumpertRoute ? `dumpert route: ${actieveVideo.dataset.dumpertRoute}\n` : "";
+      const routeRegel = "";
       const pool = videos.filter((v) => v.dataset.slot !== undefined).sort((a, b) => Number(a.dataset.slot) - Number(b.dataset.slot))
         .map((v) => `${v.dataset.slot}→${v.closest<HTMLElement>(".fslide")?.dataset.i ?? "-"}(${v.getAttribute("src") ? (v.dataset.mse === "1" ? "MSE" : v.dataset.debugKind === "hls" ? "HLS" : "mp4") : "leeg"})`).join(" ");
       // Alleen het src-attribuut telt als bron; een oud currentSrc na load() blijft soms staan.

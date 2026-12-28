@@ -20,7 +20,7 @@ import { DurableObject } from "cloudflare:workers";
 import { voorbereiden, jobs, bronstats } from "./run-voorbereiden";
 import { kandidaten, routine, samenvattingen, voorafArtikels, budget, items } from "./run-samenvatten";
 import { filmpjes, fotos } from "./run-media";
-import { leesVerder, kort, weer } from "./run-uitleg";
+import { leesVerder, weer } from "./run-uitleg";
 import { wegschrijven, kvOpslaan } from "./run-opslaan";
 import type { RunCtx } from "./run-ctx";
 
@@ -199,7 +199,6 @@ export class Runner extends DurableObject<Env> {
     await filmpjes(c);
     await fotos(c);
     await leesVerder(c);
-    await kort(c);
     await weer(c);
     await wegschrijven(c);
     return await kvOpslaan(c);

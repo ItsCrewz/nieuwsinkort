@@ -150,7 +150,7 @@ function normaliseer(b: unknown): BewaardBericht | null {
       delete kandidaat.dag;
       delete kandidaat.datum;
     }
-    if (valideer({ gegenereerd: `${dag}T12:00:00Z`, datum: dag, dag_samenvatting: "", items: [kandidaat], filmpjes: [], dumpert: [] }).data.items.length !== 1) return null;
+    if (valideer({ gegenereerd: `${dag}T12:00:00Z`, datum: dag, items: [kandidaat], filmpjes: [] }).data.items.length !== 1) return null;
     const uit: BewaardBericht = item === b ? { item: kandidaat as Item, dag } : { ...b, item: kandidaat as Item, dag };
     return herstelBewaard(uit);
   } catch { return null; }

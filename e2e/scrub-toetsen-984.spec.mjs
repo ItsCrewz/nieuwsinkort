@@ -6,7 +6,7 @@ test.use({ hasTouch: true });
 
 const media = readFileSync("tests/fixtures/stil.webm");
 const nu = Date.now();
-const video = (n, bron, embed) => ({ titel: `Testfilmpje ${n}`, ai: "", bron, href: bron === "YouTube" ? `https://www.youtube.com/shorts/yt${n}abcdef` : `https://www.dumpert.nl/item/${n}_abc`, embed, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: nu - n * 60000 });
+const video = (n, bron, embed) => ({ titel: `Testfilmpje ${n}`, ai: "", bron, href: bron === "YouTube" ? `https://www.youtube.com/shorts/yt${n}abcdef` : `https://video.voorbeeld.test/kijk/${n}_abc`, embed, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: nu - n * 60000 });
 
 test("slidertoetsen wijzigen de voortgang zonder van video te wisselen (#984)", async ({ page }) => {
   // Een vaste duur en stand maken de controle onafhankelijk van de afspeelsnelheid.

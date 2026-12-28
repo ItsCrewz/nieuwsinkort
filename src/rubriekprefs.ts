@@ -5,7 +5,7 @@ export type GezienMap = Record<string, number>;
 type Opslag = Pick<Storage, "getItem" | "setItem">;
 const SLEUTEL = "nieuwsinkort-rubrieken";
 const GEZIEN = "nieuwsinkort-rubrieken-gezien";
-const lijst = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))] : [];
+const lijst = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.toLowerCase() !== "dumpert"))] : [];
 const opslag = (): Opslag | null => { try { return window.localStorage; } catch { return null; } };
 
 export function leesRubriekPrefs(o: Opslag | null = opslag()): RubriekPrefs {
@@ -44,7 +44,7 @@ export const wissel = (l: string[], id: string): string[] => l.includes(id) ? l.
 export function leesGezien(o: Opslag | null = opslag()): GezienMap {
   try {
     const v = JSON.parse(o?.getItem(GEZIEN) ?? "null");
-    return Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([, t]) => typeof t === "number" && Number.isFinite(t))) as GezienMap;
+    return Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([k, t]) => k.toLowerCase() !== "dumpert" && typeof t === "number" && Number.isFinite(t))) as GezienMap;
   } catch { return {}; }
 }
 export function markeerGezien(id: string, nu = Date.now(), o: Opslag | null = opslag()): void {

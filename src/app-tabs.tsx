@@ -1,32 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rustig } from "./beweging";
 import { Icon } from "./icons";
-import { bronnenTekst } from "./leesverder";
 import { rubriekTabId, tabOpties, tabToets, type TabOpt } from "./tabs";
 import type { Data, View } from "./types";
-import { BionicText } from "./ui";
-
-export function Briefing({ text, bionic, sources, time, note }: { text: string; bionic: boolean; sources: number; time: string; note?: string }) {
-  return (
-    <section className="brief" aria-label="In het kort">
-      <h2 className="kicker">In het kort</h2>
-      {text ? (
-        <p className="brief-text bn">
-          <BionicText text={text} on={bionic} />
-        </p>
-      ) : (
-        <p className="brief-text muted">De samenvatting van vandaag komt er zo aan.</p>
-      )}
-      {sources > 0 ? (
-        <p className="brief-meta">
-          Samengevat uit {bronnenTekst(sources)}
-          {time ? <> · <span className="tnum">{time}</span></> : null}
-        </p>
-      ) : null}
-      {note ? <p className="brief-note">{note}</p> : null}
-    </section>
-  );
-}
 
 export // ---------------------------------------------------------------- tabs
 // Gesegmenteerde rubriekkeuze. Past alles niet op één regel, dan gaan de laatste rubrieken in "Meer"
@@ -182,7 +158,7 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
               className={`tab cat-${o.id}`}
               role="tab"
               id={rubriekTabId(o.value)}
-              data-video-tab={o.value === "filmpjes" || o.value === "dumpert" ? "" : undefined}
+              data-video-tab={o.value === "filmpjes" ? "" : undefined}
               aria-controls="rubriek-paneel"
               aria-selected={view === o.value}
               tabIndex={view === o.value ? 0 : -1}
@@ -220,7 +196,7 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
                       type="button"
                       role="menuitem"
                       className="menu-item"
-                      data-video-tab={o.value === "filmpjes" || o.value === "dumpert" ? "" : undefined}
+                      data-video-tab={o.value === "filmpjes" ? "" : undefined}
                       onClick={() => {
                         focusKeuze.current = o.value;
                         setOpen(false);

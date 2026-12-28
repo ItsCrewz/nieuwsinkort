@@ -293,9 +293,9 @@ test("pinch op geopende videofeed en negatieve touch-actioncontrole", async ({ p
   await page.route(/^(?!http:\/\/127\.0\.0\.1:4173\/)/, (route) => route.abort());
   await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
   const tijd = Date.parse("2026-01-15T12:00:00Z");
-  const items = Array.from({ length: 3 }, (_, n) => ({ titel: `Testfilmpje ${n}`, ai: "", bron: "Dumpert", href: `https://www.dumpert.nl/item/${n}_abc`, embed: `https://media.test/${n}.mp4`, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: tijd - n * 60000 }));
-  await page.route("**/data.json*", (route) => route.fulfill({ json: { gegenereerd: new Date(tijd).toISOString(), datum: "15 januari 2026", dag_samenvatting: "", weer: {}, items: [], dumpert: items, filmpjes: [] } }));
-  await page.goto("/#/dumpert");
+  const items = Array.from({ length: 3 }, (_, n) => ({ titel: `Testfilmpje ${n}`, ai: "", bron: "Voorbeeld", href: `https://video.voorbeeld.test/kijk/${n}_abc`, embed: `https://media.test/${n}.mp4`, thumb: "", populariteit: "1 views", tijd: "12:00", soort: "short", t: tijd - n * 60000 }));
+  await page.route("**/data.json*", (route) => route.fulfill({ json: { gegenereerd: new Date(tijd).toISOString(), datum: "15 januari 2026", dag_samenvatting: "", weer: {}, items: [], filmpjes: items } }));
+  await page.goto("/#/filmpjes");
   await page.locator(".vcard-open").first().tap();
   const feed = page.locator(".feed");
   await expect(feed).toHaveCSS("touch-action", /pinch-zoom/);

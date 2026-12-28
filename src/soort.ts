@@ -9,6 +9,6 @@ export function soortVan(v: { titel?: string; href?: string; embed?: string; bro
   if (JOURNAAL_RE.test(v.titel || "")) return "journaal";
   const u = `${v.href || ""} ${v.embed || ""}`;
   if (/youtube\.com\/shorts\//i.test(u)) return "short";
-  if (/youtube(?:-nocookie)?\.com\/(?:watch|embed|live)|youtu\.be\//i.test(u) && !/dumpert/i.test(v.bron || "")) return "journaal";
+  if (/youtube(?:-nocookie)?\.com\/(?:watch|embed|live)|youtu\.be\//i.test(u)) return "journaal";
   return "short";
 }

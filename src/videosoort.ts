@@ -12,7 +12,6 @@ export type Player =
 
 export function playerFor(v: Video): Player {
   const e = v.embed || "";
-  try { if (new URL(e).hostname === "media.dumpert.nl") return null; } catch { /* geen media-URL */ }
   const yt = youtubeId(e) || youtubeId(v.href);
   if (yt) {
     return {
@@ -26,15 +25,7 @@ export function playerFor(v: Video): Player {
   return null;
 }
 
-// media.dumpert.nl staat geen andere sites toe (CORS). Native HLS (Safari/iOS) heeft daar geen last
-// van; hls.js (Chrome/Firefox) haalt Dumpert via onze eigen proxy /media/dumpert/... (Pages Function).
 export function viaProxy(src: string): string {
-  try {
-    const u = new URL(src);
-    if (u.hostname === "media.dumpert.nl") return `/media/dumpert${u.pathname}${u.search}`;
-  } catch {
-    /* laat staan */
-  }
   return src;
 }
 

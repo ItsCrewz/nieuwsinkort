@@ -46,7 +46,6 @@ const GROUPS = [
   { id: "f1", label: "Formule 1" },
   { id: "auto", label: "Auto" },
   { id: "filmpjes", label: "Filmpjes" },
-  { id: "dumpert", label: "Dumpert" },
 ];
 
 // Rubriekloze 'social'-feeds koppelen aan een rubriek
@@ -128,16 +127,16 @@ for (const f of feeds) {
   g.set(id, s);
 }
 
-// Filmpjes/Dumpert uit filmpjes.py
+// Filmpjes uit filmpjes.py
 if (existsSync(FILMPJES)) {
   const py = readFileSync(FILMPJES, "utf8");
   const bronnen = [...py.matchAll(/"bron":\s*"([^"]+)"/g)].map((m) => m[1]);
   const yt = /YT_NIEUWS\s*=\s*\{([\s\S]*?)\n\}/.exec(py);
   const kanalen = yt ? [...yt[1].matchAll(/"([^"]+)"\s*:/g)].map((m) => m[1]) : [];
   for (const b of new Set(bronnen)) {
-    const cat = /dumpert/i.test(b) ? "dumpert" : "filmpjes";
+    const cat = "filmpjes";
     const id = norm(b);
-    const info = b === "YouTube" && kanalen.length ? kanalen.join(", ") : b === "Dumpert" ? "Toppers van vandaag" : "";
+    const info = b === "YouTube" && kanalen.length ? kanalen.join(", ") : "";
     groups.get(cat).set(id, { id, naam: b, alias: new Set([id]), hosts: new Set(), soort: new Set(), feeds: 1, info });
   }
 }

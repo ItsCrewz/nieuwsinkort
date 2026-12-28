@@ -71,12 +71,10 @@ type Bron2 = { bron: string; href: string };
 export type Soort = "short" | "journaal";
 export type Data = {
   datum: string;
-  dag_samenvatting: string;
-  tab_samenvatting?: Partial<Record<View, { tekst: string; ai: boolean; bron: string; gegenereerd: string }>>;
+  dag_samenvatting?: string;
   weer: Weer;
   filmpjes: Video[];
   samenvattingen?: Record<string, { punten: string[]; bron: "ondertiteling" | "spraak"; sec?: number }>;
-  dumpert: Video[];
   items: Item[];
   gegenereerd?: string;
   /** Expliciet ingetrokken berichten; gewone dagelijkse afwezigheid is geen intrekking. */
@@ -90,4 +88,4 @@ export type Data = {
 };
 /** vandaag = items gepubliceerd sinds 00:00 Europe/Amsterdam; null = feed niet bereikbaar/onleesbaar. */
 export type BronStat = { vandaag: number | null; laatste?: string; fout?: string; /** storing zonder fouttekst */ storing?: boolean; /** laatste keer dat ophalen lukte */ ok?: string };
-export type View = "alles" | Cat | "filmpjes" | "dumpert";
+export type View = "alles" | Cat | "filmpjes";

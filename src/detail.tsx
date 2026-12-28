@@ -1,6 +1,6 @@
-import { BewaarKnop, KopBewaard, bewaarUitgebreid } from "./bewaar-knop";
-import { bewaardLive } from "./bewaard-live";
+import { BewaarKnop, bewaarUitgebreid } from "./bewaar-knop";
 import { toonBewaard, type BewaardBericht } from "./bewaard";
+import OnderNavigatie from "./ondernavigatie";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -183,7 +183,7 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 
 export { escapeSluit } from "./kopfocus";
 
-export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: { bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
+export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, zonderNavigatie }: { zonderNavigatie?: boolean; bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
   if (bewaard) { bewaard = toonBewaard(bewaard); item = bewaard.item; }
   const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
@@ -228,7 +228,6 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
         {videobron ? <a className="btn ghost d-more" href={veiligeUrl(videobron.href)} target="_blank" rel="noopener noreferrer">Bekijk video bij {videobron.site}<span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
       </header>
       <BewaarKnop item={item} dag={dag} />
-      {!bewaard && <KopBewaard data={bewaardLive.data} live={bewaardLive.live} />}
       {item.alleenLink ? <section className="d-kort" aria-label="Lees bij de uitgever">
         {(item.bronnen ?? []).filter((b) => veiligeUrl(b.href)).map((b, n) => <p key={b.href + n}>
           <strong>{b.site}</strong>{" "}
@@ -267,6 +266,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard }: 
           </p>
         ))}
       </section>
+      {!zonderNavigatie && <OnderNavigatie />}
     </article>
   );
 }

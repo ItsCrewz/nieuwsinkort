@@ -13,53 +13,54 @@ const vid = (id: string, embed: string, thumb = `https://img.example/${id}.jpg`)
 // kleine stand-in voor playerFor/viaProxy uit video.tsx (die haalt React-componenten mee)
 const h: Hulp = {
   playerFor: (v): Speler => (/\.m3u8/.test(v.embed || "") ? { kind: "hls", src: v.embed! } : /\.mp4/.test(v.embed || "") ? { kind: "mp4", src: v.embed! } : /youtube/.test(v.embed || "") ? { kind: "youtube", src: v.embed! } : null),
-  viaProxy: (s) => s.replace("https://media.dumpert.nl", "/media/dumpert"),
+  viaProxy: (s) => s,
 };
-const dmp = (n: number) => Array.from({ length: n }, (_, i) => vid(`d${i}`, `https://media.dumpert.nl/v/${i}/index.m3u8`));
+const hls = (n: number) => Array.from({ length: n }, (_, i) => vid(`h${i}`, `https://media.example/v/${i}/index.m3u8`));
 const flm = (n: number) => Array.from({ length: n }, (_, i) => vid(`f${i}`, `https://scontent-lis1-1.cdninstagram.com/o1/${i}.mp4?x=1`));
 
 t("alle verbindingen: 6 thumbs per tab, chunk, 2 hls via proxy, eerste mp4, preconnect", () => {
-  const p = planVoorladen(flm(8), dmp(8), false, h);
-  assert.equal(p.thumbs.length, 12);
+  const p = planVoorladen([...flm(4).slice(0, 1), ...hls(3), ...flm(4).slice(1)], false, h);
+  assert.equal(p.thumbs.length, 6);
   assert.equal(p.hlsChunk, true);
-  assert.deepEqual(p.hls, ["/media/dumpert/v/0/index.m3u8", "/media/dumpert/v/1/index.m3u8"]);
+  assert.deepEqual(p.hls, ["https://media.example/v/0/index.m3u8", "https://media.example/v/1/index.m3u8"]);
   assert.equal(p.mp4, flm(1)[0].embed);
   assert.deepEqual(p.preconnect, ["https://scontent-lis1-1.cdninstagram.com"]);
 });
 t("Safari: geen hls.js-chunk, preconnect rechtstreeks naar de videobron", () => {
-  const p = planVoorladen([], dmp(4), true, h);
+  const p = planVoorladen(hls(4), true, h);
   assert.equal(p.hlsChunk, false);
   assert.deepEqual(p.hls, []);
-  assert.deepEqual(p.preconnect, ["https://media.dumpert.nl"]);
+  assert.deepEqual(p.preconnect, ["https://media.example"]);
   assert.equal(p.thumbs.length, 4);
 });
 t("ontdubbelen en ongeldige thumbs", () => {
-  const a = vid("a", "https://media.dumpert.nl/v/a/index.m3u8", "https://img.example/zelfde.jpg");
-  const b = vid("b", "https://media.dumpert.nl/v/a/index.m3u8", "https://img.example/zelfde.jpg");
-  const c = vid("c", "https://media.dumpert.nl/v/c/index.m3u8", "javascript:alert(1)");
-  const d = vid("d", "https://media.dumpert.nl/v/d/index.m3u8", "");
-  const p = planVoorladen([], [a, b, c, d], false, h);
+  const a = vid("a", "https://media.example/v/a/index.m3u8", "https://img.example/zelfde.jpg");
+  const b = vid("b", "https://media.example/v/a/index.m3u8", "https://img.example/zelfde.jpg");
+  const c = vid("c", "https://media.example/v/c/index.m3u8", "javascript:alert(1)");
+  const d = vid("d", "https://media.example/v/d/index.m3u8", "");
+  const p = planVoorladen([a, b, c, d], false, h);
   assert.deepEqual(p.thumbs, ["https://img.example/zelfde.jpg"]);
-  assert.deepEqual(p.hls, ["/media/dumpert/v/a/index.m3u8", "/media/dumpert/v/c/index.m3u8"]);
+  assert.deepEqual(p.hls, ["https://media.example/v/a/index.m3u8", "https://media.example/v/c/index.m3u8"]);
 });
 t("youtube: alleen preconnect; mp4 buiten de eerste drie telt niet", () => {
   const yt = vid("y", "https://www.youtube-nocookie.com/embed/abcdefghijk");
-  const p = planVoorladen([yt, ...flm(1).map((v) => ({ ...v, embed: "x" })), vid("z", "x"), ...flm(2)], [], false, h);
+  const p = planVoorladen([yt, ...flm(1).map((v) => ({ ...v, embed: "x" })), vid("z", "x"), ...flm(2)], false, h);
   assert.deepEqual(p.preconnect, ["https://www.youtube-nocookie.com"]);
   assert.equal(p.mp4, null);
 });
-t("Dumpert-thumb loopt via de proxy, andere thumbs blijven", () => {
-  const d = vid("d", "https://media.dumpert.nl/dmp/media/video/ab/index.m3u8", "https://media.dumpert.nl/dmp/media/video/ab/poster-small.jpg");
+t("Video-thumbs blijven bij voorladen", () => {
+  const d = vid("d", "https://media.example/vid/ab/index.m3u8", "https://media.example/vid/ab/poster-small.jpg");
   const f = vid("f", "x", "https://img.example/f.jpg");
-  const p = planVoorladen([f], [d], false, h);
-  assert.deepEqual(p.thumbs, ["https://img.example/f.jpg", "/media/dumpert/dmp/media/video/ab/poster-small.jpg"]);
+  const p = planVoorladen([f, d], false, h);
+  assert.deepEqual(p.thumbs, ["https://img.example/f.jpg", "https://media.example/vid/ab/poster-small.jpg"]);
 });
 t("zonder video (Home): alleen thumbs, geen chunk/hls/mp4/preconnect; met video hetzelfde als voorheen", () => {
-  const zonder = planVoorladen(flm(8), dmp(8), false, h, false);
-  assert.equal(zonder.thumbs.length, 12);
+  const hls2 = [vid("h1", "https://media.example/v/h1/index.m3u8"), vid("h2", "https://media.example/v/h2/index.m3u8")];
+  const zonder = planVoorladen([...hls2, ...flm(6)], false, h, false);
+  assert.equal(zonder.thumbs.length, 6);
   assert.deepEqual({ ...zonder, thumbs: [] }, { thumbs: [], preconnect: [], hlsChunk: false, hls: [], mp4: null });
-  const met = planVoorladen(flm(8), dmp(8), false, h, true);
-  assert.deepEqual(met, planVoorladen(flm(8), dmp(8), false, h));
+  const met = planVoorladen([...hls2, ...flm(6)], false, h, true);
+  assert.deepEqual(met, planVoorladen([...hls2, ...flm(6)], false, h));
   assert.equal(met.hlsChunk, true);
   assert.equal(met.hls.length, 2);
   assert.ok(met.mp4);
@@ -75,7 +76,7 @@ t("playlist: tussenregels tussen varianttag en URI", () => {
   assert.equal(laagsteVariant("#EXT-X-STREAM-INF:BANDWIDTH=10\n\n#c\n", b), "");
 });
 t("lege lijsten", () => {
-  assert.deepEqual(planVoorladen([], [], false, h), { thumbs: [], preconnect: [], hlsChunk: false, hls: [], mp4: null });
+  assert.deepEqual(planVoorladen([], false, h), { thumbs: [], preconnect: [], hlsChunk: false, hls: [], mp4: null });
 });
 t("playlist: laagste variant en eerste segmenten", () => {
   const m = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nhi/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=1x1\nlo/index.m3u8\n";

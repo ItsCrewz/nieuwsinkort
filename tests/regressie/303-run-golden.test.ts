@@ -84,7 +84,7 @@ const runner = new Runner({ storage: store, blockConcurrencyWhile: async (fn: ()
 globalThis.fetch = (async (u: any) => {
   const url = String(u);
   if (url.includes("/bronnen.json")) return Response.json(bronnen);
-  if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: new EchteDate(T0 - 240 * MIN).toISOString(), items: [], filmpjes: [], dumpert: [] });
+  if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: new EchteDate(T0 - 240 * MIN).toISOString(), items: [], filmpjes: [] });
   return new Response("nee", { status: 404 });
 }) as any;
 
@@ -111,8 +111,8 @@ stand.aiAanroepen = sha(canon(tellers));
 const uur = JSON.parse(km.get("uur") || "{}");
 assert.ok(uur.items.length >= 5, "nieuwsitems");
 assert.ok(uur.items.some((i: any) => i.ai?.startsWith("AI-uitleg")), "AI-samenvattingen");
-assert.ok(tellers.samen > 0 && tellers.kort > 0 && tellers.tab > 0 && tellers.diep > 0 && tellers.weer > 0 && tellers.art > 0 && tellers.og > 0, JSON.stringify(tellers));
-assert.ok(uur.dumpert.length === 2 && uur.filmpjes.length > 0, `filmpjes en dumpert ${uur.dumpert.length} ${uur.filmpjes.length}`);
+assert.ok(tellers.samen > 0 && tellers.kort === 0 && tellers.tab === 0 && tellers.diep > 0 && tellers.weer > 0 && tellers.art > 0 && tellers.og > 0, JSON.stringify(tellers));
+assert.ok(!uur.dumpert && uur.filmpjes.length > 0, `filmpjes ${uur.filmpjes.length}`);
 assert.ok(km.has("meer") && km.has("state"), "meer en state");
 
 const pad = "tests/fixtures/303-run-golden.json";

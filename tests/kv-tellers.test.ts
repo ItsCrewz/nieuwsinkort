@@ -49,7 +49,7 @@ await t("bewaarGroqStand: gelijktijdige verzoeken verliezen elkaars stand niet",
 // twee verschillende filmpjes tegelijk door de Function, beide via Groq
 const tekst = "Dit is een voldoende lange transcriptie over het nieuws van vandaag en meer informatie.";
 function omgeving(kv: ReturnType<typeof nepKv>, ids: string[]) {
-  kv.m.set("uur", JSON.stringify({ filmpjes: ids.map((id) => ({ href: `https://www.dumpert.nl/item/${id}`, embed: "https://media.example/test.mp4", titel: "Test", bron: "Test" })) }));
+  kv.m.set("uur", JSON.stringify({ filmpjes: ids.map((id) => ({ href: `https://instagram.com/reel/${id}`, embed: "https://media.example/test.mp4", titel: "Test", bron: "Test" })) }));
   return { GROQ_API_KEY: "test", NIEUWS: kv, ASSETS: { fetch: async () => Response.json({}) }, AI: { run: async () => { throw new Error("geen Cloudflare"); } } } as any;
 }
 const post = (env: any, id: string) => onRequestPost({ request: new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }), env } as any);
@@ -66,7 +66,7 @@ try {
       if (u.includes("chat/completions")) { await pauze(); modellen.push(JSON.parse(init.body).model); return Response.json({ choices: [{ message: { content: "- Eerste punt van het nieuws\n- Tweede punt van het nieuws" } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }); }
       return new Response(new Uint8Array(100));
     }) as typeof fetch;
-    const antwoorden = await Promise.all(ids.map((id) => post(env, `d-${id}`).then((r) => r.json() as Promise<any>)));
+    const antwoorden = await Promise.all(ids.map((id) => post(env, `ig-${id}`).then((r) => r.json() as Promise<any>)));
     assert.ok(antwoorden.every((a) => a.ok), JSON.stringify(antwoorden));
     const s = JSON.parse(kv.m.get(`groq-chat:${dag}`)!) as LlmState;
     assert.equal(Object.values(s).reduce((x, y) => x + y.calls, 0), ids.length, "elke chat-aanroep staat in de stand");
@@ -83,7 +83,7 @@ try {
       if (u.includes("chat/completions")) { modellen.push(JSON.parse(init.body).model); return Response.json({ choices: [{ message: { content: "- Eerste punt van het nieuws\n- Tweede punt van het nieuws" } }] }); }
       return new Response(new Uint8Array(100));
     }) as typeof fetch;
-    assert.equal(((await (await post(env, "d-x9")).json()) as any).ok, true);
+    assert.equal(((await (await post(env, "ig-x9")).json()) as any).ok, true);
     assert.deepEqual(modellen, ["qwen/qwen3.8-27b"], "120b is volgens de Worker-stand vol");
     const s = JSON.parse(kv.m.get(`groq-chat:${dag}`)!) as LlmState;
     assert.equal(s["groq:openai/gpt-oss-120b"], undefined, "de meegenomen Worker-stand wordt niet in groq-chat gekopieerd");

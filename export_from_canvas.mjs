@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Haalt DATUM, DAG_SAMENVATTING, WEER, FILMPJES, DUMPERT en ITEMS uit de canvas-broncode
+// Haalt DATUM, WEER, FILMPJES en ITEMS uit de canvas-broncode
 // en schrijft public/data.json.
 // Gebruik: node export_from_canvas.mjs <canvas-bron.txt> [uitvoer.json]
 import fs from "node:fs";
@@ -75,10 +75,8 @@ function extract(name, fallback) {
 const warnings = [];
 const data = {
   datum: extract("DATUM"),
-  dag_samenvatting: extract("DAG_SAMENVATTING", ""),
   weer: extract("WEER", {}),
   filmpjes: extract("FILMPJES", []),
-  dumpert: extract("DUMPERT", []),
   items: extract("ITEMS"),
   gegenereerd: new Date().toISOString(),
 };
@@ -91,14 +89,14 @@ function soortVan(v) {
   if (JOURNAAL_RE.test(v.titel || "")) return "journaal";
   const u = `${v.href || ""} ${v.embed || ""}`;
   if (/youtube\.com\/shorts\//i.test(u)) return "short";
-  if (/youtube(?:-nocookie)?\.com\/(?:watch|embed|live)|youtu\.be\//i.test(u) && !/dumpert/i.test(v.bron || "")) return "journaal";
+  if (/youtube(?:-nocookie)?\.com\/(?:watch|embed|live)|youtu\.be\//i.test(u)) return "journaal";
   return "short";
 }
 if (Array.isArray(data.filmpjes)) data.filmpjes = data.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }));
 
 // Basiscontrole van de vormen
 if (typeof data.datum !== "string") throw new Error("datum ongeldig");
-for (const k of ["filmpjes", "dumpert", "items"]) {
+for (const k of ["filmpjes", "items"]) {
   if (!Array.isArray(data[k])) throw new Error(`${k} is geen lijst`);
 }
 for (const it of data.items) {
@@ -110,15 +108,8 @@ fs.writeFileSync(out, JSON.stringify(data, null, 1) + "\n");
 const per = {};
 for (const it of data.items) per[it.cat] = (per[it.cat] || 0) + 1;
 console.log(
-  `Geschreven: ${out}\n  datum: ${data.datum}\n  items: ${data.items.length} ${JSON.stringify(per)}\n  filmpjes: ${data.filmpjes.length}\n  dumpert: ${data.dumpert.length}\n  weer: ${data.weer?.nu?.temp ?? "?"}° (${data.weer?.bijgewerkt ?? "?"})`
+  `Geschreven: ${out}\n  datum: ${data.datum}\n  items: ${data.items.length} ${JSON.stringify(per)}\n  filmpjes: ${data.filmpjes.length}\n  weer: ${data.weer?.nu?.temp ?? "?"}° (${data.weer?.bijgewerkt ?? "?"})`
 );
-
-// Dumpert: elk item een afspeelbare stream geven (of weglaten als het geen video is).
-try {
-  execFileSync(process.execPath, [path.join(here, "scripts", "fix-dumpert.mjs"), out], { stdio: "inherit", timeout: 120000 });
-} catch (e) {
-  console.warn("Let op: fix-dumpert mislukt:", e?.message || e);
-}
 
 // Foto's per bericht (RSS-foto's + og:image van elke bron, dubbele/kleine/logo's eruit).
 try {

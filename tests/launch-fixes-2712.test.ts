@@ -1,11 +1,11 @@
-// Launch-fixes (#2712): edgecache /data.json, HEAD, dumpert-proxy, basisheaders, nette 404, /meer-404-cache, verouderde terugval, bearer.
+// Launch-fixes (#2712): edgecache /data.json, HEAD, basisheaders, nette 404, /meer-404-cache, verouderde terugval, bearer.
 import assert from "node:assert/strict";
-import { onRequestGet, onRequestHead, berekenBody, etag, voorafTekst } from "../functions/data.json";
+import { onRequestGet, onRequestHead, berekenBody, etag } from "../functions/data.json";
 import { onRequestGet as meerGet, onRequestHead as meerHead } from "../functions/meer";
 import { onRequestGet as sitemapGet, onRequestHead as sitemapHead } from "../functions/sitemap.xml";
-import { onRequest as dumpert, hotlink, LIMIET } from "../functions/media/dumpert/[[path]]";
 import { metBasisHeaders } from "../functions/_middleware";
 import { onRequestGet as bericht } from "../functions/bericht/[[pad]]";
+import { voorafTekst } from "../src/dagdata";
 import { bearerGeldig } from "../src/bearer";
 import { dataVerouderd, isTerugval, laadData } from "../src/vroeg";
 
@@ -18,7 +18,7 @@ let puts = 0;
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: { match: async (r: Request) => winkel.get(r.url)?.clone(), put: async (r: Request, res: Response) => { puts++; winkel.set(r.url, res); } } } });
 
 const nu = new Date().toISOString();
-const S = { gegenereerd: nu, items: [], filmpjes: [], dumpert: [] };
+const S = { gegenereerd: nu, items: [], filmpjes: [] };
 const body = await berekenBody(S, S, null);
 const tag = await etag(body);
 let kvLezingen = 0;
@@ -69,39 +69,6 @@ await t("H2: /meer-404 krijgt een korte s-maxage en wordt uit de edgecache bedie
   const r2 = await meerGet(req("ontbreekt")); assert.equal(r2.status, 404);
   assert.equal(lezingen, 1, "tweede 404 uit edgecache");
   const ok = await meerGet(req("a")); assert.equal(ok.status, 200);
-});
-
-await t("M1: dumpert-proxy weigert hotlinks, vreemde redirects, verkeerde typen en te grote bestanden", async () => {
-  const echt = globalThis.fetch;
-  const pad = "dmp/media/video/ab12-cd/480/seg-1.ts";
-  const vr = (h: Record<string, string> = {}) => dumpert({ request: new Request("https://nieuwsinkort.nl/media/dumpert/x", { headers: h }), params: { path: pad } });
-  try {
-    globalThis.fetch = (async () => new Response("bytes", { headers: { "content-type": "video/mp2t" } })) as any;
-    assert.equal((await vr()).status, 200);
-    assert.equal((await vr({ Referer: "https://nieuwsinkort.nl/" })).status, 200);
-    assert.equal((await vr({ Referer: "https://evil.example/pagina" })).status, 403);
-    assert.equal((await vr({ Origin: "https://evil.example" })).status, 403);
-    assert.equal((await vr({ "Sec-Fetch-Site": "cross-site" })).status, 403);
-    assert.equal(hotlink(new Request("https://nieuwsinkort.nl/media/dumpert/x", { headers: { Origin: "null" } })), false);
-    const ok = await vr({ Origin: "https://nieuwsinkort.nl" });
-    assert.equal(ok.headers.get("access-control-allow-origin"), "https://nieuwsinkort.nl");
-    globalThis.fetch = (async () => new Response(null, { status: 302, headers: { Location: "https://evil.example/x.ts" } })) as any;
-    assert.equal((await vr()).status, 502);
-    let hops = 0;
-    globalThis.fetch = (async () => { hops++; return hops === 1 ? new Response(null, { status: 302, headers: { Location: "https://media.dumpert.nl/ander/pad.ts" } }) : new Response("ok", { headers: { "content-type": "video/mp2t" } }); }) as any;
-    assert.equal((await vr()).status, 200); assert.equal(hops, 2);
-    globalThis.fetch = (async () => new Response("<html>", { headers: { "content-type": "text/html" } })) as any;
-    assert.equal((await vr()).status, 502);
-    globalThis.fetch = (async () => new Response("x", { headers: { "content-type": "video/mp2t", "content-length": String(400 << 20) } })) as any;
-    assert.equal((await vr()).status, 502);
-    // gestreamd: Content-Length ontbreekt, de stroom wordt afgebroken boven de limiet (speellijst 1 MB)
-    globalThis.fetch = (async () => new Response(new Uint8Array(2 << 20), { headers: { "content-type": "application/vnd.apple.mpegurl" } })) as any;
-    const lijst = await dumpert({ request: new Request("https://nieuwsinkort.nl/media/dumpert/x"), params: { path: "dmp/media/video/ab12-cd/480/index.m3u8" } });
-    assert.equal(lijst.status, 200);
-    await assert.rejects(lijst.arrayBuffer());
-    globalThis.fetch = (async () => { throw new Error("time-out"); }) as any;
-    assert.equal((await vr()).status, 502);
-  } finally { globalThis.fetch = echt; }
 });
 
 await t("M5: basisheaders aanvullen zonder bestaande (strengere) headers te overschrijven en zonder te bufferen", async () => {
@@ -163,32 +130,6 @@ await t("M3: bearer-controle", async () => {
   assert.equal(await bearerGeldig(r(), "abc"), false);
   assert.equal(await bearerGeldig(r("Bearer abc"), undefined), false);
   assert.equal(await bearerGeldig(r("Bearer "), ""), false);
-});
-
-await t("M1: ontbrekend/afwijkend Content-Type en vastlopende body", async () => {
-  const echt = globalThis.fetch, stil = LIMIET.stilstand;
-  const vr = (path = "dmp/media/video/ab12-cd/480/seg-1.ts") => dumpert({ request: new Request("https://nieuwsinkort.nl/media/dumpert/x"), params: { path } });
-  try {
-    // zonder Content-Type bij de bron: wij zetten het type op grond van de extensie (en nooit een leeg/onbekend type doorlaten)
-    globalThis.fetch = (async () => new Response(new Uint8Array(4))) as any;
-    const r = await vr(); assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "video/mp2t");
-    // geen bewuste ankerloze prefixmatches
-    for (const type of ["application/mp4evil", "image/jpegx", "video/", "text/html; charset=utf-8", "application/javascript", "image/svg+xml"]) {
-      globalThis.fetch = (async () => new Response("x", { headers: { "content-type": type } })) as any;
-      assert.equal((await vr()).status, 502, type);
-    }
-    for (const type of ["video/mp4", "video/mp2t; foo=bar", "application/vnd.apple.mpegurl", "image/webp"]) {
-      globalThis.fetch = (async () => new Response("x", { headers: { "content-type": type } })) as any;
-      assert.equal((await vr()).status, 200, type);
-    }
-    // body die na de headers vastloopt: de stroom wordt afgebroken na de stilstandstijd
-    LIMIET.stilstand = 30;
-    globalThis.fetch = (async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(3)); } }), { headers: { "content-type": "video/mp2t" } })) as any;
-    const h = await vr(); assert.equal(h.status, 200);
-    const lezer = h.body!.getReader();
-    assert.equal((await lezer.read()).value?.length, 3);
-    await assert.rejects(lezer.read(), /bron stil/);
-  } finally { globalThis.fetch = echt; LIMIET.stilstand = stil; }
 });
 
 await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of oud formaat valt terug op verwerken", async () => {

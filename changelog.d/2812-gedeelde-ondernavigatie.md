@@ -1,0 +1,2 @@
+- Artikelen en Over gebruiken dezelfde mobiele ondernavigatie als Home, zodat de headerknoppen en zoeken overal op dezelfde plek staan; de knop Filters staat alleen in het menu waar filters werken (#2812).
+- De gedeelde ondernavigatie blijft ook beschikbaar bij een lege lijst met filmpjes en op laad-, fout- en verlopen pagina’s (#2812).

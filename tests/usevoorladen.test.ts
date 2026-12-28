@@ -71,8 +71,7 @@ function maakHook() {
 const vid = (id: string, embed: string, soort?: Video["soort"]): Video =>
   ({ titel: id, ai: "", bron: "x", href: `https://x.nl/${id}`, embed, thumb: `https://img.example/${id}.jpg`, populariteit: "", tijd: "", soort });
 const lijsten = (p: string) => ({
-  filmpjes: [vid(`${p}f0`, `https://cdn.example/${p}f0.mp4`, "short"), vid(`${p}j0`, `https://www.youtube.com/embed/${p}jjjjjjj`, "journaal")],
-  dumpert: [vid(`${p}d0`, `https://hls.example/v/${p}/index.m3u8`)],
+  filmpjes: [vid(`${p}f0`, `https://cdn.example/${p}f0.mp4`, "short"), vid(`${p}d0`, `https://hls.example/v/${p}/index.m3u8`, "short"), vid(`${p}j0`, `https://www.youtube.com/embed/${p}jjjjjjj`, "journaal")],
 });
 const reset = () => { links.length = plaatjes.length = fetches.length = 0; idleAanroepen = 0; zichtbaar = "visible"; klaarState = "complete"; navVendor = "Google Inc."; navUa = "Mozilla/5.0 (X11; Linux x86_64)"; for (const k in abonnees) delete abonnees[k]; };
 
@@ -80,7 +79,7 @@ const opTab = { closest: (q: string) => (q === "[data-video-tab]" ? {} : null) }
 const intentie = (type = "pointerdown", target: unknown = opTab) => (abonnees[type] || []).slice().forEach((f) => (f as any)({ target }));
 const alsVideo = (u: string) => /hls\.example\/v\//.test(u);
 
-t("laadt vooraf: thumbs van de startsoort (short) en Dumpert, en preconnect", async () => {
+t("laadt vooraf: thumbs van de startsoort (short) en preconnect", async () => {
   reset();
   const h = maakHook();
   h.render(lijsten("a"), "2026-01-01T10:00", false);
@@ -88,7 +87,7 @@ t("laadt vooraf: thumbs van de startsoort (short) en Dumpert, en preconnect", as
   intentie();
   await wacht();
   assert.ok(plaatjes.includes("https://img.example/af0.jpg"));
-  assert.ok(plaatjes.includes("https://img.example/ad0.jpg"));
+
   assert.ok(!plaatjes.includes("https://img.example/aj0.jpg"), "journaal hoort niet bij de startsoort");
   assert.ok(links.some((l) => l.rel === "preconnect" && l.href === "https://cdn.example"));
   h.unmount();
@@ -224,18 +223,6 @@ t("Home: zonder intentie alleen thumbs, geen hls-chunk, fetch of preconnect", as
   assert.ok(plaatjes.includes("https://img.example/nf0.jpg"));
   assert.equal(fetches.length, 0);
   assert.equal(links.length, 0);
-  h.unmount();
-});
-t("Dumpert-thumb gaat via /media/dumpert; niet-Dumpert onveranderd", async () => {
-  reset();
-  const h = maakHook();
-  const l = lijsten("o");
-  l.dumpert[0].thumb = "https://media.dumpert.nl/dmp/media/video/ab/poster-small.jpg";
-  h.render(l, "2026-02-02T10:00", false);
-  await wacht();
-  assert.ok(plaatjes.includes("/media/dumpert/dmp/media/video/ab/poster-small.jpg"));
-  assert.ok(plaatjes.includes("https://img.example/of0.jpg"));
-  assert.ok(!plaatjes.some((u) => u.includes("media.dumpert.nl")));
   h.unmount();
 });
 t("intentie op een andere plek dan de video-tab doet niets; op de tab wel (eenmalig)", async () => {

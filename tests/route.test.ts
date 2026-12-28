@@ -25,9 +25,9 @@ assert.equal(parseHash("#nederland").view, "nl");
 assert.equal(parseHash("#/formule-1").view, "f1");
 // Video's en berichten
 assert.deepEqual(parseHash("#/filmpjes"), { view: "filmpjes", selected: null, video: null });
-assert.deepEqual(parseHash("#/dumpert"), { view: "dumpert", selected: null, video: null });
+assert.deepEqual(parseHash("#/dumpert"), leeg);
 assert.deepEqual(parseHash("#/dumpert/"), leeg);
-assert.deepEqual(parseHash("#/dumpert/a/b"), { view: "dumpert", selected: null, video: "a/b" });
+assert.deepEqual(parseHash("#/dumpert/a/b"), leeg);
 assert.deepEqual(parseHash("#/bericht/"), { view: "alles", selected: "", video: null });
 assert.deepEqual(parseHash("#/bericht/a%20b"), { view: "alles", selected: "a b", video: null });
 assert.equal(parseHash("#/bericht/a/b").selected, "a/b");
@@ -36,8 +36,7 @@ assert.deepEqual(parseHash("#/bericht/%E0%A4%A"), leeg);
 assert.equal(viewHash("nl"), "#/nederland");
 assert.equal(viewHash("f1"), "#/formule-1");
 assert.equal(viewHash("filmpjes"), "#/filmpjes");
-assert.equal(viewHash("dumpert"), "#/dumpert");
-for (const v of ["nl", "f1", "tech", "filmpjes", "dumpert"] as const) assert.equal(parseHash(viewHash(v)).view, v);
+for (const v of ["nl", "f1", "tech", "filmpjes"] as const) assert.equal(parseHash(viewHash(v)).view, v);
 console.log("✓ Route-randgevallen");
 
 // ---- samengevoegd uit tests/viewtitel.test.ts (eigen scope) ----
@@ -45,5 +44,4 @@ console.log("✓ Route-randgevallen");
 assert.equal(viewTitel("alles"), "Nieuwsinkort - Het nieuws van vandaag samengevat");
 for (const cat of CATS) assert.equal(viewTitel(cat.id), `${cat.label} · Nieuws in het kort`);
 assert.equal(viewTitel("filmpjes"), "Filmpjes · Nieuws in het kort");
-assert.equal(viewTitel("dumpert"), "Dumpert · Nieuws in het kort");
 }

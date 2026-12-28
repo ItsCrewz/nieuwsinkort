@@ -22,7 +22,7 @@ for (const url of [`https://youtube.com.evil.test/watch?v=${id}`, `https://evil.
 }
 for (const [host, pad, sleutel] of [
   ["instagram.com", "/reel/abcde", "ig:abcde"], ["x.com", "/naam/status/123", "x:123"],
-  ["dumpert.nl", "/item/abc", "dp:abc"], ["video.twimg.com", "/ext_tw_video/123/vid/a.mp4", "xv:123"],
+  ["video.twimg.com", "/ext_tw_video/123/vid/a.mp4", "xv:123"],
 ]) {
   assert.ok(videoKeys(video(`https://${host}${pad}`)).includes(sleutel));
   assert.ok(!videoKeys(video(`https://ander.test/${host}${pad}`)).includes(sleutel));

@@ -12,7 +12,7 @@ import { Job, Res } from "./ophalen";
 import { herstelBasis, kvStateWint, leesState, onvolledigMelding } from "./opslag";
 import { State } from "./state";
 import { jobGroep, tierVan, type TierCache, verdeelJobs } from "./tier";
-import { DUMPERT_URL, YT_NIEUWS, igUser, ruimYtCache, ytUrl } from "./videos";
+import { YT_NIEUWS, igUser, ruimYtCache, ytUrl } from "./videos";
 import { BR_URL, KNMI_VERW, OM_URL } from "./weer";
 import { isWeigering } from "./weigering";
 import { X_VIDEO, xFouten, xUser } from "./x";
@@ -85,7 +85,6 @@ export async function jobs(c: RunCtx) {
     }
     for (const [naam, cid] of Object.entries(YT_NIEUWS)) add({ url: ytUrl(cid), kind: "feed", label: naam });
     for (const [u, naam] of Object.entries(X_VIDEO)) add({ url: `https://x.com/${u}`, kind: "x", label: naam, alleenVideo: true });
-    add({ url: DUMPERT_URL, kind: "dumpert" });
     add({ url: BR_URL, kind: "json" }); add({ url: OM_URL, kind: "json" });
     add({ url: KNMI_VERW, kind: "text" });
 
@@ -213,7 +212,7 @@ export async function bronstats(c: RunCtx) {
       bronstats[f.key] = o;
     }
 
-    // Filmpjes/Dumpert: per platform één regel in Bronnen (laatst gelukt / Ophalen mislukt)
+    // Filmpjes: per platform één regel in Bronnen (laatst gelukt / Ophalen mislukt)
     const vidStat = (key: string, js: Job[]) => {
       const rs = js.map((j) => R.get(j.url)).filter(Boolean) as Res[];
       if (!rs.length) return;
@@ -231,5 +230,4 @@ export async function bronstats(c: RunCtx) {
     vidStat("filmpjes|youtube", Object.values(YT_NIEUWS).map((cid) => ({ url: ytUrl(cid), kind: "feed" } as Job)));
     vidStat("filmpjes|instagram", insta);
     vidStat("filmpjes|x", xj);
-    vidStat("dumpert|dumpert", [{ url: DUMPERT_URL, kind: "dumpert" }]);
 }

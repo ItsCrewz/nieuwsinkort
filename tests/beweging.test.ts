@@ -104,7 +104,7 @@ await t("kanOvergang: alleen artikel openen en sluiten met beschikbare API", () 
   assert.equal(kanOvergang(artikel, lijst), true);
   assert.equal(kanOvergang(null, artikel), false);
   assert.equal(kanOvergang(lijst, parseHash("#/tech")), false);
-  for (const hash of ["#/filmpjes", "#/filmpjes/video", "#/dumpert", "#/dumpert/video"]) {
+  for (const hash of ["#/filmpjes", "#/filmpjes/video"]) {
     assert.equal(kanOvergang(parseHash(hash), artikel), false);
     assert.equal(kanOvergang(artikel, parseHash(hash)), false);
   }
@@ -190,7 +190,7 @@ console.log(`\n${n} tests OK`);
 await t("rubriekwissel/shimmer (#538): richting, keyframes alleen transform, 300ms vertraging, reduced motion statisch", async () => {
   const { wisselRichting } = await import("../src/tabs");
   assert.equal(wisselRichting("alles", "nl"), 1);
-  assert.equal(wisselRichting("dumpert", "filmpjes"), -1);
+  assert.equal(wisselRichting("filmpjes", "alles"), -1);
   assert.equal(wisselRichting("nl", "nl"), 0);
   const kf = /@keyframes glans\{([^@]*?\}?)\}\n/.exec(uitgesteld)![1];
   assert.match(kf, /transform/);

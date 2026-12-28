@@ -20,7 +20,7 @@ export const rubriekTabId = (v: View) => `rubriek-tab-${v}`;
 
 export type TabOpt = { value: View; id: string; label: string; short: string };
 
-/** Tabbalk: nieuws-tabs zonder items verdwijnen, behalve de actieve (deeplink); Home, Filmpjes en Dumpert blijven altijd. */
+/** Tabbalk: nieuws-tabs zonder items verdwijnen, behalve de actieve (deeplink); Home en Filmpjes blijven altijd. */
 export function tabOpties(items: { cat: Cat }[], view: View): TabOpt[] {
   const gevuld = new Set(items.map((i) => i.cat));
   return [
@@ -29,7 +29,6 @@ export function tabOpties(items: { cat: Cat }[], view: View): TabOpt[] {
       value: c.id as View, id: c.id, label: c.label, short: c.id === "nl" ? "NL" : c.id === "tech" ? "Tech" : c.label,
     })),
     { value: "filmpjes", id: "filmpjes", label: "Filmpjes", short: "Filmpjes" },
-    { value: "dumpert", id: "dumpert", label: "Dumpert", short: "Dumpert" },
   ];
 }
 
@@ -53,7 +52,7 @@ export function tabToets(e: { key: string; currentTarget: HTMLElement; preventDe
 
 /** Richting van de paneelwissel volgens de tabvolgorde: 1 = naar rechts (volgende tab), -1 = terug, 0 = geen wissel. */
 export function wisselRichting(van: View, naar: View): number {
-  const volgorde: View[] = ["alles", ...CATS.map((c) => c.id as View), "filmpjes", "dumpert"];
+  const volgorde: View[] = ["alles", ...CATS.map((c) => c.id as View), "filmpjes"];
   const a = volgorde.indexOf(van), b = volgorde.indexOf(naar);
   return a < 0 || b < 0 || a === b ? 0 : b > a ? 1 : -1;
 }

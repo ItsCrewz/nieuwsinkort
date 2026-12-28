@@ -17,7 +17,7 @@ assert.equal(videoSlug({ ...b, titel: "Gewijzigde titel" }), ids[1]);
 assert.equal(ids[2], "yt-fDsyJufbePY");
 assert.equal(vindSlug(lijst, oudeSlug(a)), null);
 for (const [href, slug] of [
-  ["https://www.dumpert.nl/item/123456_abc", "d-123456_abc"],
+  ["https://www.instagram.com/reel/123456_abc/", "ig-123456_abc"],
   ["https://x.com/nieuws/status/123456789", "x-123456789"],
   ["https://www.instagram.com/reel/Abc_123/", "ig-Abc_123"],
 ]) {
@@ -40,7 +40,7 @@ for (const opgeslagen of [null, status]) {
   const start = herstelFeed(opgeslagen, "filmpjes", ids[1], actueel).slug;
   assert.equal(actueel[startIndex(actueel, start)].href, b.href);
 }
-assert.deepEqual(volgorde({ filmpjes: [a, b], dumpert: [] }).map((v) => videoSlug(v as Video)), ids.slice(0, 2));
+assert.deepEqual(volgorde({ filmpjes: [a, b] }).map((v) => videoSlug(v as Video)), ids.slice(0, 2));
 
 const eerste = { ok: true, punten: ["Eerste video"], bron: "spraak" as const };
 const tweede = { ok: true, punten: ["Tweede video"], bron: "spraak" as const };

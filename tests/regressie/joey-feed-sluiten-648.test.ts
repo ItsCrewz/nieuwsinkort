@@ -65,12 +65,12 @@ function venster() {
   const log: string[] = [];
   return { log, w: { location: { pathname: "/", search: "?x=1", replace: (u: string) => log.push(`replace ${u}`) }, history: { back: () => log.push("back") } } };
 }
-for (const [intern, verwacht] of [[true, ["back"]], [false, ["replace /?x=1#/dumpert"]]] as const) {
+for (const [intern, verwacht] of [[true, ["back"]], [false, ["replace /?x=1#/filmpjes"]]] as const) {
   const { log, w } = venster();
   const nav = maakFeedNavigatie(w);
   nav.geopend(intern);
   const t = nep();
-  const s = maakSluiter({ rustig: () => false, onClose: () => nav.sluit("dumpert"), start: () => {}, zet: (f) => (t.taken.push({ id: 1, f, ms: 220 }), 1), wis: () => {} });
+  const s = maakSluiter({ rustig: () => false, onClose: () => nav.sluit("filmpjes"), start: () => {}, zet: (f) => (t.taken.push({ id: 1, f, ms: 220 }), 1), wis: () => {} });
   s.sluit(); s.sluit();
   t.taken[0].f(); s.rondAf(); t.taken[0].f();
   assert.deepEqual(log, verwacht);
@@ -84,22 +84,22 @@ function browser(stapel: string[], pos: number) {
   return { w, nu: () => stapel[pos], get pos() { return pos; }, get lengte() { return stapel.length; } };
 }
 {
-  // Intern geopend: ervoor "#/home", overzicht "#/dumpert", feed "#/dumpert/a".
-  const b = browser(["#/home", "#/dumpert", "#/dumpert/a"], 2);
+  // Intern geopend: ervoor "#/home", overzicht "#/filmpjes", feed "#/filmpjes/a".
+  const b = browser(["#/home", "#/filmpjes", "#/filmpjes/a"], 2);
   const nav = maakFeedNavigatie(b.w);
   nav.geopend(true);
-  const s = maakSluiter({ rustig: () => true, onClose: () => nav.sluit("dumpert"), start: () => {} });
+  const s = maakSluiter({ rustig: () => true, onClose: () => nav.sluit("filmpjes"), start: () => {} });
   s.sluit(); s.sluit(); s.rondAf();
-  assert.equal(b.nu(), "#/dumpert");
+  assert.equal(b.nu(), "#/filmpjes");
 }
 {
   // Directe videolink: ervoor een externe pagina; sluiten vervangt de feed-ingang door het overzicht en blijft op de site.
-  const b = browser(["extern", "#/dumpert/a"], 1);
+  const b = browser(["extern", "#/filmpjes/a"], 1);
   const nav = maakFeedNavigatie(b.w);
   nav.geopend(false);
-  const s = maakSluiter({ rustig: () => true, onClose: () => nav.sluit("dumpert"), start: () => {} });
+  const s = maakSluiter({ rustig: () => true, onClose: () => nav.sluit("filmpjes"), start: () => {} });
   s.sluit(); s.sluit(); s.rondAf();
-  assert.equal(b.nu(), "#/dumpert");
+  assert.equal(b.nu(), "#/filmpjes");
   assert.equal(b.pos, 1);
   assert.equal(b.lengte, 2);
 }

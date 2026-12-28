@@ -39,6 +39,8 @@ try {
     const oudBody = JSON.parse(await a.text());
     const nieuwBody = await b.text();
     const { hoofdselectie, ...overig } = JSON.parse(nieuwBody);
+    assert.equal(overig.dag_samenvatting, undefined, "dagsamenvatting blijft verwijderd");
+    delete oudBody.dag_samenvatting;
     assert.deepEqual(overig, oudBody, `${naam}: overige body`);
     assert.deepEqual(hoofdselectie, { items: [], tekort: 10, woorden: 0, leestijd: 0 }, `${naam}: selectie`);
     assert.equal(b.headers.get("etag"), await etag(nieuwBody), `${naam}: ETag`);

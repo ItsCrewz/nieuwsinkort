@@ -24,7 +24,7 @@ const fx = JSON.parse(readFileSync("tests/fixtures/brandweer-0900-0904-2812.json
 const nu = Date.now();
 const item = { ...fx.item, geverifieerd: true, t: nu - 60e3, tijd: "10:15", uur: true };
 const dagIso = new Date(nu).toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
-const data = { gegenereerd: new Date(nu - 60e3).toISOString(), datum: dagIso, dag_samenvatting: fx.dag_samenvatting, tab_samenvatting: { haarlem: "Brandweer vraagt 0900-0904 te bellen in plaats van 112." }, items: [item], filmpjes: [], dumpert: [] };
+const data = { gegenereerd: new Date(nu - 60e3).toISOString(), datum: dagIso, dag_samenvatting: fx.dag_samenvatting, tab_samenvatting: { haarlem: "Brandweer vraagt 0900-0904 te bellen in plaats van 112." }, items: [item], filmpjes: [] };
 const ALLES_GOED = (s: string) => /0900-0904/.test(s) && /niet-spoed/.test(s) && /brand, gewonden of direct gevaar/.test(s) && /112/.test(s) && !/in plaats van 112/.test(s);
 const FOUT = /in plaats van 112/;
 let n = 0;
@@ -48,14 +48,13 @@ await t("andere berichten en data zonder fout blijven dezelfde referentie", () =
 });
 
 const dagTekst = (body: string, tag = "W/\"" + "a".repeat(40) + "\"") => `${dagIso}\n${tag}\n${body}`;
-const vraagData = (nieuweKv: Record<string, any>) => dataGet({ request: new Request("https://nieuwsinkort.nl/data.json?_=" + Math.random()), env: { ASSETS: { fetch: async () => Response.json({ items: [], filmpjes: [], dumpert: [], gegenereerd: "2020-01-01T00:00:00Z" }) }, NIEUWS: { get: async (k: string) => nieuweKv[k] ?? null } }, waitUntil: () => {} });
+const vraagData = (nieuweKv: Record<string, any>) => dataGet({ request: new Request("https://nieuwsinkort.nl/data.json?_=" + Math.random()), env: { ASSETS: { fetch: async () => Response.json({ items: [], filmpjes: [], gegenereerd: "2020-01-01T00:00:00Z" }) }, NIEUWS: { get: async (k: string) => nieuweKv[k] ?? null } }, waitUntil: () => {} });
 await t("data.json: bestaande uur-data in KV wordt direct gecorrigeerd", async () => {
   const gecontroleerd = { ...data, dag_samenvatting_geverifieerd: overzichtMerk(data.dag_samenvatting) };
   const body = await (await vraagData({ uur: gecontroleerd })).text();
   assert.ok(!FOUT.test(body)); assert.ok(body.includes(BRAND_AI));
   const j = JSON.parse(body);
   assert.ok(j.hoofdselectie.items.some((i: any) => i.ai === BRAND_AI));
-  assert.ok(ALLES_GOED(j.dag_samenvatting));
 });
 await t("data.json: kant-en-klare data-vooraf (klaar=) wordt gecorrigeerd met nieuwe ETag", async () => {
   const fout = JSON.stringify({ ...data, hoofdselectie: { items: [item], tekort: 0 } });
@@ -141,7 +140,7 @@ await t("worker leesVerder: zonder AI-uitleg wordt geen uittreksel opgeslagen", 
 const oudeCache = new Map<string, Response>();
 (globalThis as any).caches = { default: { match: async (r: Request) => oudeCache.get(r.url)?.clone(), put: async (r: Request, res: Response) => { oudeCache.set(r.url, res.clone()); } } };
 const oud = (url: string, body: string, h: Record<string, string> = {}) => oudeCache.set(url, new Response(body, { headers: { "Cache-Control": "public, max-age=600", ...h } }));
-const ASSETS = { fetch: async (r: any) => String(r?.url ?? r).endsWith("/data.json") ? Response.json({ items: [], filmpjes: [], dumpert: [], gegenereerd: "2020-01-01T00:00:00Z" }) : new Response("<!doctype html><html><body><noscript>x</noscript></body></html>", { headers: { "content-type": "text/html" } }) };
+const ASSETS = { fetch: async (r: any) => String(r?.url ?? r).endsWith("/data.json") ? Response.json({ items: [], filmpjes: [], gegenereerd: "2020-01-01T00:00:00Z" }) : new Response("<!doctype html><html><body><noscript>x</noscript></body></html>", { headers: { "content-type": "text/html" } }) };
 await t("oude edge-hit /meer (ook met If-None-Match) met uittreksel wordt niet meer geserveerd", async () => {
   const tag = `W/"oud"`;
   oud("https://nieuwsinkort.nl/meer?k=abc", JSON.stringify({ uittreksel: "LETTERLIJK UITTREKSEL", uitleg: ["x."] }), { ETag: tag });

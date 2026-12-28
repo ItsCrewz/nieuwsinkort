@@ -6,9 +6,9 @@ Onderdeel van de [architectuur](architectuur.md).
 
 De uur-Worker gebruikt een uitbreidbare keten van tekstmodellen met Groq en daarna Mistral als fallback en per model conservatieve UTC-dag- en minuutlimieten. Mistral heeft daarnaast een UTC-maandlimiet, instelbaar via `MISTRAL_MAAND_TOKENS`, en minimaal 1,1 s tussen verzoeken (`MISTRAL_TUSSENPOOS_MS`); bij timeout of HTTP 5xx volgt maximaal één herpoging; bij 429 volgt direct het volgende model. Lees verder geeft Groq voorrang. De bestaande Workers AI-budgettrappen blijven gelden. Zie [AI-aanbieders en secrets](ai-aanbieders.md).
 
-### Taboverzichten (#134)
+### Verwijderde dag- en taboverzichten (#2812)
 
-De uurdata bevat optioneel `tab_samenvatting`, met per rubriekcode `tekst`, `ai`, `bron` en `gegenereerd`. Home gebruikt de bestaande `dag_samenvatting`. De Worker gebruikt uur- en routineartikelen en bewaart succesvolle AI-teksten met een volgordeonafhankelijke inhoudshash maximaal zeven dagen in de bestaande KV onder `tabsam:<tab>:laatste`. Bij wijzigingen blijft de vorige tekst minstens zes uur staan; voor AI worden maximaal tien korte berichten gebruikt. Bij cachemissers zonder AI ontstaat extractieve tekst; die wordt niet gecachet zodat een volgende run AI kan proberen. Filmpjes en Dumpert krijgen geen overzicht. Oude data zonder dit veld toont geen taboverzicht. Bij het samenvoegen in `merge` (`src/dagdata.ts`) wint per rubriek de tekst van de recentste bron (uurdata of routine, naar `gegenereerd`); een rubriek die daar ontbreekt valt terug op de andere bron (#733).
+De dag- en tabsamenvattingen zijn verwijderd. De Worker genereert hiervoor geen AI-teksten of nieuwe `tabsam:`-cachewaarden meer. Home en de rubrieken tonen de afzonderlijke berichten; oude overzichtsvelden worden niet meer samengevoegd of weergegeven. Bestaande KV-waarden blijven ongemoeid.
 
 ### Uitval van bronnen
 
@@ -140,7 +140,6 @@ De nieuwskaart en detail-lader staan in `src/app-kaart.tsx` en `src/app-detail.t
 
 De nieuwsfeedcomponent staat in `src/app-nieuwsfeed.tsx`.
 
-De nieuwsrijen en lijst staan in `src/app-nieuwslijst.tsx`.
 
 De zoekstatus van de app staat in `src/app-zoeken.ts`.
 

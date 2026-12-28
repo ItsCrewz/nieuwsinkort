@@ -53,15 +53,15 @@ assert.deepEqual(jinaTekst(`Cookie instellingen en abonnementen beheren zijn hie
 
 const yt = { titel: "Eén", href: "https://youtu.be/abcdefg" };
 const yt2 = { titel: "Twee", href: "https://youtu.be/hijklmn" };
-const dumpert = { titel: "Drie", href: "https://dumpert.nl/item/123" };
+const reel = { titel: "Drie", href: "https://instagram.com/reel/123/" };
 assert.deepEqual(volgorde(null), []);
-assert.deepEqual(volgorde({ filmpjes: [yt, yt], dumpert: [dumpert] }).map(v => v.href), [yt.href, dumpert.href]);
+assert.deepEqual(volgorde({ filmpjes: [yt, yt, reel] }).map(v => v.href), [yt.href, reel.href]);
 const oudeFetch = globalThis.fetch;
 const verzoeken: any[] = [];
 const opgeslagen: Record<string, any> = {};
 globalThis.fetch = (async (url: any, init?: any) => {
   verzoeken.push({ url: String(url), init });
-  if (String(url).includes("data.json")) return Response.json({ filmpjes: [yt, yt2], dumpert: [dumpert] });
+  if (String(url).includes("data.json")) return Response.json({ filmpjes: [yt, yt2, reel] });
   const id = JSON.parse(init.body).id;
   return Response.json(id === "yt-hijklmn" ? { ok: false, code: "budget-pre" } : { ok: true, punten: ["nieuws"], neuronen: 5 });
 }) as typeof fetch;

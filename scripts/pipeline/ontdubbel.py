@@ -26,8 +26,6 @@ def video_keys(v):
         if m: ks.add("ig:" + m.group(1))
         m = re.search(r"(?:x|twitter)\.com/[^/]+/status/(\d+)", u)
         if m: ks.add("x:" + m.group(1))
-        m = re.search(r"dumpert\.nl/(?:item|mediabase|embed)/([\w_]+)", u)
-        if m: ks.add("dp:" + m.group(1))
         if re.search(r"\.(mp4|m3u8)(\?|$)", u):
             ks.add("media:" + re.sub(r"\?.*$", "", re.sub(r"^https?://", "", u)))
         ks.add("url:" + canon_url(u))
@@ -47,7 +45,7 @@ def bijna_gelijk(a, b):
 
 
 def ontdubbel(lijst, tegen=()):
-    """Houdt het eerste (beste) exemplaar; andere bronnen komen in 'ook'. Wat al in 'tegen' (Dumpert) zit valt weg."""
+    """Houdt het eerste (beste) exemplaar; andere bronnen komen in 'ook'. Wat al in 'tegen' zit valt weg."""
     tegen_keys = set().union(*[video_keys(t) for t in tegen]) if tegen else set()
     tegen_tok = [titel_tokens(t.get("titel")) for t in tegen]
     out, keys, toks, weg = [], [], [], 0

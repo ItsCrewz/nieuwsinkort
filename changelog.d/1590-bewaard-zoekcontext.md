@@ -1,0 +1,1 @@
+- Bewaard in de header behoudt de zoekparameter en navigeert zonder herladen; alleen vanaf /over, /over/ en /over.html gaat de link naar de hoofdpagina (#1590).

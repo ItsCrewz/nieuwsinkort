@@ -8,11 +8,11 @@ test.use({ viewport: { width: 390, height: 844 }, launchOptions: { executablePat
 const blokkeer = (page) => page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) => route.abort("blockedbyclient"));
 const binnen = (page) => page.evaluate(() => !!document.activeElement?.closest(".fsheet, [role=dialog]"));
 // Nieuws (#/): de .fpill staat verborgen in de filterbalk; de bediening zit als "Filters" in de leesinstellingen (#2612).
-// Video (#/dumpert, #/filmpjes): de zichtbare .fpill zelf is de opener.
+// Video (#/filmpjes, #/filmpjes): de zichtbare .fpill zelf is de opener.
 const opener = (page, route) => route === "#/" ? page.locator(".leesinstellingen").getByRole("button", { name: "Filters", exact: true }) : page.locator("button.fpill").first();
 const openMenu = async (page, route) => { if (route === "#/" && !(await page.locator(".leesinstellingen[open]").count())) await page.locator(".leesinstellingen summary").click(); };
 
-for (const [route, reduced] of [["#/", "no-preference"], ["#/dumpert", "reduce"]]) {
+for (const [route, reduced] of [["#/", "no-preference"], ["#/filmpjes", "reduce"]]) {
   test(`filterblad ${route} (${reduced}): focus blijft binnen, Escape en sluitknop herstellen focus`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: reduced });
     await blokkeer(page);

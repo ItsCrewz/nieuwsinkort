@@ -13,7 +13,7 @@ import { FeedNavigatie } from "./feednavigatie";
 
 const KAARTEN_VOORAF = 6, KAARTEN_VOORUIT = 6;
 
-export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusKey, onOpen, keepOrder, empty, kompakt, samenvatting, zoekterm, heleWoorden = false, ververs, verversActief, laatstVerversd }: { footer: ReactNode; ververs: () => Promise<boolean | undefined>; verversActief: boolean; laatstVerversd: { current: number }; tab: string; items: Item[]; nieuwsdata: unknown; zoekterm: string; heleWoorden?: boolean; head: ReactNode; kompakt?: boolean; samenvatting?: boolean; bionic: boolean; focusKey: string | null; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode }) {
+export function NewsFeed({ footer, tab, items, nieuwsdata, bionic, focusKey, onOpen, keepOrder, empty, zoekterm, heleWoorden = false, ververs, verversActief, laatstVerversd }: { footer: ReactNode; ververs: () => Promise<boolean | undefined>; verversActief: boolean; laatstVerversd: { current: number }; tab: string; items: Item[]; nieuwsdata: unknown; zoekterm: string; heleWoorden?: boolean; bionic: boolean; focusKey: string | null; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode }) {
   const sorted = useMemo(() => {
     if (keepOrder) return items;
     const s = sortItems(items);
@@ -23,8 +23,7 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
   const ref = useRef<HTMLDivElement>(null);
   const trek = useTrekverversen(ref, verversActief, ververs, laatstVerversd);
   const railRef = useRef<HTMLSpanElement>(null);
-  const startRef = useRef<HTMLButtonElement>(null);
-  const [idx, setIdx] = useState(-1); // -1 = de "vandaag"-kaart met samenvatting en weer
+  const [idx, setIdx] = useState(0);
   const idxRef = useRef(idx);
   idxRef.current = idx;
   // Richting van de tellerwissel (= scrollrichting); niet bij de eerste weergave.
@@ -85,7 +84,6 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
         }
       }
       const max = el.scrollHeight - el.clientHeight;
-      startRef.current?.classList.toggle("off", el.scrollTop > 60);
       if (railRef.current) railRef.current.style.transform = `scaleY(${max > 0 ? Math.min(1, el.scrollTop / max) : 0})`;
     };
     const onScroll = () => {
@@ -137,8 +135,8 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
     const el = ref.current;
     if (!el) return;
     const cards = el.querySelectorAll<HTMLElement>(".nc");
-    const k = Math.max(-1, Math.min(cards.length - 1, to));
-    el.scrollTo({ top: k < 0 ? 0 : cards[k].offsetTop, behavior: scrollGedrag() });
+    const k = Math.max(0, Math.min(cards.length - 1, to));
+    el.scrollTo({ top: cards[k]?.offsetTop ?? 0, behavior: scrollGedrag() });
   }, []);
 
   // Pijltjes, PageUp/Down, spatie, j/k, Home/End
@@ -154,7 +152,7 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
       let to: number | null = null;
       if (k === "ArrowDown" || k === "PageDown" || k === "j" || (k === " " && !e.shiftKey)) to = idxRef.current + 1;
       else if (k === "ArrowUp" || k === "PageUp" || k === "k" || (k === " " && e.shiftKey)) to = idxRef.current - 1;
-      else if (k === "Home") to = -1;
+      else if (k === "Home") to = 0;
       else if (k === "End") to = 1e6;
       if (to === null) return;
       if (t && t.closest(".tabs") && (k === "ArrowUp" || k === "ArrowDown")) return;
@@ -171,7 +169,7 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
       e.preventDefault();
       go(to);
     };
-    const onTop = () => go(-1);
+    const onTop = () => go(0);
     window.addEventListener("keydown", onKey);
     window.addEventListener("nf-top", onTop);
     return () => {
@@ -182,12 +180,11 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
 
   return (
     <div className="nf-box">
-      <div className={`ptr${trek.trekt ? " trekt" : ""}${trek.afstand >= 56 ? " klaar" : ""}`} style={{ transform: `translateY(${trek.verminderd ? (trek.afstand >= 56 ? 56 : 0) : trek.afstand}px)` }} role="status" aria-live="polite">
+      <div className={`ptr${trek.trekt ? " trekt" : ""}${trek.afstand >= 56 ? " klaar" : ""}`} style={{ transform: `translateY(${trek.verminderd ? (trek.afstand >= 56 ? 56 : 0) : trek.afstand}px)`, opacity: trek.afstand > 0 || trek.status ? 1 : 0 }} role="status" aria-live="polite">
         <span className="ptr-pijl" style={{ transform: `rotate(${trek.verminderd ? 0 : Math.min(trek.afstand / 56, 1) * 180}deg)` }} aria-hidden="true">↓</span>
         {(trek.status || (trek.verminderd && trek.afstand >= 56)) && <span>{trek.status || "Loslaten om te verversen"}</span>}
       </div>
       <div className="nf" id={resultatenId} ref={ref} tabIndex={-1} role="region" aria-label={zoekterm.trim() && total > 0 ? `Zoekresultaten, ${total} berichten` : "Berichten, één per scherm"}>
-        <div className={kompakt ? `nc-head kompakt${samenvatting ? " samenvatting" : ""}` : "nc-head"}>{head}</div>
         {total === 0 ? (
           empty ?? <div className="empty">
             <Icon name="clock" />
@@ -200,10 +197,10 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
           {footer}
         </div>
       </div>
-      {nieuw > 0 && <div className="nf-nieuw" role="status"><button type="button" onClick={() => { if (positie.current) { positie.current.nieuw = []; bewaarNieuwspositie(tab, positie.current); } setNieuw(0); go(-1); }}>{nieuw} nieuwe {nieuw === 1 ? "artikel" : "artikelen"}</button><button type="button" aria-label="Melding sluiten" onClick={() => { if (positie.current) { positie.current.nieuw = []; bewaarNieuwspositie(tab, positie.current); } setNieuw(0); }}>×</button></div>}
+      {nieuw > 0 && <div className="nf-nieuw" role="status"><button type="button" onClick={() => { if (positie.current) { positie.current.nieuw = []; bewaarNieuwspositie(tab, positie.current); } setNieuw(0); go(0); }}>{nieuw} nieuwe {nieuw === 1 ? "artikel" : "artikelen"}</button><button type="button" aria-label="Melding sluiten" onClick={() => { if (positie.current) { positie.current.nieuw = []; bewaarNieuwspositie(tab, positie.current); } setNieuw(0); }}>×</button></div>}
       {total > 0 ? (
         <>
-        <FeedNavigatie verborgen={idx < 0}>
+        <FeedNavigatie verborgen={false}>
           <span className="nf-rail">
             <span ref={railRef} />
           </span>
@@ -219,12 +216,6 @@ export function NewsFeed({ footer,  tab, items, nieuwsdata, head, bionic, focusK
             </button>
           </div>
         </FeedNavigatie>
-          {idx < 0 ? (
-            <button type="button" ref={startRef} className="nf-start" onClick={() => go(0)}>
-              {total} berichten
-              <Icon name="chevdown" />
-            </button>
-          ) : null}
         </>
       ) : null}
     </div>

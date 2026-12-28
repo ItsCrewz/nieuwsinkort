@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { Runner } from "../worker/src/index";
-import { BATCH, bijwerkGezien, bundelBeslis, kortToegestaan } from "../worker/src/bundel";
+import { BATCH, bijwerkGezien, bundelBeslis } from "../worker/src/bundel";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 let n = 0;
@@ -49,7 +49,7 @@ function harnas(opties: { budget?: string; vidNeuronen?: number; aiUsage?: Recor
   globalThis.fetch = (async (u: any) => {
     const url = String(u);
     if (url.includes("/bronnen.json")) return Response.json({ groepen: [{ id: "nl", bronnen: [{ id: "nu", naam: "NU.nl", feeds: [{ url: "https://nu.test/rss" }] }] }] });
-    if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: new Date(T0 - 240 * MIN).toISOString(), items: [], filmpjes: [], dumpert: [] });
+    if (url.includes("/data.json?statisch=1")) return Response.json({ gegenereerd: new Date(T0 - 240 * MIN).toISOString(), items: [], filmpjes: [],  });
     return new Response("nee", { status: 404 });
   }) as any;
   const nieuw = (i: number, min: number) => ({ t: ONDERWERPEN[i], l: `https://nu.test/binnenland/${i}`, s: `Uitleg bij ${ONDERWERPEN[i]}. De betrokkenen geven vandaag meer uitleg over het onderwerp en verwachten binnenkort verdere ontwikkelingen.`, d: T0 + min * MIN });
@@ -91,10 +91,6 @@ try {
     const vijf = Array.from({ length: BATCH }, (_, i) => `k${i}`);
     assert.equal(bundelBeslis({}, vijf, 0, 5, false).uitgesteld, false, "volle batch");
     assert.equal(bundelBeslis({}, vijf.slice(1), 0, 5, false).uitgesteld, true);
-    assert.equal(kortToegestaan(undefined, T0, false), true);
-    assert.equal(kortToegestaan(1000, 1000 + 29 * MIN, false), false);
-    assert.equal(kortToegestaan(1000, 1000 + 30 * MIN, false), true);
-    assert.equal(kortToegestaan(1000, 1001, true), true);
   });
 
   await t("uurlijks (interval 60): elke run direct AI voor het nieuwe cluster, 'In het kort' bij elke wijziging, niets wacht", async () => {
@@ -105,7 +101,7 @@ try {
     assert.equal(h.calls.samen, 1);
     assert.equal(r1.ai, 1); assert.equal(r1.ruw, 0);
     assert.equal(r1.body.aiGebundeld, false); assert.equal(r1.body.aiWachtend, 0);
-    assert.equal(h.calls.kort, 1);
+    assert.equal(h.calls.kort, 0);
     assert.equal(r1.uur.items[0].kop, `AI-kop ${ONDERWERPEN[0]}`);
     h.feed.entries = [h.nieuw(0, -20), h.nieuw(1, 50)];
     const r2 = await h.run(60);
@@ -113,7 +109,7 @@ try {
     assert.equal(h.calls.samen, 2, "alleen het nieuwe cluster krijgt AI (het eerste is bewaard)");
     assert.deepEqual(h.calls.samenBatches, [1, 1]);
     assert.equal(r2.ai, 2); assert.equal(r2.ruw, 0);
-    assert.equal(h.calls.kort, 2, "In het kort bij elke run met wijziging");
+    assert.equal(h.calls.kort, 0);
     // derde run zonder wijziging: geen enkele AI-aanroep
     const voor = { ...h.calls };
     await h.run(120);
@@ -176,7 +172,7 @@ try {
     }
     assert.ok(h.calls.samen <= 6, `samenvatten ${h.calls.samen}x voor 12 nieuwe clusters (zonder bundeling 12x)`);
     assert.ok(h.calls.samen < 12);
-    assert.ok(h.calls.kort >= 1 && h.calls.kort <= 2, `In het kort ${h.calls.kort}x in een uur`);
+    assert.equal(h.calls.kort, 0);
     assert.ok(ruwMax <= 3);
   });
 
@@ -185,20 +181,20 @@ try {
     h.feed.entries = [h.nieuw(0, -3)];
     await h.run(0); await h.run(5);
     const r3 = await h.run(10);
-    assert.equal(h.calls.samen, 1); assert.equal(h.calls.kort, 1); assert.equal(r3.ruw, 0);
+    assert.equal(h.calls.samen, 1); assert.equal(h.calls.kort, 0); assert.equal(r3.ruw, 0);
     // 20 min later: nieuw cluster + force → direct AI en direct een nieuwe 'In het kort' (10 min na de vorige)
     h.feed.entries = [h.nieuw(0, -3), h.nieuw(1, 18)];
     const rf = await h.run(20, true);
     assert.equal(rf.body.aiGebundeld, false);
     assert.equal(h.calls.samen, 2, "force: niet wachten");
-    assert.equal(h.calls.kort, 2, "force: 30-minutenregel niet van toepassing");
+    assert.equal(h.calls.kort, 0);
     // zonder force had dezelfde situatie gewacht
     const g = harnas(); await opwarmen(g);
     g.feed.entries = [g.nieuw(0, -3)];
     await g.run(0); await g.run(5); await g.run(10);
     g.feed.entries = [g.nieuw(0, -3), g.nieuw(1, 13)];
     const rg = await g.run(15);
-    assert.equal(rg.body.aiGebundeld, true); assert.equal(g.calls.samen, 1); assert.equal(g.calls.kort, 1);
+    assert.equal(rg.body.aiGebundeld, true); assert.equal(g.calls.samen, 1); assert.equal(g.calls.kort, 0);
   });
 
   await t("bundeling omzeilt het run-budget (#451) niet: na de eerste groep stopt de run", async () => {

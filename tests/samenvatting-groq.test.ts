@@ -4,7 +4,7 @@ import { onRequestPost } from "../functions/samenvatting";
 const tekst = "Dit is een voldoende lange transcriptie over het nieuws van vandaag en meer informatie.";
 async function scenario(sleutel: boolean, audioFout = false) {
   const opslag = new Map<string, string>();
-  const video = { href: "https://www.dumpert.nl/item/test", embed: "https://media.example/test.mp4", titel: "Test", bron: "Test" };
+  const video = { href: "https://instagram.com/reel/test", embed: "https://media.example/test.mp4", titel: "Test", bron: "Test" };
   opslag.set("uur", JSON.stringify({ filmpjes: [video] }));
   const calls: string[] = [];
   const env: any = { GROQ_API_KEY: sleutel ? "test" : undefined, NIEUWS: {
@@ -24,7 +24,7 @@ async function scenario(sleutel: boolean, audioFout = false) {
     if (u.includes("chat/completions")) return Response.json({ choices: [{ message: { content: "- Eerste punt van het nieuws\n- Tweede punt van het nieuws" } }] });
     return new Response(new Uint8Array(100));
   }) as typeof fetch;
-  const request = new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "d-test" }) });
+  const request = new Request("https://nieuwsinkort.nl/samenvatting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "ig-test" }) });
   const antwoord = await (await onRequestPost({ request, env })).json() as any;
   return { antwoord, calls, opslag };
 }

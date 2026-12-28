@@ -6,9 +6,9 @@ import type { Video } from "../src/types";
 
 const iso = new Date().toISOString();
 const video = (n: number, soort: Video["soort"]): Video => ({
-  titel: `Tabtest video ${n}`, ai: `Video ${n} kort`, bron: "Bron", href: `https://www.dumpert.nl/item/${n}_abc`,
-  thumb: `https://media.dumpert.nl/thumb/${n}.jpg`, populariteit: "1000", tijd: iso, soort,
-  embed: `https://media.dumpert.nl/video/${n}.mp4`,
+  titel: `Tabtest video ${n}`, ai: `Video ${n} kort`, bron: "Bron", href: `https://video.voorbeeld.test/kijk/${n}_abc`,
+  thumb: `https://video.voorbeeld.test/thumb/${n}.jpg`, populariteit: "1000", tijd: iso, soort,
+  embed: `https://video.voorbeeld.test/video/${n}.mp4`,
 });
 const dom = zetNepDom({});
 const { createRoot } = await import("react-dom/client");

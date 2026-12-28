@@ -1,0 +1,1 @@
+- De centrale Bewaard-knop opent ook vanaf /over de bewaarde berichten; navigatie vanaf het statische pad is met een browserregressietest gecontroleerd (#1590).

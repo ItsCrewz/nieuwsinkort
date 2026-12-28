@@ -20,7 +20,6 @@ const catalog: Catalog = {
     { id: "nl", label: "Nederland", bronnen: [{ id: "nos", naam: "NOS", alias: ["nosnieuws"], hosts: ["nos.nl"] }, { id: "nu", naam: "NU.nl", hosts: ["nu.nl"] }] },
     { id: "tech", label: "Tech & AI", bronnen: [{ id: "tweakers", naam: "Tweakers", hosts: ["tweakers.net"] }] },
     { id: "filmpjes", label: "Filmpjes", bronnen: [{ id: "yt", naam: "YouTube", hosts: ["youtube.com"] }] },
-    { id: "dumpert", label: "Dumpert", bronnen: [{ id: "dumpert", naam: "Dumpert", hosts: ["dumpert.nl"] }] },
   ],
 };
 const data: Data = {
@@ -34,7 +33,6 @@ const data: Data = {
     item("tech", [{ site: "", href: "https://www.tweakers.net/nieuws/1" }]),
   ],
   filmpjes: [video("YouTube", "https://youtube.com/watch?v=1"), video("Nieuwe zender", "https://video.example/1")],
-  dumpert: [video("", "https://dumpert.nl/item/1")],
   bronstats: {
     "nl|nos": { vandaag: 3 },
     "nl|nu": { vandaag: null },
@@ -46,10 +44,10 @@ assert.equal(norm("Dé WWW.Example.nl/nieuws"), "wwwexamplenlnieuws");
 assert.equal(norm("https://www.NU.nl/AI & Tech"), "nunlaitech");
 assert.equal(norm(""), "");
 
-assert.deepEqual(GROUP_ORDER.map((g) => g.id), ["nl", "politiek", "voetbal", "f1", "auto", "tech", "haarlem", "showbizz", "filmpjes", "dumpert"]);
+assert.deepEqual(GROUP_ORDER.map((g) => g.id), ["nl", "politiek", "voetbal", "f1", "auto", "tech", "haarlem", "showbizz", "filmpjes"]);
 
 const { groups, index } = buildSources(catalog, data);
-assert.deepEqual(groups.map((g) => g.id), ["nl", "tech", "filmpjes", "dumpert"]);
+assert.deepEqual(groups.map((g) => g.id), ["nl", "tech", "filmpjes"]);
 assert.deepEqual(groups.find((g) => g.id === "nl"), {
   id: "nl",
   label: "Nederland",
@@ -64,7 +62,6 @@ assert.deepEqual(groups.find((g) => g.id === "nl"), {
 });
 assert.equal(groups.find((g) => g.id === "tech")?.published, 2);
 assert.equal(groups.find((g) => g.id === "filmpjes")?.total, 2);
-assert.equal(groups.find((g) => g.id === "dumpert")?.sources[0].id, "dumpert");
 
 assert.equal(sourceKey(index, "nl", "NOS Nieuws", "https://nos.nl/a"), "nl|nos");
 assert.equal(sourceKey(index, "tech", "", "https://www.tweakers.net/nieuws/1"), "tech|tweakers");
@@ -92,22 +89,22 @@ const sorteerCatalogus: Catalog = {
     { id: "f1", label: "Formule 1" } as unknown as Catalog["groepen"][number],
   ],
 };
-const zonderStats = buildSources(sorteerCatalogus, { ...data, items: [item("tech", [{ site: "Gamma", href: "" }])], filmpjes: [], dumpert: [], bronstats: undefined });
+const zonderStats = buildSources(sorteerCatalogus, { ...data, items: [item("tech", [{ site: "Gamma", href: "" }])], filmpjes: [], bronstats: undefined });
 assert.deepEqual(zonderStats.groups.map((g) => [g.id, g.total, g.published]), [["tech", 1, null]]);
 assert.deepEqual(zonderStats.groups[0].sources.map((s) => s.id), ["c", "a", "b", "d"]);
 assert.equal(zonderStats.groups[0].sources.some((s) => "stat" in s), false);
-const metStats = buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], dumpert: [], bronstats: { "tech|d": { vandaag: 5 }, "tech|b": { vandaag: 1 }, "tech|a": { vandaag: null } } });
+const metStats = buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], bronstats: { "tech|d": { vandaag: 5 }, "tech|b": { vandaag: 1 }, "tech|a": { vandaag: null } } });
 assert.deepEqual(metStats.groups[0].sources.map((s) => s.id), ["d", "b", "a", "c"]);
 assert.deepEqual(metStats.groups.map((g) => [g.id, g.total, g.published]), [["tech", 0, 6]]);
 // ontbrekende of mislukte telling: totaal is een ondergrens; alles bekend: volledig
 assert.equal(metStats.groups[0].onvolledig, true);
-assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], dumpert: [], bronstats: { "tech|a": { vandaag: 1 }, "tech|b": { vandaag: 2 }, "tech|c": { vandaag: 0 }, "tech|d": { vandaag: 3 } } }).groups[0].onvolledig, false);
-assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], dumpert: [], bronstats: { "tech|a": { vandaag: 1 }, "tech|b": { vandaag: 2 }, "tech|c": { vandaag: 0 }, "tech|d": { vandaag: 3, storing: true } } }).groups[0].onvolledig, true);
-assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], dumpert: [], bronstats: { "tech|a": { vandaag: null } } }).groups[0].published, null);
+assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], bronstats: { "tech|a": { vandaag: 1 }, "tech|b": { vandaag: 2 }, "tech|c": { vandaag: 0 }, "tech|d": { vandaag: 3 } } }).groups[0].onvolledig, false);
+assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], bronstats: { "tech|a": { vandaag: 1 }, "tech|b": { vandaag: 2 }, "tech|c": { vandaag: 0 }, "tech|d": { vandaag: 3, storing: true } } }).groups[0].onvolledig, true);
+assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], bronstats: { "tech|a": { vandaag: null } } }).groups[0].published, null);
 assert.equal(zonderStats.groups[0].onvolledig, false);
 
 // onbruikbare waarden (NaN, tekst, negatief) zijn onbekend, geen nul; een echte nul blijft nul
-const bouw = (bronstats: Record<string, unknown>) => buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], dumpert: [], bronstats: bronstats as never }).groups[0];
+const bouw = (bronstats: Record<string, unknown>) => buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], bronstats: bronstats as never }).groups[0];
 for (const slecht of [Number.NaN, "5", -1, Infinity]) {
   const alleen = bouw({ "tech|a": { vandaag: slecht } });
   assert.equal(alleen.published, null);
@@ -124,7 +121,7 @@ assert.equal(deels.published, 6);
 assert.equal(deels.onvolledig, true);
 // volledig ontbrekend bronstats
 assert.equal(bouw({}).published, null);
-assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], dumpert: [], bronstats: undefined }).groups[0].onvolledig, false);
+assert.equal(buildSources(sorteerCatalogus, { ...data, items: [], filmpjes: [], bronstats: undefined }).groups[0].onvolledig, false);
 // telling() rechtstreeks
 assert.equal(telling(0), 0);
 assert.equal(telling(7), 7);
@@ -160,12 +157,11 @@ assert.equal(sourceKey(dubbel, "politiek", "RTL Nieuws", "https://rtl.nl/a"), "p
 assert.equal(sourceKey(dubbel, "onbekend" as "nl", "Dé Bron", "https://rtl.nl/a"), "onbekend|bron");
 
 // bronnen uit data zonder naam: naam valt terug op host of "Onbekend"
-const naamloos = buildSources(null, { ...data, items: [], filmpjes: [video("", "https://www.video.example/1"), video("", "geen url")], dumpert: [video("", "https://dumpert.nl/item/2")], bronstats: undefined });
+const naamloos = buildSources(null, { ...data, items: [], filmpjes: [video("", "https://www.video.example/1"), video("", "geen url")], bronstats: undefined });
 assert.deepEqual(
   naamloos.groups.map((g) => g.sources.map((s) => [s.key, s.naam, s.count, s.fromData])),
   [
     [["filmpjes|onbekend", "Onbekend", 1, true], ["filmpjes|video.example", "video.example", 1, true]],
-    [["dumpert|dumpert", "Dumpert", 1, true]],
   ]
 );
 
@@ -173,7 +169,7 @@ assert.deepEqual(
 assert.deepEqual(migreerBronKeuzes(new Set(["nl|nosnieuws"]), data, catalog), { uit: ["nl|nos"], weg: ["nl|nosnieuws"] });
 assert.deepEqual(migreerBronKeuzes(new Set(["nl|onbekend", "nl|nu"]), data, catalog), { uit: [], weg: [] }); // sleutel gelijk
 assert.deepEqual(migreerBronKeuzes(new Set(["nl|nuitnl"]), data, catalog), { uit: [], weg: [] }); // bron niet uitgezet
-assert.deepEqual(migreerBronKeuzes(new Set(["filmpjes|youtube", "dumpert|"]), data, catalog), { uit: ["filmpjes|yt"], weg: ["filmpjes|youtube"] });
+assert.deepEqual(migreerBronKeuzes(new Set(["filmpjes|youtube"]), data, catalog), { uit: ["filmpjes|yt"], weg: ["filmpjes|youtube"] });
 assert.deepEqual(migreerBronKeuzes(new Set(["nl|nosnieuws", "nl|nos"]), data, catalog), { uit: [], weg: ["nl|nosnieuws"] }); // nieuwe sleutel stond al uit
 assert.deepEqual(migreerBronKeuzes(new Set(["nl|nosnieuws"]), data, null), { uit: [], weg: [] });
 

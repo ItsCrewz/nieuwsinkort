@@ -15,12 +15,12 @@ import { parseFeed, type Entry } from "./parse";
 import { isPuzzelLink } from "./puzzel";
 import { haal } from "./haal";
 import { externeUrl } from "./url";
-import { igPostEmbed, igProfileUrl, igUser, igVideo, igVideoUrl, parseDumpert, parseIgProfile, parseYouTube, type Video, ytEmbedGeblokkeerd, ytEmbedStatus } from "./videos";
+import { igPostEmbed, igProfileUrl, igUser, igVideo, igVideoUrl, parseIgProfile, parseYouTube, type Video, ytEmbedGeblokkeerd, ytEmbedStatus } from "./videos";
 import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
 import { DurableObject } from "cloudflare:workers";
 
 // ---------------------------------------------------------------- fetcher-DO
-export type Job = { url: string; kind: "feed" | "json" | "text" | "dumpert" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
+export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
 export type Res = { openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
@@ -271,7 +271,6 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     const base: Res = { url: j.url, ok: true, status, ms: 0, ...(ytPad ? { ytPad } : {}) };
     if (j.kind === "json") base.json = JSON.parse(body);
     else if (j.kind === "text") base.text = body.length > 400000 ? body.slice(0, 400000) : body;
-    else if (j.kind === "dumpert") base.videos = parseDumpert(body, hhmm);
     else {
       if (!body.trim()) return { url: j.url, ok: false, status, code: "SRC_EMPTY", err: "lege respons", ms: Date.now() - t0 };
       if (/^\s*<!doctype html|^\s*<html/i.test(body.slice(0, 300))) throw new Error("HTML i.p.v. feed");

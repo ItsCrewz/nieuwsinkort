@@ -29,9 +29,7 @@ export function videoSlug(v: Video): string {
   if (yt) return `yt-${yt}`;
   const u = videoUrl(v.href);
   if (u) {
-    let m = videoHost(u.hostname, "dumpert.nl") && /^\/item\/([\w-]+)/.exec(u.pathname);
-    if (m) return `d-${m[1]}`;
-    m = (videoHost(u.hostname, "x.com") || videoHost(u.hostname, "twitter.com")) && /^\/[^/]+\/status\/(\d+)/.exec(u.pathname);
+    let m = (videoHost(u.hostname, "x.com") || videoHost(u.hostname, "twitter.com")) && /^\/[^/]+\/status\/(\d+)/.exec(u.pathname);
     if (m) return `x-${m[1]}`;
     m = videoHost(u.hostname, "instagram.com") && /^\/(?:reel|p)\/([\w-]+)/.exec(u.pathname);
     if (m) return `ig-${m[1]}`;

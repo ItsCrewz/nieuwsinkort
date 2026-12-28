@@ -149,7 +149,7 @@ console.log("zoekbalk: tests geslaagd");
 {
   const { ZoekActief } = await import("../src/zoekbalk");
   const actief = renderToStaticMarkup(createElement(ZoekActief, { query: "wolf", onWis: () => {} }));
-  assert.match(actief, /Zoekopdracht “wolf” staat nog aan voor het nieuws; filmpjes worden niet gefilterd/);
+  assert.match(actief, /Filmpjes gefilterd op “wolf”/);
   assert.match(actief, /<button type="button" class="textbtn">Wis zoekopdracht<\/button>/);
   for (const q of ["", "  ", "!!!"]) assert.equal(renderToStaticMarkup(createElement(ZoekActief, { query: q, onWis: () => {} })), "");
   let gewist = 0;

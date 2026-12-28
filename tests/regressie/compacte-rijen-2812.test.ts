@@ -8,7 +8,7 @@ const items: Item[] = Array.from({ length: 14 }, (_, i) => ({
   id: i.toString(16).padStart(8, "0"), cat: "nl", kop: `Bericht ${i}`, ai: "Samenvatting.", samenvatting: "Samenvatting.",
   punten: [], tijd: "12:30", bronnen: [{ site: "NOS", href: `https://nos.nl/artikel/${i}` }],
 }));
-const data: Data = { datum: "2026-12-28", gegenereerd: "2026-12-28T12:00:00Z", dag_samenvatting: "", items, filmpjes: [], dumpert: [], weer: { plaats: "Nederland", bijgewerkt: "", verwachting: "", waarschuwing: "", dagen: [], bronnen: [] } };
+const data: Data = { datum: "2026-12-28", gegenereerd: "2026-12-28T12:00:00Z", dag_samenvatting: "", items, filmpjes: [], weer: { plaats: "Nederland", bijgewerkt: "", verwachting: "", waarschuwing: "", dagen: [], bronnen: [] } };
 for (const view of ["alles", "nl"] as View[]) {
   const html = renderToStaticMarkup(createElement(Redactie, { data, items, view, bionic: false, onOpen() {}, keepOrder: true, zoekterm: "", children: null, footer: null }));
   const rijen = [...html.matchAll(/<article class="verhaal nc kaart rij[^"]*"[\s\S]*?<\/article>/g)].map((m) => m[0]);

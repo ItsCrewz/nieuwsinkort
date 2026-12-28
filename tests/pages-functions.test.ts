@@ -1,4 +1,3 @@
-import { overzichtMerk } from "../src/overzicht-merk";
 import assert from "node:assert/strict";
 import { onRequestGet as data } from "../functions/data.json";
 import { onRequestGet as meer } from "../functions/meer";
@@ -33,11 +32,11 @@ r = await data({ request: req("/data.json", { headers: { "If-None-Match": etag }
 assert.equal(r.status, 304);
 assert.equal(await r.text(), "");
 headers(r, "public, max-age=30, s-maxage=120, stale-while-revalidate=300");
-inhoud.uur = { ...statisch, dag_samenvatting: "Uurnieuws.", dag_samenvatting_geverifieerd: overzichtMerk("Uurnieuws.") };
+inhoud.uur = { ...statisch, datum: "Uurnieuws." };
 inhoud["sv-klaar"] = { klaar: { video: { punten: ["Een punt"] } } };
 r = await data({ request: req("/data.json"), env });
 const samengevoegd: any = await r.json();
-assert.equal(samengevoegd.dag_samenvatting, "Uurnieuws.");
+assert.equal(samengevoegd.datum, "Uurnieuws.");
 assert.deepEqual(samengevoegd.samenvattingen, inhoud["sv-klaar"].klaar);
 r = await data({ request: req("/data.json?statisch=1"), env });
 headers(r, "no-cache");

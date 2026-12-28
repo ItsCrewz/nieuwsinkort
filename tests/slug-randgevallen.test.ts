@@ -7,7 +7,6 @@ const slug = (href: string, titel?: string, embed?: string) => videoSlug(video(h
 
 // YouTube: embed wint van href, ook als href een ander platform is
 assert.equal(slug("https://youtube.com/watch?v=hrefHREF123", "T", "https://www.youtube.com/embed/embedEMB123"), "yt-embedEMB123");
-assert.equal(slug("https://youtu.be/hrefHREF123", "T", "https://dumpert.nl/embed/x"), "yt-hrefHREF123");
 assert.equal(slug("https://x.com/a/status/9", "T", "https://www.youtube-nocookie.com/embed/nocookie_12"), "yt-nocookie_12");
 // youtu.be, shorts, live en watch met extra parameters
 assert.equal(slug("https://youtu.be/abcDEF12345?si=xyz&t=10"), "yt-abcDEF12345");
@@ -20,15 +19,11 @@ assert.equal(slug("https://m.youtube.com/watch?v=abcDEF12345"), "yt-abcDEF12345"
 assert.match(slug("https://youtu.be/abc", "Korte id"), /^v-[a-z0-9]+$/);
 assert.match(slug("https://www.youtube.com/watch?x=abcDEF12345", "Geen v"), /^v-[a-z0-9]+$/);
 assert.match(slug("https://www.youtube.com/channel/abcDEF12345", "Kanaal"), /^v-[a-z0-9]+$/);
-// Dumpert, X, Instagram
-assert.equal(slug("https://www.dumpert.nl/item/1234_abcd?x=1"), "d-1234_abcd");
 assert.equal(slug("https://twitter.com/u/status/1234567890/video/1"), "x-1234567890");
 assert.match(slug("https://x.com/u/status/abc", "Geen cijfers"), /^v-[a-z0-9]+$/);
 assert.equal(slug("https://www.instagram.com/reel/Cx-1_2/?igsh=a"), "ig-Cx-1_2");
 assert.equal(slug("https://www.instagram.com/p/Bx9_z/"), "ig-Bx9_z");
 assert.match(slug("https://www.instagram.com/tv/Bx9_z/", "Tv"), /^v-[a-z0-9]+$/);
-// Volgorde: dumpert gaat voor X-statuspad
-assert.equal(slug("https://dumpert.nl/item/a1/status/5"), "d-a1");
 // Titelterugval
 assert.match(slug("", ""), /^v-[a-z0-9]+$/);
 assert.match(slug("", "   "), /^v-[a-z0-9]+$/);
