@@ -4,7 +4,7 @@ import type { Data, Item, View } from "./types";
 import { Beelden, Thumb } from "./beelden";
 import { Icon, type IconName } from "./icons";
 import { CAT_LABEL } from "./tabs";
-import { pickLead, sortBelang, sortItems } from "./nieuws-hulp";
+import { itemKey, pickLead, sortBelang, sortItems } from "./nieuws-hulp";
 import { fotos } from "./leesverder";
 import { feedModus } from "./app-route";
 import { useOpen, ZoekTekst, type OpenFn } from "./app-kaart";
@@ -61,6 +61,12 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const feedVanuit = useRef<"vandaag" | "bewaard">("vandaag");
   useEffect(() => { feedModus.terug = null; }, []);
   useEffect(() => { feedModus.aan = modus === "feed"; return () => { feedModus.aan = false; }; }, [modus]);
+  // Een directe hashlink (bijvoorbeeld in een nieuw tabblad) opent ook de lokale kopie als het bericht niet meer in de feed staat.
+  const directeLink = () => {
+    if (typeof window === "undefined" || !window.location.hash.startsWith("#/bericht/")) return null;
+    try { return decodeURIComponent(window.location.hash.slice(10)); } catch { return null; }
+  };
+  const [direct, setDirect] = useState<string | null>(directeLink);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
   // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
   const sleutel = `${view}|${zoekterm}`;
@@ -77,6 +83,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   }, [items, keepOrder, view]);
   useEffect(() => {
     const volg = () => {
+      setDirect(directeLink());
       if (opBewaard()) { setModus("bewaard"); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); }
       else setModus((m) => m === "bewaard" ? (rubrieken ? "rubrieken" : "vandaag") : m);
     };
@@ -96,11 +103,15 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
   useEffect(() => { if (zoekterm.trim() && modus === "rubrieken") { window.location.hash = "#/"; setModus("vandaag"); } }, [zoekterm]); // eslint-disable-line react-hooks/exhaustive-deps
   const kies = (m: typeof modus) => {
+    setDirect(null);
     if (m === "feed") feedVanuit.current = modus === "bewaard" ? "bewaard" : "vandaag";
     else if (m !== "bewaard" && opBewaard()) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
     setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus());
   };
-  const bewaard = lijst.find((b) => bewaardSleutel(b) === openBewaard);
+  const directBewaard = direct && !data.items.some((i) => bewaarId(i) === direct || itemKey(i) === direct)
+    ? lijst.find((b) => bewaardSleutel(b) === direct || bewaarId(b.item) === direct || itemKey(b.item) === direct)
+    : undefined;
+  const bewaard = lijst.find((b) => bewaardSleutel(b) === openBewaard) ?? directBewaard;
   const zoek = () => document.querySelector<HTMLButtonElement>(".zoek-knop")?.click();
   const [lead, ...rest] = sorted;
   const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
@@ -112,7 +123,14 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   // Terug uit een bewaard bericht: de lijst op dezelfde plek en de kaart weer focus (net als bij een route-artikel); in een layout-effect,
   // zodat de lijst al in de DOM staat vóór het scrollen en er geen tussenstand te zien is.
   const herstel = useRef<string | null>(null);
-  const terugBewaard = (id: string | null) => { herstel.current = id ?? ""; setOpenBewaard(null); };
+  const terugBewaard = (id: string | null) => {
+    herstel.current = id ?? ""; setOpenBewaard(null);
+    if (directBewaard) {
+      setDirect(null); setModus("bewaard");
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/bewaard`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
+  };
   useLayoutEffect(() => {
     if (bewaard || herstel.current === null) return;
     const id = herstel.current; herstel.current = null;
@@ -131,7 +149,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const voorpagina = modus === "vandaag" && !zoekterm.trim() && !!lead;
   const feedTitel = feedVanuit.current === "bewaard" ? "Bewaard voor later" : zoekterm.trim() ? "Zoekresultaten" : view === "alles" ? "Verder vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL];
   return <>
-    {modus === "feed" ? <div className="redactie-feed"><div className="redactie-terug"><h1 className="kop" ref={kop} tabIndex={-1}>{feedTitel}</h1><button type="button" className="textbtn leesknop" onClick={() => kies(feedVanuit.current)}><Icon name="grid" />Terug naar overzicht</button></div>{feedVanuit.current === "bewaard" && isValidElement<Record<string, unknown>>(children) ? cloneElement(children, {
+    {modus === "feed" && !(direct && bewaard) ? <div className="redactie-feed"><div className="redactie-terug"><h1 className="kop" ref={kop} tabIndex={-1}>{feedTitel}</h1><button type="button" className="textbtn leesknop" onClick={() => kies(feedVanuit.current)}><Icon name="grid" />Terug naar overzicht</button></div>{feedVanuit.current === "bewaard" && isValidElement<Record<string, unknown>>(children) ? cloneElement(children, {
       key: "bewaard", tab: "bewaard",
       items: lijst.filter((b) => b.status !== "ingetrokken" && !b.ontbreekt).map((b) => b.item),
       keepOrder: true, zoekterm: "", focusKey: null, kompakt: true, samenvatting: false, verversActief: false,

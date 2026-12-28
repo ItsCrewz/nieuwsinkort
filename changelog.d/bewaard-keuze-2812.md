@@ -1,1 +1,1 @@
-- Bewaarde berichten blijven de volgende dag leesbaar en volgen correcties en intrekkingen; op desktop staat Bewaard met het aantal berichten in de header. "Eén voor één lezen" staat bovenaan de lijst naast de sectiekop.
+- Bewaarde berichten blijven de volgende dag leesbaar en volgen correcties en intrekkingen; Bewaard staat met het aantal berichten in de header. "Eén voor één lezen" staat bovenaan de lijst naast de sectiekop.

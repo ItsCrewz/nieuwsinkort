@@ -572,7 +572,7 @@ iframe.f-media{opacity:1}
 .leesknop{color:var(--ink);min-height:44px;flex:none;justify-content:center;text-align:right;padding:0;border:0;background:none;cursor:pointer}
 .textbtn,.linkbtn{display:inline-flex;align-items:center;gap:6px}
 .redactie-feed{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}.redactie-feed>.nf-box{overflow:clip}
-.kop-bewaard{display:none}.kop-bewaard-plek{display:contents}
+.kop-bewaard-plek{display:contents}
 .redactie-meer{margin:24px auto;display:flex}
 .redactie-kop{font-size:var(--t-sectie);margin:var(--sp3) 0 var(--sp4)!important}
 .redactie-melding{padding:12px 0 20px;color:var(--soft)}
@@ -658,7 +658,8 @@ body:has(.redactie) .fpill{min-height:28px;font-size:11px;padding:3px 9px;backgr
 }
 @media (min-width:1021px){.zweef{display:none}
               }
-@media(min-width:1021px){.kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}}
+.kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+@media(max-width:480px){.bar:has(.kop-bewaard){gap:4px}.bar:has(.kop-bewaard) .ctrls{gap:0}.bar:has(.kop-bewaard) .ctrls .iconbtn,.bar:has(.kop-bewaard) .leesinstellingen summary{width:36px;height:44px;flex:none}.kop-bewaard{position:relative;min-width:36px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:3px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar:has(.kop-bewaard) .wx-knop{padding:0 4px;gap:3px}}
 body:has(.redactie) .nf-tabs .fbar{display:none}
 .leesmenu .srcbtn-l{display:block}
 .detail{position:relative}

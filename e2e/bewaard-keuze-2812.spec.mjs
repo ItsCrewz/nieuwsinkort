@@ -62,7 +62,8 @@ for (const breedte of [1440, 390]) {
         await expect(kopBewaard).toHaveAttribute("aria-label", "Bewaard: 1 bewaard bericht");
         await expect(kopBewaard).toHaveText("1");
       } else {
-        await expect(kopBewaard).toBeHidden();
+        await expect(kopBewaard).toBeVisible();
+        await expect(kopBewaard).toHaveAttribute("aria-label", "Bewaard: 1 bewaard bericht");
         await expect(page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Bewaard", exact: true })).toBeVisible();
       }
       await foto("header");

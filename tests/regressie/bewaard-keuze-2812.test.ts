@@ -171,6 +171,49 @@ await t("de nieuwste correctie wint bij samengevoegde routine- en uurdata", () =
   } finally { Date.now = echt; }
 });
 
+await t("opeenvolgende gedeeltelijke correcties gelden samen met de nieuwste waarde per veld", () => {
+  const echt = Date.now;
+  try {
+    Date.now = () => Date.parse("2026-12-28T13:05:00+01:00");
+    const a = data([], "2026-12-28T12:00:00+01:00", { bewaardeCorrecties: [
+      { id: item.id!, dag, item: { ai: "Eerste gecorrigeerde samenvatting.", punten: ["Gecorrigeerd kernpunt."] } },
+      { id: item.id!, dag, item: { ai: "Tweede gecorrigeerde samenvatting." } },
+      { id: tweede.id!, dag, item: { samenvatting: "Alleen voor een ander bericht." } },
+      { id: item.id!, dag: "2026-12-26", item: { samenvatting: "Alleen voor een andere dag." } },
+    ] });
+    const b = data([], "2026-12-28T13:00:00+01:00", { bewaardeCorrecties: [
+      { id: item.id!, dag, item: { kop: "Gecorrigeerde kop over de treinen" } },
+      null as any,
+      { id: item.id!, dag, item: null as any },
+    ] });
+    const controleer = (uit: ReturnType<typeof B.leesBewaard>) => {
+      assert.equal(uit[0].item.ai, "Tweede gecorrigeerde samenvatting.");
+      assert.equal(uit[0].item.kop, "Gecorrigeerde kop over de treinen");
+      assert.deepEqual(uit[0].item.punten, ["Gecorrigeerd kernpunt."]);
+      assert.equal(uit[0].item.samenvatting, item.samenvatting);
+      assert.equal(uit[0].item.id, item.id);
+      assert.equal(uit[0].status, "gecorrigeerd");
+    };
+    for (const samen of [merge(a, b), merge(b, a)]) {
+      const uit = B.werkBewaardBij([B.maakBewaard(item, dag)], samen as Data, true);
+      controleer(uit);
+      assert.equal(B.werkBewaardBij(uit, samen as Data, true), uit, "opnieuw verwerken verandert niets");
+      zet([B.maakBewaard(item, dag)]);
+      K.synchroniseerBewaard(samen as Data, true);
+      controleer(lees());
+    }
+    let apart = B.werkBewaardBij([B.maakBewaard(item, dag)], a, true);
+    apart = B.werkBewaardBij(apart, b, true);
+    controleer(apart);
+    const ingetrokken = B.werkBewaardBij([B.maakBewaard(item, dag)], data([], "2026-12-28T13:00:00+01:00", { bewaardeCorrecties: [
+      { id: item.id!, dag, item: { ingetrokken: true } },
+      { id: item.id!, dag, item: { kop: "Latere kop", ingetrokken: false } },
+    ] }), true);
+    assert.equal(ingetrokken[0].status, "ingetrokken");
+    assert.equal(ingetrokken[0].item.ai, "");
+  } finally { Date.now = echt; }
+});
+
 await t("opslagfout toont een duidelijke melding en verandert de bewaarde lijst niet", async () => {
   zet([B.maakBewaard(tweede, dag)]);
   K.synchroniseerBewaard(null, false);
