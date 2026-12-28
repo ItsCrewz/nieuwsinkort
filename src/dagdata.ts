@@ -4,6 +4,7 @@
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerData } from "./correcties";
+import { beveiligData, beveiligItem, trekBronnenIn } from "./brontoegang";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -55,9 +56,16 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
   return `${iso}\n${tag} klaar=${Math.floor(eind)}\n${body}`;
 }
 
+/** Eerder afgekeurde kaarten worden niet alsnog gepubliceerd doordat ze een neutrale verwijzing worden. */
+function zonderOnpubliceerbaar<T extends { items?: unknown }>(d: T): T {
+  if (!d || !Array.isArray(d.items)) return d;
+  const items = d.items.filter(magPubliceren);
+  return items.length === d.items.length ? d : { ...d, items };
+}
+
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
-  const data = corrigeerData(data0); // hotfix #2812: bestaande KV-data meteen corrigeren
+  const data = beveiligData(zonderOnpubliceerbaar(corrigeerData(data0))); // hotfix #2812: bestaande KV-data meteen corrigeren
   const rawItems = Array.isArray(data?.items) ? data.items : [];
   const items = rawItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? rawItems : rawItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
@@ -68,7 +76,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, bronnenGeblokkeerd, bronnenOngecontroleerd, ...rest } = d;
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   if (Array.isArray(rest.items)) rest.items = rest.items.map((i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i);
   return rest;
@@ -92,6 +100,20 @@ export function merge(S: any, H: any) {
   const nu = Date.now(), vandaag = ams(nu).iso;
   const uurTijd = typeof H?.gegenereerd === "string" ? Date.parse(H.gegenereerd) : NaN;
   if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dag(H.gegenereerd) !== vandaag) return S;
+  const dynamisch: string[] = Array.isArray(H.bronnenGeblokkeerd) ? H.bronnenGeblokkeerd.filter((l: unknown): l is string => typeof l === "string") : [];
+  if (dynamisch.length) { S = trekBronnenIn(S, dynamisch); H = trekBronnenIn(H, dynamisch); }
+  const wachtend = new Set<string>(Array.isArray(H.bronnenOngecontroleerd) ? H.bronnenOngecontroleerd.filter((l: unknown): l is string => typeof l === "string") : []);
+  if (wachtend.size && S && Array.isArray(S.items)) {
+    const items = S.items.filter((i: any) => !i || i.alleenLink || !Array.isArray(i.bronnen) || !i.bronnen.some((b: any) => {
+      if (!b || b.alleenLink || typeof b.href !== "string") return false;
+      const l = norm(b.href);
+      return wachtend.has(l) && (!Array.isArray(i.feiten) || i.feiten.includes(l));
+    }));
+    if (items.length !== S.items.length) {
+      const veilig = items.filter((i: any) => i && !i.alleenLink && !i.ruw && typeof i.ai === "string" && i.ai);
+      S = { ...S, items, dag_samenvatting: veilig.slice(0, 3).map((i: any) => i.ai).join(" "), tab_samenvatting: {} };
+    }
+  }
   const sOk = S && dag(S.gegenereerd) === vandaag;
   const base = sOk ? { ...S } : { items: [], filmpjes: [], dumpert: [] };
   const geblokkeerd = new Set<string>(Array.isArray(H.ytGeblokkeerd) ? H.ytGeblokkeerd : []);
@@ -100,10 +122,10 @@ export function merge(S: any, H: any) {
     return !id || !geblokkeerd.has(id);
   };
   const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine: any[] = (base.items || []).filter(magPubliceren).map(schoonPubItem);
+  const routine: any[] = (base.items || []).filter(magPubliceren).map(beveiligItem).filter(magPubliceren).map(schoonPubItem);
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = alleenVandaag(H, nu).items.filter(magPubliceren).map(schoonPubItem);
+  const uurItems = alleenVandaag(H, nu).items.filter(magPubliceren).map(beveiligItem).filter(magPubliceren).map(schoonPubItem);
   const nieuw = uurItems.filter((i: any) => {
     const uurLinks = links(i);
     const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
@@ -121,6 +143,12 @@ export function merge(S: any, H: any) {
       const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
       const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+      if (bestaand.alleenLink || i.alleenLink) {
+        const gekozen = !i.alleenLink ? i : !bestaand.alleenLink ? bestaand : (hNieuwer ? i : bestaand);
+        routine[n] = { ...gekozen, id: bestaand.id || gekozen.id, bronnen };
+        sLinks[n] = gezien;
+        return false;
+      }
       const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
       const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
       if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer"]) {
@@ -131,6 +159,7 @@ export function merge(S: any, H: any) {
         if (bruikbaar && (!heeftOud || (hNieuwer && (!i.ruw || bestaand.ruw)))) samen[veld] = waarde;
       }
       if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
+      if (bestaand.broncontrole === 1 || i.broncontrole === 1) samen.broncontrole = 1;
       routine[n] = samen;
       sLinks[n] = gezien;
     }
@@ -206,6 +235,8 @@ export function merge(S: any, H: any) {
     filmpjes: (sOk ? [...extraF, ...(base.filmpjes || [])] : H.filmpjes || []).filter(toegestaan),
     dumpert,
     bronstats: h.bronstats || base.bronstats,
+    ...(h.bronterugval ? { bronterugval: h.bronterugval } : {}),
+    ...(h.broncontroleData === 1 ? { broncontroleData: 1 } : {}),
     gegenereerd: hNieuwer ? H.gegenereerd : S.gegenereerd,
     routine_gegenereerd: sOk ? S.gegenereerd : null,
     uur: { gegenereerd: H.gegenereerd, nieuw: nieuw.length, model: meta?.model, ai: meta?.aiStand || "" },
@@ -235,8 +266,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
             // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
-            if (ruw.includes("0900-0904")) {
-              const parsed = JSON.parse(ruw), fix = corrigeerData(parsed);
+            if (ruw.includes("0900-0904") || !ruw.includes('"broncontroleData":1')) {
+              const parsed = JSON.parse(ruw), fix = beveiligData(zonderOnpubliceerbaar(corrigeerData(parsed)));
               if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
             }
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
@@ -339,7 +370,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-bronnen-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

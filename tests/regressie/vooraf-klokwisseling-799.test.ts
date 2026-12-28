@@ -5,6 +5,7 @@ import { dagdata } from "../../src/dagdata";
 // Een bestaand bericht uit live data; de inhoud moet bij vooraf-data intact blijven.
 const fixture = JSON.parse(readFileSync("tests/fixtures/joey/dubbel-borsato-1305.json", "utf8"));
 const artikel = fixture.items[0];
+artikel.bronnen = [{ ...artikel.bronnen[0], site: "NOS", href: artikel.bronnen[0].href.replace("www.rtl.nl", "nos.nl") }];
 const klok = Date.now;
 const scenarios = [
   { dag: "2026-03-30", gisteren: "2026-03-29", oud: "2026-03-28", offset: "+02:00" },

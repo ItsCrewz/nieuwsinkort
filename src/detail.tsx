@@ -212,6 +212,12 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
         {videobron ? <a className="btn ghost d-more" href={veiligeUrl(videobron.href)} target="_blank" rel="noopener noreferrer">Bekijk video bij {videobron.site}<span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
       </header>
       <BewaarKnop item={item} dag={dag} />
+      {item.alleenLink ? <section className="d-kort" aria-label="Lees bij de uitgever">
+        {(item.bronnen ?? []).filter((b) => veiligeUrl(b.href)).map((b, n) => <p key={b.href + n}>
+          <strong>{b.site}</strong>{" "}
+          <a className="btn ghost d-more" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">Lees bij {b.site}<Icon name="ext" /><span className="sr-only"> (opent in nieuw tabblad)</span></a>
+        </p>)}
+      </section> : <>
       {intro || punten.length ? <section className="d-kort" aria-label={punten.length ? "Belangrijkste punten" : "In het kort"}>
         <h2 className="d-h">In het kort</h2>
         {intro ? <p className="d-lead bn"><BionicText text={intro} on={bionic} /></p> : null}
@@ -219,6 +225,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen }: { item: I
       </section> : null}
       {paragraphs.length ? <div className="d-body bn">{paragraphs.map((p, n) => <p key={n}><BionicText text={p} on={bionic} /></p>)}</div> : null}
       <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} /></Foutgrens>
+      </>}
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
         <h2 className="d-h">Bronnen</h2>
         {bronnen.length ? (

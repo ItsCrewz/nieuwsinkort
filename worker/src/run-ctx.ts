@@ -12,7 +12,7 @@ import { State } from "./state";
 import { type Tier } from "./tier";
 import { type Soort, type Video, type YtDiag } from "./videos";
 
-export type MC = { key: string; kop: string; kort: string; bronnen: { site: string; href: string }[]; t: number; item?: any };
+export type MC = { key: string; kop: string; kort: string; bronnen: { site: string; href: string }[]; t: number; item?: any; routineItem?: any };
 
 /** Gedeelde staat tussen de fases van een run (#303): was eerst lokale variabelen van Runner.runBinnen. */
 export interface RunCtx {
@@ -67,6 +67,11 @@ export interface RunCtx {
   geweigerd: Set<string>;
   todo: Cluster[];
   artVooraf: Map<string, string>;
+  broncontroleVooraf?: boolean;
+  bronIngetrokken?: boolean;
+  bronnenOngecontroleerd?: string[];
+  routineClusters?: import("./cluster").Cluster[];
+  bronControleMislukt?: string[];
   jinaGebruikt?: number;
   leesVid: () => Promise<number>;
   vidN: number;

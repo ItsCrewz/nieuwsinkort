@@ -76,7 +76,7 @@ export type Cand = { cat: string; site: string; href: string; t: string; s: stri
 /** tok/tokS: titeltokens resp. titel + begin van de beschrijving (alleen extra bewijs); nmT/nm: eigennamen (hoofdletter midden in de zin) in de titel resp. titel + beschrijving */
 export type Lid = { tok: Set<string>; tokS: Set<string>; nmT?: Set<string>; nm?: Set<string>; site?: string; afst?: number[] };
 /** tok/tokS hier zijn de unie van de leden (voor covered() in index.ts); vergelijken gebeurt per lid in `leden` */
-export type Cluster = { key: string; cat: string; c: Cand[]; tok: Set<string>; tokS: Set<string>; leden: Lid[]; kern?: Set<string> };
+export type Cluster = { key: string; cat: string; c: Cand[]; alternatieven?: Cand[]; tok: Set<string>; tokS: Set<string>; leden: Lid[]; kern?: Set<string> };
 /** uitgever zonder rubriek- of .nl-staart: "NU.nl Voetbal" = "NU.nl", "AD Voetbal" = "AD" */
 export const uitgever = (site: string) => site.trim().toLowerCase().split(/\s+/)[0].replace(/\.nl$/, "");
 

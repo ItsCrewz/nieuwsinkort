@@ -11,7 +11,7 @@ try {
   const fixture = JSON.parse(readFileSync("public/data.json", "utf8"));
   const bron = fixture.items.find((i: any) => i.bronnen?.[0]?.href);
   assert.ok(bron);
-  const item = { ...bron, id: linkId("https://voorbeeld.nl/ander-anker") };
+  const item = { ...bron, broncontrole: 1, id: linkId("https://voorbeeld.nl/ander-anker") };
   const canoniek = artikelPad(item, dag);
   const env = {
     NIEUWS: { get: async () => `${dag}\ntag\n${JSON.stringify({ gegenereerd: `${dag}T09:00:00Z`, items: [item] })}` },

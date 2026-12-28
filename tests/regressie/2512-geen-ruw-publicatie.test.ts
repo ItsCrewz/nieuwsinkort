@@ -43,7 +43,7 @@ const c: any = {
     ],
   },
   clusters: [
-    { key: "k-budget", cat: "nl", tok: new Set(["budget"]), c: [{ cat: "nl", site: "NU.nl", href: "https://nu.nl/budget", t: "Bericht bij budgetuitputting", s: "Lange tekst over een onderwerp met genoeg woorden voor extractief maar geen AI.", d: nu }] },
+    { key: "k-budget", cat: "nl", tok: new Set(["budget"]), c: [{ cat: "nl", site: "NOS", href: "https://nos.nl/budget", t: "Bericht bij budgetuitputting", s: "Lange tekst over een onderwerp met genoeg woorden voor extractief maar geen AI.", d: nu }] },
     { key: "k-af", cat: "nl", tok: new Set(["afgekeurd"]), c: [{ cat: "nl", site: "NOS", href: "https://nos.nl/af", t: "Bericht met afgekeurde AI", s: "Lange tekst over een bericht waarvan de AI-samenvatting eerder werd afgekeurd.", d: nu }] },
     { key: "k-pol", cat: "politiek", tok: new Set(["partij"]), c: [{ cat: "politiek", site: "Partij X", href: "https://instagram.com/p/123", t: "Partijpost zonder AI-samenvatting", s: "Onze partij wil vandaag meer geld voor de zorg in heel Nederland.", d: nu }] },
   ],
