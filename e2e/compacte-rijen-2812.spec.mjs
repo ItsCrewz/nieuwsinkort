@@ -26,6 +26,8 @@ for (const breedte of [390, 768, 1440]) for (const thema of ["light", "dark"]) {
     for (const gemengd of [true, false]) {
       const url = new URL(gemengd ? "/#/" : "/#/nederland", baseURL).href;
       await page.goto(url);
+      // Een hashwissel werkt asynchroon; laad de rubriek opnieuw zodat de meting niet de vorige pagina treft.
+      if (!gemengd) await page.reload();
       const rijen = page.locator(".redactie .rij:visible");
       await expect(rijen.first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
