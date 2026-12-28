@@ -40,7 +40,8 @@ export function maakBewaard(item: Item, dag: string): BewaardBericht {
     ...(id ? { id } : {}),
     cat: item.cat, kop: item.kop, ai: item.ai, samenvatting: item.samenvatting,
     punten: [...(item.punten ?? [])], tijd: item.tijd,
-    bronnen: (item.bronnen ?? []).map(({ site, href, ft }) => ({ site, href, ...(ft ? { ft } : {}) })),
+    bronnen: (item.bronnen ?? []).map(({ site, href, ft, licentie, licentieUrl, vermelding }) => ({ site, href, ...(ft ? { ft } : {}), licentie, licentieUrl, vermelding })),
+    ...(strings(item.aanvulling) ? { aanvulling: [...item.aanvulling] } : {}),
   };
   if (item.geverifieerd !== undefined) kopie.geverifieerd = item.geverifieerd;
   if (item.alleenLink !== undefined) kopie.alleenLink = item.alleenLink;
@@ -57,7 +58,8 @@ export function maakBewaard(item: Item, dag: string): BewaardBericht {
 export function toonBewaard(b: BewaardBericht): BewaardBericht {
   if (b.ontbreekt || b.status === "ingetrokken") return b;
   if (b.item.geverifieerd === true && !b.item.alleenLink) return b;
-  const item = b.item.alleenLink ? b.item : maakControleTerugval(b.item, b.item.bronnen.find((s) => typeof s.ft === "string" && s.ft.trim())?.ft);
+  const item = b.item.alleenLink ? { ...b.item } : maakControleTerugval(b.item, b.item.bronnen.find((s) => typeof s.ft === "string" && s.ft.trim())?.ft);
+  delete item.aanvulling;
   if (!b.item.alleenLink) { delete item.meer; delete item.bijgewerkt; }
   const uit = { ...b, item };
   delete uit.uitgebreid;
@@ -67,7 +69,7 @@ export function toonBewaard(b: BewaardBericht): BewaardBericht {
 function trekIn(b: BewaardBericht): BewaardBericht {
   if (b.status === "ingetrokken") return b;
   const item: Item = { ...b.item, ai: "", samenvatting: "", punten: [] };
-  delete item.meer; delete item.beeld; delete item.beelden; delete item.feitContext;
+  delete item.aanvulling; delete item.meer; delete item.beeld; delete item.beelden; delete item.feitContext;
   const uit: BewaardBericht = { ...b, item, status: "ingetrokken" };
   delete uit.uitgebreid;
   return uit;
@@ -80,6 +82,12 @@ export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
   if (b.status === "ingetrokken" || b.item.ingetrokken || INGETROKKEN_BERICHTEN.some((v) => pastBij(v, id, b.dag))) return trekIn(b);
   let item: Item = { ...corrigeerItem(b.item) };
   for (const c of BEWAARDE_CORRECTIES) if (pastBij(c, id, b.dag)) item = { ...item, ...c.wijziging, id: b.item.id };
+  if (!strings(item.aanvulling)) delete item.aanvulling;
+  item.bronnen = item.bronnen.map((b) => {
+    const bron = { ...b };
+    for (const k of ["licentie", "licentieUrl", "vermelding"] as const) if (typeof bron[k] !== "string") delete bron[k];
+    return bron;
+  });
   herstelItemTekst(item);
   const uit: BewaardBericht = { ...b, item };
   if (b.uitgebreid !== undefined) {
@@ -99,7 +107,7 @@ export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
   return uit;
 };
 
-const inhoud = (i: Item) => JSON.stringify([i.kop, i.ai, i.samenvatting, i.punten, (i.bronnen ?? []).map((b) => [b.site, b.href]), i.cat]);
+const inhoud = (i: Item) => JSON.stringify([i.kop, i.ai, i.samenvatting, i.punten, i.aanvulling, (i.bronnen ?? []).map((b) => [b.site, b.href, b.licentie, b.licentieUrl, b.vermelding]), i.cat]);
 
 function oudId(id: string, dag?: unknown, adres?: string): BewaardBericht | null {
   if (!id || id.length > 600) return null;

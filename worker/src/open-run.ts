@@ -1,7 +1,7 @@
 import type { RunCtx } from "./run-ctx";
 import { sim, toks, type Cand, type Cluster } from "./cluster";
 import { normLink } from "../../src/linknorm";
-import { openBron } from "../../src/open-bronnen";
+import { OPEN_INTERVAL_MS, openBron } from "../../src/open-bronnen";
 import { vanVandaag } from "../../src/vandaag";
 import { type Job } from "./ophalen";
 import { OPEN_ONVOLLEDIG, OPEN_UITGESLOTEN, OPEN_WAARSCHUWING, PRORAIL_MAX_ARTIKELEN, openNieuwswaardig, prorailPublicatie } from "./open-regels";
@@ -127,19 +127,31 @@ export function bewaarOpenWachttijden(vorig: RunCtx["st"] | null, nieuw: RunCtx[
 /** Haal de artikelen van de nieuwe bronnen rustig en begrensd op. */
 export async function haalOpenArtikelen(c: RunCtx) {
   const { st, env, since, now } = c;
-  if (!(c.clusters || []).some((k) => openBron(k.c[0]?.href))) return;
+  if (![...(c.clusters || []), ...(c.routineClusters || []).map((r) => r.k)].some((k) => k.c.some((b) => openBron(b.href)))) return;
   st.art ||= {};
   st.openPoging ||= {};
   const nodig: string[] = [];
   const perBron = new Map<string, number>();
-  const kandidaten = [...(c.todo || [])].filter((k) => openBron(k.c[0]?.href)).sort(prioriteit);
+  // Nieuwe en gecachete artikelen delen één budget en hetzelfde gecontroleerde ophaalpad.
+  const clusters = [...new Set([...(c.clusters || []), ...(c.routineClusters || []).map((r) => r.k)])];
+  const verversen = clusters.flatMap((k) => k.c.slice(0, 3)
+    .filter((b) => openBron(b.href) && b.href && normLink(b.href) in st.art!)
+    .map((b) => ({ ...k, c: [b] })));
+  const kandidaten = [...(c.todo || []), ...verversen].filter((k) => openBron(k.c[0]?.href)).sort(prioriteit);
+  const gezien = new Set<string>();
   for (const k of kandidaten) {
     if (nodig.length >= OPEN_MAX_ARTIKELEN) break;
     const b = k.c[0], p = openBron(b.href)!, l = normLink(b.href);
-    if (l in st.art) continue;
+    if (gezien.has(l)) continue;
+    gezien.add(l);
+    const cache = l in st.art;
+    // Een lege cache is een definitieve weigering voor vandaag.
+    if (cache && !st.art[l]?.length) continue;
+    const at = st.artAt?.[l];
+    if (cache && typeof at === "number" && now - at < OPEN_INTERVAL_MS) continue;
     const lijst = openDag(c, p.id);
     const rest = p.dagMax - lijst.length;
-    if (rest <= 0 && !lijst.includes(l)) continue;
+    if (!cache && rest <= 0 && !lijst.includes(l)) continue;
     const n = perBron.get(p.id) || 0;
     const max = p.id === "prorail" ? PRORAIL_MAX_ARTIKELEN : Math.max(1, rest) + 2;
     if (n >= max) continue;
@@ -163,6 +175,7 @@ export async function haalOpenArtikelen(c: RunCtx) {
       const l = normLink(url);
       const r = uit.find((x) => x?.url === url);
       if (r?.uitgesteld) continue;
+      (st.artAt ||= {})[l] = now;
       if (r?.geblokkeerd) { st.art[l] = []; continue; }
       const al = r?.ok && Array.isArray(r.json) ? r.json.filter((x: unknown): x is string => typeof x === "string" && !!x.trim()) : [];
       if (r?.ok && openBron(url)?.id === "prorail") {
@@ -170,6 +183,11 @@ export async function haalOpenArtikelen(c: RunCtx) {
         else { st.art[l] = []; continue; }
       }
       if (al.length) {
+        if (st.art[l]?.join(" ") !== al.join(" ") && st.diep) {
+          for (const k of clusters) if (k.c.some((b) => normLink(b.href) === l)) {
+            for (const b of k.c) delete st.diep[normLink(b.href)];
+          }
+        }
         st.art[l] = al;
         delete st.openPoging[l];
       } else if (r?.ok || r?.status === 404 || r?.status === 410 || r?.rssToegestaan) {

@@ -1,3 +1,4 @@
+import { openBron } from "../../src/open-bronnen";
 import type { RunCtx } from "./run-ctx";
 import { normLink } from "../../src/linknorm";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -30,7 +31,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
     for (const k of clusters) {
       if (k.cat === "politiek") continue;
       const b = k.c[idx];
-      if (!b || externeUrl(b.href) === null) continue;
+      if (!b || openBron(b.href) || externeUrl(b.href) === null) continue;
       const u = new URL(b.href);
       if (SOCIAAL.test(u.hostname + u.pathname)) continue;
       const l = normLink(b.href);
