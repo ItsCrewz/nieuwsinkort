@@ -1,5 +1,5 @@
 // Redactioneel overzicht; de bestaande kaartfeed blijft als leeskeuze beschikbaar.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Data, Item, View } from "./types";
 import { Beelden, Thumb } from "./beelden";
 import { Icon, type IconName } from "./icons";
@@ -131,7 +131,14 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const voorpagina = modus === "vandaag" && !zoekterm.trim() && !!lead;
   const feedTitel = feedVanuit.current === "bewaard" ? "Bewaard voor later" : zoekterm.trim() ? "Zoekresultaten" : view === "alles" ? "Verder vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL];
   return <>
-    {modus === "feed" ? <div className="redactie-feed"><div className="redactie-terug"><h1 className="kop" ref={kop} tabIndex={-1}>{feedTitel}</h1><button type="button" className="textbtn leesknop" onClick={() => kies(feedVanuit.current)}><Icon name="grid" />Terug naar overzicht</button></div>{children}</div> : <div className="redactie">
+    {modus === "feed" ? <div className="redactie-feed"><div className="redactie-terug"><h1 className="kop" ref={kop} tabIndex={-1}>{feedTitel}</h1><button type="button" className="textbtn leesknop" onClick={() => kies(feedVanuit.current)}><Icon name="grid" />Terug naar overzicht</button></div>{feedVanuit.current === "bewaard" && isValidElement<Record<string, unknown>>(children) ? cloneElement(children, {
+      key: "bewaard", tab: "bewaard",
+      items: lijst.filter((b) => b.status !== "ingetrokken" && !b.ontbreekt).map((b) => b.item),
+      keepOrder: true, zoekterm: "", focusKey: null, kompakt: true, samenvatting: false, verversActief: false,
+      head: <div className="wrap nc-head-in" />,
+      onOpen: (id: string) => { setModus("bewaard"); openBew(id); },
+      empty: <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong></div>,
+    }) : children}</div> : <div className="redactie">
       {bewaard ? bewaard.status === "ingetrokken" || bewaard.ontbreekt ? <article className="detail">
         <button type="button" className="back" onClick={() => terugBewaard(openBewaard)}><Icon name="back" className="sm" />Terug naar het nieuws</button>
         <h1 className="d-title">{bewaard.item.kop}</h1>

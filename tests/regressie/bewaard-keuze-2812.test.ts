@@ -103,7 +103,7 @@ await t("correcties uit correcties.ts en live data vervangen de bewaarde versie"
   assert.equal(b.item.kop, nieuw.kop);
   assert.equal(b.status, "gecorrigeerd");
   assert.equal(b.dag, dag);
-  assert.equal(b.adres, "/bericht/2026-12-27/abc12345-treinen-rijden-weer-volgens-de-normale-dienstregeling");
+  assert.equal(b.adres, "/bericht/2026-12-27/abc12345-treinen-rijden-weer-na-de-storing", "het opgeslagen adres blijft vast");
   assert.notDeepEqual(b.uitgebreid?.uitleg, ["Oude uitgebreide uitleg."]);
 
   K.synchroniseerBewaard(data([], "2026-12-29T07:00:00+01:00", { bewaardeCorrecties: [{ id: item.id!, dag, item: { ai: "Een latere correctie van het bericht." } }] }), true);
@@ -129,11 +129,20 @@ await t("ingetrokken bericht toont een melding en blijft ingetrokken", () => {
   assert.deepEqual(server.items.map((i: Item) => i.id), [tweede.id]);
   assert.deepEqual(server.ingetrokken, [item.id]);
 
+  zet([B.maakBewaard(item, dag)]);
+  const perItem: any = metHoofdselectie(data([{ ...item, ingetrokken: true }, tweede]), nu);
+  assert.deepEqual(perItem.items.map((i: Item) => i.id), [tweede.id]);
+  assert.deepEqual(perItem.ingetrokken, [{ id: item.id, dag }]);
+  K.synchroniseerBewaard(perItem, true);
+  assert.equal(lees()[0].status, "ingetrokken", "intrekking op het bericht zelf bereikt de bewaarde kopie");
+
   const echt = Date.now;
   try {
     Date.now = () => nu;
     const samen: any = merge(data([item, tweede]), data([], undefined, { ingetrokken: [item.id!] }));
     assert.deepEqual(samen.ingetrokken, [item.id!]);
+    const samenItem: any = merge(data([item, tweede]), data([{ ...item, ingetrokken: true }]));
+    assert.ok(samenItem.ingetrokken.some((v: any) => v.id === item.id && v.dag === dag));
   } finally { Date.now = echt; }
 });
 

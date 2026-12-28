@@ -192,7 +192,7 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
             const veranderd = inhoud(b.item) !== inhoud(kandidaat.item);
             const meerVeranderd = b.item.meer !== kandidaat.item.meer;
             if (veranderd || meerVeranderd) {
-              const volgende: BewaardBericht = { ...kandidaat, status: veranderd ? "gecorrigeerd" : b.status };
+              const volgende: BewaardBericht = { ...kandidaat, adres: b.adres || kandidaat.adres, status: veranderd ? "gecorrigeerd" : b.status };
               if (!volgende.status) delete volgende.status;
               if (!veranderd && !kandidaat.item.meer && b.uitgebreid) volgende.uitgebreid = b.uitgebreid;
               b = volgende;

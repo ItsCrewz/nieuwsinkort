@@ -152,3 +152,16 @@ test("bewaard: opslagfout geeft een melding en de header werkt ook vanaf een art
   await page.locator("header .brand").click();
   await expect(page.locator(".redactie .held")).toBeVisible();
 });
+
+test("bewaard: één voor één lezen toont alleen bewaarde berichten", async ({ page }) => {
+  const d = maakData();
+  const oud = { ...d.items[0], id: "aaaa1111", kop: "Bewaard bericht van gisteren", t: begin.getTime() - 86400000 };
+  await bereid(page, { bewaard: [{ item: oud, dag: "2026-12-26" }] });
+  await page.goto("/#/bewaard");
+  await page.getByRole("button", { name: "Eén voor één lezen" }).click();
+  await expect(page.locator(".nf .nc-title a")).toHaveText(["Bewaard bericht van gisteren"]);
+  await page.locator(".nf .nc-title a").click();
+  await expect(page.locator(".detail .d-title")).toHaveText("Bewaard bericht van gisteren");
+  await page.getByRole("button", { name: "Terug naar het nieuws" }).click();
+  await expect(page.getByRole("heading", { name: "Bewaard voor later", level: 1 })).toBeVisible();
+});
