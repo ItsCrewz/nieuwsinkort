@@ -175,7 +175,13 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
         // Correcties staan van oud naar nieuw: voeg ze samen, met de nieuwste waarde per veld.
         let expliciet: Partial<Item> | undefined;
         for (const c of correcties) if (c && pastBij(c, id, b.dag) && isObj(c.item)) {
-          expliciet = { ...expliciet, ...c.item };
+          const wijziging = { ...c.item };
+          // fotos() geeft beelden voorrang: houd beide beeldvelden gelijk aan de nieuwste beeldcorrectie.
+          const heeftBeeld = Object.prototype.hasOwnProperty.call(wijziging, "beeld");
+          const heeftBeelden = Object.prototype.hasOwnProperty.call(wijziging, "beelden");
+          if (heeftBeeld && !heeftBeelden) wijziging.beelden = wijziging.beeld ? [wijziging.beeld] : [];
+          else if (heeftBeelden && !heeftBeeld) wijziging.beeld = wijziging.beelden?.[0];
+          expliciet = { ...expliciet, ...wijziging };
           // Een intrekking blijft definitief, ook als er later nog een correctie volgt.
           if (c.item.ingetrokken) break;
         }

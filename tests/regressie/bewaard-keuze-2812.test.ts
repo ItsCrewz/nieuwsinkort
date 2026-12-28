@@ -239,6 +239,34 @@ await t("expliciete correcties van alleen afbeeldingen, tijd en ruwe status word
   }
 });
 
+await t("de nieuwste beeldcorrectie vervangt zowel het oude beeld als de oude beeldenlijst", async () => {
+  const { fotos } = await import("../../src/leesverder");
+  const { bronrechten } = await import("../../src/bronrechten");
+  const host = bronrechten.beeld[0];
+  const oudFoto = `https://${host}/oud.jpg`, nieuwFoto = `https://${host}/nieuw.jpg`, laatsteFoto = `https://${host}/laatste.jpg`;
+  const begin = B.maakBewaard({ ...item, beeld: oudFoto, beelden: [oudFoto] }, dag);
+  const correctie = (...wijzigingen: Partial<Item>[]) => data([], "2026-12-29T07:00:00+01:00", {
+    bewaardeCorrecties: wijzigingen.map((w) => ({ id: item.id!, dag, item: w })),
+  });
+  assert.deepEqual(fotos(begin.item), [oudFoto]);
+  const gevallen: { d: Data; verwacht: string[] }[] = [
+    { d: correctie({ beeld: nieuwFoto }), verwacht: [nieuwFoto] },
+    { d: correctie({ beelden: [nieuwFoto] }), verwacht: [nieuwFoto] },
+    { d: correctie({ beelden: [nieuwFoto] }, { beeld: laatsteFoto }, { kop: "Nieuwe kop over de treinen" }), verwacht: [laatsteFoto] },
+    { d: correctie({ beeld: nieuwFoto }, { beelden: [laatsteFoto] }), verwacht: [laatsteFoto] },
+    { d: correctie({ beeld: "" }), verwacht: [] },
+    { d: correctie({ beelden: [] }), verwacht: [] },
+    { d: correctie({ tijd: "16:00" }), verwacht: [oudFoto] },
+  ];
+  for (const { d, verwacht } of gevallen) {
+    zet([begin]);
+    K.synchroniseerBewaard(d, true);
+    const uit = lees();
+    assert.deepEqual(fotos(uit[0].item), verwacht);
+    assert.equal(B.werkBewaardBij(uit, d, true), uit);
+  }
+});
+
 await t("opslagfout toont een duidelijke melding en verandert de bewaarde lijst niet", async () => {
   zet([B.maakBewaard(tweede, dag)]);
   K.synchroniseerBewaard(null, false);
