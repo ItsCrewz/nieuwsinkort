@@ -20,7 +20,7 @@ import { createPortal } from "react-dom";
 function BronChips({ item }: { item: Item }) {
   return <span className="bronchips">{item.bronnen.slice(0, 3).map((b, i) => <span className="bron" key={b.site + i}>{b.site}</span>)}{item.bronnen.length > 3 && <span className="bron">+{item.bronnen.length - 3}</span>}</span>;
 }
-function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", heleWoorden = false, herhaal = false }: { item: Item; hero?: boolean; compact?: boolean; rij?: boolean; bionic: boolean; dag: string; onOpen: OpenFn; query?: string; heleWoorden?: boolean; herhaal?: boolean }) {
+function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", heleWoorden = false, herhaal = false, gemengd = false }: { item: Item; hero?: boolean; compact?: boolean; rij?: boolean; bionic: boolean; dag: string; onOpen: OpenFn; query?: string; heleWoorden?: boolean; herhaal?: boolean; gemengd?: boolean }) {
   const id = bewaarId(item);
   const click = useOpen(id, onOpen);
   const beeld = fotos(item).length > 0;
@@ -28,10 +28,16 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
     <a className="verhaal-link" href={`#/bericht/${id}`} onClick={click} onPointerDown={laadDetail} onFocus={() => { void laadDetail(); }}>
       {fotos(item).length ? hero ? <Beelden urls={fotos(item).slice(0, 1)} eager className="held-beeld" /> : <Thumb urls={fotos(item)} /> : null}
       <div className="verhaal-tekst">
-        <div className="verhaal-meta"><span>{CAT_LABEL[item.cat] ?? item.cat}</span>{item.tijd && <time>{item.tijd}</time>}{item.ruw && <span>nog niet samengevat</span>}</div>
-        <h2 className="kop"><ZoekTekst tekst={item.kop} query={query} heleWoorden={heleWoorden} /></h2>
-        {!compact && !rij && (item.ai || item.samenvatting) && <p className="verhaal-som"><ZoekTekst tekst={item.ai || item.samenvatting} query={query} heleWoorden={heleWoorden} bionic={bionic} /></p>}
-        <BronChips item={item} />
+        {rij ? <>
+          {(gemengd || item.ruw) && <div className="verhaal-meta">{gemengd && <span className="rij-rubriek">{CAT_LABEL[item.cat] ?? item.cat}</span>}{item.ruw && <span>nog niet samengevat</span>}</div>}
+          <h2 className="kop"><ZoekTekst tekst={item.kop} query={query} heleWoorden={heleWoorden} /></h2>
+          <div className="rij-onder"><BronChips item={item} />{item.tijd && <time>{item.tijd}</time>}</div>
+        </> : <>
+          <div className="verhaal-meta"><span>{CAT_LABEL[item.cat] ?? item.cat}</span>{item.tijd && <time>{item.tijd}</time>}{item.ruw && <span>nog niet samengevat</span>}</div>
+          <h2 className="kop"><ZoekTekst tekst={item.kop} query={query} heleWoorden={heleWoorden} /></h2>
+          {!compact && (item.ai || item.samenvatting) && <p className="verhaal-som"><ZoekTekst tekst={item.ai || item.samenvatting} query={query} heleWoorden={heleWoorden} bionic={bionic} /></p>}
+          <BronChips item={item} />
+        </>}
       </div>
     </a>
     <BewaarKnop item={item} dag={dag} />
@@ -102,7 +108,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       {modus === "vandaag" && !zoekterm.trim() && lead ? <>
         <div className="bento"><Verhaal item={lead} hero bionic={bionic} dag={dag} onOpen={onOpen} /><section className="besproken" aria-label="Meest besproken"><h2>Meest besproken</h2>{besproken.map((it) => <Verhaal key={bewaarId(it)} item={it} compact bionic={bionic} dag={dag} onOpen={onOpen} />)}</section></div>
         <h2 className="kop sectiekop">Verder vandaag</h2>
-        <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
+        <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij gemengd={view === "alles"} herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
         {rest.length > limiet + MEDIUM && <button className="btn redactie-meer" type="button" onClick={() => setLimiet(limiet + 24)}>Meer berichten tonen</button>}
       </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} />) : modus === "bewaard" ? <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong><p>Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Naar het nieuws van vandaag</button></div> : empty}</div>}
       </>}

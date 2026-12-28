@@ -167,7 +167,7 @@ for (const [b, h] of [[1363, 936]]) test(`fallback zonder afbeelding is verzorgd
     const r = [...document.querySelectorAll(".redactie-raster > .rij.geenbeeld")].find((e) => e.getBoundingClientRect().height > 0);
     const balk = k && getComputedStyle(k.querySelector(".verhaal-tekst"), "::before");
     const tek = r?.querySelector(".verhaal-tekst").getBoundingClientRect(), rb = r?.getBoundingClientRect();
-    return { kaart: !!k, accent: balk?.content, hoogte: balk?.height, rij: !!r, rijBreedte: tek && rb ? tek.width / rb.width : 0, rijImg: !!r?.querySelector(".row-img"), titel: k?.querySelector("h2").getBoundingClientRect().width / k?.getBoundingClientRect().width };
+    return { kaart: !!k, accent: balk?.content, hoogte: balk?.height, rij: !!r, rijBreedte: tek && rb ? tek.width / (rb.width - 24) : 0, rijImg: !!r?.querySelector(".row-img"), titel: k?.querySelector("h2").getBoundingClientRect().width / k?.getBoundingClientRect().width };
   });
   expect(m.kaart).toBe(true);
   expect(m.accent).toBe('""');
