@@ -132,9 +132,19 @@ await t("ingetrokken bericht toont een melding en blijft ingetrokken", () => {
   zet([B.maakBewaard(item, dag)]);
   const perItem: any = metHoofdselectie(data([{ ...item, ingetrokken: true }, tweede]), nu);
   assert.deepEqual(perItem.items.map((i: Item) => i.id), [tweede.id]);
-  assert.deepEqual(perItem.ingetrokken, [{ id: item.id, dag }]);
+  assert.deepEqual(perItem.ingetrokken, [item.id]);
   K.synchroniseerBewaard(perItem, true);
   assert.equal(lees()[0].status, "ingetrokken", "intrekking op het bericht zelf bereikt de bewaarde kopie");
+
+  const later = "2026-12-28T07:00:00+01:00";
+  zet([B.maakBewaard(item, dag)]);
+  K.synchroniseerBewaard(data([{ ...item, ai: "Een gecorrigeerde samenvatting van de volgende dag." }], later), true);
+  assert.equal(lees()[0].item.ai, "Een gecorrigeerde samenvatting van de volgende dag.");
+  assert.equal(lees()[0].status, "gecorrigeerd");
+  assert.equal(lees()[0].dag, dag);
+  const laterIngetrokken: any = metHoofdselectie(data([{ ...item, ingetrokken: true }, tweede], later), Date.parse(later));
+  K.synchroniseerBewaard(laterIngetrokken, true);
+  assert.equal(lees()[0].status, "ingetrokken");
 
   const echt = Date.now;
   try {
@@ -142,7 +152,7 @@ await t("ingetrokken bericht toont een melding en blijft ingetrokken", () => {
     const samen: any = merge(data([item, tweede]), data([], undefined, { ingetrokken: [item.id!] }));
     assert.deepEqual(samen.ingetrokken, [item.id!]);
     const samenItem: any = merge(data([item, tweede]), data([{ ...item, ingetrokken: true }]));
-    assert.ok(samenItem.ingetrokken.some((v: any) => v.id === item.id && v.dag === dag));
+    assert.ok(samenItem.ingetrokken.includes(item.id));
   } finally { Date.now = echt; }
 });
 

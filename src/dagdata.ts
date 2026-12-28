@@ -57,13 +57,10 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
-function itemIntrekkingen(d: any): { id: string; dag?: string }[] {
+function itemIntrekkingen(d: any): string[] {
   if (!Array.isArray(d?.items)) return [];
-  const dg = typeof d.gegenereerd === "string" && Number.isFinite(Date.parse(d.gegenereerd)) ? dag(d.gegenereerd) : "";
-  return d.items.filter((i: any) => i?.ingetrokken).map((i: any) => {
-    const id = artikelId({ ...i, bronnen: Array.isArray(i.bronnen) ? i.bronnen : [] });
-    return { id, ...(dg ? { dag: dg } : {}) };
-  }).filter((v: { id: string }) => v.id);
+  // Het id is de identiteit van het bericht, ook als de intrekking op een latere dag wordt gepubliceerd.
+  return d.items.filter((i: any) => i?.ingetrokken).map((i: any) => artikelId({ ...i, bronnen: Array.isArray(i.bronnen) ? i.bronnen : [] })).filter(Boolean);
 }
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */

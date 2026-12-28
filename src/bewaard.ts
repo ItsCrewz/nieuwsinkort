@@ -175,7 +175,11 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
         const expliciet = correcties.find((c) => c && pastBij(c, id, b.dag) && isObj(c.item));
         let nieuw: Item | undefined;
         if (expliciet) nieuw = { ...b.item, ...expliciet.item };
-        else if (b.ontbreekt ? (!b.dag || b.dag === dag) : b.dag === dag) nieuw = vindLive(b, data.items ?? []);
+        // Hetzelfde bericht kan op een latere dag opnieuw, en gecorrigeerd, in de live data staan.
+        else if (!b.dag ? b.ontbreekt : b.dag <= dag) {
+          if (b.dag === dag || b.ontbreekt) nieuw = vindLive(b, data.items ?? []);
+          else nieuw = (data.items ?? []).find((i) => bewaarId(i) === id);
+        }
         if (nieuw?.ingetrokken) b = trekIn(b);
         else if (nieuw) {
           const nieuweDag = b.ontbreekt && !b.dag ? dag : b.dag;
