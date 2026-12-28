@@ -8,6 +8,9 @@ import { openGedeeld } from "./gedeeldelink";
 
 openGedeeld(window);
 
+// De app herstelt de lijstpositie zelf (App.tsx); de browser mag dat bij Terug niet eerst doen, anders volgt een tussenstap op een geclampte positie.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 registreerClientfouten(window);
 
 createRoot(document.getElementById("root")!).render(

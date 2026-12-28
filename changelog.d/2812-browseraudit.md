@@ -1,0 +1,4 @@
+- Artikelen openen zonder tweede animatiesprong na de View Transition; teruggaan herstelt de overzichtspositie ook exact bovenaan.
+- Terug uit een artikel in de kaartfeed herstelt dezelfde kaart; gewone navigatie blijft het overzicht openen.
+- Miniaturen van pxr.nl behouden hun oorspronkelijke breedte, zodat de beeldproxy geen ongeldige maat opvraagt.
+- De knop naar het zoekveld verschijnt alleen wanneer het veld uit beeld is; browserregressies dekken openen, teruggaan en mobiele zoekbediening.

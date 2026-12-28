@@ -127,7 +127,7 @@ await t("Beelden met meerdere foto's: observer met contentRect; eerste melding s
 await t("miniatuur-URL's vragen een kleinere bron waar dat veilig is", async () => {
   assert.equal(beeldProxyPad("https://images.pubble.cloud/worker/jpg/quick/1920/12345/648e3015/content/2024/05/abc-def", true, THUMB_BREEDTE), "/media/beeld/images.pubble.cloud/worker/jpg/quick/400/12345/648e3015/content/2024/05/abc-def");
   assert.equal(beeldProxyPad("https://images.pubble.cloud/worker/jpg/quick/300/12345/648e3015/content/2024/05/abc-def", true, THUMB_BREEDTE), "/media/beeld/images.pubble.cloud/worker/jpg/quick/300/12345/648e3015/content/2024/05/abc-def", "kleinere bron blijft staan");
-  assert.equal(beeldViaProxy("https://webp.vi.cdn.pxr.nl/a.webp?width=1200", THUMB_BREEDTE), "/media/beeld/webp.vi.cdn.pxr.nl/a.webp?width=400&nik_f=basis");
+  assert.equal(beeldViaProxy("https://webp.vi.cdn.pxr.nl/a.webp?width=1200", THUMB_BREEDTE), "/media/beeld/webp.vi.cdn.pxr.nl/a.webp?width=1200&nik_f=basis", "pxr.nl accepteert alleen de oorspronkelijke breedte (#2812)");
   assert.equal(beeldViaProxy("https://redactie.rtl.nl/x.jpg?itok=a&width=1024", THUMB_BREEDTE), "/media/beeld/redactie.rtl.nl/x.jpg?itok=a&width=1024&nik_f=basis", "andere parameters (crop): ongemoeid");
   assert.equal(beeldViaProxy("https://images.nu.nl/m/yevxzeda0kby_wd1280.jpg", THUMB_BREEDTE), "/media/beeld/images.nu.nl/m/yevxzeda0kby_wd1280.jpg?nik_f=basis", "onbekende padmaten blijven");
   assert.equal(beeldViaProxy("https://images.pubble.cloud/worker/jpg/quick/1920/1/648e3015/content/2024/05/a"), "/media/beeld/images.pubble.cloud/worker/jpg/quick/840/1/648e3015/content/2024/05/a?nik_f=basis", "zonder breedte: bestaand gedrag");
