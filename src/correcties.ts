@@ -3,7 +3,7 @@
 // (data.json, SSR, metadata, dag-/tabsamenvatting) en bij het lezen van lokale kopieën (offline, bewaard) gecorrigeerd.
 // Verwijder deze module als de verkeerde tekst overal is verlopen.
 const HREF = "wel-brandweer-maar-geen-spoed-bel-0900-0904";
-export const BRAND_AI = "Brandweer Kennemerland vraagt inwoners om 0900-0904 alleen te bellen voor niet-spoedeisende meldingen. Bij brand, gewonden of direct gevaar bel je altijd 112.";
+export const BRAND_AI = "0900-0904 is alleen voor niet-spoedeisende meldingen. Bij brand, gewonden of direct gevaar altijd 112 bellen.";
 export const BRAND_SAMENVATTING = "Rond de jaarwisseling is het druk bij de hulpdiensten. Het nummer 0900-0904 is alleen voor niet-spoedeisende meldingen, zoals een omgevallen boom. Bij brand, gewonden of direct gevaar bel je altijd 112, zodat de meldkamer bereikbaar blijft voor echte noodsituaties.";
 export const BRAND_ZIN = "In Haarlem vraagt de brandweer om 0900-0904 alleen te bellen voor niet-spoedeisende meldingen; bij brand, gewonden of direct gevaar bel je altijd 112.";
 // Zin met 0900-0904 (begint op een niet-spatie: de spatie na de vorige zin blijft staan) die het nummer als vervanging van 112 voorstelt (met de vaste vervolgzin van de oude tekst).

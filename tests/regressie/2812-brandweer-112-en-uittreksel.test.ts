@@ -74,6 +74,9 @@ await t("SSR /bericht/: pagina en metadata bevatten de gecorrigeerde tekst", asy
   const html = await r.text();
   assert.equal(r.status, 200);
   assert.ok(!FOUT.test(html)); assert.ok(html.includes("niet-spoedeisende")); assert.ok(html.includes("altijd 112"));
+  const meta = /<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? "";
+  assert.equal(meta, BRAND_AI);
+  assert.ok(ALLES_GOED(meta));
 });
 await t("lokale kopieën: bewaard en offline worden bij het lezen gecorrigeerd", () => {
   const opslag: Record<string, string> = {};
@@ -158,6 +161,7 @@ await t("oude edge-hits van / , /vandaag en /bericht/* onder de oude sleutels wo
   oud("https://nieuwsinkort.nl/vandaag", "OUDE-HTML in plaats van 112");
   const bPad = artikelPad(item as any, dagIso);
   oud(`https://nieuwsinkort.nl${bPad}?versie=3`, "OUDE-HTML in plaats van 112");
+  oud(`https://nieuwsinkort.nl${bPad}?versie=2812`, "OUDE-HTML in plaats van 112");
   oud(`https://nieuwsinkort.nl${bPad}`, "OUDE-HTML in plaats van 112");
   const env = { ASSETS, NIEUWS: { get: async (k: string) => (k === "uur" ? data : null) } };
   for (const [naam, f, pad] of [["index", indexGet, "/"], ["vandaag", vandaagGet, "/vandaag"], ["bericht", berichtGet, bPad]] as const) {
