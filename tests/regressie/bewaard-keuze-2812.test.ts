@@ -156,6 +156,21 @@ await t("ingetrokken bericht toont een melding en blijft ingetrokken", () => {
   } finally { Date.now = echt; }
 });
 
+await t("de nieuwste correctie wint bij samengevoegde routine- en uurdata", () => {
+  const echt = Date.now;
+  try {
+    Date.now = () => Date.parse("2026-12-27T13:05:00+01:00");
+    const oud = { id: item.id!, dag, item: { ai: "Correctie van twaalf uur." } };
+    const nieuw = { id: item.id!, dag, item: { ai: "Correctie van één uur." } };
+    const a = data([item], "2026-12-27T12:00:00+01:00", { bewaardeCorrecties: [oud] });
+    const b = data([item], "2026-12-27T13:00:00+01:00", { bewaardeCorrecties: [nieuw] });
+    for (const samen of [merge(a, b), merge(b, a)]) {
+      const uit = B.werkBewaardBij([B.maakBewaard(item, dag)], samen as Data, true);
+      assert.equal(uit[0].item.ai, nieuw.item.ai);
+    }
+  } finally { Date.now = echt; }
+});
+
 await t("opslagfout toont een duidelijke melding en verandert de bewaarde lijst niet", async () => {
   zet([B.maakBewaard(tweede, dag)]);
   K.synchroniseerBewaard(null, false);

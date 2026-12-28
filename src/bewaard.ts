@@ -172,7 +172,8 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
       if (intrekkingen.some((v) => pastBij(v, id, b.dag))) b = trekIn(b);
       if (b.status !== "ingetrokken") {
         const correcties = Array.isArray(data.bewaardeCorrecties) ? data.bewaardeCorrecties : [];
-        const expliciet = correcties.find((c) => c && pastBij(c, id, b.dag) && isObj(c.item));
+        // De laatste passende correctie is de nieuwste.
+        const expliciet = [...correcties].reverse().find((c) => c && pastBij(c, id, b.dag) && isObj(c.item));
         let nieuw: Item | undefined;
         if (expliciet) nieuw = { ...b.item, ...expliciet.item };
         // Hetzelfde bericht kan op een latere dag opnieuw, en gecorrigeerd, in de live data staan.
