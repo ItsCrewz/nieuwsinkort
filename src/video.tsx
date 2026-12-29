@@ -4,7 +4,7 @@ import OnderNavigatie from "./ondernavigatie";
 import type { Soort, Video } from "./types";
 import { BionicText } from "./ui";
 import { Icon } from "./icons";
-import { videoSlug } from "./slug";
+import { videoSlug, vindSlug } from "./slug";
 import { groepeer, heeftGroepen } from "./filmgroep";
 import { SOORTEN, playerFor, soortVan, startSoortRoute, viaProxy } from "./videosoort";
 import { veiligeUrl } from "./url";
@@ -13,6 +13,8 @@ import { bewaarFeed, herstelFeed, leesFeed, wisFeed } from "./feedstatus";
 import { touchNu, volgTouch } from "./invoer";
 import { ytGereedLijst, ytOndertitelsBijBericht } from "./ytstart";
 import { parseHash } from "./route";
+
+const FilmpjeSpeler = lazyHerstel(() => import("./filmpje-speler").then((m) => ({ default: m.FilmpjeSpeler })));
 
 // De volledige videofeed (spelers, hls.js-glue, debug-overlay) is een eigen chunk: pas laden op touch + videoroute.
 const Feed = lazyHerstel(() => import("./feed").then((m) => ({ default: m.Feed })));
@@ -38,16 +40,15 @@ function VideoThumb({ thumb, bron, i }: { thumb: string | undefined; bron: strin
   ) : <span className="vthumb-name">{bron}</span>;
 }
 
-function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; cat: string; bionic: boolean; enter: boolean; onPlay: (v: Video) => void }) {
+function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; cat: string; bionic: boolean; enter: boolean; onPlay: (v: Video, knop: HTMLButtonElement) => void }) {
   const playable = !!playerFor(v);
-  const activate = () => onPlay(v);
   const anim = enter && i < 12;
   return (
     <div
       className={`vcard cat-${cat} ${anim ? "enter" : ""}`}
       style={anim ? ({ "--i": i } as React.CSSProperties) : undefined}
     >
-      <button type="button" className="vcard-open" aria-label={playable ? `Speel af: ${v.titel}` : `${v.titel} (speelt alleen bij ${v.bron})`} onClick={activate} />
+      <button type="button" className="vcard-open" aria-label={playable ? `Speel af: ${v.titel}` : `${v.titel} (speelt alleen bij ${v.bron})`} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onPlay(v, e.currentTarget); }} />
       <div className={`vthumb ${cat === "filmpjes" && soortVan(v) === "short" ? "tall" : ""}`}>
         {/* Een gewijzigde URL krijgt een nieuwe poging; dezelfde fout blijft staan. */}
         <VideoThumb key={v.thumb} thumb={v.thumb} bron={v.bron} i={i} />
@@ -133,6 +134,8 @@ export function VideoGrid({
   bronFilter,
   enter: enterProp,
   video,
+  naKlik,
+  gedeeldeFilm,
   onOpen,
   onCloseFeed,
 }: {
@@ -142,39 +145,52 @@ export function VideoGrid({
   bronFilter: boolean;
   enter: boolean;
   video: string | null;
+  naKlik?: boolean;
+  gedeeldeFilm?: Video | null;
   onOpen: (slug: string) => void;
   onCloseFeed: () => void;
 }) {
   const touch = useTouch();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const [geladen, setGeladen] = useState<string | null>(null);
   useEffect(() => {
-    if (!video || !touch) return;
+    if (video) return;
+    opener.current = null;
+    setGeladen(null);
+  }, [video]);
+  const gestart = naKlik || (!!video && geladen === video);
+  const opgeslagen = useRef(leesFeed());
+  if (!video) opgeslagen.current = null;
+  const feedVideos = list;
+  const start = video ? touch ? herstelFeed(opgeslagen.current, cat, video, feedVideos).slug : video : null;
+  const film = (start ? vindSlug(feedVideos, start) : null) ?? (!touch ? gedeeldeFilm : null);
+  const toonFeed = !!(touch && film && gestart);
+  useEffect(() => {
+    if (!toonFeed) return;
     const onReady = (e: MessageEvent) => {
       ytOndertitelsBijBericht(e, document.querySelectorAll<HTMLIFrameElement>(".feed iframe.f-yt"));
     };
     window.addEventListener("message", onReady);
     return () => window.removeEventListener("message", onReady);
-  }, [video, touch]);
-  const opgeslagen = useRef(leesFeed());
-  if (!video) opgeslagen.current = null;
-  const feedVideos = list;
-  const start = video ? herstelFeed(opgeslagen.current, cat, video, feedVideos).slug : null;
+  }, [toonFeed]);
   // Bewust gepauzeerd filmpje: alleen hetzelfde filmpje start gepauzeerd (#1419).
   const startGepauzeerd = !!start && opgeslagen.current?.cat === cat && opgeslagen.current.slug === start && opgeslagen.current.speelt === false;
-  // Dubbelzinnige oude titelroute: geen video openen, terug naar het overzicht.
-  const dubbelzinnig = !!video && start === null;
-  useEffect(() => { if (dubbelzinnig) onCloseFeed(); }, [dubbelzinnig, onCloseFeed]);
+  const ontbreekt = !!video && !film;
+  useEffect(() => { if (ontbreekt) onCloseFeed(); }, [ontbreekt, onCloseFeed]);
   useEffect(() => {
-    if (!touch) return;
-    if (!video) { wisFeed(); return; }
-    if (!start) return;
-    return volgFeedHerstel(video, cat, feedVideos, start, opgeslagen.current);
-  }, [video, cat, feedVideos, start, touch]);
+    if (touch && !video) wisFeed();
+    if (toonFeed && video && start) return volgFeedHerstel(video, cat, feedVideos, start, opgeslagen.current);
+  }, [video, cat, feedVideos, start, touch, toonFeed]);
+  const speel = (v: Video, knop: HTMLButtonElement) => {
+    opener.current = knop;
+    onOpen(videoSlug(v));
+  };
   const [first] = useState(enterProp); // alleen bij het eerste tonen
   const [touched, setTouched] = useState(false);
   const enter = first && !touched;
   const split = cat === "filmpjes";
   // Filmpjes: Shorts en Journaals apart. Een deep link naar een journaal opent meteen het tabje Journaals.
-  const [soort, setSoort] = useState<Soort>(() => startSoortRoute(list, start));
+  const [soort, setSoort] = useState<Soort>(() => film ? soortVan(film) : startSoortRoute(list, start));
   const [bron, setBron] = useState("alle");
   const perSoort = (s: Soort) => (split ? list.filter((v) => soortVan(v) === s) : list);
   const sub = perSoort(soort);
@@ -192,7 +208,7 @@ export function VideoGrid({
         return { id: s.id, label: s.label, list: f.length ? f : l };
       }).filter((g) => g.list.length)
     : undefined;
-  if (list.length === 0 && !video) {
+  if (list.length === 0 && !film) {
     return (
       <>
         <div className="empty">
@@ -254,7 +270,7 @@ export function VideoGrid({
                   <h2 className="kicker" id={`vgroep-${g.groep}`}>{g.groep}</h2>
                   <div className={`vgrid ${enter ? "" : "swap"}`}>
                     {g.list.map((v, i) => (
-                      <VideoCard key={v.href + (vanaf + i)} v={v} i={vanaf + i} cat={cat} bionic={bionic} enter={enter} onPlay={(x) => (touch ? onOpen(videoSlug(x)) : window.open(veiligeUrl(x.href), "_blank", "noopener,noreferrer"))} />
+                      <VideoCard key={v.href + (vanaf + i)} v={v} i={vanaf + i} cat={cat} bionic={bionic} enter={enter} onPlay={speel} />
                     ))}
                   </div>
                 </section>
@@ -264,7 +280,7 @@ export function VideoGrid({
         ) : (
         <div className={`vgrid ${enter ? "" : "swap"}`} key={`${soort}-${bron}`}>
           {shown.map((v, i) => (
-            <VideoCard key={v.href + i} v={v} i={i} cat={cat} bionic={bionic} enter={enter} onPlay={(x) => (touch ? onOpen(videoSlug(x)) : window.open(veiligeUrl(x.href), "_blank", "noopener,noreferrer"))} />
+            <VideoCard key={v.href + i} v={v} i={i} cat={cat} bionic={bionic} enter={enter} onPlay={speel} />
           ))}
         </div>
         )
@@ -275,8 +291,14 @@ export function VideoGrid({
         </div>
       )}
       </div>
-      {!(video && touch && !dubbelzinnig) && <OnderNavigatie />}
-      {video && touch && !dubbelzinnig ? (
+      {!toonFeed && <OnderNavigatie />}
+      {film && !toonFeed ? (
+        <Foutgrens code="CLIENT_FILMPJES" herstel={FilmpjeSpeler.herstel}><Suspense fallback={null}>
+          <FilmpjeSpeler key={videoSlug(film)} v={film} gestart={gestart} opener={opener.current}
+            onStart={() => setGeladen(video)} onClose={onCloseFeed} />
+        </Suspense></Foutgrens>
+      ) : null}
+      {toonFeed ? (
         <Foutgrens code="CLIENT_FILMPJES" herstel={Feed.herstel}><Suspense fallback={null}>
           <Feed
             key={cat}

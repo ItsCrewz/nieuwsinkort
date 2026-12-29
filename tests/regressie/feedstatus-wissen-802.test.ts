@@ -1,5 +1,5 @@
 // #802: sluiten wist de videostatus uit sessionStorage én history.state, en een daarna geopende feed neemt hem niet over;
-// herladen met bewaarde status blijft werken (VideoGrid leest de status bij de eerste render).
+// na een klik op een herladen videolink blijft herstel werken (VideoGrid leest de status bij de eerste render).
 import assert from "node:assert/strict";
 import { act, createElement } from "react";
 import { zetNepDom } from "../hulp/nepdom";
@@ -28,7 +28,7 @@ const { createRoot } = await import("react-dom/client");
 const root = createRoot(dom.container as unknown as Element);
 const render = (video: string | null) => act(async () => root.render(createElement(VideoGrid, {
   list: [a, b, d], cat: "filmpjes", bionic: false, bronFilter: false, enter: false, video,
-  onOpen: () => {}, onCloseFeed: () => {},
+  naKlik: true, onOpen: () => {}, onCloseFeed: () => {},
 })));
 
 await render(videoSlug(c));

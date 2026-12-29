@@ -1,20 +1,34 @@
+export const YT_ORIGIN = "https://www.youtube-nocookie.com";
+
+type YtBericht = { event?: string; info?: unknown; videoId?: string };
+
+export function ytBericht(e: { origin: string; source: unknown; data: unknown }, frame: { contentWindow: unknown } | null | undefined): YtBericht | null {
+  if (e.origin !== YT_ORIGIN || !frame?.contentWindow || e.source !== frame.contentWindow) return null;
+  try {
+    const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+    return d && typeof d === "object" ? d : null;
+  } catch { return null; }
+}
+
+export function ytOpdracht(frame: Window | null | undefined, func: string, args: unknown[] = []) {
+  frame?.postMessage(JSON.stringify({ event: "command", func, args }), YT_ORIGIN);
+}
+
+export function ytLuister(frame: Window | null | undefined, id: string) {
+  frame?.postMessage(JSON.stringify({ event: "listening", id, channel: "widget" }), YT_ORIGIN);
+}
+
 type YtStart = { actief: boolean; gepauzeerd: boolean; klaar: boolean; status: number | null; pogingen: number; sinds: number; nu: number; gespeeld?: boolean; fout?: boolean };
 
 export function ytEmbedUrl(id: string, actief: boolean, origin: string): string {
   const params = new URLSearchParams({ autoplay: actief ? "1" : "0", cc_load_policy: "0", mute: "1", playsinline: "1", enablejsapi: "1", controls: "1", rel: "0", modestbranding: "1", iv_load_policy: "3", loop: "1", playlist: id, origin });
-  return `https://www.youtube-nocookie.com/embed/${id}?${params}`;
+  return `${YT_ORIGIN}/embed/${id}?${params}`;
 }
 
 // Alleen een onReady van een eigen YouTube-frame krijgt de opdracht.
 export function ytOndertitelsBijBericht(e: MessageEvent, frames: Iterable<HTMLIFrameElement>): void {
-  if (e.origin !== "https://www.youtube-nocookie.com") return;
-  let bericht: { event?: string };
-  try { bericht = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
-  if (bericht?.event !== "onReady") return;
   for (const frame of frames) {
-    if (frame.contentWindow === e.source && frame.contentWindow) {
-      frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "unloadModule", args: ["captions"] }), "https://www.youtube-nocookie.com");
-    }
+    if (ytIsGereed(e, frame)) ytOpdracht(frame.contentWindow, "unloadModule", ["captions"]);
   }
 }
 
@@ -30,8 +44,7 @@ export function ytToonHint(s: YtStart): boolean {
 
 // Is dit een onReady van precies dit frame? Andere frames en andere origins tellen niet.
 export function ytIsGereed(e: { origin: string; source: unknown; data: unknown }, frame: { contentWindow: unknown } | null | undefined): boolean {
-  if (e.origin !== "https://www.youtube-nocookie.com" || !frame?.contentWindow || e.source !== frame.contentWindow) return false;
-  try { const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; return (d as { event?: string } | null)?.event === "onReady"; } catch { return false; }
+  return ytBericht(e, frame)?.event === "onReady";
 }
 
 // Onthoudt per frame-venster dat het gereed meldde, los van welk frame op dat moment actief is:
@@ -56,6 +69,7 @@ export function ytStartBesluit(s: YtStart): "wacht" | "probeer" | "vangnet" {
 }
 
 export function ytEchteFout(code: unknown): boolean { return typeof code === "number" && [100, 101, 150, 152].includes(code); }
+export function ytSpelerFout(code: unknown): boolean { return ytEchteFout(code) || code === 2 || code === 5 || code === 153; }
 export function geluidMag(wens: boolean, tik: boolean, geblokkeerd: boolean): boolean { return wens && tik && !geblokkeerd; }
 // Geluid per bron: een YouTube-blokkade geldt alleen voor YouTube, een native blokkade alleen voor poolvideo's.
 export function geluidVoorSlide(kind: string, wens: boolean, tik: boolean, nativeBlocked: boolean, ytBlocked: boolean): boolean {
