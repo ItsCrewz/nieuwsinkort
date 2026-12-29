@@ -167,7 +167,7 @@ for (const breedte of [360, 390]) {
       await page.keyboard.press("Escape");
       await expect(page.locator(".fsheet")).toBeHidden();
 
-      for (const [pad, inhoud] of [[`/${artikel}`, ".detail"], ["/over", ".over"], ["/#/over", ".over"]]) {
+      for (const [pad, inhoud] of [[artikel.startsWith("/") ? artikel : `/${artikel}`, ".detail"], ["/over", ".over"], ["/#/over", ".over"]]) {
         await page.goto(pad);
         await expect(page.locator(inhoud)).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
@@ -216,7 +216,7 @@ for (const breedte of [360, 390]) {
       }
 
       // De overige knoppen van dezelfde ondernavigatie werken ook vanaf een artikel.
-      await page.goto(`/${artikel}`);
+      await page.goto(artikel.startsWith("/") ? artikel : `/${artikel}`);
       await expect(page.locator(".detail")).toBeVisible();
       await nav.getByRole("button", { name: "Bewaard", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();

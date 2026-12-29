@@ -1,6 +1,8 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { parseHash, type Route } from "./route";
+import { parsePad } from "./artikelid";
+import { stuurOudeBerichtlinkDoor } from "./berichtnavigatie";
 import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
 import { wisselRichting } from "./tabs";
@@ -8,6 +10,13 @@ import { laadDetail } from "./app-detail";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
 export function huidigeRoute(): AppRoute {
+  // #1611: een bericht op zijn nette pad /bericht/<dag>/<id>-<slug>.
+  const pad = parsePad(window.location.pathname);
+  if (pad) {
+    const gedeeld = window.history.state?.gedeeld;
+    const dag = gedeeld?.id === pad.id && typeof gedeeld.dag === "string" ? gedeeld.dag : pad.dag;
+    return { view: "alles", selected: pad.id, video: null, gedeeldeDag: dag };
+  }
   if (window.location.hash === "#/alles" || /^#\/dumpert(?:\/.*)?$/i.test(window.location.hash)) {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
   }
@@ -25,20 +34,26 @@ export function markeerFeed(id: string) {
   else if (st && "feed" in st) { const { feed: _weg, ...rest } = st; window.history.replaceState(rest, ""); }
 }
 
-export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string) => void) {
+export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void) {
   const routeRef = useRef(route);
   routeRef.current = route;
 
   const geveegd = useRef(false);
   useEffect(() => {
     ruimOudeFocusKeuzeOp(browserStorage());
+    stuurOudeBerichtlinkDoor();
     let volgnummer = 0;
     let vorigeHash = window.location.hash;
+    let vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
     let actief = true;
     const volgRoute = async (handmatig = false) => {
-      if (!actief || (!handmatig && vorigeHash === window.location.hash)) return;
+      const urlNu = window.location.pathname + window.location.search + window.location.hash;
+      if (!actief || (!handmatig && vorigeUrl === urlNu)) return;
+      const vorigeBerichtpad = vorigeUrl.startsWith("/bericht/");
+      vorigeUrl = urlNu;
       const nummer = ++volgnummer;
-      volgZoekroute(vorigeHash);
+      if (stuurOudeBerichtlinkDoor()) vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
+      volgZoekroute(vorigeHash, vorigeBerichtpad);
       const next = huidigeRoute();
       vorigeHash = window.location.hash;
       const prev = routeRef.current;

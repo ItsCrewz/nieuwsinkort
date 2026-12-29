@@ -226,7 +226,7 @@ test("zoekopdracht blijft bij terug en herladen behouden", async ({ page }) => {
   await expect(eerste).toBeVisible();
   const titel = await eerste.textContent();
   await eerste.click();
-  await expect(page).toHaveURL(/#\/bericht\//);
+  await expect(page).toHaveURL(/\/bericht\/\d{4}-\d{2}-\d{2}\//);
   await page.goBack();
   await expect(invoer).toHaveValue(woord);
   await expect(page.locator(KOP).first()).toHaveText(titel);

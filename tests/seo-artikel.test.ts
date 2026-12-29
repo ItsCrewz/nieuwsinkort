@@ -20,15 +20,15 @@ assert.ok(berichtHtml(sjabloon, { kop: "K", cat: "nl", punten: ["Eerste punt"], 
 assert.ok(!berichtHtml(sjabloon, { kop: "Ruw", ruw: true, bronnen: [] }, dag).includes("Unieke"), "noindex houdt generieke zin");
 const html = berichtHtml(sjabloon, item, dag, [ander]);
 const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
-assert.equal(ld.image[0], "https://nieuwsinkort.nl/media/beeld/images.nu.nl/a/b_wd1280.jpg");
+assert.equal(ld.image[0], `https://nieuwsinkort.nl${artikelPad(item, dag)}/og.png`);
 assert.ok(ld.publisher.logo.url && ld.author.name && ld.datePublished && ld.headline);
 assert.ok(!("dateModified" in ld));
-assert.ok(html.includes('<meta property="og:image" content="https://nieuwsinkort.nl/media/beeld/images.nu.nl/a/b_wd1280.jpg"'));
-assert.ok(!html.includes("og:image:width"), "geen 1200×630 bij artikelfoto");
+assert.ok(html.includes(`<meta property="og:image" content="https://nieuwsinkort.nl${artikelPad(item, dag)}/og.png"`));
+assert.ok(html.includes('<meta property="og:image:width" content="1200"'), "1200×630 eigen kaart");
 assert.ok(html.includes(`href="${artikelPad(ander, dag)}"`) && html.includes('href="/vandaag"'), "interne links");
 assert.ok(html.includes("<p>Meer uitleg</p>") && html.includes("<li>Punt een</li>"), "volledige tekst zonder JS");
 const zonder = berichtHtml(sjabloon, { ...item, beelden: undefined }, dag);
-assert.ok(zonder.includes("https://nieuwsinkort.nl/og-image.png"), "terugval op og-image");
+assert.ok(!zonder.includes("media/beeld"), "nooit een uitgeversfoto als og:image");
 
 const xml = sitemap([item, { ...ander, ruw: true }, { ...ander, cat: "politiek" }], dag, "2026-11-04T10:00:00.000Z");
 assert.ok(xml.includes(`<loc>https://nieuwsinkort.nl${artikelPad(item, dag)}</loc><lastmod>2026-11-04T10:00:00.000Z</lastmod>`));

@@ -38,11 +38,11 @@ const uit = bezoek(pad, "?nietmeten=1&a=b%20c&q=%C3%A9%26x");
 assert.equal(uit.open, true);
 assert.equal(uit.opslag.nik_nietmeten, "1");
 assert.equal(uit.scripts.length, 0);
-assert.deepEqual(uit.stappen.slice(0, 2), ["/?nietmeten=1&a=b%20c&q=%C3%A9%26x#/", "/?nietmeten=1&a=b%20c&q=%C3%A9%26x#/bericht/abcd1234"]);
-assert.equal(uit.adres, "/?a=b+c&q=%C3%A9%26x#/bericht/abcd1234"); // artikel geopend, nietmeten weg, rest gelijk (URLSearchParams schrijft %20 als +)
+assert.deepEqual(uit.stappen.slice(0, 2), ["/?nietmeten=1&a=b%20c&q=%C3%A9%26x#/", "/bericht/2026-11-01/abcd1234-een-kop?nietmeten=1&a=b%20c&q=%C3%A9%26x"]);
+assert.equal(uit.adres, "/bericht/2026-11-01/abcd1234-een-kop?a=b+c&q=%C3%A9%26x"); // artikel geopend, nietmeten weg, rest gelijk (URLSearchParams schrijft %20 als +)
 
 const zonder = bezoek(pad, "");
-assert.deepEqual(zonder.stappen, ["/#/", "/#/bericht/abcd1234"]);
+assert.deepEqual(zonder.stappen, ["/#/", pad]);
 assert.equal(zonder.scripts.length, 1);
 
 const direct = bezoek("/", "?x=1");

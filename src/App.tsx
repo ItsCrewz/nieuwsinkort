@@ -8,6 +8,7 @@ import { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
+import { openBericht, registreerBerichten, stuurOudeBerichtlinkDoor, verlaatBerichtPadVoorHash, isBerichtPad, meldRoute } from "./berichtnavigatie";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
@@ -76,7 +77,12 @@ export default function App() {
   ].filter(Boolean).join(" ");
   const { theme, toggle } = useTheme();
   const { catalogStatus, catalogOpnieuw, off, setMany, reset, groups, index, filtered, data } = useAppBronnen(raw);
+  registreerBerichten(raw?.items, raw?.gegenereerd);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
+  useEffect(() => {
+    registreerBerichten(raw?.items, raw?.gegenereerd);
+    if (stuurOudeBerichtlinkDoor()) meldRoute();
+  }, [raw]);
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
   const selectedItem = !isStatisch && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => !officieleKaart(i) && (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
@@ -180,17 +186,17 @@ export default function App() {
       if (list.length) {
         feedNav.geopend(false);
         gekozenVideo.current = videoSlug(list[0]);
-        window.location.hash = `#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`;
+        if (!verlaatBerichtPadVoorHash(`#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`)) window.location.hash = `#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`;
         return;
       }
     }
-    if (viewHash(v) === (window.location.hash || "#/")) return;
-    window.location.hash = viewHash(v);
+    if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) return;
+    if (!verlaatBerichtPadVoorHash(viewHash(v))) window.location.hash = viewHash(v);
   };
   const openFeed = useCallback((cat: "filmpjes", slug: string) => {
     gekozenVideo.current = slug;
     feedNav.geopend(true);
-    window.location.hash = `#/${cat}/${encodeURIComponent(slug)}`;
+    if (!verlaatBerichtPadVoorHash(`#/${cat}/${encodeURIComponent(slug)}`)) window.location.hash = `#/${cat}/${encodeURIComponent(slug)}`;
   }, []);
   const closeFeed = useCallback((cat: "filmpjes") => {
     gekozenVideo.current = null;
@@ -199,7 +205,8 @@ export default function App() {
   const goHome = () => {
     document.querySelector<HTMLButtonElement>(".zoek-sluit")?.click();
     if (isStatisch) { window.location.href = "/#/"; return; }
-    if (window.location.hash && window.location.hash !== "#/" && window.location.hash !== "#") window.location.hash = "#/";
+    if (isBerichtPad()) verlaatBerichtPadVoorHash("#/");
+    else if (window.location.hash && window.location.hash !== "#/" && window.location.hash !== "#") window.location.hash = "#/";
     else {
       window.dispatchEvent(new Event("nf-top"));
       window.scrollTo({ top: 0, behavior: scrollGedrag() });
@@ -239,13 +246,12 @@ export default function App() {
   const open = useCallback((key: string) => {
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
     markeerFeed(key);
-    window.location.hash = `#/bericht/${key}`;
-    history.replaceState({ binnen: true, zoekfilters }, "");
+    openBericht(key, { binnen: true, zoekfilters });
   }, [bewaarZoekopdracht, zoekt]);
   const naarZoekresultaten = () => {
     const zoekfilters = bewaarZoekopdracht();
-    window.location.hash = "#/";
-    history.replaceState({ zoekfilters }, "");
+    if (isBerichtPad()) { window.history.pushState({ zoekfilters }, "", `/${window.location.search}#/`); meldRoute(); }
+    else { window.location.hash = "#/"; history.replaceState({ zoekfilters }, ""); }
   };
   const openZoekroute = () => {
     focusZoekenNaRoute.current = true;
@@ -316,8 +322,9 @@ export default function App() {
         const zoekfilters = bewaarZoekopdracht();
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
-          window.location.hash = "#/bewaard";
-          window.history.replaceState({ zoekTerug: true, zoekfilters }, "");
+          if (isBerichtPad()) window.history.replaceState({ ...window.history.state, zoekTerug: true, zoekfilters }, "", `/${window.location.search}#/bewaard`);
+          else { window.location.hash = "#/bewaard"; window.history.replaceState({ zoekTerug: true, zoekfilters }, ""); }
+          if (isBerichtPad()) meldRoute();
         }
       }} /></Suspense>
       {sheet ? (
@@ -373,6 +380,7 @@ export default function App() {
                 if (geveegd.current) setTimeout(() => { geveegd.current = false; }, 1000);
                 if (window.history.state?.binnen) window.history.back();
                 else if (zoekcontext) naarZoekresultaten();
+                else if (isBerichtPad()) { window.history.replaceState(window.history.state, "", `/${window.location.search}#/`); meldRoute(); }
                 else window.location.hash = "#/";
               }}
             />

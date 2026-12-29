@@ -1,0 +1,1 @@
+- Gedeelde links: berichten krijgen in de app hun nette adres `/bericht/<dag>/<id>-<slug>`, oude `/#/bericht/…`-links sturen door, en elk bericht heeft een eigen og:image van 1200×630 in de huisstijl (#1611).

@@ -1,3 +1,4 @@
+import { verlaatBerichtPadVoorHash } from "./berichtnavigatie";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./icons";
 
@@ -15,7 +16,7 @@ export default function OnderNavigatie({ actief, onKies }: { actief?: string; on
     if (onKies) { onKies(m); return; }
     const hash = m === "rubrieken" ? "#/rubrieken" : m === "bewaard" ? "#/bewaard" : "#/";
     if (/^\/(?:over|contact)(?:\.html|\/)?$/i.test(window.location.pathname)) window.location.href = `/${hash}`;
-    else window.location.hash = hash;
+    else if (!verlaatBerichtPadVoorHash(hash)) window.location.hash = hash;
   };
   return createPortal(
     <nav className="zweef app modal-root" aria-label="Hoofdnavigatie">

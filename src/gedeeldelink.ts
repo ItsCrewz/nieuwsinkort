@@ -9,8 +9,10 @@ export function openGedeeld(w: Venster): boolean {
   const gedeeld = parsePad(w.location.pathname);
   if (!gedeeld) return false;
   const q = w.location.search;
+  // #1611: de nette URL blijft in de adresbalk; de home komt eronder in de geschiedenis, zodat terug naar het overzicht gaat.
+  const hier = `${w.location.pathname}${q}`;
   w.history.replaceState(null, "", `/${q}#/`);
-  w.history.pushState({ binnen: true, gedeeld: { dag: gedeeld.dag, id: gedeeld.id } }, "", `/${q}#/bericht/${encodeURIComponent(gedeeld.id)}`);
+  w.history.pushState({ binnen: true, gedeeld: { dag: gedeeld.dag, id: gedeeld.id } }, "", hier);
   return true;
 }
 

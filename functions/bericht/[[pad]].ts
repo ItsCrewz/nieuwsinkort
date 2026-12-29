@@ -1,3 +1,4 @@
+import { maakOgPng } from "../../src/og/beeldkaart";
 import { alsHead } from "../../src/head";
 import { artikelId, artikelPad, heeftArtikelId, linkId, oudeLinkId, parsePad } from "../../src/artikelid";
 import { indexeerbaar } from "../../src/indexeerbaar";
@@ -15,7 +16,49 @@ const redirect = (status: number, locatie: string, cache: string) => new Respons
 // Nette 404 (M4, #2712): HTML met een weg terug naar de voorpagina i.p.v. kale tekst; nooit indexeren of cachen.
 const nietGevonden = () => new Response('<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Niet gevonden – Nieuws in het kort</title><style>body{font:1.1rem system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Niet gevonden</h1><p>Dit bericht bestaat niet (meer).</p><p><a href="/">Naar het nieuws van vandaag</a></p></main></body></html>', { status: 404, headers: { ...basis, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const echteDatum = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+// og:image per bericht (#1611): /bericht/<dag>/<id>-<slug>/og.png. Gegenereerde kaart, gecachet; bij een fout de algemene og-image.png.
+// Zelfde labels als CAT_LABEL in src/tabs.ts (die module gebruikt de DOM en past niet in de Functions-typecheck).
+const RUBRIEK: Record<string, string> = { nl: "Nederland", buitenland: "Buitenland", politiek: "Politiek", voetbal: "Voetbal", f1: "Formule 1", auto: "Auto", sport: "Sport", tech: "Tech & AI", haarlem: "Haarlem", showbizz: "Showbizz" };
+const OG_PAD = /^\/bericht\/(\d{4}-\d{2}-\d{2})\/([a-z0-9]{8})-([a-z0-9-]+)\/og\.png$/;
+const OG_VERSIE = "1611a";
+async function ogTerugval(env: Env, origin: string): Promise<Response> {
+  const r = await env.ASSETS.fetch(new Request(`${origin}/og-image.png`)).catch(() => null);
+  if (!r?.ok) return new Response("Afbeelding tijdelijk niet beschikbaar", { status: 503, headers: { ...basis, "Cache-Control": "no-store" } });
+  return new Response(r.body, { headers: { ...basis, "Content-Type": "image/png", "Cache-Control": "no-store", "X-Og-Terugval": "1" } });
+}
+async function ogBeeld(ctx: Ctx, m: RegExpExecArray): Promise<Response> {
+  const { request, env } = ctx;
+  const u = new URL(request.url), dag = m[1], id = m[2], nu = ams();
+  if (!echteDatum(dag) || dag > nu.iso) return ogTerugval(env, u.origin);
+  const gisteren = new Date(Date.UTC(nu.y, nu.m - 1, nu.d - 1)).toISOString().slice(0, 10);
+  if (dag < gisteren || (dag === gisteren && nu.h >= 6)) return ogTerugval(env, u.origin);
+  const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
+  const sleutel = new Request(`${u.origin}${u.pathname}?versie=${OG_VERSIE}`);
+  const bestaand = await cache?.match(sleutel).catch(() => undefined);
+  if (bestaand) return bestaand;
+  let item: { id?: string; kop: string; cat?: string; bronnen?: { site: string; href: string }[] } | undefined;
+  try {
+    const data = await dagdata({ request: new Request(`${u.origin}/data.json`), env }, false);
+    if (!data.ok) return ogTerugval(env, u.origin);
+    const d = await data.json() as { gegenereerd?: string; items?: typeof item extends infer T ? NonNullable<T>[] : never };
+    if (!d || typeof d.gegenereerd !== "string" || !Array.isArray(d.items) || ams(Date.parse(d.gegenereerd)).iso !== dag) return ogTerugval(env, u.origin);
+    const exact = d.items.filter((i) => artikelId(i) === id);
+    const matches = exact.length ? exact : d.items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === id || oudeLinkId(b.href) === id));
+    item = matches.length === 1 ? matches[0] : undefined;
+  } catch { console.error("og: dagdata laden mislukt"); return ogTerugval(env, u.origin); }
+  if (!item?.kop) return ogTerugval(env, u.origin);
+  const canoniek = `${artikelPad(item, dag)}/og.png`;
+  if (u.pathname !== canoniek) return redirect(301, canoniek, "no-store");
+  let png: Uint8Array;
+  try { png = await maakOgPng(item.kop, (item.cat && RUBRIEK[item.cat]) || ""); }
+  catch (e) { console.error("og: genereren mislukt", e instanceof Error ? e.message : ""); return ogTerugval(env, u.origin); }
+  const response = new Response(png as Uint8Array<ArrayBuffer>, { headers: { ...basis, "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {}));
+  return response;
+}
 export async function onRequestGet(ctx: Ctx): Promise<Response> {
+  const og = OG_PAD.exec(new URL(ctx.request.url).pathname);
+  if (og) return ogBeeld(ctx, og);
   const { request, env } = ctx;
   const start = Date.now();
   const u = new URL(request.url), pad = parsePad(u.pathname), nu = ams();
