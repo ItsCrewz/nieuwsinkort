@@ -1,5 +1,5 @@
 // DO-39 (28-12): de melding "Een uitgebreide uitleg is hier nog niet beschikbaar. Lees het hele artikel bij de uitgever."
-// verschijnt niet meer op de artikelpagina als /meer geen uitgebreide uitleg teruggeeft; samenvatting en uitgeversknop blijven.
+// verschijnt niet meer op de artikelpagina als /meer geen uitgebreide uitleg teruggeeft; samenvatting en bronlink in Bronnen blijven.
 import assert from "node:assert/strict";
 import { act, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
@@ -17,15 +17,17 @@ const basis: Item = {
   bronnen: [{ site: "NOS", href: "https://www.nos.nl/artikel/1" }],
 };
 
-// 1. Server-render zonder verdieping: geen melding, wel samenvatting en uitgeversknop.
+// 1. Server-render zonder verdieping: geen melding, wel samenvatting en één bronlink onder Bronnen.
 {
   const { DetailView } = await import("../../src/detail");
   const html = renderToStaticMarkup(createElement(DetailView, { item: basis, onBack: () => {}, bionic: false, dag: "2026-12-28" }));
   assert.doesNotMatch(html, MELDING);
   assert.match(html, /<p class="d-lead bn">De gemeente heeft vandaag een nieuwe brug geopend\.<\/p>/);
   assert.match(html, /<p>De brug verbindt twee wijken en is na twee jaar bouwen klaar\.<\/p>/);
-  assert.match(html, /<a class="btn ghost d-more" href="https:\/\/www\.nos\.nl\/artikel\/1"[^>]*>Lees het hele artikel bij NOS/);
-  console.log("✓ server-render zonder verdieping: geen melding, samenvatting en uitgeversknop blijven");
+  assert.doesNotMatch(html, /Lees het hele artikel bij|class="btn ghost d-more"/);
+  const bronnen = html.split('id="artikel-bronnen"')[1] ?? "";
+  assert.match(bronnen, /<a class="srcrow" href="https:\/\/www\.nos\.nl\/artikel\/1"[^>]*>/);
+  console.log("✓ server-render zonder verdieping: geen melding, samenvatting en één bronlink onder Bronnen blijven");
 }
 
 // 2. Client-render: /meer geeft geen uitgebreide uitleg (404, of een antwoord zonder uitleg).
@@ -99,10 +101,12 @@ for (const [naam, antwoord] of gevallen) {
   assert.doesNotMatch(tekst, MELDING, `${naam}: melding weg`);
   assert.ok(!knopen.some((k) => (k.attrs.class ?? "").split(" ").includes("d-meer-melding")), `${naam}: geen meldingselement`);
   assert.match(tekst, /De gemeente heeft vandaag een nieuwe brug geopend\./, `${naam}: samenvatting blijft`);
-  const knop = knopen.find((k) => k.nodeName === "A" && (k.attrs.class ?? "").split(" ").includes("d-more"));
-  assert.ok(knop, `${naam}: uitgeversknop blijft`);
-  assert.equal(knop!.attrs.href, "https://www.nos.nl/artikel/1");
-  assert.match(knop!.inhoud(), /Lees het hele artikel bij NOS/);
+  const knoppen = knopen.filter((k) => k.nodeName === "A" && k.attrs.href === "https://www.nos.nl/artikel/1");
+  assert.equal(knoppen.length, 1, `${naam}: één bronlink onder Bronnen blijft`);
+  const knop = knoppen[0];
+  assert.equal(knop!.attrs.class, "srcrow");
+  assert.match(knop!.inhoud(), /NOS/);
+  assert.doesNotMatch(tekst, /Lees het hele artikel bij/);
   await act(async () => root.unmount());
-  console.log(`✓ client-render, ${naam}: geen melding, samenvatting en uitgeversknop blijven`);
+  console.log(`✓ client-render, ${naam}: geen melding, samenvatting en één bronlink onder Bronnen blijven`);
 }
