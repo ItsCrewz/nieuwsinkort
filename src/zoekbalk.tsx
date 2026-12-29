@@ -59,26 +59,31 @@ export function Zoekbalk({ opArtikel, filtert, query, onChange, aantal, invoer, 
   useEffect(() => { if (query) setOpen(true); }, [query]);
   const [melding, setMelding] = useState<{ query: string; aantal: number } | null>(null);
   // Op een artikel dat vanuit de resultaten is geopend blijft de zoekterm bewaard, maar staat het formulier niet boven het artikel (#1629).
-  const weg = !!opArtikel && !!query;
+  const weg = !!opArtikel;
   const toon = open && !weg;
   const scopeMelding = scope ? `. ${scope.tekst}${scope.bron?.gewist ? `. Bron ${scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht` : ""}` : "";
   // Openen verbergt de pagina eronder; bij sluiten terug naar dezelfde plek.
   const plek = useRef(0);
-  const openen = () => { plek.current = window.scrollY; focusBijOpenen.current = true; setOpen(true); };
+  const openen = useCallback(() => {
+    plek.current = opArtikel ? 0 : window.scrollY;
+    focusBijOpenen.current = true;
+    setOpen(true);
+    opArtikel?.();
+  }, [opArtikel]);
   useEffect(() => {
-    if (!open || !query.trim()) return;
+    if (!toon || !query.trim()) return;
     const timer = window.setTimeout(() => setMelding({ query, aantal }), 400);
     return () => { window.clearTimeout(timer); setMelding(null); };
-  }, [open, query, aantal, scope?.tekst, modus, alleenKoppen, heleWoorden]);
+  }, [toon, query, aantal, scope?.tekst, modus, alleenKoppen, heleWoorden]);
   // "Terug naar zoekveld" zweeft over de resultaten: alleen tonen als het veld zelf uit beeld is (anders overlapt hij kaarttekst zonder nut). Zonder IntersectionObserver blijft hij zichtbaar.
   const [veldZichtbaar, setVeldZichtbaar] = useState(false);
   useEffect(() => {
-    const el = open ? invoer.current : null;
+    const el = toon ? invoer.current : null;
     if (!el || typeof IntersectionObserver === "undefined") { setVeldZichtbaar(false); return; }
     const io = new IntersectionObserver((l) => setVeldZichtbaar(l[l.length - 1].isIntersecting));
     io.observe(el);
     return () => { io.disconnect(); setVeldZichtbaar(false); };
-  }, [open]);
+  }, [toon, invoer]);
   const knop = useRef<HTMLButtonElement>(null);
   const focusBijOpenen = useRef(false);
   const sluit = useCallback(() => {
@@ -86,7 +91,7 @@ export function Zoekbalk({ opArtikel, filtert, query, onChange, aantal, invoer, 
     terugFocus(knop.current);
     if (plek.current) window.scrollTo(0, plek.current);
   }, [onChange, scope]);
-  useEffect(() => { if (open && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [open]);
+  useEffect(() => { if (toon && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [toon, invoer]);
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -94,7 +99,7 @@ export function Zoekbalk({ opArtikel, filtert, query, onChange, aantal, invoer, 
         e.preventDefault();
         e.stopPropagation();
         sluit();
-      } else if (((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !e.ctrlKey && !e.metaKey)) && !open && !e.altKey && !e.isComposing &&
+      } else if (((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !e.ctrlKey && !e.metaKey)) && !toon && !e.altKey && !e.isComposing &&
         window.matchMedia("(hover: hover) and (pointer: fine)").matches && !staatFocusInInvoer(document.activeElement as HTMLElement | null)) {
         e.preventDefault();
         openen();
@@ -102,14 +107,14 @@ export function Zoekbalk({ opArtikel, filtert, query, onChange, aantal, invoer, 
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
-  }, [open, toon, sluit]);
+  }, [toon, sluit, openen]);
   // Buiten .shell renderen (container-type:inline-size), anders scrolt de vaste knop mee, net als de deelknop.
-  const knopEl = <><button ref={knop} type="button" className="zoek-knop" aria-expanded={toon} {...(toon ? { "aria-controls": formId } : {})} aria-label="Zoeken" title="Zoeken" onClick={() => { if (weg) { setOpen(true); opArtikel!(); } else if (open) sluit(); else openen(); }}><Icon name="search" /></button>{toon && !!query.trim() && !veldZichtbaar && <button type="button" className="zoek-terug" onClick={() => invoer.current?.focus()}>Terug naar zoekveld</button>}</>;
+  const knopEl = <><button ref={knop} type="button" className="zoek-knop" aria-expanded={toon} {...(toon ? { "aria-controls": formId } : {})} aria-label="Zoeken" title="Zoeken" onClick={() => { if (toon) sluit(); else openen(); }}><Icon name="search" /></button>{toon && !!query.trim() && !veldZichtbaar && <button type="button" className="zoek-terug" onClick={() => invoer.current?.focus()}>Terug naar zoekveld</button>}</>;
   return (
     <div className="zoek-container">
       {typeof document === "undefined" ? knopEl : createPortal(knopEl, document.body)}
       {toon && <ZoekFormulier filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
-      <span className="zoek-status" aria-live="polite">{heeftZoekinvoer(query) && !normaliseer(query) ? zoekAanwijzing : open && query.trim() && melding?.query === query && melding.aantal === aantal ? resultaatTekst(aantal) + (modus === "of" ? " · één van de zoektermen (OF)" : " · alle zoektermen") + (heleWoorden ? " · hele woorden" : "") + scopeMelding : ""}</span>
+      <span className="zoek-status" aria-live="polite">{toon && (heeftZoekinvoer(query) && !normaliseer(query) ? zoekAanwijzing : query.trim() && melding?.query === query && melding.aantal === aantal ? resultaatTekst(aantal) + (modus === "of" ? " · één van de zoektermen (OF)" : " · alle zoektermen") + (heleWoorden ? " · hele woorden" : "") + scopeMelding : "")}</span>
     </div>
   );
 }
@@ -155,12 +160,6 @@ export function ZoekFormulier({ filtert, id, query, onChange, sluit, invoer, sco
         {scope?.bron?.gewist && <span className="zoek-scope" role="status">Bron {scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht</span>}
         {scope ? <span id={scopeId} className={scope.wis && zoekt ? "sr-only" : "zoek-scope"}>{scope.tekst}</span> : <span id={hintId} className="zoek-scope">{uitsluitTip}</span>}
       </form>;
-}
-
-// De actieve videozoekopdracht blijft ook in de speler zichtbaar en wisbaar.
-export function ZoekActief({ query, onWis, klasse = "filternote" }: { query: string; onWis: () => void; klasse?: string }) {
-  if (!normaliseer(query)) return null;
-  return <div className={klasse} role="status"><span>Filmpjes gefilterd op “{query}”</span><button type="button" className="textbtn" onClick={onWis}>Wis zoekopdracht</button></div>;
 }
 
 export function ZoekLeeg({ query, bron, onWis, onWisFilters, suggesties = [], onSuggestie }: { query: string; bron?: string; onWis: () => void; onWisFilters?: () => void; suggesties?: string[]; onSuggestie?: (term: string) => void }) {

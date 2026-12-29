@@ -6,6 +6,8 @@ import type { Data, Item, Meer } from "./types";
 import { BEWAARD_SLEUTEL, bewaarId, bewaardSleutel, leesBewaard, onleesbareBewaarde, schoonUitgebreid, werkBewaardBij, wisselBewaard, toonBewaard, type BewaardBericht } from "./bewaard";
 import { prefetchMeer } from "./meer";
 import { corrigeerMeer } from "./correcties";
+import { tijdstip } from "./filters";
+import { amsTijdstip } from "./tijd";
 
 function lees() {
   try { return leesBewaard(window.localStorage); } catch { return []; }
@@ -155,12 +157,20 @@ export function BewaarKnop({ item, dag }: { item: Item; dag: string }) {
   return <button type="button" className={`bewaar${pop ? " pop" : ""}`} aria-pressed={aan} aria-label={`${aan ? "Verwijder bewaard bericht" : "Bewaar bericht"}: ${item.kop}`} onClick={klik} onAnimationEnd={() => setPop(false)}><Icon name="bookmark" /></button>;
 }
 
-export function KopBewaard({ data, live, onLijst }: { data?: Data | null; live?: boolean; onLijst?: (items: Item[]) => void }) {
+export function KopBewaard({ data, live, onLijst, onOpen }: { data?: Data | null; live?: boolean; onLijst?: (items: Item[]) => void; onOpen?: () => void }) {
   useEffect(() => { if (data) synchroniseerBewaard(data, !!live); }, [data, live]);
   const lijst = useSyncExternalStore(volg, snapshot, () => leeg);
   const [doel, setDoel] = useState<Element | null>(null);
   // Zoeken doorzoekt ook leesbare bewaarde berichten van eerdere dagen (#1629).
-  useEffect(() => { onLijst?.(lijst.filter((b) => b.status !== "ingetrokken" && !b.ontbreekt).map((b) => { const { item } = toonBewaard(b); return { ...item, t: item.t ?? (Date.parse(`${b.dag}T12:00:00Z`) || undefined) }; })); }, [lijst, onLijst]);
+  useEffect(() => {
+    onLijst?.(lijst.filter((b) => b.status !== "ingetrokken" && !b.ontbreekt).map((b) => {
+      const { item } = toonBewaard(b);
+      if (item.t) return item;
+      const dag = Date.parse(`${b.dag}T12:00:00Z`);
+      const einde = amsTijdstip(dag, 23, 59) ?? dag;
+      return { ...item, t: tijdstip(item.tijd, einde) ?? dag };
+    }));
+  }, [lijst, onLijst]);
   const gebruikLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
   gebruikLayout(() => {
     const ctrls = document.querySelector(".topbar .ctrls");
@@ -174,5 +184,5 @@ export function KopBewaard({ data, live, onLijst }: { data?: Data | null; live?:
   const n = lijst.length;
   const label = "Bewaard: " + n + (n === 1 ? " bewaard bericht" : " bewaarde berichten");
   const href = typeof window !== "undefined" && /^\/over(?:\/|\.html)?$/.test(window.location.pathname) ? "/#/bewaard" : "#/bewaard";
-  return doel ? createPortal(<a className="kop-bewaard" href={href} aria-label={label} title={label}><Icon name="bookmark" /><span className="kop-bewaard-aantal tnum" aria-hidden="true">{n}</span></a>, doel) : null;
+  return doel ? createPortal(<a className="kop-bewaard" href={href} onClick={onOpen} aria-label={label} title={label}><Icon name="bookmark" /><span className="kop-bewaard-aantal tnum" aria-hidden="true">{n}</span></a>, doel) : null;
 }

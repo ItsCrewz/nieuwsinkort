@@ -1,3 +1,5 @@
+import { tijdstip } from "./filters";
+import { publicatieTijd } from "./vandaag";
 import { CAT_LABEL } from "./tabs";
 import type { Bron, Item, Video } from "./types";
 
@@ -273,8 +275,14 @@ export function rangschikKoptreffers(items: Item[], query: string, modus: Zoekmo
 }
 
 // Relevantie, dan recentheid (#1629): alle termen in de kop, dan een deel in de kop, dan de rest; binnen elke groep nieuwste eerst.
-export function rangschikZoek(items: Item[], query: string, modus: Zoekmodus = "alle", heleWoorden = false): Item[] {
-  const recent = [...items].sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
+export function rangschikZoek(items: Item[], query: string, modus: Zoekmodus = "alle", heleWoorden = false, gegenereerd?: string): Item[] {
+  if (items.length < 2) return items;
+  const nu = Date.now();
+  const gen = Date.parse(gegenereerd || "") || nu;
+  const recent = items.map((item) => ({
+    item,
+    tijd: (item.t ? publicatieTijd(item.t, nu) : null) ?? tijdstip(item.tijd, gen) ?? 0,
+  })).sort((a, b) => b.tijd - a.tijd).map(({ item }) => item);
   return rangschikKoptreffers(rangschikKoptreffers(recent, query, "of", heleWoorden), query, modus, heleWoorden);
 }
 

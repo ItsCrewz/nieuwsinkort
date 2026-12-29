@@ -85,7 +85,8 @@ const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote k
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
 export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false }: { zoeken?: boolean; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
-  const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
+  const [pagina, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
+  const modus = zoeken ? "vandaag" : pagina;
   const feedVanuit = useRef<"vandaag" | "bewaard">("vandaag");
   useEffect(() => { feedModus.terug = null; }, []);
   useEffect(() => { feedModus.aan = modus === "feed"; return () => { feedModus.aan = false; }; }, [modus]);
@@ -122,15 +123,11 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   useEffect(() => {
     if (vorige.current === sleutel) return;
     vorige.current = sleutel;
-    if (!opBewaard() || zoekterm.trim() || zoeken) {
-      if (opBewaard()) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
-      setModus("vandaag");
-    } else setModus("bewaard");
+    setModus(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : "vandaag");
     setLimiet(LIMIET); setOpenBewaard(null);
   }, [sleutel]); // niet bij het (her)monteren
   // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
-  useEffect(() => { if ((zoekterm.trim() || zoeken) && modus === "rubrieken") { window.location.hash = "#/"; setModus("vandaag"); } }, [zoekterm, zoeken]); // eslint-disable-line react-hooks/exhaustive-deps
   const kies = (m: typeof modus) => {
     setDirect(null);
     if (m === "feed") feedVanuit.current = modus === "bewaard" ? "bewaard" : "vandaag";
@@ -140,7 +137,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const directBewaard = direct && !data.items.some((i) => bewaarId(i) === direct || itemKey(i) === direct)
     ? lijst.find((b) => bewaardSleutel(b) === direct || bewaarId(b.item) === direct || itemKey(b.item) === direct)
     : undefined;
-  const bewaard = lijst.find((b) => bewaardSleutel(b) === openBewaard) ?? directBewaard;
+  const bewaard = directBewaard ?? (!zoeken ? lijst.find((b) => bewaardSleutel(b) === openBewaard) : undefined);
   const [lead, ...rest] = sorted;
   const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
   const verder = rest.filter((i) => !besproken.includes(i));
@@ -194,7 +191,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       {modus === "rubrieken" || voorpagina
         ? <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{titel}</h1>
-        : <div className={modus === "vandaag" && (zoeken || zoekterm.trim()) ? "sr-only" : "leesrij"}><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{modus === "vandaag" && zoekterm.trim() ? "Zoekresultaten" : titel}</h1>{startKnop}</div>}
+        : <div className={modus === "vandaag" && (zoeken || zoekterm.trim()) ? "sr-only" : "leesrij"}><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{zoeken ? "Zoekresultaten" : titel}</h1>{startKnop}</div>}
       {modus === "bewaard" && <p className="bewaard-info">Je bewaarde berichten staan alleen in deze browser. Wis je je browsergegevens, dan verdwijnen ze.</p>}
       {note && <p className="redactie-melding" role="status">{note}</p>}
       {modus === "rubrieken" ? <Suspense fallback={<p className="redactie-laden" role="status">Rubrieken laden…</p>}><Rubrieken data={data} view={view} onKies={() => kies("vandaag")} /></Suspense> : <>

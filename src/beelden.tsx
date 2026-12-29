@@ -99,7 +99,7 @@ export function preloadBeeld(u: string | undefined): Promise<void> {
   bezig.set(u, p);
   return p;
 }
-function BeeldImg({ url, bijFout, breedte, ...props }: ComponentProps<"img"> & { url: string; bijFout: () => void; breedte?: number }) {
+function BeeldImg({ url, bijFout, breedte, ...props }: ComponentProps<"img"> & { url: string; bijFout: () => void; breedte?: number; fetchpriority?: "high" }) {
   const [src, setSrc] = useState(() => bronUrl(url, breedte));
   const [voorgeladen] = useState(() => klaar.get(url) === src);
   const v = src === url ? null : bronVarianten(url, breedte); // picture: display:contents houdt de img-layout (.row-img img, .bl-slide img) ongewijzigd
@@ -389,7 +389,7 @@ export const Beelden = memo(function Beelden({ urls, eager = false, voorrang = e
                 aria-hidden="true"
                 draggable={false}
                 loading={k === 0 ? "eager" : "lazy"}
-                fetchPriority={voorrang && k === 0 ? "high" : undefined}
+                fetchpriority={voorrang && k === 0 ? "high" : undefined}
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onLoad={(e) => {
