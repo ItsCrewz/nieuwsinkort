@@ -34,6 +34,10 @@ export const GROUP_ORDER: { id: GroupId; label: string }[] = [
   { id: "filmpjes", label: "Filmpjes" },
 ];
 const FILTER_KEY = "nieuwsinkort-bronnen-uit";
+// Oude opgeslagen keuzes en catalogi kunnen de verwijderde bron nog bevatten.
+const oudePolitieBron = (s: unknown): boolean => /^politie(?:rss(?:haarlem|heemstede|bloemendaal|zandvoort|velsen)|haarlem(?:x)?|nl)?$/.test(
+  typeof s === "string" ? s.toLowerCase().replace(/[^a-z0-9]/g, "") : ""
+);
 // Buitenland en Sport zijn rubrieken, maar geen bronnengroepen: die bronnen staan onder "nl".
 const groepVan = (it: Item): GroupId => (it.cat === "buitenland" || it.cat === "sport" ? "nl" : it.cat);
 
@@ -133,6 +137,7 @@ export function buildSources(catalog: Catalog | null, data: Data | null): { grou
     const ix = index.get(g.id);
     if (!ix) continue;
     for (const s of g.bronnen ?? []) {
+      if (oudePolitieBron(s.id) || oudePolitieBron(s.naam)) continue;
       const row: SourceRow = { ...s, key: `${g.id}|${s.id}`, count: 0, fromData: false };
       ix.rows.set(s.id, row);
       ix.byName.set(s.id, s.id);
@@ -142,6 +147,7 @@ export function buildSources(catalog: Catalog | null, data: Data | null): { grou
     }
   }
   const add = (gid: GroupId, site: string, href: string) => {
+    if (oudePolitieBron(site) || oudePolitieBron(norm(hostOf(href)).replace(/^(?:rss|www)/, ""))) return;
     const ix = index.get(gid)!;
     const id = resolveIn(ix, site, href);
     let row = ix.rows.get(id);
@@ -223,7 +229,7 @@ export function filterArtikelBronnen(it: Item, index: Index, off: Set<string>): 
 export function readOff(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(FILTER_KEY) || "[]");
-    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string" && !x.startsWith("dumpert|")) : []);
+    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string" && !x.startsWith("dumpert|") && !oudePolitieBron(x.includes("|") ? x.slice(x.indexOf("|") + 1) : x)) : []);
   } catch {
     return new Set();
   }

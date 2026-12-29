@@ -1,0 +1,5 @@
+// Primaire bronnen blijven eigen kaarten, zodat bronvermelding en redactionele regels behouden blijven.
+const RE = /^https?:\/\/(?:[^/?#]*\.)?(?:haarlem\.nl|rijksoverheid\.nl|cbs\.nl|knmi\.nl|om\.nl|nvwa\.nl|igj\.nl|ilent\.nl)(?::\d+)?(?:[/?#]|$)/i;
+export const aparteUrl = (u: unknown): boolean => typeof u === "string" && RE.test(u);
+export const aparteKaart = (item: { bronnen?: { href?: string }[] } | null | undefined): boolean =>
+  Array.isArray(item?.bronnen) && item!.bronnen!.some((b) => aparteUrl(b?.href));

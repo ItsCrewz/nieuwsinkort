@@ -10,19 +10,19 @@ import { jinaHostToegestaan } from "../../worker/src/jina-hosts";
 
 const nu = Date.now();
 const dag = new Date(nu).toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
-const href = "https://www.politie.nl/nieuws/haarlem-vermist";
+const href = "https://www.nhnieuws.nl/nieuws/haarlem-vermist";
 const oud: any = {
   id: "a", cat: "haarlem", kop: "Ongecontroleerde kop over vermiste man",
   ai: "Volgens de politie is de vermiste man in Haarlem gevonden.",
   samenvatting: "De politie heeft de vermiste man van 72 jaar gezond aangetroffen in Haarlem.",
   punten: ["Ongecontroleerd kernpunt."], meer: "oude-uitleg",
   dagDelen: [{ kop: "Ongecontroleerde kop over vermiste man", ai: "Oude tekst", t: nu - 120e3 }],
-  tijd: "10:00", t: nu - 120e3, bronnen: [{ site: "Politie", href }],
+  tijd: "10:00", t: nu - 120e3, bronnen: [{ site: "NH Nieuws", href }],
 };
-const metKop = { ...oud, bronnen: [{ site: "Politie", href, ft: "Politie Haarlem zoekt vermiste man" }] };
+const metKop = { ...oud, bronnen: [{ site: "NH Nieuws", href, ft: "Politie Haarlem zoekt vermiste man" }] };
 const goed: any = {
   ...oud, kop: "Vermiste man uit Haarlem gezond thuis", geverifieerd: true,
-  dagDelen: undefined, meer: undefined, bronnen: [{ site: "Politie", href }],
+  dagDelen: undefined, meer: undefined, bronnen: [{ site: "NH Nieuws", href }],
 };
 const pak = (items: any[], verschil = 60e3) => ({
   gegenereerd: new Date(nu - verschil).toISOString(), datum: dag, dag_samenvatting: "",
@@ -47,7 +47,7 @@ function controleerTerugval(d: any, titel: string) {
   const i = d.items[0];
   assert.equal(i.alleenLink, true);
   assert.equal(i.kop, titel);
-  assert.equal(i.ai, "Lees bij Politie");
+  assert.equal(i.ai, "Lees bij NH Nieuws");
   assert.equal(i.samenvatting, "");
   assert.deepEqual(i.punten, []);
   assert.equal(i.meer, undefined);
@@ -56,7 +56,7 @@ function controleerTerugval(d: any, titel: string) {
 }
 
 {
-  const cands = [{ cat: "haarlem", site: "Politie", href, t: "Politie Haarlem zoekt vermiste man", s: "De politie zoekt een man.", d: nu - 120e3 }];
+  const cands = [{ cat: "haarlem", site: "NH Nieuws", href, t: "Politie Haarlem zoekt vermiste man", s: "De politie zoekt een man.", d: nu - 120e3 }];
   for (const [item, verwacht] of [[oud, 1], [goed, 0], [{ ...oud, geverifieerd: "true" }, 1]] as const) {
     const c: any = { A: { iso: dag }, stat: pak([structuredClone(item)]), clusters: cluster([...cands] as any) };
     await routine(c);
@@ -72,7 +72,7 @@ function controleerTerugval(d: any, titel: string) {
   controleerTerugval(await vraag({ "data-vooraf": oudeVooraf, uur: pak([metKop]) }), "Politie Haarlem zoekt vermiste man");
   controleerTerugval(await vraag({ uur: pak([metKop]) }), "Politie Haarlem zoekt vermiste man");
   controleerTerugval(await vraag({}, pak([metKop]), "?statisch=1"), "Politie Haarlem zoekt vermiste man");
-  controleerTerugval(await vraag({}, pak([oud]), "?statisch=1"), "Lees bij Politie");
+  controleerTerugval(await vraag({}, pak([oud]), "?statisch=1"), "Lees bij NH Nieuws");
 
   const samen = merge(pak([oud], 120e3), { ...pak([metKop]), meerKeys: [normLink(href)] });
   assert.equal(samen.items[0].alleenLink, true);
@@ -95,7 +95,7 @@ function controleerTerugval(d: any, titel: string) {
   assert.equal(vers.items[0].kop, goed.kop);
   assert.equal(vers.items[0].geverifieerd, true);
 
-  const terug: any = { ...oud, kop: "Politie Haarlem zoekt vermiste man", ai: "Lees bij Politie", samenvatting: "", punten: [], alleenLink: true, meer: undefined, dagDelen: undefined };
+  const terug: any = { ...oud, kop: "Politie Haarlem zoekt vermiste man", ai: "Lees bij NH Nieuws", samenvatting: "", punten: [], alleenLink: true, meer: undefined, dagDelen: undefined };
   const dubbel: any = voegDagSamen([terug, goed]);
   assert.equal(dubbel.kop, goed.kop);
   assert.equal(dubbel.geverifieerd, true);
@@ -134,7 +134,7 @@ function controleerTerugval(d: any, titel: string) {
   const tekst = "De gemeente meldt dat de werkzaamheden aan de brug zijn afgerond. ".repeat(8);
   for (let n = 0; n < 68; n++) {
     const jina = n >= 60;
-    const url = jina ? "https://www.nu.nl/binnenland/" + n : "https://www.politie.nl/nieuws/" + n;
+    const url = jina ? "https://www.nu.nl/binnenland/" + n : "https://www.nhnieuws.nl/nieuws/" + n;
     if (jina) assert.ok(jinaHostToegestaan(url));
     clusters.push({ key: url, cat: "nl", c: [{ site: "Bron", href: url, t: "Bericht " + n, s: "", d: nu }] });
     art[normLink(url)] = [tekst];

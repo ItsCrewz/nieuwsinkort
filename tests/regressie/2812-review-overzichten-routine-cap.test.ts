@@ -50,7 +50,7 @@ const rss = "De politie in Haarlem meldt dat de vermiste man van 72 jaar is gevo
 const negatief = rss.replace("is gevonden", "is niet gevonden");
 const artikel1 = rss + " De politie heeft de zoektocht beëindigd en bedankt alle inwoners die tips hebben doorgegeven. Volgens de woordvoerder waren er meerdere politieagenten betrokken bij de zoektocht in de omgeving van het centrum.";
 const artikel2 = negatief + " De politie zet de zoektocht voort en vraagt alle inwoners om tips door te geven. Volgens de woordvoerder zijn er meerdere politieagenten betrokken bij de zoektocht in de omgeving van het centrum.";
-const href = "https://www.politie.nl/nieuws/haarlem-vermist";
+const href = "https://www.nhnieuws.nl/nieuws/haarlem-vermist";
 
 function nieuweState() {
   return { datum: dag, neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} } as any;
@@ -76,12 +76,12 @@ function routineWereld() {
     ai: "Volgens de politie is de vermiste man van 72 jaar in Haarlem gevonden.",
     samenvatting: "De man met een blauwe jas is gezond thuis aangekomen bij zijn familie.",
     punten: [], tijd: "08:00", t: t0 - 120 * MIN, geverifieerd: true,
-    bronnen: [{ site: "Politie", href }],
+    bronnen: [{ site: "NH Nieuws", href }],
   };
   const stat = { datum: dag, gegenereerd: "2026-12-28T07:00:00Z", dag_samenvatting: "", items: [routineItem], filmpjes: [], dumpert: [] };
   const w = {
     st: nieuweState(),
-    cand: { cat: "haarlem", site: "Politie", href, t: "Vermiste man in Haarlem", s: rss, d: t0 - 120 * MIN } as Cand,
+    cand: { cat: "haarlem", site: "NH Nieuws", href, t: "Vermiste man in Haarlem", s: rss, d: t0 - 120 * MIN } as Cand,
     artikel: artikel1, inFeed: true,
     mode: "ok" as "ok" | "uitval" | "afkeur",
     samen: 0, controles: 0, jobs: [] as { url: string; kind: string }[],
@@ -183,7 +183,7 @@ for (const mode of ["wacht", "uitval", "afkeur"] as const) {
     assert.equal(d.items.length, 1, mode);
     assert.equal(d.items[0].alleenLink, true, mode);
     assert.equal(d.items[0].kop, w.cand.t, mode);
-    assert.equal(d.items[0].ai, "Lees bij Politie", mode);
+    assert.equal(d.items[0].ai, "Lees bij NH Nieuws", mode);
   }
 }
 console.log("✓ gewijzigd routineartikel toont nooit de verouderde samenvatting");
@@ -194,7 +194,7 @@ console.log("✓ gewijzigd routineartikel toont nooit de verouderde samenvatting
   const maak = (n: number): Cand[] => Array.from({ length: n }, (_, i) => {
     const a = "onderwerp" + String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + i % 26);
     return {
-      cat: "nl", site: "Bron", href: "https://www.politie.nl/nieuws/" + a,
+      cat: "nl", site: "Bron", href: "https://www.nhnieuws.nl/nieuws/" + a,
       t: a + " " + woorden[i % woorden.length] + i,
       s: "De gemeente meldt dat " + a + " vandaag wordt besproken door bewoners en ondernemers uit de omgeving van het centrum.",
       d: t0,

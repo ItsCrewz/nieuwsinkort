@@ -1,7 +1,12 @@
+// Deze parser draait ook direct in Node (scripts/add-beelden.mts); daarom geen imports zonder extensie.
+// Zelfde domeinen als src/primaire-bronnen.ts.
+const PRIMAIR_DOMEIN = /^https?:\/\/(?:[^/?#]*\.)?(?:haarlem\.nl|rijksoverheid\.nl|cbs\.nl|knmi\.nl|om\.nl|nvwa\.nl|igj\.nl|ilent\.nl)(?::\d+)?(?:[/?#]|$)/i;
+const primairVan = (u: string): boolean => PRIMAIR_DOMEIN.test(u || "");
+const alleenTekst = (u: string): boolean => primairVan(u);
 export const oudeInstagramFeed = (url: string) => /kg\.meowing\.de|kittygram/i.test(url);
 
 // Kleine, regex-gebaseerde feed-parser (geen DOMParser in Workers). RSS 2.0, Atom, SRU, Google-news-sitemaps, een paar JSON-API's.
-export type Entry = { t: string; l: string; d: number | null; s: string; img?: string };
+export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[] };
 
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", euro: "€", eacute: "é", euml: "ë", iuml: "ï", ouml: "ö", uuml: "ü", aacute: "á", egrave: "è" };
 export function decode(s: string): string {
@@ -202,7 +207,15 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
     let d = date(tag(b, [...pn(["pubDate", "published"]), "dc:date", ...pn(["updated"]), "a10:updated"]));
     if (kg) d = igTime(l); // Kittygram: geen echte datum in de feed
     const raw = tag(b, [...pn(["description"]), "media:description", ...pn(["summary"]), "content:encoded", ...pn(["content"])]);
-    const im = beeldUrl(b, url);
+    const tekstbron = alleenTekst(url) || alleenTekst(l);
+    const im = tekstbron ? undefined : beeldUrl(b, url);
+    if (primairVan(url)) {
+      const encoded = tag(b, ["content:encoded"]);
+      const desc = stripHtml(raw);
+      const volledig = encoded ? cdata(encoded).split(/<\/(?:p|li|h[1-6]|div)>|<br\s*\/?>/i).map((x) => stripHtml(x)).filter(Boolean) : [];
+      if (t || l) out.push({ t, l, d, s: desc.slice(0, 600), ...(volledig.length ? { volledig } : {}) });
+      continue;
+    }
     if (t || l) out.push({ t, l, d, s: stripHtml(raw).slice(0, 600), ...(im ? { img: im } : {}) });
   }
   return out;
