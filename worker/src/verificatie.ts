@@ -1,4 +1,5 @@
 import { chat, type In, type Sum, type Usage } from "./ai";
+import { isKleinModel } from "../../src/modellen";
 import { primairVan } from "../../src/primaire-bronnen";
 import { officieleUrl } from "../../src/aparte-kaart";
 
@@ -71,7 +72,7 @@ export function leesVerificatie(txt: string, verwacht: number[]): Map<number, Ve
 export async function verifieerSommen(ai: Ai, model: string, paren: VerifPaar[], u: Usage): Promise<VerifResultaat> {
   if (!paren.length) return { status: "ok", oordelen: new Map(), ms: 0 };
   const start = Date.now();
-  const small = /llama-3\.2-[13]b/.test(model);
+  const small = isKleinModel(model);
   const maxTokens = 65 * paren.length + 60;
   u.verifCalls = (u.verifCalls || 0) + 1;
   try {

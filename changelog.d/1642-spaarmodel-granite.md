@@ -1,0 +1,1 @@
+- Uurrun: het afgeschafte spaarmodel `@cf/meta/llama-3.2-1b-instruct` is vervangen door `@cf/ibm-granite/granite-4.0-h-micro` (goedkoper per token). Is een Workers AI-model afgeschaft of onbekend, dan logt de Worker dat en probeert hij het volgende model (#1642).
