@@ -101,9 +101,9 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
         gelukt.add(l);
         continue;
       }
-      if (r.ok === false || !Array.isArray(r.json)) continue;
+      if ((r.ok === false && !(officieel && (r.status === 404 || r.status === 410))) || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
-      if (officieel ? !al.length : al.join(" ").length < 300) continue;
+      if (!officieel && al.join(" ").length < 300) continue;
       gelukt.add(l);
       const oud = artikelTekstCache(st, l);
       st.art![l] = al;

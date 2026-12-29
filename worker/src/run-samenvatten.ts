@@ -4,7 +4,7 @@ import { haalOpenArtikelen, ontdubbelOpen, openBinnenDagmaximum, registreerOpenD
 import { alleenTekst, dagSleutel, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
 import { anonimiseer, heeftNieuwswaarde, pasRegelsToe, regelVoor, verdachtenNamen, zonderSchuld } from "./primair-regels";
-import { bronVanCluster, bruikbaarOfficieel, dagLijst, gemengdeBron, haalPrimaireArtikelen, officieelLid, namenVanCluster, registreerDag, verwijderOnbruikbaarOfficieel } from "./primair-run";
+import { binnenDagmaximum, bronVanCluster, bruikbaarOfficieel, dagLijst, gemengdeBron, haalPrimaireArtikelen, officieelLid, namenVanCluster, registreerDag, verwijderOnbruikbaarOfficieel } from "./primair-run";
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -600,14 +600,14 @@ export async function budget(c: RunCtx) {
       const vooraf = c.artVooraf.get(l);
       return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : b;
     });
-    const todoAI = openBinnenDagmaximum(c, todo.filter((k) => {
-      if (gedeeldeUrl(k.c[0]?.href) && !bruikbaarOfficieel(c, k.c[0])) return false;
+    const todoAI = openBinnenDagmaximum(c, binnenDagmaximum(c, todo.filter((k) => {
+      if (gedeeldeUrl(k.c[0]?.href)) return bruikbaarOfficieel(c, k.c[0]) && bruikbareInvoer([{ t: k.c[0].t, s: "", artikel: st.art![normLink(k.c[0].href)] }]);
       if (openBron(k.c[0]?.href)) {
         const art = st.art?.[normLink(k.c[0].href)] || [];
         return art.length > 0 && bruikbareInvoer([{ t: k.c[0].t, s: "", artikel: art }]);
       }
       return bruikbareInvoer(invoerMetArt(k));
-    }));
+    })));
     const byCat: Record<string, Cluster[]> = {};
     // Standpunten verdringen geen nieuws: ze komen achteraan in de rij.
     const standpunt = (k: Cluster) => Number(!!primairVan(k.c[0]?.href)?.partij);
@@ -664,7 +664,7 @@ export async function budget(c: RunCtx) {
         const r = regelVoor(b.href);
         const straf = !!r?.straf;
         const fix = (t: string) => straf ? zonderSchuld(anonimiseer(t, namen)) : t;
-        const volledig = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
+        const volledig = [...new Set([...(!r?.gedeeld && b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
         return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(r?.gedeeld ? volledig : volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
@@ -689,7 +689,7 @@ export async function budget(c: RunCtx) {
       const off = officieelLid(k);
       const regels = off && bruikbaarOfficieel(c, off) ? { url: off.href, artikel: st.art![normLink(off.href)], origineel: gemengdeBron(c, k, off), gemengd: off.t } : {};
       if (regels.artikel && off) {
-        const officieel = [off.t, off.s || "", ...regels.artikel].join("\n");
+        const officieel = [off.t, ...regels.artikel].join("\n");
         tekst += "\n" + (regelVoor(off.href)?.straf ? zonderSchuld(anonimiseer(officieel, verdachtenNamen(regels.origineel))) : officieel);
         cs.push(off);
       }
@@ -713,6 +713,7 @@ export async function budget(c: RunCtx) {
         const afgekeurd = new Set<number>();
         const controleUitval = new Set<number>();
         const invoer = g.map((k, i) => toIn(k, i + 1));
+        if (invoer.some((i) => gedeeldeUrl(i.url))) usage.officieleRuimte = () => Math.min(runBudget - usage.neurons, BUDGET - used());
         const bestaand = new Map<number, Sum>();
         g.forEach((k, i) => { const s = oudeCache(k); if (s) bestaand.set(i + 1, s); });
         const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval, ...(bestaand.size ? { bestaand } : {}) });
@@ -772,6 +773,8 @@ export async function budget(c: RunCtx) {
       } catch (e: any) {
         telAanroepFout(usage, e);
         await aiFoutAf(e);
+      } finally {
+        delete usage.officieleRuimte;
       }
       await cfStand();
     };

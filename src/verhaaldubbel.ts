@@ -1,7 +1,7 @@
 import { openKaart } from "./open-kaart";
 import { aparteKaart, standpuntKaart } from "./aparte-kaart";
-import { begrensBronnen, tweeGedeeld } from "./officiele-kaart";
-import { dagFeitenBotsen, ontdubbelDag } from "./dagontdubbel";
+import { begrensBronnen, officieleKaart, vergelijkOfficieel } from "./officiele-kaart";
+import { dagFeitenBotsen, ontdubbelDag, voegDagSamen } from "./dagontdubbel";
 import { eenPerUitgever } from "./uitgever";
 
 // Strenge herkenning van dezelfde rechtszaak of wedstrijduitslag, zonder AI.
@@ -86,7 +86,12 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
   const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
     a.kop === b.kop && a.ai === b.ai && a.samenvatting === b.samenvatting;
   for (const i of items) {
-    const g = groepen.find((groep) => groep.every((x) => !openKaart(x) && !aparteKaart(x) && !openKaart(i) && !aparteKaart(i) && !tweeGedeeld(x, i) && (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))) && !dagFeitenBotsen(x, i)));
+    const g = groepen.find((groep) => groep.every((x) => {
+      const officieel = vergelijkOfficieel(x, i);
+      if (officieel) return officieel > 0;
+      return !openKaart(x) && !aparteKaart(x) && !openKaart(i) && !aparteKaart(i) &&
+        (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))) && !dagFeitenBotsen(x, i);
+    }));
     if (g) g.push(i); else groepen.push([i]);
   }
   const routineNaSamenvoegen = new Set(routineItems);
@@ -100,6 +105,7 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
       if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
       return kaart;
     }
+    if (g.some(officieleKaart)) return voegDagSamen(g, routineItems);
     if (g.some((i) => (i as any).alleenLink)) {
       const kies = [...g].sort((a, b) => Number(!!(a as any).alleenLink) - Number(!!(b as any).alleenLink)
         || (b.bronnen?.length || 0) - (a.bronnen?.length || 0))[0];

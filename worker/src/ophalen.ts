@@ -170,8 +170,8 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
   // Kamerstuk zonder leesbaar document: nooit de webpagina als brontekst lezen.
   if (doc === "") return { url: j.url, ok: false, status: 0, err: "geen document", ms: 0, json: [] };
   if (doc) {
-    const d = await haal(doc.url, { ua: PRIMAIR_UA, accept: "*/*", timeout: 10000, redirect: "follow", extern: true });
-    if (!d.ok || (d.url && primairVan(d.url)?.id !== primair!.id)) { d.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: d.status, err: `HTTP ${d.status}`, ms: Date.now() - t0, json: [] }; }
+    const d = await haal(doc.url, { ua: PRIMAIR_UA, accept: "*/*", timeout: 10000, extern: true, ...(doc.vastAdres ? { weigerRedirect: () => true } : {}) });
+    if (d.status !== 200 || (d.url && (doc.vastAdres ? d.url !== new URL(doc.url).href : primairVan(d.url)?.id !== primair!.id))) { d.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: d.status, err: `HTTP ${d.status}`, ms: Date.now() - t0, json: [] }; }
     return antwoord(d.status, await doc.lees(d));
   }
   const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
@@ -179,11 +179,11 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     r.body?.cancel().catch(() => {}); // best-effort
     return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
   }
-  const rd = r.body.getReader(), dec = new TextDecoder();
+  const rd = r.body.getReader(), dec = new TextDecoder("utf-8", { fatal: !!primair?.gedeeld, ignoreBOM: false });
   let html = "";
   while (html.length < 900000) {
     const { done, value } = await rd.read();
-    if (done) break;
+    if (done) { html += dec.decode(); break; }
     html += dec.decode(value, { stream: true });
   }
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
@@ -191,8 +191,8 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     const eind = r.url || j.url;
     if (primairVan(eind)?.id !== primair.id) return { url: j.url, ok: false, status: r.status, err: "artikel verwijst naar een andere bron", ms: Date.now() - t0, json: [] };
     const tekst = leesPrimairArtikel(html, j.url);
-    if (primair.gedeeld && html.length >= 900000) tekst.push(ONVOLLEDIG);
-    return antwoord(r.status, tekst);
+    if (tekst.includes(AUTEURSRECHT)) return antwoord(r.status, tekst);
+    return antwoord(r.status, primair.gedeeld && (html.length >= 900000 || r.status !== 200) ? [ONVOLLEDIG] : tekst);
   }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }

@@ -1,12 +1,13 @@
 import { openKaart } from "./open-kaart";
 import { aparteKaart, standpuntKaart } from "./aparte-kaart";
-import { begrensBronnen, tweeGedeeld } from "./officiele-kaart";
+import { begrensBronnen, officieleKaart, vergelijkOfficieel, zonderOfficieleUitleg } from "./officiele-kaart";
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
 import { eenPerUitgever } from "./uitgever";
 
 export type DagKaart = {
+  geverifieerd?: boolean; officieelGeverifieerd?: string; alleenLink?: boolean;
   kop?: string; ai?: string; samenvatting?: string; cat?: string; t?: number; tijd?: string;
   bronnen?: { site: string; href: string; ft?: string; fd?: string }[];
   beeld?: string; beelden?: string[]; punten?: string[]; meer?: string; ruw?: boolean;
@@ -153,7 +154,11 @@ const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i]
 export function dagVergelijker(items: DagKaart[]) {
   const vergelijk = vergelijkEnkel(items.flatMap(delen)), veto = new Map(items.map((i) => [i, context(i)]));
   return (a: DagKaart, b: DagKaart) => {
-    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b) || tweeGedeeld(a, b)) return 0;
+    const officieel = vergelijkOfficieel(a, b);
+    if (officieel) return officieel > 0 ? 2 : 0;
+    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
+    const bronlinks = (i: DagKaart) => (i.bronnen || []).filter((b) => b?.href).map((b) => normLink(b.href));
+    if ((officieleKaart(a) || officieleKaart(b)) && bronlinks(a).some((l) => bronlinks(b).includes(l))) return 1;
     let score = 1;
     for (const x of delen(a)) for (const y of delen(b)) score = Math.min(score, vergelijk(x, y));
     return contextBotst(veto.get(a)!, veto.get(b)!) ? 0 : score;
@@ -232,10 +237,18 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   if (leden.length === 1) return leden[0];
   // Een partijstandpunt levert alleen zijn bronlink, nooit tekst aan het nieuwsbericht (#1615).
   const feit = leden.filter((i) => !standpuntKaart(i));
-  if (feit.length && feit.length < leden.length) {
+  if (feit.some((i) => !i.alleenLink) && feit.length < leden.length) {
     const kaart = voegDagSamen(feit, routineItems);
     const bronnen = [...(kaart.bronnen || []), ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)];
-    return { ...kaart, bronnen: begrensBronnen(eenPerUitgever(bronnen)) };
+    return zonderOfficieleUitleg({ ...kaart, bronnen: begrensBronnen(eenPerUitgever(bronnen)) });
+  }
+  const officieel = leden.filter(officieleKaart);
+  if (officieel.length) {
+    const score = (i: T) => Number(!i.alleenLink && !i.ruw) + Number(i.geverifieerd === true) * 2 + Number(!!i.officieelGeverifieerd) * 4;
+    const hoofd = [...leden].sort((a, b) => score(b) - score(a) || Number(officieleKaart(b)) - Number(officieleKaart(a)) ||
+      (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
+    const bronnen = begrensBronnen(eenPerUitgever([hoofd, ...leden.filter((i) => i !== hoofd)].flatMap((i) => i.bronnen || [])));
+    return zonderOfficieleUitleg({ ...hoofd, bronnen });
   }
   const aanvulling = leden.map((i) => (i as { aanvulling?: string[] }).aanvulling).find((a) => a?.length);
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);

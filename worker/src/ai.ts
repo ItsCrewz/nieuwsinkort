@@ -1,5 +1,5 @@
 import { pasRegelsToe, promptRegels, regelVoor } from "./primair-regels";
-import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
+import { isDagQuota, meetChat, meetFout, schatTokens, type Meting } from "../../src/budget";
 import { openBron } from "../../src/open-bronnen";
 import { openPrompt, pasOpenToe } from "./open-regels";
 import { controleerSom, vageKop } from "./somcheck";
@@ -18,7 +18,7 @@ export { RATES };
 export type AiBron = "cloudflare" | "groq" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { officieleRuimte?: () => number; laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -63,18 +63,23 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
   const cf = async (gekozenModel: string) => {
     const tarief = RATES[gekozenModel] || [10000, 30000];
     if (!ai || u.llm?.cloudflare === false) throw new Error("Cloudflare niet beschikbaar");
+    const kosten = (schatTokens(sys + user) * tarief[0] + maxTokens * tarief[1]) / 1e6;
+    if (u.officieleRuimte && kosten > u.officieleRuimte()) throw new Error("AI-budget voor volledige officiële bron uitgeput");
     let r: any;
     const i0 = u.inTok, o0 = u.outTok, start = Date.now();
     const tokensCf = (i: number, o: number) => { const t = (u.aanbieders ||= {}).cloudflare ||= { inTok: 0, outTok: 0 }; t.inTok += u.inTok - i; t.outTok += u.outTok - o; };
     try {
 
       // timeout + hooguit één retry (#873); elke mislukte poging wordt apart gemeten, want een niet-afgebroken call kan toch neuronen kosten
-      r = await metRetry(() => ai.run(gekozenModel as any, {
-        messages: [{ role: "system", content: sys }, { role: "user", content: user }],
-        max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
-        chat_template_kwargs: { enable_thinking: false, thinking: false },
-        ...(json ? { response_format: { type: "json_object" } } : {}),
-      } as any), { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry });
+      r = await metRetry(() => {
+        if (u.officieleRuimte && kosten > u.officieleRuimte()) throw new Error("AI-budget voor volledige officiële bron uitgeput");
+        return ai.run(gekozenModel as any, {
+          messages: [{ role: "system", content: sys }, { role: "user", content: user }],
+          max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
+          chat_template_kwargs: { enable_thinking: false, thinking: false },
+          ...(json ? { response_format: { type: "json_object" } } : {}),
+        } as any);
+      }, { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.officieleRuimte ? undefined : u.magRetry });
     } catch (e) { tokensCf(i0, o0); logLlmFout(llmCode(e), "cloudflare", gekozenModel, Date.now() - start); throw e; }
     u.calls++;
     meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);

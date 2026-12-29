@@ -27,8 +27,8 @@ function parseKamerstukken(docs: any[]): Entry[] {
     // Datum is middernacht; een wijziging op dezelfde dag geeft een bruikbaarder tijdstip.
     const zelfdeDag = typeof d.GewijzigdOp === "string" && typeof d.Datum === "string" && d.GewijzigdOp.slice(0, 10) === d.Datum.slice(0, 10);
     const s = `${d.Soort} van ${a.ActorNaam} (${fractie}), eerste ondertekenaar: ${onderwerp}.` + (d.Titel ? ` Debat: ${d.Titel}.` : "");
-    const docx = /wordprocessingml/.test(d.ContentType || "") ? `&doc=${d.Id}` : "";
-    const l = `https://www.tweedekamer.nl/kamerstukken/detail?id=${d.DocumentNummer}&did=${d.DocumentNummer}&partij=${encodeURIComponent(fractie)}${docx}`;
+    const document = `&doc=${d.Id}` + (/wordprocessingml/.test(d.ContentType || "") ? "" : "&xml=1");
+    const l = `https://www.tweedekamer.nl/kamerstukken/detail?id=${d.DocumentNummer}&did=${d.DocumentNummer}&partij=${encodeURIComponent(fractie)}${document}`;
     out.push({ t: onderwerp.slice(0, 200), l, d: date(zelfdeDag ? d.GewijzigdOp : d.Datum), s: s.slice(0, 600), volledig: [s] });
   }
   return out;

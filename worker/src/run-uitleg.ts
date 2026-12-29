@@ -1,3 +1,4 @@
+import { officieleKaart } from "../../src/officiele-kaart";
 import { vulRoutineBronAan } from "./run-samenvatten";
 import { alleenTekst, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
@@ -36,6 +37,13 @@ export async function leesVerder(c: RunCtx) {
 
     const mc: MC[] = [];
     c.mc = mc;
+    const geblokkeerdeUitleg = new Set<string>();
+    for (const i of [...items, ...statItems]) if (officieleKaart(i)) {
+      if (i.meer) geblokkeerdeUitleg.add(i.meer);
+      const hoofd = normLink(i.bronnen?.[0]?.href || "");
+      if (hoofd) geblokkeerdeUitleg.add(hoofd);
+      delete i.meer;
+    }
     const mGezien = new Set<string>();
     const pushM = (m: MC) => { if (m.key && !mGezien.has(m.key)) { mGezien.add(m.key); mc.push(m); } };
     for (const i of items) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
@@ -209,7 +217,7 @@ export async function leesVerder(c: RunCtx) {
     const diepStart = usage.neurons;
     c.diepNieuw = 0;
     c.diepStop = "";
-    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && !m.bronnen.every((b) => gedeeldeUrl(b.href)) && artVan(m).length);
+    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && !geblokkeerdeUitleg.has(m.key) && !officieleKaart(m) && artVan(m).length);
     const dGroepen: MC[][] = [];
     for (let i = 0; i < diepTodo.length; i += 2) dGroepen.push(diepTodo.slice(i, i + 2));
     const doDiep = async (g: MC[]) => {
@@ -251,7 +259,7 @@ export async function leesVerder(c: RunCtx) {
     const meer: Record<string, any> = {};
     c.meer = meer;
     for (const m of mc) {
-      const d = openKaart(m) || aparteKaart(m) || m.bronnen.every((b) => gedeeldeUrl(b.href)) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
+      const d = openKaart(m) || aparteKaart(m) || geblokkeerdeUitleg.has(m.key) || officieleKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
       if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => {
         const opgeslagen = b.href ? m.bronnen.find((x) => x.href === b.href && x.site === b.site) : undefined;

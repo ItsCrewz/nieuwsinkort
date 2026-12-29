@@ -2,10 +2,39 @@ import type { RunCtx } from "./run-ctx";
 import type { Cand, Cluster } from "./cluster";
 import { normLink } from "../../src/linknorm";
 import { alleenTekst, dagSleutel, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
-import { documentBron } from "./tekstbron";
 import { tekstHash } from "./verificatie";
 import { haalArtikelBatches } from "./ophalen";
-import { auteursrechtUitzondering, heeftNieuwswaarde, ONVOLLEDIG, regelVoor, verdachtenNamen } from "./primair-regels";
+import { auteursrechtUitzondering, heeftNieuwswaarde, ONVOLLEDIG, volledigeOfficieleTekst, regelVoor, verdachtenNamen } from "./primair-regels";
+
+/** Oude tekstcaches kunnen ingekorte officiële artikelen of enkel Kamermetadata bevatten. */
+export function vervangIngekorteCaches(st: RunCtx["st"]) {
+  if (st.officieleTekstVolledig) return;
+  const links = new Set([...Object.keys(st.art || {}), ...Object.keys(st.links), ...Object.keys(st.sums)]
+    .filter((l) => gedeeldeUrl("https://" + l)));
+  if (!links.size && !Object.values(st.sums).some((som) => som.officieelGeverifieerd)) return;
+  const ids = new Set([...links].map(tekstHash));
+  const oudeSommen = new Set([...links].map((l) => st.links[l]).filter(Boolean));
+  for (const [k, som] of Object.entries(st.sums)) {
+    const versie = som.bronVersie;
+    if (links.has(k) || som.officieelGeverifieerd ||
+        (som.officieelGeverifieerd !== "" && oudeSommen.has(k)) ||
+        (versie && [...Object.keys(versie.rss), ...Object.keys(versie.art)].some((id) => ids.has(id)))) delete st.sums[k];
+  }
+  for (const l of links) {
+    delete st.art?.[l];
+    delete st.artJ?.[l];
+    delete st.artAt?.[l];
+    if (!st.primairPoging?.[l]?.auteursrecht) delete st.primairPoging?.[l];
+  }
+  for (const [l, k] of Object.entries(st.links)) if (!st.sums[k] && (links.has(l) || oudeSommen.has(k))) delete st.links[l];
+  for (const [hash, k] of Object.entries(st.hashes || {})) if (!st.sums[k] && (links.has(k) || oudeSommen.has(k))) delete st.hashes![hash];
+  for (const [k, versie] of Object.entries(st.somAfgekeurdBron || {})) {
+    if (!links.has(k) && ![...Object.keys(versie.rss), ...Object.keys(versie.art)].some((id) => ids.has(id))) continue;
+    delete st.somAfgekeurdBron![k];
+    delete st.somAfgekeurd?.[k];
+  }
+  st.officieleTekstVolledig = true;
+}
 
 export type PrimairCand = Cand & { volledig?: string[]; feed?: string };
 
@@ -18,12 +47,15 @@ export function officieelLid(k: Cluster): PrimairCand | undefined {
 export function bruikbaarOfficieel(c: RunCtx, b: PrimairCand): boolean {
   const link = normLink(b.href);
   const artikel = c.st.art?.[link] || [];
-  return !c.st.primairPoging?.[link]?.auteursrecht && artikel.length > 0 && !artikel.includes(ONVOLLEDIG) &&
+  return !c.st.primairPoging?.[link]?.auteursrecht && volledigeOfficieleTekst(artikel) &&
     !auteursrechtUitzondering([b.t, b.s, ...(b.volledig || []), ...artikel].join(" "));
 }
 
 export function verwijderOnbruikbaarOfficieel(c: RunCtx) {
-  c.clusters = c.clusters.filter((k) => !c.st.primairPoging?.[normLink(k.c[0]?.href)]?.auteursrecht);
+  c.clusters = c.clusters.filter((k) => {
+    const b = k.c[0];
+    return !b || (!c.st.primairPoging?.[normLink(b.href)]?.auteursrecht && (!gedeeldeUrl(b.href) || bruikbaarOfficieel(c, b)));
+  });
   for (const k of c.clusters) {
     const off = officieelLid(k);
     if (off && !bruikbaarOfficieel(c, off)) k.c = k.c.filter((b) => b !== off);
@@ -104,7 +136,7 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
   const nodig: string[] = [];
   // Iets meer artikelen ophalen dan het dagmaximum, zodat afgevallen berichten vervangen kunnen worden.
   const perBron = new Map<string, number>();
-  const kandidaten = [...c.todo].filter((k) => primairVan(k.c[0]?.href)).sort((a, b) => {
+  const kandidaten = [...new Set([...c.todo, ...c.clusters.filter((k) => gedeeldeUrl(k.c[0]?.href))])].filter((k) => primairVan(k.c[0]?.href)).sort((a, b) => {
     const wa = /waarschuw|terugroep|code (?:rood|oranje)/i.test(a.c[0].t || "") ? 1 : 0;
     const wb = /waarschuw|terugroep|code (?:rood|oranje)/i.test(b.c[0].t || "") ? 1 : 0;
     // Standpunten komen na gewone berichten.
@@ -120,8 +152,7 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
   for (const k of kandidaten) {
     const b = k.c[0] as PrimairCand, p = primairVan(b.href)!, l = normLink(b.href);
     if (st.art[l]?.length) continue;
-    // Kamerstuk zonder leesbaar document: het onderwerp en de indiener uit de API zijn de brontekst.
-    if (b.volledig?.length && (documentBron(b.href) === "" || (b.volledig.join(" ").length >= 300 && p.id === "haarlem"))) {
+    if (b.volledig?.length && b.volledig.join(" ").length >= 300 && p.id === "haarlem") {
       st.art[l] = b.volledig;
       continue;
     }
@@ -146,7 +177,8 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
         continue;
       }
       const al = r?.ok && Array.isArray(r.json) ? r.json.filter((x: unknown): x is string => typeof x === "string" && !!x.trim()) : [];
-      if (al.length) {
+      if (al.length && (!gedeeldeUrl(url) || volledigeOfficieleTekst(al))) {
+        if (gedeeldeUrl(url)) st.officieleTekstVolledig = true;
         st.art[l] = al;
         (st.artAt ||= {})[l] = now;
         if (st.primairPoging) delete st.primairPoging[l];

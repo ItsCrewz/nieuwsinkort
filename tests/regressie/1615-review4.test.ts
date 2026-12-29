@@ -7,8 +7,9 @@ import { berichtHtml } from "../../src/berichthtml";
 import { normLink } from "../../src/linknorm";
 import { parseFeed } from "../../worker/src/parse";
 import { runArt } from "../../worker/src/ophalen";
-import { INGEKORT, ONVOLLEDIG, primaireArtikelTekst } from "../../worker/src/primair-regels";
+import { MAX_OFFICIELE_TEKST, primaireArtikelTekst } from "../../worker/src/primair-regels";
 import { budget, items, samenvattingen, voorafArtikels } from "../../worker/src/run-samenvatten";
+import { haalPrimaireArtikelen } from "../../worker/src/primair-run";
 import { uitspraakTekst } from "../../worker/src/tekstbron";
 import { bronTekstKern, tekstHash, verificatieMerk } from "../../worker/src/verificatie";
 
@@ -96,7 +97,7 @@ const fetcher = (haal: (url: string) => unknown | Promise<unknown>) => ({
 }
 
 {
-  const voorwaarde = "De toetsrente geldt alleen bij een rentevastperiode korter dan tien jaar.";
+  const voorwaarde = "Wie de hypotheekrente tien jaar vastzet, valt buiten deze regeling.";
   const inleiding = "De AFM stelt voor hypotheken de toetsrente op 5 procent vast voor het eerste kwartaal van 2027.";
   const al = Array.from({ length: 60 }, (_, i) => `Toelichting ${i + 1}. De toezichthouder licht de achtergrond van de publicatie toe.`);
   const html = "<article>" + [inleiding, ...al, voorwaarde].map((p) => "<p>" + p + "</p>").join("") + "</article>";
@@ -105,15 +106,13 @@ const fetcher = (haal: (url: string) => unknown | Promise<unknown>) => ({
   const metLijst = primaireArtikelTekst(html.replace("</article>",
     `<h2>Uitzonderingen</h2><ul><li>De bepaling begint in januari.</li><li>${tweedeBepaling}</li></ul></article>`), afm.href);
   assert.ok(metLijst.includes(tweedeBepaling));
-  assert.ok(tekst.includes(INGEKORT) && tekst.includes(voorwaarde));
-  assert.ok(tekst.join("\n").length <= 3500 && !tekst.includes(ONVOLLEDIG));
+  assert.deepEqual(tekst, [inleiding, ...al, voorwaarde]);
+  assert.ok(tekst.join("\n").length > 3500 && tekst.join("\n").length <= MAX_OFFICIELE_TEKST);
   const onvolledig = primaireArtikelTekst(html.replace("</article>", al.map((r) => "<p>Uitzondering: " + r + "</p>").join("") + "</article>"), afm.href);
-  assert.ok(onvolledig.includes(ONVOLLEDIG));
+  assert.deepEqual(onvolledig, []);
   const xml = fixture("uitspraak.xml").replace("</inhoudsindicatie>", al.map((p) => "<para>" + p + "</para>").join("") + "</inhoudsindicatie>");
   const uitspraak = uitspraakTekst(xml);
-  assert.ok(uitspraak.includes(INGEKORT));
-  assert.match(uitspraak.join(" "), /niet-ontvankelijk in het hoger beroep, voor zover/);
-  assert.ok(uitspraak.join("\n").length <= 3500);
+  assert.deepEqual(uitspraak, [], "afgebroken beslissing wordt geweigerd");
 
   const k = cluster([{ ...afm, s: inleiding }]), c: any = context(k);
   c.env.FETCHER = fetcher((url) => ({ url, ok: true, json: tekst }));
@@ -123,11 +122,11 @@ const fetcher = (haal: (url: string) => unknown | Promise<unknown>) => ({
     if (prompt.startsWith("Controleer")) {
       controles++;
       const [paar] = JSON.parse(prompt.split("Te controleren:\n")[1]);
-      assert.ok(paar.brontekst.includes(INGEKORT));
-      assert.ok(paar.brontekst.includes(voorwaarde));
+      assert.equal(paar.brontekst, tekst.join("\n"));
       assert.doesNotMatch(paar.samenvatting.samenvatting, /korter dan tien jaar/);
       return { response: JSON.stringify({ items: [{ id: 1, ok: false }] }) };
     }
+    assert.equal(JSON.parse(prompt.split("Berichten:\n")[1].split("\nVolg per")[0])[0].tekst, tekst.join("\n"));
     return { response: JSON.stringify({ items: [{ id: 1, ...som, samenvatting: "De toetsrente wordt gebruikt om te bepalen hoeveel huishoudens kunnen lenen." }] }) };
   } };
   await samenvattingen(c);
@@ -143,6 +142,12 @@ const fetcher = (haal: (url: string) => unknown | Promise<unknown>) => ({
   await voorafArtikels(c2);
   await budget(c2);
   assert.equal(controles, eerdereControles, "onvolledige bron kost geen AI-aanroep");
+  const volgende = cluster([{ ...afm, href: afm.href + "-vervolg", d: afm.d - 10_000 }]);
+  const c3: any = context(k);
+  c3.clusters = c3.todo = [k, volgende];
+  c3.env.FETCHER = fetcher((url) => ({ url, ok: true, json: url === afm.href ? onvolledig : tekst }));
+  await haalPrimaireArtikelen(c3);
+  assert.deepEqual(c3.todo, [volgende]);
   console.log("✓ Late bepalingen uit lange artikelen en documenten blijven binnen het invoerplafond");
 }
 
@@ -152,7 +157,7 @@ const kaart = (bronnen: { site: string; href: string }[], aanvulling?: string[])
   const [samen, ...over] = ontdubbelVerhalen([kaart(zes), kaart([afm], [bericht.s])]);
   assert.equal(over.length, 0);
   assert.deepEqual(samen.aanvulling, [bericht.s]);
-  assert.deepEqual(samen.bronnen, [...zes.slice(0, 5), afm]);
+  assert.deepEqual(samen.bronnen, [afm, ...zes.slice(0, 5)]);
   assert.equal(indexeerbaar(samen), false);
   assert.match(berichtHtml("<head></head><div id=\"root\"></div>", samen, "2026-12-29"), /name="robots" content="noindex"/);
   console.log("✓ De officiële tekstbron blijft binnen zes bronlinks en de gemengde kaart houdt noindex");
@@ -160,7 +165,7 @@ const kaart = (bronnen: { site: string; href: string }[], aanvulling?: string[])
 
 {
   const los = { ...kaart([afm]), t: now };
-  const gemengd = { ...kaart([nos, { ...afm, href: afm.href.replace("www.", "") + "/?utm_source=feed#tekst" }]), t: now };
+  const gemengd = { ...kaart([nos, { ...afm, href: afm.href.replace("www.", "") + "/?utm_source=feed#tekst" }]), kop: "Hypotheekregels van toezichthouder blijven van kracht", ai: "Woningkopers krijgen opnieuw met dezelfde norm te maken.", samenvatting: "De toezichthouder heeft het percentage voor het voorjaar bekendgemaakt.", t: now };
   const passes: ((kaarten: (typeof los)[]) => (typeof los)[])[] = [ontdubbelDag, ontdubbelVerhalen];
   for (const ontdubbel of passes) {
     const [samen, ...over] = ontdubbel([los, gemengd]);

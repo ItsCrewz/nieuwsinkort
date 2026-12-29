@@ -1,0 +1,111 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://technische-documentatie.oep.overheid.nl/repository/schemas/op-consolidated/op-consolidated_2014-05-15/xsd/op-xsd-2014-05-15.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/kv-tk-2026Z29460/metadata.xml" />
+  </metadata>
+  <kamervragen>
+    <kamervraagkop>
+      <tekstregel inhoud="vergaderjaar">Vergaderjaar 2026-2027</tekstregel>
+      <tekstregel inhoud="kameraanduiding">Tweede Kamer der Staten-Generaal</tekstregel>
+      <tekstregel inhoud="kamernummer">2</tekstregel>
+      <tekstregel inhoud="documenttype">Kamervragen</tekstregel>
+      <tekstregel inhoud="overig">
+							Vragen gesteld door de leden der Kamer
+						</tekstregel>
+    </kamervraagkop>
+    <kamervraagnummer>2026Z29460</kamervraagnummer>
+    <kamervraagomschrijving type="vraag">Vragen van de leden <naam><achternaam>Voorbeeld A</achternaam></naam> (CDA), <naam><achternaam>Voorbeeld B</achternaam></naam> (PRO), <naam><achternaam>Voorbeeld C</achternaam></naam> (D66) en <naam><achternaam>Voorbeeld D</achternaam></naam> (Volt) aan de Staatssecretarissen van Economische Zaken en Klimaat en van Justitie en Veiligheid over <kamervraagonderwerp>het bericht «Rechter verbiedt verkoop van Meta-camerabrillen in Nederland»</kamervraagonderwerp> (ingezonden <datum isodatum="2026-12-28">28 december 2026</datum>).</kamervraagomschrijving>
+    <vraag>
+      <nr status="officieel">Vraag 1</nr>
+      <al>Bent u bekend met de uitspraak van de rechtbank Amsterdam van 24 december 2026 in het kort geding van Offlimits, The Firewall, en de Consumentenbond tegen Meta en EssilorLuxottica over de AI-bril?<noot id="ID-2026Z29460-d41e85" type="voet"><noot.nr>1</noot.nr><noot.al>De NOS, 24 december 2026, Rechter verbiedt verkoop van Meta-camerabrillen in Nederland. nos.nl/artikel/2645225-rechter-verbiedt-verkoop-van-meta-camerabrillen-in-nederland</noot.al></noot></al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 2</nr>
+      <al>Erkent u, mede in het licht van het vonnis, dat AI-brillen leiden tot structurele inmenging in de persoonlijke levenssfeer van derden, in strijd zijn met de AVG en daarom een verkoopverbod gerechtvaardigd is?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 3</nr>
+      <al>Deelt u het oordeel van de rechtbank dat de (mogelijke) aanwezigheid van AI-brillen de gerechtvaardigde verwachting van mensen zich vrij en onbespied te weten ondermijnt, waardoor zij niet meer onbevangen zichzelf kunnen zijn?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 4</nr>
+      <al>Welke gevolgen heeft de uitspraak op uw beleid, aangezien u heeft aangegeven de uitkomst van dit kort geding af te wachten om te beoordelen of de huidige regelgeving volstaat? Bevestigt deze uitspraak dat het huidige wettelijk kader voldoende mogelijkheden biedt om handhavend op te treden tegen de AI-bril?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 5</nr>
+      <al>Welke concrete stappen gaat u naar aanleiding van deze uitspraak treffen?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 6</nr>
+      <al>Deelt u onze mening dat AI-gluurbrillen waarmee omstanders altijd en overal zonder het door te hebben stiekem kunnen worden gefilmd een ernstige bedreiging vormen voor de fundamentele rechten van privacy, van de vrijheid van meningsuiting, en het demonstratierecht en daarmee ook dus voor onze democratie?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 7</nr>
+      <al>Deelt u de mening dat het onvoldoende is om voor de bescherming van grondrechten van burgers en onze democratie te vertrouwen op het rechtmatig handelen van individuele gebruikers?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 8</nr>
+      <al>Welke maatregelen bent u bereid te treffen om de grondrechten van omstanders en onze democratie effectief te beschermen, mede in het licht van andere AI-wearables die reeds op de markt zijn of binnenkort op de markt komen?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 9</nr>
+      <al>Wat is de stand van zaken rond de motie Kathmann (<extref doc="kst-32761-347" soort="document" status="actief">32 761-347</extref>), waarin een meerderheid van de Kamer het kabinet heeft verzocht de juridische mogelijkheden voor een verbod van de AI-bril uit te werken?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 10</nr>
+      <al>Wat is daarnaast de stand van zaken op de motie Zwinkels (<extref doc="kst-37020-XIII-22" soort="document" status="actief">37 020 XIII-22</extref>), waarin wordt verzocht om in Europees verband te onderzoeken of producteisen en productverboden nodig zijn tegen camerabrillen?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 11</nr>
+      <al>Klopt het dat de Autoriteit Persoonsgegevens (AP) onder de AI-verordening de beoogde toezichthouder is voor verboden AI-praktijken, transparantieverplichtingen en een groot deel van de hoog-risico AI-systemen<noot id="ID-2026Z29460-d41e153" type="voet"><noot.nr>2</noot.nr><noot.al>Kamerstuk II 2025–2026, <extref doc="kst-22112-4318" soort="document" status="actief">22 112, nr. 4318</extref></noot.al></noot>?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 12</nr>
+      <al>Bent u bekend met de blog van Sven Stevenson (directeur Toezicht en Coördinatie AI/Algoritmes) getiteld «Van gluurbril naar hulpbril» van de AP en hoe beoordeelt u de intentie van de AP om op grond van de AI-verordening de huidige generatie AI-brillen te verbieden<noot id="ID-2026Z29460-d41e167" type="voet"><noot.nr>3</noot.nr><noot.al>Blog van de Autoriteit Persoonsgegevens, 3 december 2026. Van Gluurbril naar Hulpbril. <extref soort="URL" doc="http://www.autoriteitpersoonsgegevens.nl/actueel/sven-stevenson/blog-van-gluurbril-naar-hulpbril" status="actief">www.autoriteitpersoonsgegevens.nl/actueel/sven-stevenson/blog-van-gluurbril-naar-hulpbril</extref></noot.al></noot>?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 13</nr>
+      <al>Hoe weegt u de vertraging bij de aanwijzing van nationale toezichthouders in het licht van de maatschappelijke risico’s van nieuwe AI-toepassingen, zoals AI-brillen, mede gelet op het feit dat u in de Kamerbrief van 20 april 2026 accepteert dat de Nederlandse implementatiewet (en daaruit voortvloeiend de aanwijzing van de nationale toezichthouders) later in werking treedt dan de AI-verordening voorschrijft?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 14</nr>
+      <al>Acht u verdere vertraging in de aanwijzing van de toezichthouders verantwoord, nu de Europese Commissie op 14 december 2026 heeft aangegeven een inbreukprocedures tegen niet-nalevende lidstaten te willen starten en Nederland expliciet als niet-nalevend land noemt<noot id="ID-2026Z29460-d41e187" type="voet"><noot.nr>4</noot.nr><noot.al>Reactie op vragen vanuit het Europees Parlement, 14 december 2026. E-004172/2026 <?xpp afbreek?><extref soort="URL" doc="https://www.europarl.europa.eu/doceo/document/E-10-2026-004172-ASW_NL.html" status="actief">https://www.europarl.europa.eu/doceo/document/E-10-2026-004172-ASW_NL.html</extref></noot.al></noot>?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 15</nr>
+      <al>Bent u, tegen deze achtergrond, bereid de formele aanwijzing van de AP en de totstandkoming van de uitvoeringswet AI-verordening te versnellen? Zo ja, op welke concrete termijn kan de Kamer dit verwachten?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 16</nr>
+      <al>In hoeverre vallen functionaliteiten van AI brillen reeds onder de hoog risico categorieën van de AI-verordening? En indien dit niet het geval is, bent u bereid zich in Europees verband in te zetten voor de toevoeging van AI-brillen aan de lijst van hoog-risico AI-systemen (bijlage III) van de AI-verordening? Zo nee, waarom niet?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 17</nr>
+      <al>Bent u bekend met de gemeentelijke initiatieven in onder meer Amsterdam, Utrecht en Amstelveen, om de mogelijkheden voor een lokaal verbod op AI-brillen in de gemeentelijke gebouwen en publieke ruimte te onderzoeken<noot id="ID-2026Z29460-d41e214" type="voet"><noot.nr>5</noot.nr><noot.al>Amsterdam: Bits of Freedom, 3 december 2026. Ook gemeente Amsterdam start onderzoek naar verbod op gluurbrillen. <extref soort="URL" doc="https://www.bitsoffreedom.nl/2026/12/03/ook-gemeente-amsterdam-start-onderzoek-naar-verbod-op-gluurbrillen/" status="actief">https://www.bitsoffreedom.nl/2026/12/03/ook-gemeente-amsterdam-start-onderzoek-naar-verbod-op-gluurbrillen/</extref></noot.al></noot><sup>,</sup> <noot id="ID-2026Z29460-d41e222" type="voet"><noot.nr>6</noot.nr><noot.al>Utrecht: RTV Utrecht, 11 november 2026. Utrecht onderzoekt verbod «gluurbril». <?xpp afbreek?><extref soort="URL" doc="https://www.rtvutrecht.nl/nieuws/4116599/utrecht-onderzoekt-verbod-gluurbril" status="actief">https://www.rtvutrecht.nl/nieuws/4116599/utrecht-onderzoekt-verbod-gluurbril</extref></noot.al></noot><sup>,</sup> <noot id="ID-2026Z29460-d41e230" type="voet"><noot.nr>7</noot.nr><noot.al>Amstelveen: Amstelveenweb, 30 november 2026. Gemeenteraad koerst op brede maatregelen rond camerabrillen. <extref soort="URL" doc="https://www.amstelveenweb.com/nieuws-Gemeenteraad-koerst-op-brede-maatregelen-rond-ca&amp;newsid=458514249" status="actief">https://www.amstelveenweb.com/nieuws-Gemeenteraad-koerst-op-brede-maatregelen-rond-ca&amp;newsid=458514249</extref></noot.al></noot>?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 18</nr>
+      <al>Deelt u de opvatting dat het onwenselijk is in het kader van rechtszekerheid en effectieve handhaving dat de bescherming van de privacy van Nederlandse burgers tegen AI-brillen afhankelijk is van de gemeente waarin zij zich bevinden?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 19</nr>
+      <al>Bent u bereid, gelet op het standpunt van de AP, de aangenomen motie-Kathmann en Zwinkels, en het oordeel van de rechter, dit momentum te benutten en op korte termijn concrete maatregelen te treffen om de AI-bril de verbieden zolang deze bril fundamentele Europese en Nederlandse rechten waarop onze democratie gestoeld is doorkruist?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 20</nr>
+      <al>Welke gevolgen heeft het vonnis voor consumenten die reeds een Meta-bril hebben aangeschaft, in het bijzonder wanneer zij dit hebben gedaan op basis van onjuiste of onvolledige informatie over de werking en privacybescherming van de bril?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 21</nr>
+      <al>In hoeverre lopen consumenten die reeds een Meta-bril hebben aangeschaft bij regulier gebruik van de bril het risico zelf in strijd met de wet te handelen? In hoeverre kunnen zij hiervoor aansprakelijk worden gesteld?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 22</nr>
+      <al>Welke mogelijkheden hebben deze consumenten naar aanleiding van het vonnis om aanpassing van het product, ontbinding van de koopovereenkomst of terugbetaling van het aankoopbedrag te verlangen?</al>
+    </vraag>
+    <vraag>
+      <nr status="officieel">Vraag 23</nr>
+      <al>Welke verantwoordelijkheid rust er naar aanleiding van het vonnis op verkopers van de Meta-bril, zowel ten aanzien van de verdere verkoop als ten aanzien van consumenten die de bril reeds hebben aangeschaft?</al>
+    </vraag>
+  </kamervragen>
+</officiele-publicatie>

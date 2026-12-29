@@ -1,4 +1,5 @@
 import { verseYoutube, YOUTUBE_MAX_LEEFTIJD } from "./youtube-api";
+import { officieleKaart, zonderOfficieleUitleg } from "./officiele-kaart";
 import { publiekePrimaireKaart } from "./primaire-bronnen";
 import { aparteKaart } from "./aparte-kaart";
 // Cloudflare Pages Function: /data.json = data.json van de routine (08:00, statisch in dist/)
@@ -88,7 +89,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const basisItems = Array.isArray(data?.items) ? data.items : [];
   const gecontroleerdeOpen = basisItems.map((i: any) => openPubliekeKaart(i));
   const rawItems = gecontroleerdeOpen.some((i: any, n: number) => i !== basisItems[n]) ? gecontroleerdeOpen : basisItems;
-  const gecontroleerdPrimair = rawItems.map((i: any) => publiekePrimaireKaart(i));
+  const gecontroleerdPrimair = rawItems.map((i: any) => publiekePrimaireKaart(i && zonderOfficieleUitleg(i)));
   const publicatieItems = gecontroleerdPrimair.every((i: any, n: number) => i === rawItems[n]) ? rawItems : gecontroleerdPrimair.filter((i: any) => i !== null);
   const d0 = data as any;
   const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
@@ -148,7 +149,7 @@ export function merge(S: any, H: any) {
   const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem);
   const nieuw = uurItems.filter((i: any) => {
     const uurLinks = links(i);
-    const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
+    const matches = sLinks.map((set, n) => !officieleKaart(i) && !officieleKaart(routine[n]) && uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
     if (!matches.length) return true;
     for (const n of matches) {
       const bestaand = routine[n];
@@ -216,6 +217,7 @@ export function merge(S: any, H: any) {
   // "Lees verder": ook berichten van de routine krijgen hun extra tekst (sleutel = eerste bron met tekst in KV "meer")
   const mk = new Map<string, string>((Array.isArray(meerKeys) ? meerKeys : []).filter((k: unknown): k is string => typeof k === "string").map((k: string) => [norm(k), k]));
   const metMeer = (i: any) => {
+    if (officieleKaart(i)) return zonderOfficieleUitleg(i);
     if (i.alleenLink) return i;
     if (i.meer || !mk.size) return i;
     const k = (i.bronnen || []).map((b: any) => norm(b.href)).find((x: string) => mk.has(x));

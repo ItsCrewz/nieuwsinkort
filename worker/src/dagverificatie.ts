@@ -130,6 +130,7 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   const index = new Map(items.map((i, n) => [i, n]));
   const groepen = dagGroepen(items, (a, b) => {
     const score = vergelijk(a, b);
+    if (score === 2) return score;
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
   });

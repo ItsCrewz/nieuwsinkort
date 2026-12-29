@@ -28,7 +28,7 @@ const catalogus: any[] = JSON.parse(readFileSync("public/bronnen.json", "utf8"))
 const feedUrl = (deel: string): string => feeds.find((f) => f.url.includes(deel)).url;
 const TK_API = feedUrl("gegevensmagazijn");
 const kamerstukken = () => parseFeed(fixture("kamerstukken.json"), TK_API);
-const DOC_URL = () => kamerstukken().find((e) => e.l.includes("&doc="))!.l;
+const DOC_URL = () => kamerstukken().find((e) => e.l.includes("&doc=") && !e.l.includes("&xml=1"))!.l;
 
 await t("vier bronnen geregistreerd met voorwaarden, licentie, alleen tekst en laag dagmaximum", () => {
   const nieuw = feeds.filter((f) => f.notitie?.includes("29-12-2026") && /tweedekamer|afm\.nl|persoonsgegevens|rechtspraak/.test(f.url));
@@ -69,7 +69,7 @@ await t("elke fractie krijgt hetzelfde standpuntlabel, dezelfde regels en hetzel
     assert.equal(dagSleutel(p), "tweedekamer:" + p.partij);
     assert.match(promptRegels(p), /standpunt/);
     assert.ok(e.s.includes(`(${p.partij}), eerste ondertekenaar`));
-    const uit = pasRegelsToe({ kop: "Kabinet moet ingrijpen", ai: "Het kabinet moet ingrijpen.", samenvatting: "Er is actie nodig.", punten: [] }, e.l, e.s)!;
+    const uit = pasRegelsToe({ kop: "Kabinet moet ingrijpen", ai: "Het kabinet moet ingrijpen.", samenvatting: "Er is actie nodig.", punten: [] }, e.l, e.s, ["Vragen aan het kabinet over het onderwerp."])!;
     assert.equal(uit.kop, p.partij + ": Kabinet moet ingrijpen");
     assert.equal(uit.ai, `Volgens ${p.volgens}: Het kabinet moet ingrijpen.`);
   }
@@ -88,8 +88,7 @@ await t("documenttekst: Kamervragen uit docx en uitspraak uit de open-data-API",
   const tekst = await docxTekst(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
   assert.match(tekst.join(" "), /Vragen van het lid Voorbeeld \(SP\)/);
   assert.deepEqual(await docxTekst(new TextEncoder().encode("geen zip, maar wel lang genoeg").buffer as ArrayBuffer), []);
-  const u = uitspraakTekst(fixture("uitspraak.xml"));
-  assert.match(u.join(" "), /gevangenisstraf/);
+  assert.deepEqual(uitspraakTekst(fixture("uitspraak.xml")), [], "afgekapt echt voorbeeld blijft buiten publicatie");
   assert.deepEqual(uitspraakTekst("<open-rechtspraak/>"), []);
   const rs = documentBron("https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:GHARL:2026:7800");
   assert.ok(rs && rs.url === "https://data.rechtspraak.nl/uitspraken/content?id=ECLI:NL:GHARL:2026:7800");
@@ -104,21 +103,22 @@ await t("documenttekst: Kamervragen uit docx en uitspraak uit de open-data-API",
   } finally { globalThis.fetch = oud; }
 });
 
-await t("Kamerstuk zonder docx gebruikt onderwerp en indiener, zonder extra verzoek", async () => {
-  const e = kamerstukken().find((x) => !x.l.includes("&doc="))!;
+await t("Kamerstuk zonder leesbaar document valt af", async () => {
+  const e = kamerstukken().find((x) => x.l.includes("&xml=1"))!;
   const k = cluster([{ cat: "nl", site: "x", href: e.l, t: e.t, s: e.s, d: e.d!, volledig: e.volledig }]);
-  const env = { FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => { throw new Error("niet ophalen"); } }) } };
+  const env = { FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => Response.json([{ url: e.l, ok: true, json: [] }]) }) } };
   const c: any = { st: { art: {} }, env, since: 0, now: Date.now(), clusters: k, todo: [...k] };
   await haalPrimaireArtikelen(c);
-  assert.deepEqual(c.st.art[normLink(e.l)], e.volledig);
-  assert.equal(c.todo.length, 1);
+  assert.equal(c.st.art[normLink(e.l)], undefined);
+  assert.equal(c.todo.length, 0);
+  assert.equal(c.clusters.length, 0);
 });
 
 await t("uitspraken: een verdachte wordt niet als dader neergezet", () => {
   const url = "https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:RBAMS:2026:1";
-  const uit = pasRegelsToe({ kop: "Rechtbank over brand", ai: "De rechtbank sprak over de dader.", samenvatting: "De rechtbank hield de zaak aan.", punten: [] }, url, "De verdachte staat terecht.")!;
+  const uit = pasRegelsToe({ kop: "Rechtbank over brand", ai: "De rechtbank sprak over de dader.", samenvatting: "De rechtbank hield de zaak aan.", punten: [] }, url, "De verdachte staat terecht.", ["De verdachte staat terecht."])!;
   assert.ok(!/dader/.test(uit.ai));
-  assert.equal(pasRegelsToe({ kop: "Man stak brand", ai: "De man heeft de brand gepleegd.", samenvatting: "De rechtbank kijkt ernaar.", punten: [] }, url, "De verdachte staat terecht."), null);
+  assert.equal(pasRegelsToe({ kop: "Man stak brand", ai: "De man heeft de brand gepleegd.", samenvatting: "De rechtbank kijkt ernaar.", punten: [] }, url, "De verdachte staat terecht.", ["De verdachte staat terecht."]), null);
 });
 
 await t("AFM: een geldwaarschuwing houdt de volledige voorwaarden als details", () => {
@@ -307,7 +307,7 @@ await t("Worker: behoud alleen onafhankelijke nieuwstekst als de AFM-bron wegval
       NIEUWS: { get: async () => null },
       FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => Response.json([{ url, ok: true, json: [] }]) }) },
     };
-    const c: any = { clusters: [k], U: "2026-12-29", env, now: nu, tel: {}, runner: {}, st: { sums: { [k.key]: som }, links: { [normLink(nieuws.href)]: k.key }, hashes: {}, llm: {}, art } };
+    const c: any = { clusters: [k], U: "2026-12-29", env, now: nu, tel: {}, runner: {}, st: { sums: { [k.key]: som }, links: { [normLink(nieuws.href)]: k.key }, hashes: {}, llm: {}, art, artAt: Object.fromEntries(Object.keys(art).map((l) => [l, nu])) } };
     await samenvattingen(c);
     await voorafArtikels(c);
     await items(c);

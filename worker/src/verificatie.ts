@@ -31,6 +31,7 @@ export function verifPrompt(paren: VerifPaar[]): string {
       ai: p.som.ai,
       samenvatting: p.som.samenvatting,
       punten: p.som.punten,
+      ...(gedeeldeUrl(p.bron.url) && p.som.aanvulling?.length ? { aanvulling: p.som.aanvulling } : {}),
     },
   }));
   return (
