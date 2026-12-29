@@ -20,16 +20,19 @@ const SYNONIEM: Record<string, string> = {
   russische: "rusland", russisch: "rusland", finse: "finland", fins: "finland", spaanse: "spanje", spaans: "spanje", franse: "frankrijk",
   belgische: "belgie", belgisch: "belgie", oekraiense: "oekraine", oekrane: "oekraine",
 };
-/** Organisaties en landen waarvan twee verschillende op twee leden op verschillende gebeurtenissen wijzen. */
+/** Twee verschillende banken wijzen op verschillende gebeurtenissen; landen niet (één feit raakt er vaak meer). */
 const BANKEN = set("abn ayvens bng ing nibc rabobank sns triodos asn dnb");
 const LANDEN = set("nieuwzeeland belgie duitsland spanje frankrijk finland rusland oekraine cuba vs canada");
 const OVERZICHT = /\b(banken|meerdere|diverse)\b/i;
 
 const stam = (w: string) => { const s = w.replace(/(en|e|s)$/, ""); return s.length >= 4 ? s : w; };
 
+// Kleine letters "vs" is versus, behalve vooraan of na een voorzetsel of lidwoord (URL-titels hebben geen hoofdletters).
+const VERSUS = /(?<!^|\b(?:de|in|uit|van|door|met|naar|en|op|aan|voor|tegen|bij)[\s-]+)\bvs\b/g;
+
 /** Inhoudswoorden in vergelijkbare vorm: zonder accenten en stopwoorden, met vaste synoniemen. */
 export function woorden(tekst: string): string[] {
-  const ruw = plat(tekst).replace(/nieuw[\s-]+zeeland/g, "nieuwzeeland").split(/[^a-z0-9]+/).filter((w) => /^[a-z]+$/.test(w) && w.length >= 2);
+  const ruw = plat(tekst.trim().replace(VERSUS, " ")).replace(/nieuw[\s-]+zeeland/g, "nieuwzeeland").split(/[^a-z0-9]+/).filter((w) => /^[a-z]+$/.test(w) && w.length >= 2);
   return [...new Set(ruw.map((w) => SYNONIEM[w] ?? w).filter((w) => !STOP.has(w)))];
 }
 
@@ -53,13 +56,17 @@ const lijkt = (a: string, b: string) => {
   return kort.length >= 5 && (lang.startsWith(kort) || lang.endsWith(kort));
 };
 
-/** Genoeg bewijs voor hetzelfde feit: twee gedeelde woorden, waarvan minstens één geen naam of algemeen woord is. */
-function zelfdeFeit(a: string[], b: string[], namen: string[]) {
+/** Genoeg bewijs voor hetzelfde feit: twee gedeelde woorden, waarvan minstens één geen naam of algemeen woord is en ook bij de kaart past. */
+function zelfdeFeit(a: string[], b: string[], namen: string[], kaart: string[]) {
   const gedeeld = a.filter((w) => b.some((v) => lijkt(w, v)));
-  return gedeeld.length >= 2 && gedeeld.some((w) => !ALGEMEEN.has(w) && !BANKEN.has(w) && !LANDEN.has(w) && !namen.some((n) => lijkt(w, n)));
+  return gedeeld.length >= 2 && gedeeld.some((w) => !ALGEMEEN.has(w) && !BANKEN.has(w) && !LANDEN.has(w) && !namen.some((n) => lijkt(w, n)) && kaart.some((k) => lijkt(w, k)));
 }
 
 const actoren = (w: string[]) => w.filter((x) => BANKEN.has(x) || LANDEN.has(x));
+
+// Een land en DNB die elk als afzender (eerste woord) een advies geven, zijn twee instanties en dus twee berichten.
+const tweeAdviseurs = (land: string[], dnb: string[]) =>
+  LANDEN.has(land[0]) && dnb[0] === "dnb" && land.includes("adviseert") && dnb.includes("adviseert") && !land.includes("dnb") && !dnb.some((w) => LANDEN.has(w));
 
 function beoordeel(kop: string, ai: string, leden: (Lid & { w: string[] })[]) {
   // Woorden met een hoofdletter in kop of uitleg gelden als naam: een gedeelde naam is een gedeeld onderwerp, nog geen gedeeld feit.
@@ -70,15 +77,19 @@ function beoordeel(kop: string, ai: string, leden: (Lid & { w: string[] })[]) {
   for (let i = 0; i < kanten.length; i++) for (let j = i + 1; j < kanten.length; j++) {
     const a = actoren(kanten[i].w), b = actoren(kanten[j].w);
     if (!a.length || !b.length || a.some((x) => b.includes(x))) continue;
+    const regel = `${a.join("+")} tegenover ${b.join("+")}: ${kanten[i].label} | ${kanten[j].label}`;
     // Een overzichtskaart over meerdere banken mag per lid een andere bank noemen; dat is dan niet te beslissen.
-    const overzicht = OVERZICHT.test(kop) && [...a, ...b].every((x) => BANKEN.has(x));
-    (overzicht ? twijfel : conflicten).push(`${a.join("+")} tegenover ${b.join("+")}: ${kanten[i].label} | ${kanten[j].label}`);
+    const banken = a.some((x) => BANKEN.has(x)) && b.some((x) => BANKEN.has(x));
+    if (banken && OVERZICHT.test(kop)) twijfel.push("overzichtskaart met verschillende banken");
+    else if (banken || tweeAdviseurs(kanten[i].w, kanten[j].w) || tweeAdviseurs(kanten[j].w, kanten[i].w)) conflicten.push(regel);
+    else twijfel.push("verschillende landen of land tegenover bank");
   }
-  if (conflicten.length) return { onterecht: true, reden: `verschillende organisaties of landen (${conflicten[0].split(":")[0]})`, conflicten };
+  if (conflicten.length) return { onterecht: true, reden: `verschillende organisaties (${conflicten[0].split(":")[0]})`, conflicten };
   if (bruikbaar.length < leden.length) return { onterecht: null, reden: "oorspronkelijke inhoud ontbreekt bij minstens één lid", conflicten };
-  if (twijfel.length) return { onterecht: null, reden: "overzichtskaart met verschillende banken", conflicten };
+  if (twijfel.length) return { onterecht: null, reden: twijfel[0], conflicten };
+  const kaart = woorden(`${kop} ${ai}`);
   for (let i = 0; i < bruikbaar.length; i++) for (let j = i + 1; j < bruikbaar.length; j++) {
-    if (!zelfdeFeit(bruikbaar[i].w, bruikbaar[j].w, namen)) return { onterecht: null, reden: "te weinig gedeelde gebeurteniswoorden", conflicten };
+    if (!zelfdeFeit(bruikbaar[i].w, bruikbaar[j].w, namen, kaart)) return { onterecht: null, reden: "te weinig gedeelde gebeurteniswoorden", conflicten };
   }
   return { onterecht: false, reden: "elk paar leden deelt gebeurteniswoorden", conflicten };
 }

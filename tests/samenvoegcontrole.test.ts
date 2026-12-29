@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, oorspronkelijk } from "../src/samenvoegcontrole";
+import { controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, oorspronkelijk, woorden } from "../src/samenvoegcontrole";
 import { meetSamenvoegingen } from "../src/samenvoegmeting";
 
 const t = (naam: string, f: () => void) => { f(); console.log(`ok ${naam}`); };
@@ -40,6 +40,28 @@ t("zonder oorspronkelijke inhoud onbekend", () => {
   const c = kaart("Brand in Assen verwoest woningen", ["A", "https://a.nl/brand-assen-woningen-verwoest"], ["NOS", "https://nos.nl/l/2645693"]).clusters[0];
   assert.equal(c.onterecht, null);
   assert.equal(c.leden[1].titel, null);
+});
+
+t("verschillende landen zijn geen tegenspraak", () => {
+  for (const [kop, x, y] of [
+    ["VS voert aanval uit op Cuba", "vs-voert-aanval-uit-op-doelen", "cuba-getroffen-door-zware-aanval"],
+    ["Gevangenenruil uitgevoerd", "rusland-voert-grote-gevangenenruil-uit", "oekraine-meldt-nieuwe-gevangenenruil"],
+    ["Finland haalt object neer", "finland-haalt-onbekend-object-neer", "russische-raket-mogelijk-neergehaald"],
+    ["VS legt boete op", "vs-legt-bank-miljoenenboete-op", "ing-krijgt-hoge-boete"],
+  ]) assert.equal(kaart(kop, ["A", `https://a.nl/${x}`], ["B", `https://b.nl/${y}`]).clusters[0].onterecht, null, kop);
+});
+
+t("vs als versus is geen land", () => {
+  for (const vs of ["vs", "vs."]) assert.ok(!woorden(`Ajax ${vs} PSV live op tv`).includes("vs"), vs);
+  for (const tekst of ["VS voert aanval uit", "vs voert aanval uit", "aanval van de vs op Cuba", "Cuba meldt aanval door VS", "Amerikaanse aanval"]) assert.ok(woorden(tekst).includes("vs"), tekst);
+  const c = kaart("Ajax vs PSV uitgesteld", ["A", "https://a.nl/ajax-vs-psv-uitgesteld-door-storm"], ["B", "https://b.nl/duitsland-storm-zorgt-voor-uitgesteld-duel"]).clusters[0];
+  assert.deepEqual([c.onterecht === true, c.conflicten], [false, []]);
+});
+
+t("gedeelde woorden die niet bij de kaart passen bewijzen niets", () => {
+  assert.equal(cluster("dubplipj").onterecht, false);
+  const c = kaart("Dochter zwaargewond bij ongeluk", ["A", "https://a.nl/rob-en-thaila-uit-een-huis"], ["B", "https://b.nl/rob-en-thaila-uit-een-huis-vol"]).clusters[0];
+  assert.equal(c.onterecht, null);
 });
 
 t("overzichtskaart met verschillende banken is niet te beslissen", () => {

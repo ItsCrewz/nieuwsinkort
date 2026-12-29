@@ -22,13 +22,17 @@ Een groep is een kaart met minstens twee verschillende bronlinks. Met twee of me
 
 | Oordeel | Regel, in deze volgorde |
 |---|---|
-| onterecht | Twee leden (of kaartkop en lid) noemen elk een bank of land uit de vaste lijst, zonder overlap (BNG tegenover Ayvens, Nieuw-Zeeland tegenover DNB). |
+| onterecht | Twee leden (of kaartkop en lid) noemen elk een andere bank uit de vaste lijst (BNG tegenover Ayvens). |
+| onterecht | Een land en DNB geven elk als eerste woord van de titel een advies: twee instanties (Nieuw-Zeeland tegenover DNB). |
 | onbekend | Een lid heeft geen bruikbare inhoud: minder dan drie inhoudswoorden (`nos.nl/l/…`, NCSC-advies), liveblog of "kort nieuws". |
 | onbekend | Overzichtskaart ("banken", "diverse", "meerdere") waarop leden verschillende banken noemen. |
-| terecht | Elk paar leden deelt minstens twee inhoudswoorden, waarvan minstens één geen naam (hoofdletter in kop of uitleg), bank, land of algemeen woord is. |
+| onbekend | Verschillende landen, of een land tegenover een bank: één feit raakt er vaak meer. |
+| terecht | Elk paar leden deelt minstens twee inhoudswoorden, waarvan minstens één in kop of uitleg past en geen naam (hoofdletter in kop of uitleg), bank, land of algemeen woord is. |
 | onbekend | Al het overige. |
 
-Beperkingen: een verkeerde link zonder bank of land in de URL wordt niet als onterecht herkend (hooguit onbekend), een URL kan van de echte kop afwijken, en twee gebeurtenissen met dezelfde woorden (vervolgbericht) kunnen als terecht tellen. Het aandeel onterecht is daardoor geen onder- of bovengrens van de werkelijkheid; "bovengrens" betekent: onbekend als onterecht geteld.
+Kleine letters "vs" is "versus", behalve vooraan of na een voorzetsel of lidwoord.
+
+Beperkingen: een verkeerde link wordt alleen als onterecht herkend in de twee gevallen hierboven (anders hooguit onbekend), een URL kan van de echte kop afwijken, en twee gebeurtenissen met dezelfde woorden (vervolgbericht) kunnen als terecht tellen. De eis dat een gedeeld woord bij de kaart past, maakt ook echte dubbelen in andere bewoordingen onbekend. Twee titels van één redactiegroep (RTL Nieuws en RTL Boulevard) tellen als twee uitgevers. Het aandeel onterecht is daardoor geen onder- of bovengrens van de werkelijkheid; "bovengrens" betekent: onbekend als onterecht geteld.
 
 ### Doelen
 
@@ -43,8 +47,8 @@ Uitkomst per doel is `gehaald`, `niet gehaald` of `onbekend`. Een lege noemer, e
 
 | Invoer | Meerbronclusters terecht / onterecht / onbekend | Fout (bovengrens) | Overbodig | Bekend dubbel in top |
 |---|---|---|---|---|
-| 29-12 11.30 | 9 / 0 / 16 (25) | 0% (64,0%): onbekend | 6/197 = 3,0%: niet gehaald | geen |
-| 29-12 17.45 | 8 / 2 / 17 (27) | 20,0% (70,4%): niet gehaald | 4/171 = 2,3%: niet gehaald | geen |
+| 29-12 11.30 | 6 / 0 / 19 (25) | 0% (76,0%): onbekend | 6/197 = 3,0%: niet gehaald | geen |
+| 29-12 17.45 | 7 / 2 / 18 (27) | 22,2% (74,1%): niet gehaald | 4/171 = 2,3%: niet gehaald | geen |
 
 De twee foute koppelingen van 17.45 uur: `dfnpeny5` (Ayvens-link op de BNG-uitkeringskaart) en `3vi9ygfp` (DNB-link op de Nieuw-Zeeland-kaart).
 
