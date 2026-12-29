@@ -1,17 +1,13 @@
-import { eindigtNetjes, herstelTekst, puntKlaar } from "./afkap";
 import { openKaart } from "./open-kaart";
 import { aparteKaart } from "./aparte-kaart";
+import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
-import { geldigeGebeurtenisTijd, gebeurtenisId, gebeurtenisKenmerken, gebeurtenisVeto, zelfdeGebeurtenis, type Gebeurtenis } from "./gebeurtenis";
 
 export type DagKaart = {
-  id?: string;
   kop?: string; ai?: string; samenvatting?: string; cat?: string; t?: number; tijd?: string;
   bronnen?: { site: string; href: string; ft?: string; fd?: string }[];
   beeld?: string; beelden?: string[]; punten?: string[]; meer?: string; ruw?: boolean;
-  gebeurtenisId?: string;
-  gebeurtenisLand?: "nederland";
   /** Alleen veto's, ook na JSON/opslag; nooit extra matchbewijs. */
   feitContext?: string[];
   /** Oorspronkelijke tekstleden: uitsluitend om bruggen na opslag te blijven blokkeren. */
@@ -53,11 +49,12 @@ const STAM: Record<string, string> = {
 };
 export const dagWoorden = (s: string) => norm(s.replace(/\bVerenigde Staten\b/gi, "Amerika")).split(" ").filter((w) => (w.length > 2 || w in STAM || /^(?:ai|eu|vn|fd|fc)$/.test(w)) && !STOP.has(w)).map((w) => STAM[w] || (w.length > 5 ? w.replace(/(?:eren|en|s)$/, "") : w));
 const tekst = (i: DagKaart) => `${i.kop || ""} ${i.ai || ""} ${i.samenvatting || ""}`;
+const dag = (i: DagKaart) => typeof i.t === "number" && Number.isFinite(i.t) && i.t > 0 && !isNaN(new Date(i.t).getTime()) ? ams(i.t).iso : "";
 const doorsnee = <T>(a: Set<T>, b: Set<T>) => [...a].filter((x) => b.has(x));
 const bots = (a: string[], b: string[]) => a.length > 0 && b.length > 0 && !a.some((x) => b.includes(x));
 const INCIDENT = /brand|ongeval|aanval|steek|schiet|reanimatie|explosie|overstrom|aardverschuiv/i;
 
-function context(i: DagKaart, storing = false): string[] {
+function context(i: DagKaart): string[] {
   const t = tekst(i), k = norm(i.kop || ""), out = [...(i.feitContext || [])];
   const voeg = (type: string, xs: string[]) => out.push(...xs.map((x) => `${type}:${x}`));
   voeg("straat", norm(t).match(/\b[a-z]+(?:straat|laan|weg|plein)\b/g) || []);
@@ -75,7 +72,7 @@ function context(i: DagKaart, storing = false): string[] {
   if (/storm|vlucht/.test(k)) voeg("kust", l.match(/\b(?:oostkust|westkust)\b/g) || []);
   if (/\b(?:gelukt|succes|geslaagd)\b/.test(k)) voeg("resultaat", ["goed"]);
   if (/\bmislukt\b|\bniet\b.*(?:reparatie|herst|gelukt)|(?:herst|repar).*\bniet\b/.test(k)) voeg("resultaat", ["mislukt"]);
-  if (/\b(?:geen|nooit)\b/.test(k) || storing && /\bkunnen [^.!?]*\bgeen\b[^.!?]*\b(?:inloggen|pinnen|betalen|overmaken)\b/i.test(t)) voeg("ontkenning", ["ja"]);
+  if (/\b(?:geen|nooit)\b/.test(k)) voeg("ontkenning", ["ja"]);
   if (/\b(?:andere|aparte|tweede|nieuwe) (?:rechtszaak|zaak|procedure|brand|reparatie)\b/.test(k)) voeg("ander", [k]);
   if (/\b(?:serie|seizoen)\b/.test(k)) {
     const m = k.match(/\b(?:tweede|derde|vierde) seizoen\b|\bseizoen [2-9]\b/);
@@ -120,14 +117,12 @@ function context(i: DagKaart, storing = false): string[] {
 
 /** Veto's gelden vóór scoring én voor door AI goedgekeurde paren. */
 export function dagFeitenBotsen(a: DagKaart, b: DagKaart): boolean {
-  return dagFeitenVergelijker([a, b])(a, b);
+  return contextBotst(context(a), context(b));
 }
 /** Voor een synchrone pass: bereken de onveranderde veto-context één keer. */
-export function dagFeitenVergelijker(items: DagKaart[], kenmerken = new Map<DagKaart, Gebeurtenis>()) {
-  const feiten = new Map(items.map((i) => [i, delen(i).map((lid) => kenmerken.get(lid) || gebeurtenisKenmerken(lid))]));
-  const ctx = new Map(items.map((i) => [i, context(i, feiten.get(i)!.some((k) => k.type === "uitval"))]));
-  return (a: DagKaart, b: DagKaart) => feiten.get(a)!.some((x) =>
-    feiten.get(b)!.some((y) => gebeurtenisVeto(x, y))) || contextBotst(ctx.get(a)!, ctx.get(b)!);
+export function dagFeitenVergelijker(items: DagKaart[]) {
+  const ctx = new Map(items.map((i) => [i, context(i)]));
+  return (a: DagKaart, b: DagKaart) => contextBotst(ctx.get(a)!, ctx.get(b)!);
 }
 function bedragEuroBotst(ca: string[], cb: string[]): boolean {
   const vals = (xs: string[]) => xs.filter((s) => s.startsWith("bedrag_euro:")).map((s) => parseInt(s.split(":")[1], 10)).filter(Number.isFinite);
@@ -152,41 +147,20 @@ function contextBotst(ca: string[], cb: string[]): boolean {
 }
 
 type Profiel = { titelInhoud: boolean; dag: string; context: string[]; steun: Set<string>; kop: Set<string>; vol: Set<string>; namen: Set<string>; bigram: Set<string>; };
-function delen(i: DagKaart): DagKaart[] {
-  const leden = i.dagDelen;
-  if (!leden?.length || !geldigeGebeurtenisTijd(i.t)) return [i];
-  // Oude bundels kunnen al een vervolgbron bevatten. De zichtbare kop bepaalt
-  // welke leden het incident identificeren. De bronlinks blijven behouden.
-  if (!i.gebeurtenisId && leden.some((lid) => lid.kop === i.kop) && gebeurtenisKenmerken(i).type === "uitval") {
-    return leden.filter((lid) => {
-      const { type } = gebeurtenisKenmerken(lid);
-      return type !== "herstel" && type !== "nasleep";
-    });
-  }
-  return leden;
-}
-const OVERZICHT = /\blive(?:blog)?\b|;|\boverzicht\b/i;
+const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i];
 export function dagVergelijker(items: DagKaart[]) {
-  const leden = [...new Set(items.flatMap(delen))];
-  const feiten = new Map(leden.map((i) => [i, gebeurtenisKenmerken(i)]));
-  const vergelijk = vergelijkEnkel(feiten), veto = dagFeitenVergelijker(items, feiten);
-  const ankers = [...feiten.values()].filter((k) => k.type === "uitval" && k.organisaties.length);
+  const vergelijk = vergelijkEnkel(items.flatMap(delen)), veto = new Map(items.map((i) => [i, context(i)]));
   return (a: DagKaart, b: DagKaart) => {
     if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
-    if ((feiten.get(delen(a)[0])?.dienst || feiten.get(delen(b)[0])?.dienst) && OVERZICHT.test(a.kop + " " + b.kop)) return 0;
-    if (veto(a, b)) return 0;
     let score = 1;
-    for (const x of delen(a)) for (const y of delen(b)) {
-      if (zelfdeGebeurtenis(feiten.get(x)!, feiten.get(y)!, ankers)) continue;
-      score = Math.min(score, vergelijk(x, y));
-    }
-    return score;
+    for (const x of delen(a)) for (const y of delen(b)) score = Math.min(score, vergelijk(x, y));
+    return contextBotst(veto.get(a)!, veto.get(b)!) ? 0 : score;
   };
 }
-function vergelijkEnkel(feiten: Map<DagKaart, Gebeurtenis>) {
+function vergelijkEnkel(items: DagKaart[]) {
   const profielen = new Map<DagKaart, Profiel>();
   const df = new Map<string, number>(), titels = new Set<string>();
-  for (const [i, feit] of feiten) {
+  for (const i of new Set(items)) {
     const ks = dagWoorden(i.kop || ""), kop = new Set(ks);
     const namen = new Set(dagWoorden([...(i.kop || "").matchAll(/\b(?:\p{Lu}[\p{L}]+|[a-z]\p{Lu}[\p{L}]+)/gu)]
       .filter((m) => m.index !== 0 || /^\s+(?:(?:de|van|ten|der)\s+)?\p{Lu}/u.test((i.kop || "").slice(m[0].length)))
@@ -194,7 +168,7 @@ function vergelijkEnkel(feiten: Map<DagKaart, Gebeurtenis>) {
     const vol = new Set(dagWoorden(tekst(i)));
     const bigram = new Set(ks.slice(1).map((w, n) => `${ks[n]} ${w}`));
     const steun = new Set(dagWoorden(`${tekst(i)} ${(i.bronnen || []).map((b) => `${b.ft || ""} ${b.fd || ""} ${b.href.split("/").slice(3).join(" ")}`).join(" ")}`));
-    profielen.set(i, { titelInhoud: ks.some((w) => !/^\d+$/.test(w)), steun, dag: feit.dag, context: context(i, feit.type === "uitval"), kop, vol, namen, bigram });
+    profielen.set(i, { titelInhoud: ks.some((w) => !/^\d+$/.test(w)), steun, dag: dag(i), context: context(i), kop, vol, namen, bigram });
     if (!titels.has(norm(i.kop || ""))) for (const w of kop) df.set(w, (df.get(w) || 0) + 1);
     titels.add(norm(i.kop || ""));
   }
@@ -217,7 +191,7 @@ function vergelijkEnkel(feiten: Map<DagKaart, Gebeurtenis>) {
       if (bots(waar(pa), waar(pb))) return 0;
     }
     if (!pa.dag || pa.dag !== pb.dag || !a.kop || !b.kop || contextBotst(pa.context, pb.context)) return 0;
-    if (OVERZICHT.test(a.kop + " " + b.kop)) return 0;
+    if (/\blive(?:blog)?\b|;|\boverzicht\b/i.test(a.kop + " " + b.kop)) return 0;
     const h = overlap(pa.kop, pb.kop), v = overlap(pa.vol, pb.vol);
     const cross = Math.max(overlap(pa.kop, pb.vol).o, overlap(pb.kop, pa.vol).o);
     const names = doorsnee(pa.namen, pb.namen).length, big = doorsnee(pa.bigram, pb.bigram).length;
@@ -255,12 +229,9 @@ function vergelijkEnkel(feiten: Map<DagKaart, Gebeurtenis>) {
 export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: ReadonlySet<T> = new Set()): T {
   if (leden.length === 1) return leden[0];
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);
-  const feiten = leden.flatMap(delen).map(gebeurtenisKenmerken);
-  const storing = feiten.every((k) => k.type === "uitval") && feiten.some((k) => k.organisaties.length);
-  const sorteer = storing ? rang : () => 0;
-  const routine = leden.filter((i) => routineItems.has(i)).sort(sorteer)[0];
-  const hoofd = [...leden].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || kwaliteit(b) - kwaliteit(a) || sorteer(a, b))[0];
-  const volgorde = [hoofd, ...leden.filter((i) => i !== hoofd).sort(sorteer)];
+  const routine = leden.find((i) => routineItems.has(i));
+  const hoofd = [...leden].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || kwaliteit(b) - kwaliteit(a))[0];
+  const volgorde = [hoofd, ...leden.filter((i) => i !== hoofd)];
   const gezien = new Set<string>();
   const bronnen = volgorde.flatMap((i) => i.bronnen || []).filter((b) => {
     if (typeof b?.href !== "string" || typeof b.site !== "string") return false;
@@ -279,142 +250,30 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
     return uit as T;
   }
   const beste = [...volgorde].sort((a, b) => Number(!!a.ruw) - Number(!!b.ruw) || (b.samenvatting?.length || 0) - (a.samenvatting?.length || 0))[0];
-  const contexten = leden.map((i) => context(i, storing));
+  const contexten = leden.map(context);
   const snijpunt = new Set(contexten.reduce((a: string[], b: string[]) => a.filter((v) => b.includes(v))));
   const feitContext = uniek([...leden.flatMap((l) => l.feitContext || []), ...contexten.flat().filter((v) => !snijpunt.has(v))]);
-  const dagDelen = [...new Map(leden.flatMap(delen).sort(sorteer).map(({ kop, ai, samenvatting, t }) => {
+  const dagDelen = [...new Map(leden.flatMap(delen).map(({ kop, ai, samenvatting, t }) => {
     const d: DagKaart = JSON.parse(JSON.stringify({ kop, ai, samenvatting, t })); return [JSON.stringify(d), d];
   })).values()];
-  const id = storing ? gedeeldeSleutel(feiten) : undefined;
-  const nederlands = id?.split("/")[4] === "nederland";
-  let punten = routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)?.punten;
-  let samenvatting = routine?.samenvatting || beste.samenvatting;
-  let ai = routine?.ai || beste.ai;
-  if (id) {
-    samenvatting = herstelTekst(samenvatting || "") || volgorde.map((i) => herstelTekst(i.samenvatting || "")).find(Boolean) || samenvatting;
-    ai = herstelTekst(ai || "") || volgorde.map((i) => herstelTekst(i.ai || "")).find(Boolean) || ai;
-    ({ samenvatting, punten } = behoudVoorwaarden({ kop: hoofd.kop, ai, samenvatting, punten }, volgorde));
-  }
-  return { ...hoofd, dagDelen, ...(id ? { gebeurtenisId: id } : {}),
-    ...(nederlands ? { cat: "nl", gebeurtenisLand: "nederland" as const } : {}), samenvatting, ai,
-    ...(punten?.length ? { punten } : {}),
+  return { ...hoofd, dagDelen, samenvatting: routine?.samenvatting || beste.samenvatting, ai: routine?.ai || beste.ai,
+    ...(volgorde.some((i) => i.punten?.length) ? { punten: routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)!.punten } : {}),
     ...(volgorde.some((i) => i.meer) ? { meer: routine?.meer || hoofd.meer || volgorde.find((i) => i.meer)!.meer } : {}), bronnen,
     ...(beeld ? { beeld } : {}), ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
 }
-
-/** Voeg publiceerbare voorwaarden uit andere versies toe aan de gekozen tekst. */
-export function behoudVoorwaarden<T extends DagKaart>(kaart: T, leden: DagKaart[]): T {
-  const beperkingen = /\b(?:pas na|alleen|uitsluitend|tenzij|mits|voordat|zodra|totdat|als|moet\w*|mag|mogen|verplicht\w*|vereist\w*|nodig|niet mogelijk|tijdelijk geen|voorwaard\w*|beperk\w*|uitzonder\w*|nood\w*|\w*geld|gezondheid|wetgeving)\b/i;
-  const zichtbaar = norm([kaart.kop, herstelTekst(kaart.ai || ""), herstelTekst(kaart.samenvatting || "")].join(" "));
-  const punten = new Set(kaart.punten || []);
-  const zinnen = [];
-  const gezien = new Set<string>();
-  for (const lid of leden) {
-    for (const punt of lid.punten || []) punten.add(punt);
-    for (const tekst of [lid.kop, lid.ai, lid.samenvatting]) for (const zin of (tekst || "").split(/(?<=[.!?;])\s+/)) {
-      if (!beperkingen.test(zin)) continue;
-      const sleutel = norm(zin);
-      if (gezien.has(sleutel) || zichtbaar.includes(sleutel)) continue;
-      gezien.add(sleutel);
-      if (eindigtNetjes(zin)) zinnen.push(zin);
-      else {
-        const punt = puntKlaar(zin);
-        if (punt) punten.add(punt);
-      }
-    }
-  }
-  return { ...kaart, ...(zinnen.length ? { samenvatting: [herstelTekst(kaart.samenvatting || ""), ...zinnen].filter(Boolean).join(" ") } : {}),
-    ...(punten.size ? { punten: [...punten] } : {}) };
-}
-
-function gedeeldeSleutel(feiten: Gebeurtenis[]) {
-  const benoemd = feiten.filter((k) => k.organisaties.length);
-  const anker = benoemd.sort((a, b) => b.organisaties.length - a.organisaties.length ||
-    a.organisaties.join().localeCompare(b.organisaties.join()))[0];
-  const oorzaken = uniek(feiten.flatMap((k) => k.oorzaken));
-  if (!anker || feiten.some((k) => k.twijfel) || oorzaken.length > 1 || !feiten.every((a, n) =>
-    feiten.slice(n + 1).every((b) => zelfdeGebeurtenis(a, b, benoemd)))) return;
-  const kern = anker.organisaties.filter((o) => benoemd.every((k) => k.organisaties.includes(o)));
-  return gebeurtenisId({ ...anker, oorzaken, organisaties: kern.length ? kern : anker.organisaties,
-    plaats: feiten.find((k) => k.plaats)?.plaats, tijd: feiten.find((k) => k.tijd)?.tijd });
-}
-
-// De bundelsleutel bevat de actuele oorzaak. Losse of botsende sleutels krijgen
-// een kaartanker en zo nodig een volgnummer, ook bij dubbel aangeleverde kaart-ID's.
-export function uniekeGebeurtenissen<T extends DagKaart>(items: T[]): T[] {
-  const sleutels = items.map((i) => {
-    if (openKaart(i) || aparteKaart(i) || OVERZICHT.test(i.kop || "")) return;
-    const feiten = delen(i).map(gebeurtenisKenmerken);
-    const gedeeld = feiten.length > 1 && gedeeldeSleutel(feiten);
-    if (gedeeld) return gedeeld;
-    const k = feiten.find((feit) => feit.dienst && feit.dag && (feit.type === "uitval" || feit.type === "herstel"));
-    if (!k) return;
-    const oorzaken = uniek(feiten.flatMap((feit) => feit.oorzaken));
-    const basis = gebeurtenisId({ ...k, oorzaken: [], twijfel: false }) || k.dag;
-    return lokaleSleutel(i, basis) + "/" + (oorzaken.length === 1 && !feiten.some((feit) => feit.twijfel) ? oorzaken[0] : "");
-  });
-  const bezet = new Set<string>(), dubbel = new Set<string>();
-  for (const sleutel of sleutels) if (sleutel) {
-    if (bezet.has(sleutel)) dubbel.add(sleutel);
-    bezet.add(sleutel);
-  }
-  const volgorde = items.map((_, n) => n);
-  if (dubbel.size) volgorde.sort((a, b) => rang(items[a], items[b]));
-  const uit = [...items];
-  for (const n of volgorde) {
-    const i = items[n];
-    const sleutel = sleutels[n];
-    let id = sleutel;
-    if (sleutel && dubbel.has(sleutel)) {
-      const basis = lokaleSleutel(i, sleutel);
-      id = basis;
-      for (let nr = 2; bezet.has(id); nr++) id = basis + "#" + nr;
-      bezet.add(id);
-    }
-    if (i.gebeurtenisId === id && (id || !i.gebeurtenisLand)) continue;
-    const kaart = { ...i };
-    if (id) kaart.gebeurtenisId = id;
-    else {
-      delete kaart.gebeurtenisId;
-      delete kaart.gebeurtenisLand;
-    }
-    uit[n] = kaart;
-  }
-  return uit.every((i, n) => i === items[n]) ? items : uit;
-}
-
-const lokaleSleutel = (i: DagKaart, sleutel: string) =>
-  sleutel + "#" + encodeURIComponent(i.id || i.bronnen?.[0]?.href || i.kop || "");
-
-const rang = (a: DagKaart, b: DagKaart) =>
-  (a.kop || "").localeCompare(b.kop || "") || (a.ai || "").localeCompare(b.ai || "") ||
-  (a.bronnen?.[0]?.href || "").localeCompare(b.bronnen?.[0]?.href || "") ||
-  (a.samenvatting || "").localeCompare(b.samenvatting || "") || (a.t || 0) - (b.t || 0) || (a.id || "").localeCompare(b.id || "");
 
 /** Sterkste paren eerst; complete-link voorkomt bruggen in iedere volgorde (#1027). */
 export function dagGroepen<T extends DagKaart>(items: T[], vergelijk: (a: T, b: T) => number): T[][] {
   const uniekItems = [...new Set(items)], groepen = uniekItems.map((i) => [i]);
   const eigenaar = new Map(uniekItems.map((i, n) => [i, n]));
-  const buren = uniekItems.map(() => [] as number[]);
-  const storing = uniekItems.map((i) => delen(i).some((lid) => gebeurtenisKenmerken(lid).type === "uitval"));
-  const paren: { a: T; b: T; score: number; storing: boolean }[] = [];
+  const paren: { a: T; b: T; score: number }[] = [];
   for (let a = 0; a < uniekItems.length; a++) for (let b = a + 1; b < uniekItems.length; b++) {
     const score = vergelijk(uniekItems[a], uniekItems[b]);
-    if (score >= 0.9) {
-      if (storing[a]) buren[a].push(b);
-      if (storing[b]) buren[b].push(a);
-      const [x, y] = storing[a] && storing[b] && rang(uniekItems[a], uniekItems[b]) > 0 ? [b, a] : [a, b];
-      paren.push({ a: uniekItems[x], b: uniekItems[y], score, storing: storing[a] && storing[b] });
-    }
+    if (score >= 0.9) paren.push({ a: uniekItems[a], b: uniekItems[b], score });
   }
-  if (!paren.length) return groepen;
-  const botst = dagFeitenVergelijker(uniekItems);
-  // Een neutrale kaart met twee expliciet botsende aanknopingspunten blijft los.
-  const dubbelzinnig = new Set(uniekItems.filter((_, i) => buren[i].some((x, n) => buren[i].slice(n + 1).some((y) =>
-    botst(uniekItems[x], uniekItems[y])))));
-  for (const { a, b } of paren.sort((a, b) => b.score - a.score || Number(b.storing) - Number(a.storing) || (a.storing ? rang(a.a, b.a) || rang(a.b, b.b) : 0))) {
+  for (const { a, b } of paren.sort((a, b) => b.score - a.score)) {
     const ga = eigenaar.get(a)!, gb = eigenaar.get(b)!;
-    if (dubbelzinnig.has(a) || dubbelzinnig.has(b) || ga === gb || !groepen[ga].every((x) => groepen[gb].every((y) => vergelijk(x, y) >= 0.9))) continue;
+    if (ga === gb || !groepen[ga].every((x) => groepen[gb].every((y) => vergelijk(x, y) >= 0.9))) continue;
     const min = Math.min(ga, gb), max = Math.max(ga, gb);
     groepen[min].push(...groepen[max]);
     for (const i of groepen[max]) eigenaar.set(i, min);
@@ -427,7 +286,6 @@ export function ontdubbelDag<T extends DagKaart>(items: T[], routineItems: Reado
   const geldig = items.filter((i): i is T => !!i && typeof i === "object");
   if (!geldig.length) return geldig;
   const groepen = dagGroepen(geldig, dagVergelijker(geldig));
-  const kaarten = groepen.length === geldig.length ? (geldig.length === items.length ? items : geldig) :
-    groepen.map((leden) => voegDagSamen(leden, routineItems));
-  return uniekeGebeurtenissen(kaarten);
+  if (groepen.length === geldig.length) return geldig.length === items.length ? items : geldig;
+  return groepen.map((leden) => voegDagSamen(leden, routineItems));
 }

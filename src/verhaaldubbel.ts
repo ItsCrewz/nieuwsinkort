@@ -1,7 +1,6 @@
 import { openKaart } from "./open-kaart";
 import { aparteKaart } from "./aparte-kaart";
 import { dagFeitenBotsen, ontdubbelDag } from "./dagontdubbel";
-import { gebeurtenisKenmerken } from "./gebeurtenis";
 import { eenPerUitgever } from "./uitgever";
 
 // Strenge herkenning van dezelfde rechtszaak of wedstrijduitslag, zonder AI.
@@ -85,11 +84,8 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
   const verhaal = (i: Item) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
   const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
     a.kop === b.kop && a.ai === b.ai && a.samenvatting === b.samenvatting;
-  const uitval = new Set(items.filter((i) => gebeurtenisKenmerken(i).type === "uitval"));
   for (const i of items) {
-    // De dagpass beoordeelt de uitval samen met alle mogelijke oorzaken.
-    if (uitval.has(i)) { groepen.push([i]); continue; }
-    const g = groepen.find((groep) => groep.every((x) => !uitval.has(x) && !openKaart(x) && !aparteKaart(x) && !openKaart(i) && !aparteKaart(i) && (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))) && !dagFeitenBotsen(x, i)));
+    const g = groepen.find((groep) => groep.every((x) => !openKaart(x) && !aparteKaart(x) && !openKaart(i) && !aparteKaart(i) && (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))) && !dagFeitenBotsen(x, i)));
     if (g) g.push(i); else groepen.push([i]);
   }
   const routineNaSamenvoegen = new Set(routineItems);

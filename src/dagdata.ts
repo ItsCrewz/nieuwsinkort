@@ -9,7 +9,7 @@ import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
 import { artikelId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
-import { behoudVoorwaarden, ontdubbelDag } from "./dagontdubbel";
+import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { veiligePublicatie, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -155,16 +155,11 @@ export function merge(S: any, H: any) {
       // zijn behouden hoofdkop afwijkt van die van de routine.
       const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
-      const bundel = i.gebeurtenisId && i.dagDelen?.length ? i : bestaand;
-      const gebeurtenisId = bundel.gebeurtenisId || i.gebeurtenisId;
-      const gebeurtenisLand = bestaand.gebeurtenisLand || i.gebeurtenisLand;
-      const aanvulling = { bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}),
-        ...(gebeurtenisId ? { gebeurtenisId, dagDelen: bundel.dagDelen } : {}), ...(gebeurtenisLand ? { gebeurtenisLand } : {}) };
-      const samen = { ...bestaand, ...aanvulling };
+      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       // Een gecontroleerde Worker-versie vervangt een terugval; een nieuwere terugval vervangt een verouderde samenvatting.
       if (bestaand.alleenLink || i.alleenLink) {
         const kies = hNieuwer ? i : (bestaand.geverifieerd === true ? bestaand : i.geverifieerd === true ? i : bestaand);
-        routine[n] = { ...kies, ...aanvulling };
+        routine[n] = { ...kies, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
         sLinks[n] = gezien;
         continue;
       }
@@ -180,9 +175,8 @@ export function merge(S: any, H: any) {
       if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
       if (hNieuwer && i.bijgewerkt && i.geverifieerd === true) {
         // Bij een gecontroleerde bronwijziging de hele nieuwe samenvatting overnemen.
-        routine[n] = { ...i, ...aanvulling };
+        routine[n] = { ...i, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       } else routine[n] = samen;
-      if (gebeurtenisId) routine[n] = behoudVoorwaarden(routine[n], [bestaand, i]);
       sLinks[n] = gezien;
     }
     return false;
@@ -376,7 +370,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v1608-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

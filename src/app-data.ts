@@ -57,14 +57,16 @@ export function useData() {
       const gevalideerd = valideer(antwoord);
       if (offline === null) bewaarOffline(antwoord);
       afgewezenBerichten = gevalideerd.afgewezen;
-      const d = schoon(gevalideerd.data as Data);
+      const d = schoon(gevalideerd.data as Data); // ook hier ontdubbelen: statische data zonder Pages Function
       d.items ??= [];
-      if (offline !== null) {
-        const { ontdubbelDag } = await import("./dagontdubbel");
-        if (aanvraag !== volgnummer.current) return;
-        d.items = ontdubbelDag(d.items);
-      }
       d.items = d.items.map(herindeel); // ook statische/oude data: buitenland uit "nl" halen
+      // Zonder twee mogelijke storingskoppen hoeft de browser de extra module niet op te halen.
+      let storingskoppen = 0;
+      if (d.items.some((i) => /storing|offline|plat|onbereikbaar/i.test(i.kop) && ++storingskoppen === 2)) {
+        const { bundelBankstoringen } = await import("./bankstoring");
+        if (aanvraag !== volgnummer.current) return;
+        d.items = bundelBankstoringen(d.items);
+      }
       d.filmpjes ??= [];
       zaaiSamenvattingen(d.samenvattingen);
       d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken

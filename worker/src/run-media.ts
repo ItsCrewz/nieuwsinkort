@@ -2,6 +2,7 @@ import { openBron, openLicentie } from "../../src/open-bronnen";
 import { alleenTekst, licentieBron } from "../../src/primaire-bronnen";
 import { anonimiseer, regelVoor, zonderSchuld } from "./primair-regels";
 import { namenVanCluster } from "./primair-run";
+import { bundelBankstoringen } from "../../src/bankstoring";
 import { dagLlm, verifieerDag } from "./dagverificatie";
 import type { RunCtx } from "./run-ctx";
 import { linkId } from "../../src/artikelid";
@@ -138,4 +139,8 @@ export async function fotos(c: RunCtx) {
     // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
     { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
     { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
+    // Pages voegt deze kaarten nog op bronlink bij de routine samen.
+    const routineLinks = new Set((c.statItems || []).flatMap((i) => (i.bronnen || []).map((b: { href: string }) => normLink(b.href || ""))));
+    const gebundeld = bundelBankstoringen(items, (i) => i.bronnen?.some((b: { href: string }) => routineLinks.has(normLink(b.href))) ?? false);
+    if (gebundeld !== items) items.splice(0, items.length, ...gebundeld);
 }

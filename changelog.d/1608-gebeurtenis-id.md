@@ -1,3 +1,1 @@
-- Bundel eenduidige bankstoringen per Amsterdamse dag en behoud de Nederlandse rubriek. Neem bevestigde oorzaken op in de gebeurtenissleutel en geef botsende of dubbelzinnige clusters een eigen sleutel.
-- Houd herstel en nasleep apart van lopende uitval. Onderzoek tijdens een nog lopende storing hoort bij de uitval. Uitgesloten oorzaken tellen niet mee.
-- Behoud voorwaarden bij het bundelen van storingskaarten, ook wanneer Pages een afwijkende routinekop kiest via een gedeelde bronlink.
+- Bundel lopende bankstoringen na de bestaande ontdubbeling als beide koppen één en dezelfde bank noemen en beide kaarten dezelfde concrete oorzaak bevestigen.
