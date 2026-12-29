@@ -275,10 +275,31 @@ function naamVarianten(namen: string[]): string[] {
 export function anonimiseer(tekst: string, namen: string[]): string {
   if (!tekst || !namen.length) return tekst;
   let t = tekst;
-  for (const n of naamVarianten(namen)) {
-    const re = new RegExp("(?<![\\p{L}\\p{N}])" + escapeRe(n) + "(?:['’]s)?(?![\\p{L}\\p{N}])", "gu");
-    t = t.replace(re, "de verdachte");
-  }
+  const varianten = naamVarianten(namen);
+  const patroon = (n: string) => new RegExp("(?<![\\p{L}\\p{N}])" + escapeRe(n) + "(?:['’]s)?(?![\\p{L}\\p{N}])", "gu");
+  // Eerst de volledige namen van verdachten verwijderen.
+  for (const n of varianten) if (namen.includes(n)) t = t.replace(patroon(n), "de verdachte");
+  // Andere volledige persoonsnamen blijven staan, ook als ze een voor- of achternaam met een verdachte delen.
+  const beschermd: string[] = [];
+  let markering = "\uE000";
+  while (t.includes(markering)) markering += "\uE000";
+  t = t.replace(NAAM, (raw: string) => {
+    const naam = schoonNaam(raw);
+    const woorden = naam.split(/\s+/);
+    if (woorden.length < 2) return raw;
+    // "P. Jansen" kan nog steeds de verdachte Piet Jansen zijn.
+    const mogelijkVerdachte = namen.some((n) => {
+      const v = n.split(/\s+/);
+      return woorden[0].includes(".") && woorden[0][0] === v[0][0] && woorden[woorden.length - 1] === v[v.length - 1];
+    });
+    if (mogelijkVerdachte) return raw;
+    const start = Math.max(0, raw.indexOf(naam));
+    const token = markering + beschermd.length + "\uE001";
+    beschermd.push(naam);
+    return raw.slice(0, start) + token + raw.slice(start + naam.length);
+  });
+  for (const n of varianten) if (!namen.includes(n)) t = t.replace(patroon(n), "de verdachte");
+  t = t.replace(new RegExp(markering + "(\\d+)\uE001", "g"), (_m: string, i: string) => beschermd[Number(i)]);
   t = t.replace(/\b(?:de|een)\s+(?:(?:hoofd|mede)?verdachte)\s+de verdachte\b/gi, "de verdachte")
     .replace(/\b(?:hoofd|mede)?verdachte\s+de verdachte\b/gi, "verdachte")
     .replace(/\bde verdachte(?:\s+de verdachte)+\b/gi, "de verdachte");

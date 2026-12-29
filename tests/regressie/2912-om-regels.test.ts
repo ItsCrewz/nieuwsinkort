@@ -1,7 +1,7 @@
 // OM-regels voor directe verwerking, AI-samenvattingen en geverifieerde caches.
 import assert from "node:assert/strict";
 import { summarize, type Usage } from "../../worker/src/ai";
-import { pasRegelsToe, verdachtenNamen, type TekstSom } from "../../worker/src/primair-regels";
+import { anonimiseer, pasRegelsToe, verdachtenNamen, type TekstSom } from "../../worker/src/primair-regels";
 import { samenvattingen } from "../../worker/src/run-samenvatten";
 import { bronTekstKern, tekstHash, verificatieMerk } from "../../worker/src/verificatie";
 import { normLink } from "../../src/linknorm";
@@ -78,4 +78,35 @@ console.log("✓ OM publiceert geen onvoorwaardelijke schuldbewering");
     if (route !== "cache") assert.ok(r, route);
   }
   console.log("✓ OM noemt geen namen van verdachten");
+}
+
+{
+  const zin = "Jan Jansen is het slachtoffer. Het OM vervolgt Piet Jansen wegens mishandeling.";
+  const namen = verdachtenNamen(zin);
+  assert.deepEqual(namen, ["Piet Jansen"]);
+  assert.equal(anonimiseer(zin, namen), "Jan Jansen is het slachtoffer. Het OM vervolgt de verdachte wegens mishandeling.");
+  for (const [r, route] of await alleRoutes(zin, zin)) {
+    if (route === "cache") {
+      // Een gecontroleerde cachetekst die nog de naam van een verdachte bevat, wordt niet gewijzigd gepubliceerd.
+      assert.equal(r, null);
+      continue;
+    }
+    assert.ok(r, route + ": gedeelde achternaam");
+    assert.ok(r!.ai.includes("Jan Jansen is het slachtoffer."), route + ": " + JSON.stringify(r));
+    assert.ok(!r!.ai.includes("Piet"), route + ": " + JSON.stringify(r));
+  }
+  const veilig = "Jan Jansen is het slachtoffer. Het OM vervolgt de verdachte wegens mishandeling.";
+  for (const [r, route] of await alleRoutes(zin, veilig)) {
+    assert.ok(r, route + ": veilige tekst");
+    assert.ok(r!.ai.includes(veilig), route + ": " + JSON.stringify(r));
+  }
+
+  const gedeeld = "Het OM vervolgt Jan Jansen wegens mishandeling van Jan de Vries. Jan Jansen werd aangehouden.";
+  const uit = anonimiseer(gedeeld + " Daarna sprak Jan de Vries. P. Jansen kwam niet.", verdachtenNamen(gedeeld));
+  assert.ok(uit.includes("Jan de Vries"));
+  assert.ok(!uit.includes("Jan Jansen"), uit);
+
+  assert.ok(!anonimiseer("P. Jansen en Piet Jansen zijn aangehouden.", ["Piet Jansen"]).includes("Jansen"));
+  assert.equal(anonimiseer("Jansen werd aangehouden.", ["Piet Jansen"]), "De verdachte werd aangehouden.");
+  console.log("✓ OM behoudt andere personen met dezelfde voor- of achternaam als een verdachte");
 }
