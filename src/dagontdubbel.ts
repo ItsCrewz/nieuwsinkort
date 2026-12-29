@@ -153,13 +153,16 @@ function contextBotst(ca: string[], cb: string[]): boolean {
 const BANKINCIDENT = /\b(?:cyber[ -]?\w+|beveiligings(?:incident|problem)\w*|veiligheidsincident\w*|security[ -]?incident\w*)\b/i;
 const BANKTOEGANG = /\b(?:inlog\w*|spaarplatform|spaartegoed\w*|spaargeld|spaarrekening\w*)\b/i;
 const SPAARGELD_GEBLOKKEERD = /\b(?:niet|geen)\b[^.!?;]{0,40}\b(?:bij|toegang (?:meer )?tot)\b[^.!?;]{0,35}\b(?:spaargeld|spaartegoed\w*)\b/i;
-const BANKUITVAL = /\b(?:storing\w*|offline)\b/i;
+const BANKUITVAL = /\b(?:storing\w*|offline(?! (?:betalen|bankieren|betaal\w*)))\b/i;
 const TOEGANG_GEBLOKKEERD = /\b(?:niet|onmogelijk|mislukt|uitgeschakeld|uitgezet|geblokkeerd|blokkeer\w*|onbereikbaar|offline)\b/i;
-const ANDER_BANKNIEUWS = /\b(?:gedupeerden|oproep|gezocht|jaarcijfers|uitkeringen?|leefgeld\w*|pinnen)\b/i;
+// Vervolgverhalen: eigen kaart, ook als ze de storing en de banken noemen.
+const ANDER_BANKNIEUWS = /\b(?:gedupeerden|oproep|gezocht|jaarcijfers|uitkeringen?|uitbetal\w*|leefgeld\w*|pinnen)\b|(?<!Nederlandse )\bgemeenten?\b/i;
+// Zo'n oproep binnen een al gebundelde storingskaart telt niet mee en blokkeert die kaart niet.
+const OPROEP = /\b(?:oproep|gedupeerden)\b/i;
 const ANDER_INCIDENT = /\b(?:apart\w*|ander\w*|tweede|volgend\w*) (?:\w+[ -])?(?:(?:cyber|beveiligings|veiligheids|security[ -]?)?incident|storing|cyberaanval)\w*\b|\b(?:weer|opnieuw) (?:offline|getroffen|onbereikbaar)\b|\b(?:opnieuw|na (?:het )?herstel)\b[^.!?;]{0,40}\b(?:niet inlog\w*|uitval\w*|uitgevall\w*|storing\w*|offline|(?:cyber|beveiligings|veiligheids)?incident)\b|\b(?:gepland onderhoud|stroomstoring)\b/i;
 const TERUGBLIK = /\b(?:terugblik|reconstructie)\b|\b(?:vorige?|afgelopen) (?:week|maand|jaar)\b|\b\d+ (?:dagen|weken|maanden|jaar) geleden\b/i;
 // Zijpaden (rechtszaak, geld, test, politiek) zijn geen storing; alleen een actueel signaal verbindt op banknamen.
-const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers)\b/i;
+const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compensatie|\w*vergoeding\w*|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
 const ACTUEEL = /\b(?:inlogproblemen|onbereikbaar|plat|stil|getroffen|treft|kampen|hinder)\b|\b(?:hebben|heeft|is er|zijn er|door)\b[^.!?;]{0,30}(?:(?:cyber|beveiligings|veiligheids|security)[ -]?incident|cyberaanval)/i;
 const AANVALSTYPE = /\b(ransomware|phishing|ddos|datalek)\w*\b/gi;
 const GELEKT = /\b(?:klant)?gegevens\b[^.!?;]{0,35}\b(?:gelekt|uitgelekt|op straat)\b/i;
@@ -168,12 +171,14 @@ const MAANDEN = "januari februari maart april mei juni juli augustus september o
 const ACHTERGROND = /^(?:ook|eerder\w*)\b|\bna (?:eerdere )?incidenten\b|\bheeft .* klanten in\b/i;
 const OVERZICHT = /\blive(?:blog)?\b|;|\boverzicht\b/i;
 
-function bankNamen(t: string): Set<string> {
+function bankNamen(invoer: string): Set<string> {
+  // Toezichthouders en centrale banken zijn geen getroffen bank; "De Bank Nederlandse Gemeenten" is BNG.
+  const t = invoer.replace(/\b(?:de )?bank nederlandse gemeenten\b/gi, "BNG").replace(/\b(?:Nederlandsche|Centrale|Nationale) Bank\b/gi, "");
   const namen = [
-    ...(t.match(/\b(?:ayvens|leaseplan bank|rabobank|triodos|asn bank|abn amro|bng|bank nederlandse gemeenten|nibc|bunq)\b/gi) || []),
-    ...(t.match(/\b(?:ING|SNS|\p{Lu}[\p{L}-]+ Bank)\b/gu) || []),
+    ...(t.match(/\b(?:ayvens|leaseplan bank|rabobank|triodos|asn bank|abn amro|bng|nibc|bunq)\b/gi) || []),
+    ...(t.match(/\b(?:ING|SNS|(?!(?:De|Een|Die|Deze|Bij|Ook) )\p{Lu}[\p{L}-]+ Bank)\b/gu) || []),
   ];
-  const aliassen: Record<string, string> = { leaseplan: "ayvens", "bank nederlandse gemeenten": "bng" };
+  const aliassen: Record<string, string> = { leaseplan: "ayvens", amro: "abn amro" };
   return new Set(namen.map((n) => norm(n).replace(/ bank$/, "")).map((n) => aliassen[n] || n));
 }
 
@@ -217,14 +222,17 @@ function bankProfiel(i: DagKaart, profielen: Map<DagKaart, ReturnType<typeof ban
   if (openKaart(i) || aparteKaart(i)) return;
   const datum = dag(i);
   if (!datum) return;
-  const onderdelen = delen(i).map((deel) => dag(deel) === datum ? profielen.get(deel) : undefined);
+  const inhoud = OPROEP.test(i.kop || "") ? delen(i) : delen(i).filter((deel) => !OPROEP.test(deel.kop || ""));
+  const onderdelen = inhoud.map((deel) => dag(deel) === datum ? profielen.get(deel) : undefined);
   if (!onderdelen.every((p) => p !== undefined)) return;
   if (onderdelen.some((p) => p.buiten || p.terugblik || p.ander || p.zijpad)) return;
   if (!onderdelen.some((p) => p.actueel)) return;
   const geldig = onderdelen;
   const namen = new Set(geldig.flatMap((p) => [...p.namen]));
-  // Een opgeslagen bundel mag geen banken toevoegen die nergens gezamenlijk zijn genoemd.
-  if (!geldig.some((p) => p.namen.size === namen.size)) return;
+  // Een opgeslagen bundel mag geen los bankincident meenemen: alle delen hangen via banknamen samen.
+  const bereikt = new Set(geldig.find((p) => p.namen.size)?.namen);
+  for (const _ of geldig) for (const p of geldig) if (overlapt(p.namen, bereikt)) for (const n of p.namen) bereikt.add(n);
+  if (bereikt.size !== namen.size) return;
   if (geldig.some((p) => p.naamloos && p.naamloos < namen.size)) return;
   return { datum, namen, cyber: geldig.some((p) => p.cyber), uitval: geldig.some((p) => p.uitval),
     naamloos: geldig.find((p) => p.naamloos)?.naamloos || 0 };
@@ -246,17 +254,25 @@ export function dagVergelijker(items: DagKaart[]) {
   const banken = new Map(items.map((i) => [i, bankProfiel(i, bankDelen)]));
   const bankBotst = (a: DagKaart, b: DagKaart) => {
     const x = bankDelen.get(a), y = bankDelen.get(b);
-    return !!x && !!y && (x.ander !== y.ander || x.buiten !== y.buiten || x.terugblik !== y.terugblik || x.zijpad !== y.zijpad ||
+    // Ook zonder eigen storingswoorden blijft een zijpad over dezelfde bank buiten de storingskaart.
+    const zijpadNaast = (p: typeof x, q: DagKaart) => !!p && !p.zijpad && ZIJPAD.test(q.kop || "") && overlapt(p.namen, bankNamen(q.kop || ""));
+    if (!x || !y) return zijpadNaast(x, b) || zijpadNaast(y, a);
+    return (x.ander !== y.ander || x.buiten !== y.buiten || x.terugblik !== y.terugblik || x.zijpad !== y.zijpad ||
       bots(x.types, y.types) || bots(x.plaatsen, y.plaatsen) ||
       !!x.incidentDag && !!y.incidentDag && x.incidentDag !== y.incidentDag ||
       x.gedateerd.some((waarde, n) => waarde !== undefined && y.gedateerd[n] !== undefined && waarde !== y.gedateerd[n]));
   };
   const perDeelpaar = (a: DagKaart, b: DagKaart, toets: (x: DagKaart, y: DagKaart) => boolean) =>
     oorspronkelijkeDelen.get(a)!.some((x) => oorspronkelijkeDelen.get(b)!.some((y) => toets(x, y)));
-  const bankVeto = (a: DagKaart, b: DagKaart) => perDeelpaar(a, b, bankBotst);
+  // Een vervolgverhaal (kop) over een getroffen bank gaat nooit op in de storingskaart, ook niet na AI.
+  const vervolgNaast = (a: DagKaart, b: DagKaart) => ANDER_BANKNIEUWS.test(b.kop || "") && !ANDER_BANKNIEUWS.test(a.kop || "") &&
+    oorspronkelijkeDelen.get(a)!.some((d) => { const p = bankDelen.get(d); return !!p && !p.zijpad && overlapt(p.namen, bankNamen(tekst(b))); });
+  const vervolgVeto = (a: DagKaart, b: DagKaart) => vervolgNaast(a, b) || vervolgNaast(b, a);
+  const bankVeto = (a: DagKaart, b: DagKaart) => vervolgVeto(a, b) || perDeelpaar(a, b, bankBotst);
   const feitenPassen = (a: DagKaart, b: DagKaart) => !perDeelpaar(a, b, (x, y) => {
     const dx = bankDelen.get(x), dy = bankDelen.get(y);
-    return contextBotst(veto.get(x)!, veto.get(y)!) || bankBotst(x, y) || !!(dx?.naamloos && !dy || dy?.naamloos && !dx);
+    return contextBotst(veto.get(x)!, veto.get(y)!) || bankBotst(x, y) ||
+      !!(dx?.naamloos && !dy && !OPROEP.test(y.kop || "") || dy?.naamloos && !dx && !OPROEP.test(x.kop || ""));
   });
   const kernen = [...banken].filter((paar): paar is [DagKaart, BankProfiel] => !!paar[1] && paar[1].namen.size >= 2);
   const bankAnkers = new Map<DagKaart, Set<DagKaart>>();
@@ -281,7 +297,7 @@ export function dagVergelijker(items: DagKaart[]) {
     if ([...passend].every((anker) => !overlapt(strijdig.get(anker)!, passend))) bankAnkers.set(i, passend);
   }
   const scorePaar = (a: DagKaart, b: DagKaart) => {
-    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
+    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b) || vervolgVeto(a, b)) return 0;
     if (contextBotst(veto.get(a)!, veto.get(b)!) || !feitenPassen(a, b)) return 0;
     const delenA = oorspronkelijkeDelen.get(a)!, delenB = oorspronkelijkeDelen.get(b)!;
     const bankA = bankAnkers.get(a), bankB = bankAnkers.get(b);
@@ -422,7 +438,8 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
     const d: DagKaart = JSON.parse(JSON.stringify({ kop, ai, samenvatting, t })); return [JSON.stringify(d), d];
   })).values()];
   // Refs #1608: behoud de Nederlandse rubriek en de expliciete beperking voor spaarders.
-  const bankincident = oorspronkelijkeDelen.every((i) => {
+  const incidentDelen = oorspronkelijkeDelen.filter((i) => !OPROEP.test(i.kop || ""));
+  const bankincident = incidentDelen.length > 0 && incidentDelen.every((i) => {
     const p = bankDeel(i);
     return p && !p.buiten && !p.terugblik && !p.ander;
   });

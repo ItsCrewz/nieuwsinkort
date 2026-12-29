@@ -302,6 +302,61 @@ for (const [kop, ai] of [
     assert.deepEqual(await verifieerDag(paar, { vraag }), paar, kop);
   }
 }
+// Refs #1627: reacties, sancties en productnieuws over dezelfde banken zijn geen storing.
+for (const [kop, ai] of [
+  ["ING en Rabobank introduceren offline betalen", "De banken lanceren een nieuwe functie in hun app."],
+  ["Consumentenbond eist compensatie van ING en Rabobank na storingen", "De bond wil een vergoeding voor gedupeerde klanten."],
+  ["AFM beboet ING en Rabobank om storingen", ""],
+]) {
+  for (const paar of permutaties([lopend, { t: hero.t, cat: "nl", kop, ai }])) {
+    assert.deepEqual(ontdubbelDag(paar), paar, kop);
+    assert.deepEqual(await verifieerDag(paar, { vraag }), paar, kop);
+  }
+}
+
+// Refs #1627: een toezichthouder met "Bank" in de naam is geen getroffen bank.
+for (const toezichthouder of ["De Nederlandsche Bank", "De Europese Centrale Bank"]) {
+  for (const paar of permutaties(meldingen(
+    { kop: "Storing bij ING legt bankapp plat", ai: `Klanten van ING kunnen niet inloggen. ${toezichthouder} volgt de storing.` },
+    { kop: "Storing bij ING legt bankapp plat", ai: "Klanten van ING en Rabobank kunnen niet inloggen." },
+  ))) {
+    assert.equal(ontdubbelDag(paar).length, 1, toezichthouder);
+    assert.equal((await verifieerDag(paar, { vraag })).length, 1, toezichthouder);
+  }
+}
+
+// Refs #1608: live-kaarten van 12:15; vervolgverhalen houden hun eigen kaart.
+const middag = JSON.parse(readFileSync("tests/regressie/fixtures/bankkaarten-1608-1215.json", "utf8")) as { gegenereerd: string; items: Kaart[] };
+// De losse oproep stond om 12:15 niet meer in de data; neem hem uit de eerdere snapshot mee.
+middag.items.push(laatste.items.find((i) => i.id === "afbi8ofb")!);
+const storingsIds =["47rnyg36", "9v7viuib", "0jkcp39h", "9wngs7m2", "alun5j1l"];
+const storingsKaarten = middag.items.filter((i) => storingsIds.includes(i.id));
+const vervolg = middag.items.filter((i) => !storingsIds.includes(i.id));
+assert.equal(storingsKaarten.length, 5);
+assert.equal(vervolg.length, 5);
+const middagLinks = [...new Set(storingsKaarten.flatMap((i) => i.bronnen.map((b) => normLink(b.href))))].sort();
+function controleer(uit: Kaart[]) {
+  assert.equal(uit.length, 1);
+  assert.equal(herindeel(uit[0]).cat, "nl");
+  assert.deepEqual(uit[0].bronnen.map((b) => normLink(b.href)).sort(), middagLinks);
+  assert.ok(uit[0].punten?.slice(0, 3).includes(spaargeld));
+}
+for (const invoer of permutaties(storingsKaarten)) controleer(ontdubbelDag(invoer));
+for (const invoer of [storingsKaarten, [...storingsKaarten].reverse()]) controleer(await verifieerDag(invoer, { vraag }));
+for (const invoer of [middag.items, [...middag.items].reverse()]) {
+  // Zonder AI-oordeel; het gemockte "alles hetzelfde" hierboven toetst alleen de storingskaarten.
+  for (const uit of [ontdubbelDag(invoer), await verifieerDag(invoer), metHoofdselectie({ items: invoer }, Date.parse(middag.gegenereerd)).items as Kaart[]]) {
+    const storing = uit.filter((i) => !vervolg.some((v) => v.id === i.id));
+    controleer(storing);
+    assert.equal(uit.length, vervolg.length + 1);
+  }
+}
+// Ook met een AI die alles "hetzelfde" noemt, komen vervolgverhalen niet in de storingskaart.
+for (const uit of [await verifieerDag(middag.items, { vraag })]) {
+  const storing = uit.find((i) => i.bronnen.some((b) => normLink(b.href) === middagLinks[0]))!;
+  assert.deepEqual(storing.bronnen.map((b) => normLink(b.href)).sort(), middagLinks);
+}
+
 // Zonder actueel signaal verbinden banknamen alleen niet; een grijs paar blijft aan het AI-oordeel.
 for (const paar of permutaties([lopend, { t: hero.t, cat: "nl", kop: "ING en Rabobank versterken hun cyberbeveiliging", ai: "De banken nemen extra maatregelen." }])) {
   assert.deepEqual(ontdubbelDag(paar), paar);
