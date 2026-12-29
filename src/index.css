@@ -664,3 +664,4 @@ iframe.f-media{opacity:1}
 .nf-main:has(.redactie) > h1{display:none}
 .app.zweef{background:var(--bar)}
 /* #2612: vaste balken mogen de laatste inhoud (voettekst) nooit afdekken: ruimte = balk + deelknop + safe area. */
+@media(max-width:349px){.topbar .brand{font-size:14px}.topbar .bar{padding-inline:6px}}

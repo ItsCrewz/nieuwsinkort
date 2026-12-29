@@ -5,7 +5,7 @@ import { controleerKopknoppen } from "../tests/regressie/header-toggle-knoppen-2
 
 // Echte feedfixture, zonder externe verzoeken of AI.
 const data = readFileSync(new URL("../tests/fixtures/header-toggle-knoppen-2812.json", import.meta.url), "utf8");
-for (const width of [360, 390, 768, 1440]) for (const theme of ["light", "dark"]) {
+for (const width of [320, 360, 390, 768, 1440]) for (const theme of ["light", "dark"]) {
   test(`kopknoppen ${width}px ${theme}: staten, contrast en tikvlakken`, async ({ page }) => {
     await page.clock.setFixedTime(new Date(JSON.parse(data).gegenereerd));
     await page.setViewportSize({ width, height: 900 });
@@ -18,6 +18,8 @@ for (const width of [360, 390, 768, 1440]) for (const theme of ["light", "dark"]
     await page.goto("/");
     await page.locator(".verhaal-link").first().click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.locator(".topbar .wx-knop")).toBeVisible();
+    await expect(page.locator(".topbar .kop-bewaard")).toBeVisible();
     for (const aan of [false, true]) {
       const b = page.locator(".bionic-knop");
       await expect(b).toHaveAttribute("aria-pressed", String(aan));
