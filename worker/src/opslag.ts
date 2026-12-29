@@ -114,6 +114,11 @@ export function uurInhoudVandaag(out: any): string {
 export const STATE_DELEN = ["sums", "links", "hashes", "art", "artJ", "diep", "ytEmbed", "llm"] as const;
 const sl = (d: string) => `st:${d}`;
 
+/** Verwijder de opgeslagen tijdstempel van de verwijderde Dumpert-bron; andere bronnen blijven ongewijzigd. */
+export function verwijderDumpertState(st: { okAt?: Record<string, string> }): void {
+  if (st.okAt && typeof st.okAt === "object") delete st.okAt["dumpert|dumpert"];
+}
+
 export function splitState(st: Record<string, any>): Record<string, string> {
   const uit: Record<string, string> = {}, rest: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(st)) {
@@ -172,6 +177,7 @@ function krimpRest(tekst: string): string | null {
  *  Een te groot deel wordt (bij art/artJ/diep: na inkorten) niet of verkleind geschreven en gelogd; de vorige DO-versie blijft dan staan. Geeft het aantal writes.
  *  Daarna volgt `st:at` (= st.stAt) als commit-markering, alleen als geen deel is overgeslagen; `status.volledig` meldt dat (false = de KV-kopie moet de stand dragen). */
 export async function schrijfState(opslag: Opslag, st: Record<string, any>, vorige: Record<string, string>, status: { volledig: boolean } = { volledig: true }): Promise<number> {
+  verwijderDumpertState(st);
   const nieuw = splitState(st), w: [string, string][] = [];
   for (const [k, v] of Object.entries(nieuw)) {
     if (vorige[k] === v) continue;

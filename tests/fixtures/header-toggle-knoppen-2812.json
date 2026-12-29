@@ -1,0 +1,79 @@
+{
+  "gegenereerd": "2026-12-28T13:15:13.447Z",
+  "items": [
+    {
+      "id": "d91a9kih",
+      "cat": "voetbal",
+      "kop": "Washington Commanders houden kans op play-offs na zege",
+      "ai": "De Washington Commanders wonnen op tweede kerstdag van de Minnesota Vikings in de NFL. Ook de Bengals wonnen een duel.",
+      "samenvatting": "De Washington Commanders hebben nog kans op de play-offs. Zij wonnen van de Minnesota Vikings.",
+      "punten": [],
+      "tijd": "14:15",
+      "bronnen": [
+        {
+          "site": "ESPN NL",
+          "href": "https://www.espn.nl/nfl/artikel/_/id/17679720/washington-commanders-winnen-van-minnesota-vikings-cincinnati-bengals-colts"
+        }
+      ],
+      "t": 1798463715091,
+      "uur": true
+    }
+  ],
+  "datum": "maandag 28 december 2026",
+  "dag_samenvatting": "De Amerikaanse president Donald Trump meldt een aanval op Cuba met 32 precisiebommen. Hierbij zijn een militaire basis en een scheepswerf in Havana vernietigd. Op station Haarlem hebben reizigers drie maanden geen lift door werk aan de liften. Google wil de komende jaren veranderen in een persoonlijke AI-assistent. AI is kunstmatige intelligentie, een computer die menselijke taken kan uitvoeren.",
+  "filmpjes": [],
+  "dumpert": [],
+  "weer": {
+    "plaats": "Nederland",
+    "bijgewerkt": "14:15",
+    "nu": {
+      "temp": 10,
+      "gevoel": 7,
+      "van": 9,
+      "tot": 11,
+      "omschrijving": "Bewolkt"
+    },
+    "vandaag": {
+      "min": 6,
+      "max": 11,
+      "neerslagkans": 90,
+      "wind": "W 5 Bft"
+    },
+    "dagen": [
+      {
+        "dag": "di",
+        "min": 4,
+        "max": 9,
+        "omschrijving": "Regen"
+      },
+      {
+        "dag": "wo",
+        "min": 5,
+        "max": 9,
+        "omschrijving": "Regen"
+      },
+      {
+        "dag": "do",
+        "min": 3,
+        "max": 6,
+        "omschrijving": "Regen"
+      }
+    ],
+    "verwachting": "Vanmiddag wisselen zon en wolken elkaar af met enkele buien in het noorden en oosten. De temperatuur is rond 10°C. Vanavond blijft het op de meeste plaatsen droog. Morgen is het wisselend bewolkt met af en toe zon en regen. De maximumtemperatuur is dan rond 8°C.",
+    "waarschuwing": "",
+    "bronnen": [
+      {
+        "site": "Buienradar",
+        "href": "https://www.buienradar.nl/weer/nederland"
+      },
+      {
+        "site": "Open-Meteo",
+        "href": "https://open-meteo.com/en/docs"
+      },
+      {
+        "site": "KNMI",
+        "href": "https://www.knmi.nl/nederland-nu/weer/verwachtingen"
+      }
+    ]
+  }
+}

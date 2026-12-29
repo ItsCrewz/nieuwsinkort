@@ -171,11 +171,22 @@ export function WeerStrook({ W, gegenereerd }: WeerProps) {
       naam.hidden = c.left < b.left + Math.max(b.width, brand.scrollWidth) + gap - 0.5 || rechts > grens + 0.5;
     };
     meet();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(meet) : null;
+    // De meting verandert de headerlayout; voer die daarom buiten de ResizeObserver-ronde uit.
+    let frame = 0;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      if (!frame) frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        meet();
+      });
+    }) : null;
     ro?.observe(bar);
     if (el.parentElement) ro?.observe(el.parentElement);
     window.addEventListener("resize", meet);
-    return () => { ro?.disconnect(); window.removeEventListener("resize", meet); };
+    return () => {
+      ro?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", meet);
+    };
   }, [actueel, W]);
 
   // De toplaag voorkomt dat glaslagen van de pagina over het paneel worden geschilderd.

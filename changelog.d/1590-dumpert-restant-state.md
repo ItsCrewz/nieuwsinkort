@@ -1,0 +1,1 @@
+- Verwijder de oude Dumpert-tijdstempel uit de Worker-state in Durable Objects en KV; behoud alle andere bronnen.
