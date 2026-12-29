@@ -184,7 +184,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
         <h1 className="d-title">{bewaard.item.kop}</h1>
         <p role="status">{bewaard.status === "ingetrokken" ? "Dit bericht is ingetrokken en niet meer beschikbaar." : "De inhoud van dit eerder bewaarde bericht is niet meer beschikbaar."}</p>
         <BewaarKnop item={bewaard.item} dag={bewaard.dag} />
-      </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
+      </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} filmpjes={data.artikelVideos} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       {modus === "rubrieken" || voorpagina
         ? <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{titel}</h1>
         : <div className="leesrij"><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{modus === "vandaag" && zoekterm.trim() ? "Zoekresultaten" : titel}</h1>{startKnop}</div>}

@@ -1,0 +1,3 @@
+- Video’s bij artikelen gebruiken uitsluitend de officiële YouTube Data API v3 en de gewone embedspeler, met originele titel, kanaal en link; pas laden na toestemming, zonder losse thumbnails of AI-samenvatting (#1573).
+- Alle 37 RSS-kanalen blijven voor Filmpjes bestaan. De API ververst ongeveer elke twee uur; de bestaande Budget-DO begrenst tot 600 units per Pacific-dag en stopt bij 403/quotumfouten. Zonder `YOUTUBE_API_KEY` verschijnen geen artikelembeds. Metadata vervallen uiterlijk na 30 dagen.
+- Strenge onderwerpmatching en beide artikelpaden, inclusief Bewaard, behouden; uniforme layout en Prioriteit 1 blijven leidend.

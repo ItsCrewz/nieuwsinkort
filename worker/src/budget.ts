@@ -1,11 +1,13 @@
 // Durable Object `Budget`: één instantie ("dag") is de enige eigenaar van slot, video-neuronen en uurrem van
 // /samenvatting (Pages Function roept deze aan via de binding BUDGET_DO). Logica: src/budget.ts.
+import { haalYoutube, ruimYoutube, youtubeWektijd } from "./youtube-api";
+import { YOUTUBE_MAX_LEEFTIJD } from "../../src/youtube-api";
 import { DurableObject } from "cloudflare:workers";
 import { BudgetLogica, type Reservering } from "../../src/budget";
 // meting, foutclassificatie en UTC-dagteller: pure logica in src/budget.ts (ook voor de Pages Function), hier voor de Worker
 export { utcDag, neuronFactor, aiFout, nieuwsNeuronen, zetDagTeller, quotaSleutel } from "../../src/budget";
 
-interface BudgetEnv { NIEUWS: KVNamespace }
+interface BudgetEnv { NIEUWS: KVNamespace; YOUTUBE_API_KEY?: string }
 
 export class Budget extends DurableObject<BudgetEnv> {
   private l = new BudgetLogica({
@@ -36,7 +38,29 @@ export class Budget extends DurableObject<BudgetEnv> {
     const b: any = await req.json().catch(() => { console.error("budget: ongeldige request-body"); return {}; });
     return this.serieel(() => this.doe(new URL(req.url).pathname.slice(1), b));
   }
+  private ytOpslag = {
+    get: <T>(k: string) => this.ctx.storage.get<T>(k),
+    put: (k: string, v: unknown) => this.ctx.storage.put(k, v),
+    delete: (k: string) => this.ctx.storage.delete(k),
+  };
+  async alarm(): Promise<void> {
+    await this.serieel(async () => {
+      await ruimYoutube(this.ytOpslag, Date.now());
+      const tijd = await youtubeWektijd(this.ytOpslag);
+      if (tijd !== null) await this.ctx.storage.setAlarm(tijd);
+    });
+  }
   private async doe(a: string, b: any): Promise<Response> {
+    if (a === "youtube") {
+      if (!Array.isArray(b.kanalen) || b.kanalen.length > 40 || b.kanalen.some((id: unknown) => typeof id !== "string")) return new Response("ongeldig", { status: 400 });
+      // Eerst een opruimalarm zetten, ook als het proces tijdens netwerk-I/O stopt.
+      const oud = await this.ctx.storage.getAlarm();
+      if (oud === null) await this.ctx.storage.setAlarm(Date.now() + YOUTUBE_MAX_LEEFTIJD);
+      const videos = await haalYoutube(this.ytOpslag, this.env.YOUTUBE_API_KEY, b.kanalen);
+      const tijd = await youtubeWektijd(this.ytOpslag);
+      if (tijd !== null) await this.ctx.storage.setAlarm(tijd);
+      return Response.json(videos);
+    }
     if (a === "claim" && typeof b.id === "string") return Response.json({ tok: await this.l.claim(b.id) });
     if (a === "vrij" && typeof b.id === "string" && typeof b.tok === "string") { await this.l.geefVrij(b.id, b.tok); return Response.json({ ok: true }); }
     if (a === "stand" && typeof b.datum === "string") return Response.json({ video: await this.l.stand(b.datum) });

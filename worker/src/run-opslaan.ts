@@ -20,7 +20,7 @@ export async function wegschrijven(c: RunCtx) {
     st.neurons += usage.neurons; st.calls += usage.calls;
     st.inTok = (st.inTok || 0) + usage.inTok; st.outTok = (st.outTok || 0) + usage.outTok; st.geschat = (st.geschat || 0) + (usage.geschat || 0); st.foutN = (st.foutN || 0) + (usage.foutN || 0);
     const out = {
-      datum: datumNL(now), gegenereerd: new Date(now).toISOString(), weer: W.weer, filmpjes: fOut, items, bronstats, meerKeys, ytGeblokkeerd,
+      datum: datumNL(now), gegenereerd: new Date(now).toISOString(), weer: W.weer, filmpjes: fOut, ...(env.YOUTUBE_API_KEY ? { artikelVideos: c.artikelVideos || [] } : {}), items, bronstats, meerKeys, ytGeblokkeerd,
       meta: { tier: bronTier, xFouten: xDiagnose, ytStoring: c.ytStoring, ytFeeds: gehaaldYt.filter((r) => r.ytPad).map((r) => ({ url: r.url, pad: r.ytPad })), bronnenOvergeslagen: vd.overgeslagen, fetcherHoofd: c.fetcherHoofd, kvWrites: 0, kvWritesRun: 0, kvWritesDag: 0, publiceerInterval: 10 as number | string, kvSleutels: [] as string[], kvWritesOg: 0, ogTreffers: ogLinks.length - ogOnbekend.length, ogNieuw: ogOnbekend.length, ytWeggelaten, ytControles: c.ytControles, ytDiag, model, routine: stat?.gegenereerd || null, nieuweSamenvattingen: Object.values(st.sums).filter((s) => s.at === now).length, kandidaten: cands.length, clusters: c.clusters.length + nCovered, alInRoutine: nCovered, items: items.length, ruw: items.filter((i) => i.ruw).length, quotaOp: c.quotaOut, aiStand: ["", "normaal", "zuinig", "krap", "op"][c.quotaOut ? 4 : tier()], aiModellen: [...modelsUsed], runBudget: Math.round(runBudget), runInterval: interval, runsLeft: Math.round(runsLeft * 100) / 100, runVol: c.runCapped, aiWachtend: bundel.uitgesteld ? bundel.wachtend : 0, aiGebundeld: bundel.uitgesteld, dubbeleFilmpjes: dF.removed, filmGroepNieuw: fg.nieuw, filmGroepAi: fg.aiCall, filmGroepUitgesteld: fg.uitgesteld, dubbelVoorbeelden: dF.groups.slice(0, 8), metFoto: items.filter((i) => i.beelden?.length).length, ogOpgehaald: ogLinks.length, leesVerder: { berichten: mc.length, metMeer: meerKeys.length, metUitleg: meerKeys.filter((k) => meer[k].uitleg).length, nieuweUitleg: c.diepNieuw, uitlegStop: c.diepStop, uitlegRunBudget: Math.round(diepRun), neuronenUitleg: Math.round(diepN), artikelenOpgehaald: nodig.length, artikelenMetTekst: c.artOk, artikelenZonderTekst: c.artFout, viaJina: c.artJina, jinaGeprobeerd: jLinks.length, artikelFouten: artErr }, neuronenRun: Math.round(usage.neurons), tokensRun: { in: usage.inTok, uit: usage.outTok }, aiGeschat: usage.geschat || 0, neuronenFoutRun: Math.round(usage.foutN || 0), aiTijdelijk: c.tijdelijk, quotaReden: c.quotaReden || null, neuronFactor: FACTOR, budgetDag: U, dag: { neuronen: Math.round(st.neurons), calls: st.calls, tokensIn: st.inTok, tokensUit: st.outTok, geschat: st.geschat, neuronenFout: Math.round(st.foutN || 0) }, neuronenVandaag: Math.round(st.neurons), neuronenVideo: Math.round(c.vidN), aiTokens: usage.aanbieders || {}, aiCalls: usage.calls, aiFouten: usage.fails, aiFoutenAanroep: usage.fAanroep || 0, aiFoutenOutput: usage.fOutput || 0, aiLaatsteFout: usage.laatsteFout || null, aiTerugval: usage.terugval || 0, aiTerugvalGroq: usage.terugvalGroq || 0, somAfgekeurd: usage.somAfgekeurd || 0, somHerpoging: usage.somHerpoging || 0, somOpgegeven: usage.somOpgegeven || 0, somOpgegevenOpen: Object.keys(st.somAfgekeurd!).length, groqTokensVandaag: groqVandaag, feeds: results.length, feedsFout: results.filter((r) => !r.ok).map((r) => `${r.url} ${r.err}`), msOphalen: T1 - T0, msTotaal: Date.now() - T0 },
     };
     c.out = out;
@@ -54,7 +54,7 @@ export async function kvOpslaan(c: RunCtx) {
     const kvDag = await leesKvDag(c.runner.ctx.storage, U), pubInt = publiceerInterval(kvDag);
     const schrijfUur = moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
     // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
-    let voorafNieuw: { h: string; waarde: string } | null = null;
+    let voorafNieuw: { h: string; waarde: string; vervalt?: number } | null = null;
     if (stat) {
       try {
         const sv = await env.NIEUWS.get("sv-klaar", "json");
@@ -62,7 +62,10 @@ export async function kvOpslaan(c: RunCtx) {
         if (Array.isArray(H?.items)) H.items = H.items.filter((i: any) => !isWeigering(i));
         if (H) {
           const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body), h = `${A.iso}|${await etag(await berekenBody(zonderGisteren(stat), zonderGisteren(H), sv, Date.now()))}`;
-          if (moetPubliceren(ks["data-vooraf"], h, now, pubInt)) voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body) };
+          if (moetPubliceren(ks["data-vooraf"], h, now, pubInt)) {
+            const vs = JSON.parse(body).artikelVideos;
+            voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body), ...(vs?.length ? { vervalt: Math.floor(Math.min(...vs.map((v: any) => v.opgehaald + 30 * 86400e3)) / 1000) } : {}) };
+          }
         }
       } catch { console.error("data-vooraf berekenen mislukt"); }
     }
@@ -76,7 +79,11 @@ export async function kvOpslaan(c: RunCtx) {
     out.meta.kvWritesDag = kvDag + out.meta.kvWritesRun; out.meta.publiceerInterval = Number.isFinite(pubInt) ? Math.round(pubInt / 60e3) : "hartslag";
     let stateOpgeslagen = false;
     // tellende proxy: slaagt de put niet, dan komt de stand niet in `wijz` en probeert de volgende run het opnieuw
-    const kvPut = async (naam: string, v: string, h: string | undefined) => { await env.NIEUWS.put(naam, v); wijz[naam] = { at: now, ...(h !== undefined ? { h } : {}) }; };
+    const kvPut = async (naam: string, v: string, h: string | undefined) => {
+      const vervalt = naam === "data-vooraf" ? voorafNieuw?.vervalt : naam === "uur" && c.artikelVideos?.length ? Math.floor(Math.min(...c.artikelVideos.map((v) => v.opgehaald + 30 * 86400e3)) / 1000) : undefined;
+      await env.NIEUWS.put(naam, v, vervalt ? { expiration: vervalt } : undefined);
+      wijz[naam] = { at: now, ...(h !== undefined ? { h } : {}) };
+    };
     const uurGelukt = await schrijfRun({ put: async (k: string, v: string) => {
       if (k === "uur") { if (schrijfUur) await kvPut("uur", v, uurH); }
       else if (k === "meer") { if (schrijfMeer) await kvPut("meer", v, meerH); }

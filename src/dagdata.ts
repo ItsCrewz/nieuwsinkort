@@ -1,3 +1,4 @@
+import { verseYoutube } from "./youtube-api";
 // Cloudflare Pages Function: /data.json = data.json van de routine (08:00, statisch in dist/)
 // samengevoegd met de uur-update uit KV (Worker "nieuwsinkort-uur", elk kwartier 06–23).
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
@@ -91,13 +92,14 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const items = toegestaneItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
   const selectie = hoofdselectie(dagItems, nu);
-  return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
+  return { ...data, ...("artikelVideos" in d0 ? { artikelVideos: verseYoutube(d0.artikelVideos, nu) } : {}), ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
   const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
+  if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   if (Array.isArray(rest.items)) rest.items = rest.items.map((i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i);
   return rest;
@@ -225,6 +227,7 @@ export function merge(S: any, H: any) {
     weer: weer ? { ...weer, verwachting: weer.verwachting || "" } : undefined,
     items: ontdubbelVerhalen([...nieuw.map(metMeer), ...routineItems], new Set(routineItems)),
     filmpjes: (sOk ? [...extraF, ...(base.filmpjes || [])] : H.filmpjes || []).filter(toegestaan),
+    ...("artikelVideos" in H ? { artikelVideos: verseYoutube(H.artikelVideos) } : {}),
     bronstats: h.bronstats || base.bronstats,
     gegenereerd: hNieuwer ? H.gegenereerd : S.gegenereerd,
     routine_gegenereerd: sOk ? S.gegenereerd : null,
@@ -255,8 +258,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
             // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
-            if (ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw)) {
-              const parsed = JSON.parse(ruw), fix = zonderOverzichten(corrigeerData(parsed));
+            if (ruw.includes('"artikelVideos"') || ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw)) {
+              const parsed = JSON.parse(ruw), fix = metHoofdselectie(zonderOverzichten(corrigeerData(parsed)), nu);
               if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
             }
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });

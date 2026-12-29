@@ -1,0 +1,87 @@
+// De Budget-DO serialiseert alle toegang: reserveren vóór netwerk-I/O, geen KV-teller.
+import { YOUTUBE_MAX_LEEFTIJD, verseYoutube, type ArtikelYoutube } from "../../src/youtube-api";
+import { UA } from "./ua";
+import { haal } from "./haal";
+
+const apiFetch: typeof fetch = (input) => haal(String(input), { ua: UA, accept: "application/json", timeout: 10000, redirect: "error" });
+export const YOUTUBE_DAGLIMIET = 600;
+export const YOUTUBE_INTERVAL = 2 * 3600e3;
+const KANAAL_VERS = 29 * 86400e3;
+export const YOUTUBE_DATA = "youtube-api-data";
+const METER = "youtube-api-meter";
+interface Opslag { get<T>(key: string): Promise<T | undefined>; put(key: string, value: any): Promise<unknown>; delete(key: string): Promise<unknown> }
+type Meter = { dag: string; units: number; stop?: boolean };
+type Data = { poging: number; kanalen: Record<string, { playlist: string; at: number }>; videos: ArtikelYoutube[] };
+export const youtubeDag = (nu: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nu));
+
+export async function ruimYoutube(opslag: Opslag, nu: number) {
+  const d = await opslag.get<Data>(YOUTUBE_DATA);
+  if (!d) return;
+  d.kanalen = Object.fromEntries(Object.entries(d.kanalen).filter(([, k]) => nu - k.at < YOUTUBE_MAX_LEEFTIJD));
+  d.videos = verseYoutube(d.videos, nu);
+  if (!Object.keys(d.kanalen).length && !d.videos.length && nu - d.poging >= YOUTUBE_INTERVAL) await opslag.delete(YOUTUBE_DATA);
+  else await opslag.put(YOUTUBE_DATA, d);
+}
+
+/** Alleen aanroepen onder de mutex van Budget; maximaal 45 netwerkcalls per DO-aanroep. */
+export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, kanalen: string[], netwerk: typeof fetch = apiFetch, klok = Date.now): Promise<ArtikelYoutube[]> {
+  const nu = klok();
+  if (!sleutel) { await opslag.delete(YOUTUBE_DATA); return []; }
+  await ruimYoutube(opslag, nu);
+  const ids = [...new Set(kanalen.filter((id) => /^UC[\w-]{22}$/.test(id)))].slice(0, 40);
+  const d = await opslag.get<Data>(YOUTUBE_DATA) || { poging: 0, kanalen: {}, videos: [] };
+  const vers = () => verseYoutube(d.videos, klok());
+  if (nu - d.poging < YOUTUBE_INTERVAL) return vers();
+  d.poging = nu;
+  await opslag.put(YOUTUBE_DATA, d); // ook een mislukte ronde wacht twee uur
+  const api = async (pad: string, params: Record<string, string>) => {
+    const dag = youtubeDag(klok());
+    let m = await opslag.get<Meter>(METER);
+    if (!m || m.dag !== dag) m = { dag, units: 0 };
+    if (m.stop || m.units >= YOUTUBE_DAGLIMIET) throw new Error("stop");
+    m.units++;
+    await opslag.put(METER, m); // mislukte en afgebroken calls kosten eveneens één unit
+    const u = new URL(`https://www.googleapis.com/youtube/v3/${pad}`);
+    u.search = new URLSearchParams({ ...params, key: sleutel }).toString();
+    const r = await netwerk(u, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(10000), redirect: "error" });
+    // Geen foutobjecten, URLs of responsebodies loggen: die kunnen de sleutel bevatten.
+    const b: any = await r.json().catch(() => null);
+    const quota = b?.error?.errors?.some((e: any) => /quota|dailyLimit/i.test(e?.reason || ""));
+    if (r.status === 403 || quota) { m.stop = true; await opslag.put(METER, m); }
+    if (!r.ok || b?.error || !Array.isArray(b?.items)) throw new Error("stop");
+    return b.items as any[];
+  };
+  try {
+    const ontbreekt = ids.filter((id) => !d.kanalen[id] || nu - d.kanalen[id].at >= KANAAL_VERS);
+    if (ontbreekt.length) {
+      const cs = await api("channels", { part: "contentDetails", id: ontbreekt.join(","), maxResults: "50", fields: "items(id,contentDetails/relatedPlaylists/uploads)" });
+      for (const c of cs) {
+        const playlist = c.contentDetails?.relatedPlaylists?.uploads;
+        if (ontbreekt.includes(c.id) && typeof playlist === "string" && /^[\w-]+$/.test(playlist)) d.kanalen[c.id] = { playlist, at: nu };
+      }
+      await opslag.put(YOUTUBE_DATA, d);
+    }
+    const videoIds = new Set<string>();
+    for (const id of ids) {
+      if (!d.kanalen[id]) continue;
+      const lijst = await api("playlistItems", { part: "contentDetails", playlistId: d.kanalen[id].playlist, maxResults: "5", fields: "items(contentDetails/videoId)" });
+      for (const v of lijst.slice(0, 5)) if (/^[\w-]{11}$/.test(v.contentDetails?.videoId)) videoIds.add(v.contentDetails.videoId);
+    }
+    const videos: ArtikelYoutube[] = [], alleIds = [...videoIds];
+    for (let i = 0; i < alleIds.length; i += 50) {
+      const vs = await api("videos", { part: "snippet,status", id: alleIds.slice(i, i + 50).join(","), fields: "items(id,snippet(title,channelId,channelTitle,publishedAt),status(embeddable,madeForKids,privacyStatus))" });
+      for (const v of vs) if (alleIds.includes(v.id) && ids.includes(v.snippet?.channelId) && v.status?.embeddable === true && v.status?.privacyStatus === "public" && v.status?.madeForKids === false && typeof v.snippet?.title === "string" && typeof v.snippet?.channelTitle === "string") {
+        videos.push({ api: "youtube-v3", titel: v.snippet.title, kanaal: v.snippet.channelTitle, href: `https://www.youtube.com/watch?v=${v.id}`, t: Date.parse(v.snippet.publishedAt), opgehaald: klok() });
+      }
+    }
+    d.videos = verseYoutube(videos, klok());
+    await opslag.put(YOUTUBE_DATA, d); // vervangt ook verwijderde/private/geblokkeerde video's
+  } catch { /* tijdelijk geen nieuwe data; alleen nog niet vervallen metadata teruggeven */ }
+  return vers();
+}
+
+export async function youtubeWektijd(opslag: Opslag): Promise<number | null> {
+  const d = await opslag.get<Data>(YOUTUBE_DATA);
+  const tijden = d ? [...Object.values(d.kanalen).map((k) => k.at), ...d.videos.map((v) => v.opgehaald)] : [];
+  return tijden.length ? Math.min(...tijden) + YOUTUBE_MAX_LEEFTIJD : null;
+}

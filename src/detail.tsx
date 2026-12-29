@@ -4,6 +4,8 @@ import OnderNavigatie from "./ondernavigatie";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArtikelVideo } from "./artikelvideo-ui";
+import type { ArtikelYoutube } from "./youtube-api";
 import type { Bron, Item } from "./types";
 import { BionicText, host } from "./ui";
 import { flushSync } from "react-dom";
@@ -183,7 +185,7 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 
 export { escapeSluit } from "./kopfocus";
 
-export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, zonderNavigatie }: { zonderNavigatie?: boolean; bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
+export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
   if (bewaard) { bewaard = toonBewaard(bewaard); item = bewaard.item; }
   const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
@@ -227,6 +229,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, zo
         {fotos(item).length ? <Beelden urls={fotos(item)} eager className="d-img" /> : null}
         {videobron ? <a className="btn ghost d-more" href={veiligeUrl(videobron.href)} target="_blank" rel="noopener noreferrer">Bekijk video bij {videobron.site}<span className="sr-only"> (opent in nieuw tabblad)</span></a> : null}
       </header>
+      <ArtikelVideo item={item} filmpjes={filmpjes} />
       <BewaarKnop item={item} dag={dag} />
       {item.alleenLink ? <section className="d-kort" aria-label="Lees bij de uitgever">
         {(item.bronnen ?? []).filter((b) => veiligeUrl(b.href)).map((b, n) => <p key={b.href + n}>
