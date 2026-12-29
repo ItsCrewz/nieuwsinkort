@@ -325,6 +325,38 @@ for (const toezichthouder of ["De Nederlandsche Bank", "De Europese Centrale Ban
   }
 }
 
+// Refs #1627: een buitenlandse eigenaar of een niet-getroffen bank scheidt dezelfde storing niet.
+const cyberKop = "Inloggen bij Ayvens en NIBC mislukt door cyberincident";
+const geenToegang = "Klanten van Ayvens en NIBC kunnen niet inloggen.";
+const drieBanken = "BNG, NIBC en Ayvens hebben een cyberincident; klanten kunnen niet inloggen.";
+for (const [a, b] of [
+  ...[
+    "Ayvens is onderdeel van het Franse Société Générale.",
+    "Ayvens is een dochter van de Franse bank Société Générale.",
+    "Het Franse Société Générale is eigenaar van Ayvens.",
+  ].map((zin) => [geenToegang, `${geenToegang} ${zin}`]),
+  ...[
+    "ING, ABN AMRO en Rabobank hebben geen problemen.",
+    "ING, ABN AMRO en Rabobank zijn niet getroffen.",
+    "Er zijn geen problemen bij ING en Rabobank.",
+  ].map((zin) => [drieBanken, `${geenToegang} ${zin}`]),
+]) {
+  for (const paar of permutaties(meldingen({ kop: cyberKop, ai: a, samenvatting: a }, { kop: cyberKop, ai: b, samenvatting: b }))) {
+    for (const uit of [ontdubbelDag(paar), await verifieerDag(paar, { vraag })]) {
+      assert.equal(uit.length, 1, b);
+      assert.equal(herindeel({ ...uit[0], cat: uit[0].cat! }).cat, "nl", b);
+    }
+  }
+}
+// Een buitenlandse dochter is wel de plaats van het incident.
+for (const paar of permutaties(meldingen(
+  { kop: cyberKop, ai: geenToegang },
+  { kop: cyberKop, ai: "Klanten van de Duitse dochter van Ayvens en NIBC kunnen niet inloggen." },
+))) {
+  assert.equal(ontdubbelDag(paar).length, 2);
+  assert.equal((await verifieerDag(paar, { vraag })).length, 2);
+}
+
 // Refs #1608: live-kaarten van 12:15; vervolgverhalen houden hun eigen kaart.
 const middag = JSON.parse(readFileSync("tests/regressie/fixtures/bankkaarten-1608-1215.json", "utf8")) as { gegenereerd: string; items: Kaart[] };
 // De losse oproep stond om 12:15 niet meer in de data; neem hem uit de eerdere snapshot mee.

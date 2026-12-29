@@ -171,9 +171,19 @@ const MAANDEN = "januari februari maart april mei juni juli augustus september o
 const ACHTERGROND = /^(?:ook|eerder\w*)\b|\bna (?:eerdere )?incidenten\b|\bheeft .* klanten in\b/i;
 const OVERZICHT = /\blive(?:blog)?\b|;|\boverzicht\b/i;
 
+// Wie de eigenaar is, zegt niet waar het incident speelt.
+const EIGENDOM = /\b(?:(?:onderdeel|dochter\w*|eigendom) van|overgenomen door|behoort tot|valt onder|in \p{L}+ handen)\b[^,.!?;]*|[^,.!?;]*\b(?:moeder(?:bedrijf|concern|bank|maatschappij)?|eigenaar)\b[^,.!?;]*/giu;
+// Banken die volgens het bericht juist niets merken, zijn niet getroffen.
+const BANK = "\\b(?:(?:ayvens|leaseplan|rabobank|triodos|asn|abn amro|bng|nibc|bunq|ing|sns)(?: bank)?)\\b";
+const BANKLIJST = `${BANK}(?:(?:\\s*,\\s*|\\s+(?:en|of|noch|als)\\s+)(?:(?:ook|bij)\\s+)?${BANK})*`;
+const ONGEMOEID = "\\b(?:geen(?: last van)?(?: (?:de|een|enkele|soortgelijke|vergelijkbare|technische))? (?:problemen|hinder|last|storing\\w*|gevolgen)|niet (?:getroffen|geraakt)|(?:werk\\w*|functione\\w*) (?:gewoon|normaal))\\b";
+const TUSSEN = `(?:(?!\\b(?:maar|terwijl|want|en|door)\\b|${BANK})[^,.!?;]){0,40}?`;
+const NIET_GETROFFEN = new RegExp(`${BANKLIJST}${TUSSEN}${ONGEMOEID}|${ONGEMOEID}${TUSSEN}${BANKLIJST}`, "giu");
+
 function bankNamen(invoer: string): Set<string> {
   // Toezichthouders en centrale banken zijn geen getroffen bank; "De Bank Nederlandse Gemeenten" is BNG.
-  const t = invoer.replace(/\b(?:de )?bank nederlandse gemeenten\b/gi, "BNG").replace(/\b(?:Nederlandsche|Centrale|Nationale) Bank\b/gi, "");
+  const t = invoer.replace(/\b(?:de )?bank nederlandse gemeenten\b/gi, "BNG").replace(/\b(?:Nederlandsche|Centrale|Nationale) Bank\b/gi, "")
+    .replace(NIET_GETROFFEN, "");
   const namen = [
     ...(t.match(/\b(?:ayvens|leaseplan bank|rabobank|triodos|asn bank|abn amro|bng|nibc|bunq)\b/gi) || []),
     ...(t.match(/\b(?:ING|SNS|(?!(?:De|Een|Die|Deze|Bij|Ook) )\p{Lu}[\p{L}-]+ Bank)\b/gu) || []),
@@ -199,7 +209,7 @@ function bankDeel(i: DagKaart) {
   const ander = ANDER_INCIDENT.test(t);
   if (!cyber && !uitval && !ander) return;
   const namen = bankNamen(t);
-  const buitenland = (zin: string) => BUITEN_WOORD.test(zin) && !heeftNlAnker(zin);
+  const buitenland = (zin: string) => BUITEN_WOORD.test(zin.replace(EIGENDOM, "")) && !heeftNlAnker(zin);
   const buiten = buitenland(kop) || zinnen.some((zin) => buitenland(zin) && !ACHTERGROND.test(zin.trim()));
   const plaatsen = [...t.matchAll(/\b(?:in|te) ((?:Den )?\p{Lu}[\p{L}-]+)/gu)].map((m) => m[1])
     .filter((p) => BUITEN_WOORD.test(p) || heeftNlAnker(p) && !/^Nederland/i.test(p)).map(norm);
@@ -445,7 +455,8 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   });
   const cat = bankincident && ["buitenland", "tech"].includes(hoofd.cat || "") && leden.some((i) => i.cat === "nl")
     ? "nl" : hoofd.cat;
-  const dagLand = bankincident && cat === "nl" && oorspronkelijkeDelen.some((i) => heeftNlAnker(tekst(i))) ? "nl" : undefined;
+  // Een buitenlandwoord in een binnenlands bankincident is achtergrond en mag de kaart bij het laden niet verplaatsen.
+  const dagLand = bankincident && cat === "nl" && oorspronkelijkeDelen.some((i) => heeftNlAnker(tekst(i)) || BUITEN_WOORD.test(tekst(i))) ? "nl" : undefined;
   const samenvatting = routine?.samenvatting || beste.samenvatting;
   const punten = routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)?.punten;
   const beperking = bankincident && ![samenvatting, ...(punten || []).slice(0, 3)].some((s) => SPAARGELD_GEBLOKKEERD.test(s || ""))
