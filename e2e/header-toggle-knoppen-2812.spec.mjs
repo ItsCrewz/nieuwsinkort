@@ -5,7 +5,7 @@ import { controleerKopknoppen } from "../tests/regressie/header-toggle-knoppen-2
 
 // Echte feedfixture, zonder externe verzoeken of AI.
 const data = readFileSync(new URL("../tests/fixtures/header-toggle-knoppen-2812.json", import.meta.url), "utf8");
-for (const width of [360, 390, 1440]) for (const theme of ["light", "dark"]) {
+for (const width of [360, 390, 768, 1440]) for (const theme of ["light", "dark"]) {
   test(`kopknoppen ${width}px ${theme}: staten, contrast en tikvlakken`, async ({ page }) => {
     await page.clock.setFixedTime(new Date(JSON.parse(data).gegenereerd));
     await page.setViewportSize({ width, height: 900 });
@@ -23,6 +23,9 @@ for (const width of [360, 390, 1440]) for (const theme of ["light", "dark"]) {
       await expect(b).toHaveAttribute("aria-pressed", String(aan));
       await controleerKopknoppen(page);
       await b.hover();
+      await expect(b).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await page.mouse.move(0, 800);
+      await animatiesKlaar(page);
       await controleerKopknoppen(page);
       await page.keyboard.press("Tab");
       await b.focus();
@@ -35,6 +38,7 @@ for (const width of [360, 390, 1440]) for (const theme of ["light", "dark"]) {
     await expect(page.locator(".leesinstellingen")).not.toHaveAttribute("open");
     await page.locator(".tema").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "dark" ? "light" : "dark");
+    await page.mouse.move(0, 800);
     await animatiesKlaar(page);
     await controleerKopknoppen(page);
   });
