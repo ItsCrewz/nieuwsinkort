@@ -1,4 +1,5 @@
-import { aparteKaart, tweeGedeeld } from "../../src/aparte-kaart";
+import { aparteKaart } from "../../src/aparte-kaart";
+import { tweeGedeeld } from "../../src/officiele-kaart";
 // Dubbele sportitems samenvoegen na de AI-stap (#440): pure module, getest in tests/sport-dubbel.test.ts.
 // cluster() ziet "1500"/"500" niet als eigen woord (eigen() in cluster.ts), dus feedtitels over dezelfde race
 // blijven los. Hier: zelfde eigennaam(en) + zelfde afstand in de kop, binnen 12 uur. Conservatief: bij twijfel los.

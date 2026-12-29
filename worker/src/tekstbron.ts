@@ -1,8 +1,8 @@
 // Documenttekst van #1615-bronnen die geen gewone webpagina hebben: Kamerstukken (docx) en uitspraken (XML van de open-data-API).
 import { primairVan } from "../../src/primaire-bronnen";
 import { decode } from "./parse";
+import { AUTEURSRECHT, auteursrechtUitzondering, begrensVoorwaarden } from "./primair-regels";
 
-const MAX_TEKST = 3500;
 const MAX_BYTES = 2_000_000;
 
 /** Leest hooguit MAX_BYTES en stopt de stroom daarboven; null = te groot. */
@@ -34,14 +34,7 @@ function alineas(xml: string): string[] {
 }
 
 function kap(al: string[]): string[] {
-  const uit: string[] = [];
-  let n = 0;
-  for (const a of al) {
-    if (n + a.length > MAX_TEKST) break;
-    uit.push(a);
-    n += a.length + 1;
-  }
-  return uit;
+  return auteursrechtUitzondering(al.join(" ")) ? [AUTEURSRECHT] : begrensVoorwaarden(al);
 }
 
 /** Inhoudsindicatie en beslissing; zonder inhoudsindicatie niets. De pseudonimisering van de bron blijft staan. */

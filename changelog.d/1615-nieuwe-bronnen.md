@@ -2,3 +2,4 @@
 - Kamerstukken (moties, vragen, initiatieven) van alle fracties verschijnen als „Standpunt van de partij”, hooguit één per fractie per dag, en worden niet geïndexeerd door zoekmachines.
 - Hetzelfde feit van een nieuwe bron en een nieuwssite wordt één kaart met alle bronlinks, zonder foto’s.
 - Gemengde kaarten behouden onafhankelijke nieuwstekst als de officiële bron wegvalt. De feitencontrole toetst ook essentiële voorwaarden bij geld en wetgeving. Zoekmachines krijgen alleen indexeerbare kaarten met verificatiebewijs en toegestane bronlinks.
+- Bij vervallen overnamerechten trekt de Worker afhankelijke tekst in en zoekt hij bij alle resterende nieuwsbronnen naar een onafhankelijke cache. De feitencontrole neemt ook bepalingen uit ingekorte teksten mee. Bij ontdubbelen blijft de officiële tekstbron binnen de linklimiet en verschijnen dubbele kaarten voor hetzelfde officiële stuk één keer.

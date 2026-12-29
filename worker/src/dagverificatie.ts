@@ -1,4 +1,5 @@
-import { aparteKaart, tweeGedeeld } from "../../src/aparte-kaart";
+import { aparteKaart } from "../../src/aparte-kaart";
+import { tweeGedeeld } from "../../src/officiele-kaart";
 import { dagWoorden, dagFeitenBotsen, dagFeitenVergelijker, dagGroepen, dagVergelijker, voegDagSamen, type DagKaart } from "../../src/dagontdubbel";
 import { ams } from "../../src/tijd";
 import { openKaart } from "../../src/open-kaart";

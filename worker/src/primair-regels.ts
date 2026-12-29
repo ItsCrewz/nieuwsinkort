@@ -6,6 +6,30 @@ export type TekstSom = { kop: string; ai: string; samenvatting: string; punten: 
 
 export const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
 export const ONVOLLEDIG = "[artikeltekst onvolledig]";
+export const INGEKORT = "[artikeltekst ingekort]";
+export const AUTEURSRECHT = "[auteursrechtweigering]";
+
+const VOORWAARDE = /voorwaard|uitzonder|termijn|rentevast|drempel|vrijstell|beperking|voor zover|tenzij|mits|uitsluitend|alleen als|geldt (?:voor|bij|vanaf|tot)|(?:meer|minder|korter|langer) dan|ten minste|ten hoogste|minimaal|maximaal|binnen .{1,35} (?:dag|weken|maand|jaar)/i;
+
+/** Houd het invoerplafond aan en reserveer bij afkapping ruimte voor hele bepalingen. */
+export function begrensVoorwaarden(alineas: string[], max = 3500, sectie = new Set<string>()): string[] {
+  if (alineas.join("\n").length <= max) return alineas;
+  const regels = alineas.flatMap((a) => a.length > max / 2 && !sectie.has(a) ? zinnen(a) : [a]);
+  const begin: string[] = [], bepalingen: string[] = [];
+  let lengte = 0, i = 0;
+  for (; i < regels.length && lengte + regels[i].length + 1 <= Math.floor(max * 2 / 3); i++) {
+    begin.push(regels[i]);
+    lengte += regels[i].length + 1;
+  }
+  for (; i < regels.length; i++) {
+    const regel = regels[i];
+    if (!sectie.has(regel) && !VOORWAARDE.test(regel) && !(regels[i - 1]?.length < 70 && VOORWAARDE.test(regels[i - 1]))) continue;
+    lengte += regel.length + 1;
+    if (lengte + INGEKORT.length > max) return [...begin, ONVOLLEDIG];
+    bepalingen.push(regel);
+  }
+  return bepalingen.length ? [...begin, INGEKORT, ...bepalingen] : [...begin, ONVOLLEDIG];
+}
 
 /** Gebalanceerde inhoud van div-elementen waarvan de class aan de test voldoet. */
 function divs(html: string, test: (cls: string) => boolean): string[] {
@@ -36,6 +60,11 @@ function isEngels(t: string): boolean {
 
 /** Tekst uit de officiële artikelpagina, inclusief korte product- en batchregels en tabellen. */
 export function primaireArtikelTekst(html: string, url: string): string[] {
+  const artikel = leesPrimairArtikel(html, url);
+  return artikel.includes(AUTEURSRECHT) ? [] : artikel;
+}
+
+export function leesPrimairArtikel(html: string, url: string): string[] {
   const p = primairVan(url);
   let body = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|svg|figure|figcaption|aside|nav|button|form|header|footer)\b[\s\S]*?<\/\1>/gi, " ");
   const rich = p && p.id !== "haarlem" && p.id !== "cbs" && p.id !== "knmi" ? divs(body, (c) => /(^|\s)rich-text(\s|$)/.test(c)) : [];
@@ -45,13 +74,13 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
     if (h.length) body = h.map((x) => /<(?:p|li|h2|h3|h4)\b/i.test(x) ? x : "<p>" + x + "</p>").join("\n");
     else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
   } else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
-  if (p?.gedeeld && !p.partij && auteursrechtUitzondering(decode(body.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " "))) return [];
+  if (p?.gedeeld && !p.partij && auteursrechtUitzondering(decode(body.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " "))) return [AUTEURSRECHT];
 
   // AFM-geldwaarschuwingen houden net als NVWA en IGJ de volledige tekst.
   const veilig = p?.id === "nvwa" || p?.id === "igj" || (p?.id === "afm" && GELD_WAARSCHUWING.test(body.replace(/<[^>]+>/g, " ").slice(0, 1500)));
   const out: string[] = [];
-  const seen = new Set<string>();
-  let n = 0;
+  const seen = new Set<string>(), sectie = new Set<string>();
+  let n = 0, voorwaardekop = false;
   const max = veilig ? 8000 : 3500;
   // Tabelrijen als één regel, zodat product en batch bij elkaar blijven.
   body = body.replace(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi, (_m, r: string) => {
@@ -62,6 +91,7 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
     const t = decode(m[2].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
     if (!t) continue;
     const kop = /^h/i.test(m[1]);
+    if (kop) voorwaardekop = VOORWAARDE.test(t);
     const veiligBehouden = veilig && kop && /^(?:Meer informatie|Meer over dit onderwerp|Bronnen|Downloads|Hoort bij)\b/i.test(t);
     if (veiligBehouden) {
       // NVWA/IGJ: onder deze koppen kunnen nog product, risico of advies staan.
@@ -73,14 +103,15 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
     if (/^Bekijk de waarschuwing op de website/i.test(t)) continue;
     if (seen.has(t)) continue;
     seen.add(t);
-    if (n + t.length > max) {
+    if ((!p?.gedeeld || veilig) && n + t.length > max) {
       if (veilig) out.push(ONVOLLEDIG);
       break;
     }
     out.push(t);
+    if (voorwaardekop) sectie.add(t);
     n += t.length + 1;
   }
-  return out;
+  return p?.gedeeld && !veilig ? begrensVoorwaarden(out, max, sectie) : out;
 }
 
 const GEEN_NIEUWS = [
@@ -471,8 +502,9 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
     uit.ai = schrijfToe(uit.ai, r);
     uit.samenvatting = schrijfToe(uit.samenvatting, r);
   }
+  if (r.gedeeld && (artikel.includes(ONVOLLEDIG) || artikel.includes(AUTEURSRECHT))) return null;
   if (r.id === "nvwa" || r.id === "igj" || (r.id === "afm" && GELD_WAARSCHUWING.test(titel))) {
-    if (!artikel.length || artikel.includes(ONVOLLEDIG)) return null;
+    if (!artikel.length || artikel.includes(ONVOLLEDIG) || artikel.includes(INGEKORT)) return null;
   }
   const aanvulling = aanvullingVoor(url, titel, artikel.length ? artikel : [bron]);
   if (aanvulling.length) uit.aanvulling = aanvulling;

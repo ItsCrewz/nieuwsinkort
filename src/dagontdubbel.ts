@@ -1,5 +1,6 @@
 import { openKaart } from "./open-kaart";
-import { aparteKaart, standpuntKaart, tweeGedeeld } from "./aparte-kaart";
+import { aparteKaart, standpuntKaart } from "./aparte-kaart";
+import { begrensBronnen, tweeGedeeld } from "./officiele-kaart";
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
@@ -234,7 +235,7 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   if (feit.length && feit.length < leden.length) {
     const kaart = voegDagSamen(feit, routineItems);
     const bronnen = [...(kaart.bronnen || []), ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)];
-    return { ...kaart, bronnen: eenPerUitgever(bronnen).slice(0, 6) };
+    return { ...kaart, bronnen: begrensBronnen(eenPerUitgever(bronnen)) };
   }
   const aanvulling = leden.map((i) => (i as { aanvulling?: string[] }).aanvulling).find((a) => a?.length);
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);

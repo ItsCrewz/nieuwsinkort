@@ -3,6 +3,7 @@ import type { Cand, Cluster } from "./cluster";
 import { normLink } from "../../src/linknorm";
 import { alleenTekst, dagSleutel, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
 import { documentBron } from "./tekstbron";
+import { tekstHash } from "./verificatie";
 import { haalArtikelBatches } from "./ophalen";
 import { auteursrechtUitzondering, heeftNieuwswaarde, ONVOLLEDIG, regelVoor, verdachtenNamen } from "./primair-regels";
 
@@ -15,15 +16,45 @@ export function officieelLid(k: Cluster): PrimairCand | undefined {
 }
 
 export function bruikbaarOfficieel(c: RunCtx, b: PrimairCand): boolean {
-  const artikel = c.st.art?.[normLink(b.href)] || [];
-  return artikel.length > 0 && !artikel.includes(ONVOLLEDIG) &&
+  const link = normLink(b.href);
+  const artikel = c.st.art?.[link] || [];
+  return !c.st.primairPoging?.[link]?.auteursrecht && artikel.length > 0 && !artikel.includes(ONVOLLEDIG) &&
     !auteursrechtUitzondering([b.t, b.s, ...(b.volledig || []), ...artikel].join(" "));
 }
 
 export function verwijderOnbruikbaarOfficieel(c: RunCtx) {
+  c.clusters = c.clusters.filter((k) => !c.st.primairPoging?.[normLink(k.c[0]?.href)]?.auteursrecht);
   for (const k of c.clusters) {
     const off = officieelLid(k);
     if (off && !bruikbaarOfficieel(c, off)) k.c = k.c.filter((b) => b !== off);
+  }
+}
+
+/** Trek bij een expliciete weigering alleen tekst in die op dit stuk rust. */
+export function trekOfficieelIn(c: RunCtx, url: string) {
+  if (!gedeeldeUrl(url)) return;
+  const { st, now } = c, link = normLink(url), vingerafdruk = tekstHash(link);
+  const pogingen = st.primairPoging ||= {};
+  pogingen[link] = { at: now, n: (pogingen[link]?.n || 0) + 1, auteursrecht: true };
+  delete st.art?.[link];
+  delete st.artAt?.[link];
+  delete st.artJ?.[link];
+  c.artVooraf?.delete(link);
+  const gebruiktStuk = (versie: { rss: Record<string, string>; art: Record<string, string> } | undefined) =>
+    !!versie && (vingerafdruk in versie.rss || vingerafdruk in versie.art);
+  for (const [id, som] of Object.entries(st.sums)) {
+    if (id === link || som.officieelGeverifieerd === link || gebruiktStuk(som.bronVersie) ||
+        (id === st.links[link] && !som.bronVersie)) delete st.sums[id];
+  }
+  for (const [bron, id] of Object.entries(st.links)) if (bron === link || !st.sums[id]) delete st.links[bron];
+  for (const [hash, id] of Object.entries(st.hashes || {})) if (!st.sums[id]) delete st.hashes![hash];
+  for (const [id, versie] of Object.entries(st.somAfgekeurdBron || {})) {
+    if (!gebruiktStuk(versie)) continue;
+    delete st.somAfgekeurdBron![id];
+    delete st.somAfgekeurd?.[id];
+  }
+  for (const k of [...c.clusters, ...(c.routineClusters || []).map((r) => r.k)]) {
+    if (k.c.some((b) => normLink(b.href) === link)) for (const b of k.c) delete st.diep?.[normLink(b.href)];
   }
 }
 
@@ -110,13 +141,18 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
     for (const url of urls) {
       const l = normLink(url);
       const r = uit.find((x) => x?.url === url);
+      if (r?.auteursrecht) {
+        trekOfficieelIn(c, url);
+        continue;
+      }
       const al = r?.ok && Array.isArray(r.json) ? r.json.filter((x: unknown): x is string => typeof x === "string" && !!x.trim()) : [];
       if (al.length) {
         st.art[l] = al;
+        (st.artAt ||= {})[l] = now;
         if (st.primairPoging) delete st.primairPoging[l];
       } else {
         const oud = (st.primairPoging ||= {})[l];
-        st.primairPoging[l] = { at: now, n: (oud?.n || 0) + 1 };
+        st.primairPoging[l] = { ...oud, at: now, n: (oud?.n || 0) + 1 };
       }
     }
   }
@@ -131,7 +167,7 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
   }
   if (weg.size) c.clusters = c.clusters.filter((k) => !weg.has(k));
   c.todo = binnenDagmaximum(c, c.todo.filter((k) => {
-    if (weg.has(k)) return false;
+    if (weg.has(k) || st.primairPoging?.[normLink(k.c[0]?.href)]?.auteursrecht) return false;
     const b = k.c[0];
     if (!b || !regelVoor(b.href)) return true;
     const al = st.art![normLink(b.href)] || [];
