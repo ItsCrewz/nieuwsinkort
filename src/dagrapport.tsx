@@ -13,7 +13,7 @@ import type { Data, Item } from "./types";
 import { bronSleutel } from "./uitgever";
 import { valideer } from "./valideer";
 import { alleenVandaag, dataVerouderd } from "./vandaag";
-import { leesMeettijd, meetVandaag, vandaagRegels, type VandaagHistorie } from "./vandaagmeting";
+import { leesMeettijd, meetVandaag, vandaagRegels, type Responsbron, type VandaagHistorie } from "./vandaagmeting";
 
 export type Opname = {
   naam: string; tijd: string; respons: string; commit?: string;
@@ -22,6 +22,7 @@ export type Opname = {
   kv?: { uur?: string | null; "data-vooraf"?: string | null };
   browseropname?: string | null;
   statisch?: string | null;
+  responsbron?: Responsbron;
 };
 export type Manifest = { versie: 1; dedup1608?: string | null; opnamen: Opname[] };
 /** Bestandsinhoud per opname; `null` = niet opgegeven of niet gevonden. */
@@ -43,6 +44,7 @@ export function controleerManifest(m: unknown): Manifest {
   for (const o of x.opnamen) {
     if (!o?.naam || namen.has(o.naam) || typeof o.respons !== "string" || !o.respons) throw new TypeError("Manifest: elke opname heeft een unieke naam en een responsbestand");
     if (!Number.isFinite(leesMeettijd(o.tijd))) throw new TypeError(`Manifest: tijd met tijdzone verwacht bij ${o.naam}`);
+    if (o.responsbron !== undefined && !["statisch", "uurmerge", "data-vooraf"].includes(o.responsbron)) throw new TypeError(`Manifest: ongeldige responsbron bij ${o.naam}`);
     namen.add(o.naam);
   }
   return x;
@@ -235,7 +237,7 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, his
 
     const volledigVandaag = filterNieuws(zichtbaar, { ...STANDAARD, tijd: "vandaag" }, 0, data.gegenereerd, true).items;
     const clientRedenen = new Map(kaarten.filter((k) => k.status === "verborgen").map((k) => [k.id, "client verbergt afgebroken tekst"]));
-    const vandaag = meetVandaag(opname.naam, nu, data0, { ...invoer.kv, statisch: invoer.statisch ?? null }, volledigVandaag, historie, clientRedenen);
+    const vandaag = meetVandaag(opname.naam, nu, data0, { ...invoer.kv, statisch: invoer.statisch ?? null }, volledigVandaag, historie, clientRedenen, opname.responsbron);
     const render = {
       homeFilter: homeFilter.tijd, kandidaten: new Set(homeFilter.items.map(bewaarId)).size,
       model: { mobiel: home.mobiel.length, desktop: home.desktop.length },

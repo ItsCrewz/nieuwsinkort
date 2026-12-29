@@ -1,2 +1,3 @@
 - Het offline dagrapport vergelijkt geldige invoer vanaf Amsterdamse middernacht met de volledige respons en Vandaag, verklaart verschillen per kaart en toont de dekking per uur.
 - Volledig behoud vereist aantoonbaar complete invoer. Eerdere exports blijven meetellen, bronlinks worden per kaart gevolgd en publicatietijden na het meetmoment staan apart.
+- De meting volgt de herkomst van de respons en bewaart expliciete intrekkingen. Alleen geldige versies dragen bronlinks en tijden bij aan een gedeeld artikel-ID.
