@@ -7,6 +7,8 @@ node scripts/dagrapport.mjs tests/fixtures/1616/manifest-2912.json          # te
 node scripts/dagrapport.mjs tests/fixtures/1616/manifest-2912.json --json   # alles, ook per kaart
 ```
 
+Per opname staat er ook een **controle op samenvoegingen** in (#1618): automatische beoordeling van meerbronkaarten, doelen en terugkoppeling voor #1608. Regels: [samenvoegmeting](samenvoegmeting.md#automatische-controle-1618).
+
 ## Manifest
 
 Paden zijn relatief aan het manifest.
