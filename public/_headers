@@ -1,6 +1,9 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/asset-manifest.json
+  Cache-Control: no-store
+
 /
   ! Access-Control-Allow-Origin
 

@@ -9,6 +9,8 @@ import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { magPubliceren, verwijderdeBron } from "../../src/publicatie";
+import { isPromotie } from "./puzzel";
+import { corrigeerRubriek } from "../../src/rubriekcorrectie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
 import { invoerBijKop, verzamelUrl } from "../../src/puntenrelevantie";
 import { ams } from "../../src/tijd";
@@ -47,6 +49,7 @@ export async function kandidaten(c: RunCtx) {
         if (/known_exploited|\.json($|\?)/.test(u)) continue;
         for (const e of [...(R.get(u)?.entries || [])].sort((a, b) => (b.d || 0) - (a.d || 0)).slice(0, f.s.feeds.find((feed: any) => feed.url === u)?.max)) {
           if (!e.t || !e.l) continue;
+          if (isPromotie(e.t, e.l, e.s)) continue; // ook gecachete of via andere ophaalpaden binnengekomen promotie
           if (f.s.id === "officielebekendmakingen" && !BEKENDMAKING_HINTS.test(e.t + " " + e.s)) continue;
           const k = normLink(e.l);
           if (openBron(u)) {
@@ -96,6 +99,7 @@ export async function routine(c: RunCtx) {
     c.statItems = statItems;
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;
+      i.cat = corrigeerRubriek(i).cat;
       i.cat = showCat({ cat: i.cat, items: (i.bronnen || []).map((b: any) => ({ href: b.href || "" })), kop: `${i.kop || ""} ${i.ai || ""}` }) || i.cat;
     }
     const statLinks = new Set(statItems.flatMap((i: any) => (i.bronnen || []).map((b: any) => normLink(b.href || ""))));

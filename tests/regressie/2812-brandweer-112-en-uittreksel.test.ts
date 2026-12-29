@@ -59,7 +59,7 @@ await t("data.json: bestaande uur-data in KV wordt direct gecorrigeerd", async (
 await t("data.json: kant-en-klare data-vooraf (klaar=) wordt gecorrigeerd met nieuwe ETag", async () => {
   const fout = JSON.stringify({ ...data, hoofdselectie: { items: [item], tekort: 0 } });
   const tag = `W/"${"b".repeat(40)}"`;
-  const r = await vraagData({ "data-vooraf": `${dagIso}\n${tag} klaar=${Date.now() + 600e3}\n${fout}` });
+  const r = await vraagData({ "data-vooraf": `${dagIso}\n${tag} klaar=${Date.now() + 600e3} rubriek=2\n${fout}` });
   const body = await r.text();
   assert.ok(!FOUT.test(body)); assert.ok(body.includes(BRAND_AI));
   assert.notEqual(r.headers.get("ETag"), tag);

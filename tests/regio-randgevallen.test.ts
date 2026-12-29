@@ -28,9 +28,10 @@ t("Nederlands anker in kop of samenvatting wint van buitenlandse signalen", () =
   assert.equal(isBuitenland({ kop: "Trump reageert", ai: "Het kabinet spreekt hierover.", bronnen }), false);
 });
 
-t("evenveel buiten- en binnensignalen blijven Nederland, ook met landnaam", () => {
+t("bij evenveel buiten- en binnensignalen beslist het onderwerp", () => {
   const bronnen = [bron("https://voorbeeld.nl/world/1"), bron("https://voorbeeld.nl/binnenland/2")];
-  assert.equal(isBuitenland({ kop: "Trump reageert", bronnen }), false);
+  assert.equal(isBuitenland({ kop: "Trump reageert", bronnen }), true);
+  assert.equal(isBuitenland({ kop: "Trump reageert op het kabinet", bronnen }), false);
   assert.equal(isBuitenland({ kop: "Nieuwsbericht", bronnen: [...bronnen].reverse() }), false);
 });
 

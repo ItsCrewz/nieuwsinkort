@@ -15,7 +15,7 @@ async function voorbereiden(page) {
   return data.items;
 }
 
-// Wat werkt: de tijdpil (aantal in het venster) volgt de klok van een open pagina (useKlok, #767).
+// De tijdpil (aantal in het venster) volgt de klok van een open pagina (useKlok, #767).
 test("een open pagina werkt het tijdvenster bij: aantal in de filterbalk", async ({ page }) => {
   await voorbereiden(page);
   await page.goto("#/");
@@ -24,15 +24,7 @@ test("een open pagina werkt het tijdvenster bij: aantal in de filterbalk", async
   await expect(page.locator(".fpill-n")).toHaveText("7");
 });
 
-// Bekende app-bug (bewijs: git log -S"const zoekFilter = useMemo" → 1ba01689, 19-11-2026, na de #767-fix van 11-11):
-// `zoekFilter` in src/App.tsx is gememoïseerd zonder `klok` (useKlok) als afhankelijkheid, terwijl de filterbalk
-// (`uitkomst`, niet gememoïseerd) wel bijwerkt. De verlopen kaart blijft daardoor op een open pagina staan, zowel op de
-// redactionele voorpagina als in de kaartfeed. De asserties blijven ongewijzigd; verdwijnt de bug, dan meldt Playwright
-// "unexpected pass" en kan test.fail weg.
-const BUG = "App.tsx: zoekFilter-useMemo mist `klok`, verlopen berichten blijven staan op een open pagina (regressie na #767)";
-
 test("voorpagina: een verlopen bericht verdwijnt op een open pagina", async ({ page }) => {
-  test.fail(true, BUG);
   const items = await voorbereiden(page);
   await page.goto("#/");
   const verlopen = page.locator(ARTIKEL).filter({ hasText: items[0].kop.slice(0, 30) });
@@ -43,7 +35,6 @@ test("voorpagina: een verlopen bericht verdwijnt op een open pagina", async ({ p
 });
 
 test("kaartfeed: een open pagina werkt het tijdvenster bij en behoudt de leespositie", async ({ page }) => {
-  test.fail(true, BUG);
   await voorbereiden(page);
   await openKaartFeed(page);
   const kaarten = page.locator(".nf .nc");

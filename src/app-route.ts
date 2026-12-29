@@ -25,7 +25,7 @@ export function markeerFeed(id: string) {
   else if (st && "feed" in st) { const { feed: _weg, ...rest } = st; window.history.replaceState(rest, ""); }
 }
 
-export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>) {
+export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string) => void) {
   const routeRef = useRef(route);
   routeRef.current = route;
 
@@ -33,9 +33,14 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
   useEffect(() => {
     ruimOudeFocusKeuzeOp(browserStorage());
     let volgnummer = 0;
-    const onHash = async () => {
+    let vorigeHash = window.location.hash;
+    let actief = true;
+    const volgRoute = async (handmatig = false) => {
+      if (!actief || (!handmatig && vorigeHash === window.location.hash)) return;
       const nummer = ++volgnummer;
+      volgZoekroute(vorigeHash);
       const next = huidigeRoute();
+      vorigeHash = window.location.hash;
       const prev = routeRef.current;
       const back = prev.selected && !next.selected ? prev.selected : null;
       feedModus.terug = back && window.history.state?.feed === back ? back : null;
@@ -48,7 +53,11 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         try { await laadDetail(); } catch { /* Suspense toont de bestaande foutafhandeling. */ }
         if (nummer !== volgnummer) return;
       }
-      const update = () => { setFocusKey(back); setRoute(next); };
+      const update = () => {
+        if (nummer !== volgnummer) return;
+        setFocusKey(back);
+        setRoute(next);
+      };
       if (kanOvergang(prev, next, veeg)) {
         void metOvergang(() => flushSync(update), openen ? "open" : "terug");
       }
@@ -61,9 +70,18 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         else startTransition(update);
       }
     };
+    const onHash = (e: Event) => { void volgRoute(!e.isTrusted); };
+    // Terug naar een URL met een andere querystring geeft in Chromium alleen popstate.
+    const onPop = () => queueMicrotask(() => { void volgRoute(); });
+    window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
-    return () => { volgnummer++; window.removeEventListener("hashchange", onHash); };
-  }, []);
+    return () => {
+      actief = false;
+      volgnummer++;
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, [setFocusKey, setRoute, volgZoekroute]);
 
   return geveegd;
 }

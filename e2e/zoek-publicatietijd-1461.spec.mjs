@@ -96,7 +96,7 @@ test("de tijdvelden zijn met het toetsenbord bereikbaar, in te vullen en te wiss
 // ---- Overgenomen uit zoek-tijd-overige-filters-1461 ----
 const zoekKnop = (page) => ((page.viewportSize()?.width ?? 1280) <= 1020 ? page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Zoek", exact: true }) : page.getByRole("button", { name: "Zoeken", exact: true }));
 const gevallen = [
-  // Twee representatieve filters naast het tijdvenster; de combinatie met koppen, hele woorden en OF staat nu in tests/zoek-tijdvenster.test.ts.
+  // #1629: zoeken negeert de paginafilters; alle drie de berichten tellen mee. Twee representatieve filters naast het tijdvenster; de combinatie met koppen, hele woorden en OF staat nu in tests/zoek-tijdvenster.test.ts.
   ["regio", { regio: ["haarlem"] }],
   ["relatieve tijd", { tijd: "1u" }],
 ];
@@ -114,18 +114,18 @@ for (const [naam, filter] of gevallen) {
     await zoekKnop(page).click();
     await page.getByRole("searchbox", { name: "Zoek in het nieuws" }).fill("Testwoord");
     await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
-    await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
+    await expect(page.locator(".zoek-status")).toContainText("3 resultaten");
     await page.getByLabel("Vanaf").fill("2026-10-28T11:20");
     await expect(page.locator(".zoek-status")).toContainText("1 resultaat");
     await page.getByLabel("Tot en met").fill("2026-10-28T11:00");
     await expect(page.getByRole("status").filter({ hasText: "De begintijd" })).toBeVisible();
-    await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
+    await expect(page.locator(".zoek-status")).toContainText("3 resultaten");
     await page.getByRole("button", { name: "Wis tijdvenster" }).click();
-    await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
+    await expect(page.locator(".zoek-status")).toContainText("3 resultaten");
   });
 }
 
-test("publicatietijd met sortering oudste eerst", async ({ page }) => {
+test("zoeken rangschikt op nieuwste, ook bij paginasortering oudste eerst", async ({ page }) => {
   const nu = Date.parse("2026-10-28T12:00:00Z");
   await page.clock.install({ time: nu });
   await page.addInitScript(() => localStorage.setItem("nieuwsinkort-filters", JSON.stringify({ sort: "oud" })));
@@ -140,6 +140,6 @@ test("publicatietijd met sortering oudste eerst", async ({ page }) => {
   await page.locator(".zoek-filters-knop").click(); // filters staan achter de knop Filters
   await page.getByLabel("Vanaf").fill("2026-10-28T11:00");
   await expect(page.locator(".zoek-status")).toContainText("2 resultaten");
-  await expect(page.locator("article.verhaal h2").nth(0)).toHaveText("Testwoord 1");
-  await expect(page.locator("article.verhaal h2").nth(1)).toHaveText("Testwoord 0");
+  await expect(page.locator("article.verhaal h2").nth(0)).toHaveText("Testwoord 0");
+  await expect(page.locator("article.verhaal h2").nth(1)).toHaveText("Testwoord 1");
 });

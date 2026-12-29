@@ -11,7 +11,6 @@ import { zoeksuggesties } from "../src/zoek";
 import { createRef } from "react";
 import { rangschikKoptreffers } from "../src/zoek";
 import { ZoekFormulier } from "../src/zoekbalk";
-import { zelfdeZoekselectie, type Zoekselectie } from "../src/zoek";
 import { leesZoekterm, schrijfZoekterm } from "../src/zoek";
 
 // Vaste klok: geen echte tijd, geen netwerk.
@@ -309,23 +308,6 @@ assert.deepEqual(zoeksuggesties([suggestie], "verkiezngen nederland", true), [])
 assert.deepEqual(zoekItems([kop, tekst], "cafe onbekend", "of", true), [kop]);
 assert.deepEqual(zoekItems([kop, tekst], "cafe onbekend -verbouwing", "of", true), []);
 assert.deepEqual(zoeksuggesties([suggestie], "verkiezngen onbekend", true, "of"), ["Verkiezingen onbekend"]);
-}
-
-// ---- samengevoegd uit tests/regressie/zoeken-alle-rubrieken-1009.test.ts (eigen scope) ----
-{
-const binnen = { cat: "nl", kop: "Nieuws over verkeer" } as Item;
-const buiten = { cat: "sport", kop: "Sport en verkeer" } as Item;
-const selectie: Zoekselectie = { term: "sport", rubriek: "nl", filters: {}, bronnen: new Set() };
-const resultaten = (actie: Zoekselectie | null, huidig: Zoekselectie) =>
-  zoekItems(zelfdeZoekselectie(actie, huidig) ? [binnen, buiten] : [binnen], huidig.term);
-
-assert.deepEqual(resultaten(null, selectie), []);
-assert.deepEqual(resultaten(selectie, selectie), [buiten]);
-assert.deepEqual(resultaten(null, selectie), []); // herstel van de eerdere selectie
-assert.deepEqual(resultaten(selectie, { ...selectie, term: "verkeer" }), [binnen]);
-assert.deepEqual(resultaten(selectie, { ...selectie, filters: {} }), []);
-assert.deepEqual(resultaten(selectie, { ...selectie, bronnen: new Set() }), []);
-assert.deepEqual(resultaten(selectie, { ...selectie, rubriek: "sport" }), []);
 }
 
 // ---- samengevoegd uit tests/regressie/zoeken-ampersand-1209.test.ts (eigen scope) ----

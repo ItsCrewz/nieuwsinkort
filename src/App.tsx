@@ -12,13 +12,13 @@ import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Bron, Item, View } from "./types";
+import type { Bron, Cat, Item, View } from "./types";
 import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze, volgFocusKeuze } from "./focuslezen";
-import { actieveBronnen, itemBronSleutel } from "./sources";
+import { actieveBronnen, filterArtikelBronnen, itemBronSleutel } from "./sources";
 import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
 import { videoSlug } from "./slug";
-import { FilterBalk, TIJD_LABEL, houdVolgorde, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
+import { FilterBalk, TIJD_LABEL, CAT_OPT, STANDAARD, houdVolgorde, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
 import { CAT_LABEL, rubriekTabId } from "./tabs";
@@ -26,8 +26,8 @@ import { viewHash, viewTitel } from "./route";
 import { LeegMelding } from "./leegmelding";
 import { bereidMeldingVoor } from "./melding";
 import { zetMeerVersie } from "./meer";
-import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, zoekVideos, zoekBereik, rangschikKoptreffers, normaliseer, scopeTekst, zelfdeZoekselectie } from "./zoek";
-import { Zoekbalk, ZoekActief, ZoekLeeg, type ZoekScope } from "./zoekbalk";
+import { heeftZoekinvoer, bronOpties, filterOpBron, zoeksuggesties, zoekItems, rangschikZoek } from "./zoek";
+import { Zoekbalk, ZoekLeeg, type ZoekScope } from "./zoekbalk";
 import { useKlok } from "./useklok";
 import { markeerFeed } from "./app-route";
 import { maakFeedNavigatie } from "./feedsluiten";
@@ -49,7 +49,6 @@ const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 const OverPagina = lazyHerstel(() => import("./over"));
 
-let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
 
@@ -91,31 +90,23 @@ export default function App() {
   const [sheet, setSheet] = useState(false);
   const [fsheet, setFsheet] = useState(false);
   const sluitFilters = useCallback(() => setFsheet(false), []); // stabiel: FilterBlad herstelt anders focus bij elke filterwijziging (#623)
-  const { zoekTijd, setZoekTijd, zoekBron, setZoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, setZoekmodus, zoekterm, alleenKoppen, setAlleenKoppen, heleWoorden, setHeleWoorden, zoekAllesSelectie, setZoekAllesSelectie, wijzigZoekterm, schrijfZoekUrl, zoekInvoer } = useAppZoeken();
-  const zoekVanafDetail = useRef(false);
+  const { zoekTijd, zoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, zoekterm, alleenKoppen, heleWoorden, zoekRubriek, zoekPeriode, wijzigFilter, wijzigZoekterm, bewaarZoekopdracht, volgZoekroute, zoekInvoer, zoekbalkSleutel } = useAppZoeken();
+  const focusZoekenNaRoute = useRef(false);
   const flt = useFilters();
-  const zoekselectie = { term: zoekterm, rubriek: route.view, filters: flt.f, bronnen: off };
-  const zoekAlles = zelfdeZoekselectie(zoekAllesSelectie, zoekselectie);
-  useEffect(() => {
-    if (!zoekAlles) setZoekAllesSelectie(null);
-  }, [zoekAlles]);
+  const [bewaardItems, setBewaardItems] = useState<Item[]>([]);
   const klok = useKlok(data, flt.f.tijd, flt.vorig);
   const videoKlok = useVideoKlok(route.video ? flt.f.tijd : "alles");
   const vids = useMemo(
     () => (data ? { filmpjes: filterVideos(data.filmpjes, flt.f, flt.vorig, data.gegenereerd) } : null),
     [data, flt.f, flt.vorig, klok, videoKlok]
   );
-  const gefilterdeFilmpjes = useMemo(() => {
-    if (!vids) return [];
-    return zoekVideos(vids.filmpjes, zoekterm, zoekmodus, alleenKoppen, heleWoorden);
-  }, [vids, zoekterm, zoekmodus, alleenKoppen, heleWoorden]);
   useEffect(() => volgGeluid(), []); // ook zonder open speler de voorkeur uit andere tabbladen volgen (#1039)
   useEffect(() => bereidMeldingVoor(), []); // lege live-regio staat klaar vóór de eerste bewaarmelding (schermlezers)
   useVoorladen(vids, data?.gegenereerd, !!route.video); // thumbs vooraf in idle-tijd; video pas bij intentie (tab aanraken/focus)
   const [focusKey, setFocusKey] = useState<string | null>(null);
   useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)
 
-  const geveegd = useHashRoute(route, setRoute, setFocusKey);
+  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute);
 
   // Scroll na het wisselen van pagina: naar boven bij detail en bij een andere rubriek, bij "terug" naar de eerdere
   // lijstpositie (#2612). De lijst scrolt met het venster, dus onthouden we scrollY zolang er geen artikel openstaat.
@@ -157,11 +148,11 @@ export default function App() {
     }
   }, [route.selected, route.view]);
   useLayoutEffect(() => {
-    if (zoekVanafDetail.current && !route.selected && !isOver) {
-      zoekVanafDetail.current = false;
+    if (focusZoekenNaRoute.current && !route.selected && !route.bewaard && !isOver) {
+      focusZoekenNaRoute.current = false;
       zoekInvoer.current?.focus();
     }
-  }, [route.selected, isOver]);
+  }, [route.selected, route.bewaard, isOver]);
 
 
   useEffect(() => {
@@ -193,13 +184,8 @@ export default function App() {
   const closeFeed = useCallback((cat: "filmpjes") => {
     feedNav.sluit(cat);
   }, []);
-  const open = useCallback((key: string) => {
-    schrijfZoekUrl(zoekterm);
-    markeerFeed(key);
-    openedInside = true;
-    window.location.hash = `#/bericht/${key}`;
-  }, [schrijfZoekUrl, zoekterm]);
   const goHome = () => {
+    document.querySelector<HTMLButtonElement>(".zoek-sluit")?.click();
     if (isOver) { window.location.href = "/#/"; return; }
     if (window.location.hash && window.location.hash !== "#/" && window.location.hash !== "#") window.location.hash = "#/";
     else {
@@ -208,40 +194,71 @@ export default function App() {
     }
   };
 
-  const isVideoView = !isOver && !!data && !route.selected && route.view === "filmpjes";
-  const isFeedView = !isOver && !!data && !route.selected && route.view !== "filmpjes";
-  const zoekBasis = useMemo(() => isFeedView && data ? (route.view === "alles" ? data.items : data.items.filter((i) => i.cat === route.view)) : [], [isFeedView, data, route.view]);
-  const zoekFilter = useMemo(() => isFeedView && data && raw ? filterNieuws(zoekBasis, flt.f, flt.vorig, raw.gegenereerd, route.view === "alles") : null, [isFeedView, data, raw, zoekBasis, flt.f, flt.vorig, route.view]);
-  // Koptreffers eerst (#1010); bij sortering "nieuw" eerst op tijd, want NewsFeed sorteert dan niet meer zelf.
+  const kanZoeken = !isOver && !!data && !route.gedeeldeDag;
+  const filterBronnen = useCallback((item: Item) => filterArtikelBronnen(item, index, off), [index, off]);
+  // Zoeken gaat over alles wat er is (#1629): het nieuws plus bewaarde berichten, los van rubriek en dagfilter. Uitgezette bronnen blijven uit.
+  const corpus = useMemo(() => {
+    if (!data) return [];
+    const bekend = new Set(raw?.items.map((i) => artikelId(i) || itemKey(i)));
+    const ouder = bewaardItems.flatMap((i) => {
+      if (bekend.has(artikelId(i) || itemKey(i))) return [];
+      const actief = filterBronnen(i);
+      return actief ? [actief] : [];
+    });
+    return [...data.items, ...ouder];
+  }, [data, raw, bewaardItems, filterBronnen]);
   const bronSleutel = useCallback((it: Item, b: Bron) => itemBronSleutel(index, it, b), [index]);
-  const bronKeuzes = useMemo(() => data ? bronOpties(data.items, bronSleutel) : [], [data, bronSleutel]);
+  const bronKeuzes = useMemo(() => bronOpties(corpus, bronSleutel), [corpus, bronSleutel]);
   const bronLabelGekozen = bronKeuzes.find((o) => o.sleutel === zoekBron)?.label;
   // Een bron die tijdens het zoeken wordt uitgezet verdwijnt uit de opties: keuze wissen en dat melden.
   useEffect(() => {
     if (!zoekBron || !data || bronLabelGekozen) return;
     setZoekBronGewist(zoekBronNaam.current || zoekBron.split("|").slice(1).join("|"));
-    setZoekBron("");
-  }, [zoekBron, data, bronLabelGekozen]);
+    wijzigFilter("zoekBron", "");
+  }, [zoekBron, data, bronLabelGekozen, wijzigFilter]);
   useEffect(() => { if (bronLabelGekozen) zoekBronNaam.current = bronLabelGekozen; }, [bronLabelGekozen]);
-  const kiesZoekBron = (sleutel: string) => { setZoekBronGewist(""); setZoekBron(sleutel); };
+  const kiesZoekBron = (sleutel: string) => { setZoekBronGewist(""); wijzigFilter("zoekBron", sleutel); };
   const metZoekTijd = (items: Item[]) => zoekTijd.pas?.(items, raw?.gegenereerd) ?? items;
-  const zoekItemsBron = zoekFilter && data ? metZoekTijd(filterOpBron(zoekBereik(zoekAlles, data.items, zoekFilter.items), zoekBron, bronSleutel)) : [];
-  const zoekUitkomst = zoekFilter && data ? rangschikKoptreffers(zoekItems(zoekItemsBron, zoekterm, zoekmodus, alleenKoppen, heleWoorden), zoekterm, zoekmodus, heleWoorden) : [];
-  const suggesties = useMemo(() => zoekFilter && data && zoekterm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekItemsBron, zoekterm, alleenKoppen, zoekmodus, heleWoorden) : [], [zoekFilter, data, zoekterm, zoekItemsBron, zoekUitkomst.length, alleenKoppen, zoekmodus, heleWoorden]);
-  // Zonder tijd-, regio-, video- en samengevoegd-filter: wat de filters aan treffers verbergen (#613).
-  const zoekBeperkt = !!zoekFilter && (zoekFilter.tijd !== "alles" || flt.f.video || flt.f.samen || flt.f.regio.length > 0);
-  const wisZoekFilters = () => flt.set({ tijd: "alles", video: false, samen: false, regio: [] });
-  const zoekVerborgen = zoekBeperkt && raw && normaliseer(zoekterm) ? Math.max(0, zoekItems(metZoekTijd(filterOpBron(filterNieuws(zoekBasis, { ...flt.f, tijd: "alles", video: false, samen: false, regio: [] }, flt.vorig, raw.gegenereerd, route.view === "alles").items, zoekBron, bronSleutel)), zoekterm, zoekmodus, alleenKoppen, heleWoorden).length - zoekUitkomst.length) : 0;
-  const zoekScope: ZoekScope | undefined = zoekFilter ? {
-    tekst: zoekAlles ? "Zoeken in alle rubrieken en beschikbare berichten; tijd-, rubriek-, regio-, video- en samenvoegfilters zijn verruimd. Het bronfilter blijft actief." : scopeTekst({ rubriek: route.view === "alles" ? "Home" : CAT_LABEL[route.view as keyof typeof CAT_LABEL] ?? String(route.view), tijd: TIJD_LABEL[zoekFilter.tijd] + (zoekFilter.auto ? " (automatisch)" : ""), bronnenUit: off.size, bron: bronLabelGekozen }),
-    tijdvenster: { ...zoekTijd, wijzig: setZoekTijd },
-    verborgen: zoekAlles ? 0 : zoekVerborgen,
-    wisFilters: zoekAlles ? undefined : zoekBeperkt ? wisZoekFilters : undefined,
-    herstel: zoekAlles ? () => setZoekAllesSelectie(null) : undefined,
+  const rubriekLabel = CAT_LABEL[zoekRubriek as Cat];
+  const periodeLabel = TIJD_LABEL[zoekPeriode as keyof typeof TIJD_LABEL];
+  const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
+  const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
+  const zoekt = zoekcontext && !route.bewaard;
+  const open = useCallback((key: string) => {
+    const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
+    markeerFeed(key);
+    window.location.hash = `#/bericht/${key}`;
+    history.replaceState({ binnen: true, zoekfilters }, "");
+  }, [bewaarZoekopdracht, zoekt]);
+  const naarZoekresultaten = () => {
+    const zoekfilters = bewaarZoekopdracht();
+    window.location.hash = "#/";
+    history.replaceState({ zoekfilters }, "");
+  };
+  const openZoekroute = () => {
+    focusZoekenNaRoute.current = true;
+    if (route.bewaard && window.history.state?.zoekTerug) window.history.back();
+    else naarZoekresultaten();
+  };
+  let zoekBasis = zoekt ? filterOpBron(zoekRubriek ? corpus.filter((i) => i.cat === zoekRubriek) : corpus, zoekBron, bronSleutel) : [];
+  if (zoekt && zoekPeriode) zoekBasis = filterNieuws(zoekBasis, { ...STANDAARD, tijd: zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
+  if (zoekt) zoekBasis = metZoekTijd(zoekBasis);
+  const zoekUitkomst = zoekt ? rangschikZoek(zoekItems(zoekBasis, zoekterm, zoekmodus, alleenKoppen, heleWoorden), zoekterm, zoekmodus, heleWoorden, raw?.gegenereerd) : [];
+  const suggesties = zoekt && zoekterm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekBasis, zoekterm, alleenKoppen, zoekmodus, heleWoorden) : [];
+  const wisZoekFilters = () => {
+    if (history.state?.zoekfilters !== undefined) history.replaceState({ ...history.state, zoekfilters: undefined }, "");
+    wijzigFilter("zoekRubriek", "");
+    wijzigFilter("zoekPeriode", "");
+    kiesZoekBron("");
+    wijzigFilter("zoekTijd", {});
+  };
+  const zoekScope: ZoekScope | undefined = kanZoeken ? {
+    tekst: gekozen.length ? `Gefilterd op ${gekozen.join(", ")}` : "Zoekt in alle rubrieken en beschikbare berichten",
+    wis: wisZoekFilters,
+    rubriek: { waarde: zoekRubriek, naam: rubriekLabel, opties: CAT_OPT.map((c) => [c.id, c.label]), onKies: (v) => wijzigFilter("zoekRubriek", v) },
+    periode: { waarde: zoekPeriode, naam: periodeLabel, opties: (["vandaag", "3u", "1u"] as const).map((t) => [t, TIJD_LABEL[t]]), onKies: (v) => wijzigFilter("zoekPeriode", v) },
+    tijdvenster: { ...zoekTijd, wijzig: (v) => wijzigFilter("zoekTijd", v) },
     bron: { opties: bronKeuzes, gekozen: zoekBron, label: bronLabelGekozen, onKies: kiesZoekBron, gewist: zoekBronGewist || undefined },
-  } : isVideoView ? {
-    tekst: scopeTekst({ rubriek: "Filmpjes", tijd: flt.f.tijd === "auto" ? "Vandaag" : TIJD_LABEL[flt.f.tijd], bronnenUit: off.size }),
-    verborgen: 0,
   } : undefined;
   const top = (
     <>
@@ -254,32 +271,43 @@ export default function App() {
         onHome={goHome}
         onSources={() => setSheet(true)}
         filtered={off.size}
-        filters={(isVideoView || (isFeedView && !route.rubrieken)) && !route.gedeeldeDag}
+        filters={kanZoeken && !route.selected && !route.rubrieken && !zoekt}
         zoeken={(
           <Zoekbalk
+            key={zoekbalkSleutel}
             alleenKoppen={alleenKoppen}
-            onAlleenKoppen={setAlleenKoppen}
+            onAlleenKoppen={(v) => wijzigFilter("alleenKoppen", v)}
             heleWoorden={heleWoorden}
-            onHeleWoorden={setHeleWoorden}
+            onHeleWoorden={(v) => wijzigFilter("heleWoorden", v)}
             modus={zoekmodus}
-            onModus={setZoekmodus}
+            onModus={(v) => wijzigFilter("zoekmodus", v)}
             query={zoekterm}
+            openZoekroute={route.selected || route.bewaard ? openZoekroute : undefined}
             onChange={(term) => {
-              if (term && (isOver || route.selected)) {
+              if (term && isOver) {
                 // Ook /over wordt een gewone approute, zodat het zoekveld zijn focus behoudt.
-                zoekVanafDetail.current = true;
+                focusZoekenNaRoute.current = true;
                 window.history.pushState(null, "", `/${window.location.search}#/`);
                 window.dispatchEvent(new Event("hashchange"));
               }
               wijzigZoekterm(term);
             }}
-            aantal={isVideoView ? gefilterdeFilmpjes.length : zoekUitkomst.length}
+            aantal={zoekUitkomst.length}
+            filtert={gekozen.length > 0}
             invoer={zoekInvoer}
             scope={zoekScope}
           />
         )}
       />
-      <Suspense fallback={null}><KopBewaard data={raw} live={!error} /></Suspense>
+      <Suspense fallback={null}><KopBewaard data={raw} live={!error} onLijst={setBewaardItems} onOpen={isOver ? undefined : (e) => {
+        if (!zoekt) return;
+        const zoekfilters = bewaarZoekopdracht();
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          window.location.hash = "#/bewaard";
+          window.history.replaceState({ zoekTerug: true, zoekfilters }, "");
+        }
+      }} /></Suspense>
       {sheet ? (
         <Foutgrens code="CLIENT_SHEET" herstel={SourcesSheet.herstel}><Suspense fallback={null}>
           <SourcesSheet catalogStatus={catalogStatus} onOpnieuw={catalogOpnieuw} groups={groups} weer={raw?.weer?.bronnen ?? []} off={off} setMany={setMany} reset={reset} onClose={() => setSheet(false)} />
@@ -330,7 +358,8 @@ export default function App() {
               onBack={(opties) => {
                 geveegd.current = !!opties?.geveegd;
                 if (geveegd.current) setTimeout(() => { geveegd.current = false; }, 1000);
-                if (openedInside || window.history.state?.binnen) window.history.back();
+                if (window.history.state?.binnen) window.history.back();
+                else if (zoekcontext) naarZoekresultaten();
                 else window.location.hash = "#/";
               }}
             />
@@ -347,7 +376,7 @@ export default function App() {
   }
 
   const view = route.view;
-  const isVideo = view === "filmpjes";
+  const isVideo = view === "filmpjes" && !zoekt;
   const hidden = filtered?.hidden ?? 0;
   const filterNote = <FilterNotitie aantal={off.size} hidden={hidden} onAanpassen={() => setSheet(true)} onReset={reset} />;
   const alles = view === "alles";
@@ -361,8 +390,9 @@ export default function App() {
       <FilterBlad f={flt.f} set={flt.set} reset={flt.reset} u={uitkomst} bron={basisItems} catBron={data.items} vorig={flt.vorig} alles={alles} video={isVideo} onClose={sluitFilters} />
     </Suspense></Foutgrens>
   ) : null;
-  const zoekLeeg = heeftZoekinvoer(zoekterm) ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} onWisBron={() => kiesZoekBron("")} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); if (zoekAlles) setZoekAllesSelectie({ ...zoekselectie, term }); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} verborgen={zoekVerborgen} onWisFilters={zoekAlles ? undefined : wisZoekFilters} onZoekAlles={!zoekAlles ? () => { setZoekAllesSelectie(zoekselectie); zoekInvoer.current?.focus(); } : undefined} /> : filterLeeg;
-  const rubriekenBalk = route.rubrieken ? null : (
+  const zoekLeeg = zoekt ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} onWisFilters={gekozen.length ? wisZoekFilters : undefined} /> : filterLeeg;
+  const lijstItems = zoekt ? zoekUitkomst : uitkomst?.items ?? [];
+  const rubriekenBalk = zoekt || route.rubrieken ? null : (
     <RubriekenBalk>
       <Tabs data={data} view={view} onChange={setView} horizontaal />
       {!isVideo && filterBalk}
@@ -374,21 +404,21 @@ export default function App() {
     return (
       <Frame top={top} feed>
         <main className="nf-main" id="top" tabIndex={-1}>
-          <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>
+          {!zoekt && <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>}
           {rubriekenBalk}
           {filterBlad}
-          <div id="rubriek-paneel" className="nf-panel" role="tabpanel" aria-labelledby={rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} items={zoekUitkomst} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
+          <div id="rubriek-paneel" className="nf-panel" role={zoekt ? undefined : "tabpanel"} aria-labelledby={zoekt ? undefined : rubriekTabId(view)}>
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}
             verversActief={!error}
             laatstVerversd={laatstVerversd}
-            items={zoekUitkomst}
+            items={lijstItems}
             zoekterm={zoekterm}
             heleWoorden={heleWoorden}
             nieuwsdata={raw}
-            keepOrder={houdVolgorde(flt.f, zoekterm)}
+            keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)}
             empty={zoekLeeg}
             bionic={bionic}
             focusKey={focusKey}
@@ -409,19 +439,17 @@ export default function App() {
           <div className="redactie pagina-video">
             {filterBalk}
             {briefNote && <p className="redactie-melding" role="status">{briefNote}</p>}
-            <ZoekActief query={zoekterm} onWis={() => wijzigZoekterm("")} />
             <Foutgrens key={view} code="CLIENT_VIDEO" herstel={VideoGrid.herstel}><Suspense fallback={null}>
               <VideoGrid
                 key={view}
                 cat="filmpjes"
-                list={gefilterdeFilmpjes}
+                list={vids?.filmpjes ?? []}
                 bionic={bionic}
                 bronFilter
                 enter={!appStatus.introDone && !rustig()}
                 video={route.video}
                 onOpen={(slug) => openFeed("filmpjes", slug)}
                 onCloseFeed={() => closeFeed("filmpjes")}
-                zoek={<ZoekActief query={zoekterm} onWis={() => wijzigZoekterm("")} klasse="feed-zoek" />}
               />
             </Suspense></Foutgrens>
             <Footer />

@@ -9,7 +9,7 @@ import { linkId } from "../../src/artikelid";
 import { heeftBruikbaarBeeld, uniekeBeelden } from "../../src/beeld";
 import { begrensOg } from "../../src/kv";
 import { relevantePunten, verzamelUrl } from "../../src/puntenrelevantie";
-import { isBuitenland } from "../../src/regio";
+import { isBuitenland, opgeslagenNederlandsOnderwerp } from "../../src/regio";
 import { nieuwsteTijd } from "../../src/vandaag";
 import { hhmm } from "./basis";
 import { eenPerUitgever, normLink } from "./cluster";
@@ -111,7 +111,7 @@ export async function fotos(c: RunCtx) {
     for (const k of shown) {
       const s = sumOf(k);
       const id = linkId(k.c.map((c) => st.links[normLink(c.href)]).find((x) => x && st.sums[x]) || k.key);
-      const buitenland = k.cat === "nl" && isBuitenland({ kop: k.c.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: k.c.map((c) => (c.s || "").slice(0, 300)).join(" "), bronnen: k.c.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
+      const buitenland = k.cat === "nl" && isBuitenland({ kop: k.c.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: k.c.map((c) => (c.s || "").slice(0, 300)).join(" "), samenvatting: s?.samenvatting, bronnen: k.c.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
       const laatst = nieuwsteTijd(k.c);
       if (buitenland) k.cat = "buitenland";
       const speciaal = alleenTekst(k.c[0]?.href);
@@ -146,7 +146,8 @@ export async function fotos(c: RunCtx) {
     for (const i of items) delete i._t;
     // Na de AI-stap staat de AI-kop er (bijv. "voetballer"): sport opnieuw bepalen, ook voor items uit eerdere runs; buitenland pas daarna
     for (const i of items) i.cat = sportCatItem(i) || i.cat;
-    for (const i of items) if (i.cat === "nl" && isBuitenland({ kop: i.kop, ai: i.ai, omschrijving: i.bronnen.map((b: any) => b.fd || "").join(" "), bronnen: i.bronnen.map((b: any) => ({ ...b, buitenFeed: buitenL.has(normLink(b.href)) })) })) i.cat = "buitenland";
+    for (const i of items) if (i.cat === "buitenland" && opgeslagenNederlandsOnderwerp(i)) i.cat = "nl";
+    for (const i of items) if (i.cat === "nl" && isBuitenland({ kop: i.kop, ai: i.ai, omschrijving: i.bronnen.map((b: any) => b.fd || "").join(" "), samenvatting: i.samenvatting, bronnen: i.bronnen.map((b: any) => ({ ...b, buitenFeed: buitenL.has(normLink(b.href)) })) })) i.cat = "buitenland";
     // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
     { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
     { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }

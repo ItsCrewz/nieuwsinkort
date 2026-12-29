@@ -1,5 +1,5 @@
 import { BewaarKnop, bewaarUitgebreid } from "./bewaar-knop";
-import { toonBewaard, type BewaardBericht } from "./bewaard";
+import { bewaarId, toonBewaard, type BewaardBericht } from "./bewaard";
 import OnderNavigatie from "./ondernavigatie";
 import { Foutgrens } from "./foutgrens";
 // Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
@@ -171,8 +171,18 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 
 export { escapeSluit } from "./kopfocus";
 
-export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
-  if (bewaard) { bewaard = toonBewaard(bewaard); item = bewaard.item; }
+export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, filterBronnen, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; filterBronnen?: (item: Item) => Item | null; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
+  if (bewaard) {
+    bewaard = toonBewaard(bewaard);
+    item = bewaard.item;
+    if (filterBronnen) {
+      const actief = filterBronnen(item);
+      if (actief !== item) {
+        item = actief ?? { ...item, id: bewaarId(item), bronnen: [] };
+        meerBronnen = item.bronnen;
+      }
+    }
+  }
   const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
   const artRef = useRef<HTMLElement>(null);

@@ -66,6 +66,15 @@ node scripts/build-version.mjs
 test -f dist/index.html && test -f dist/data.json && test -f dist/bronnen.json
 node -e 'const d=require("./public/data.json"); if(!Array.isArray(d.items)||!d.items.length) {console.error("data.json zonder items"); process.exit(1)}'
 
+# Houd dist schoon voor hergebruik en het performancebudget.
+UPLOAD=dist
+if [ "$BRANCH" = "main" ] && [ "$PROJECT" = "nieuwsinkort" ] && [ -z "${DRY_RUN:-}" ]; then
+  UPLOAD="$(mktemp -d "${TMPDIR:-/tmp}/nieuwsinkort-assets.XXXXXX")"
+  trap 'rm -rf "$UPLOAD"' EXIT
+  cp -R dist/. "$UPLOAD/"
+  node scripts/behoud-assets.mjs "$UPLOAD"
+fi
+
 # Project aanmaken als het nog niet bestaat (eenmalig; faalt stil als het al bestaat)
 [ -n "${DRY_RUN:-}" ] || npx wrangler pages project create "$PROJECT" --production-branch main >/dev/null 2>&1 || true
 
@@ -76,7 +85,7 @@ fi
 
 if [ "$BRANCH" = "main" ]; then
   echo "== DEPLOY_BRANCH=main: nieuwe build naar productie"
-  pages_deploy dist main
+  pages_deploy "$UPLOAD" main
   exit 0
 fi
 
