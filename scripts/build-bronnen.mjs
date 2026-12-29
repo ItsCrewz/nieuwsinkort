@@ -62,8 +62,6 @@ const OVERRIDES = [
   [/^Notubiz/i, "Gemeenteraad Haarlem"],
   [/^Burgernet/i, "Burgernet"],
   [/^Rodi\b/i, "Rodi"],
-  [/^Politie X /i, "Politie Haarlem (X)"],
-  [/^Politie\b/i, "Politie"],
   [/Volkskrant/i, "de Volkskrant"],
   [/^OpenAI/i, "OpenAI"],
   [/^Anthropic/i, "Anthropic"],

@@ -1,3 +1,5 @@
+import { publiekePrimaireKaart } from "./primaire-bronnen";
+import { aparteKaart } from "./aparte-kaart";
 // Cloudflare Pages Function: /data.json = data.json van de routine (08:00, statisch in dist/)
 // samengevoegd met de uur-update uit KV (Worker "nieuwsinkort-uur", elk kwartier 06–23).
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
@@ -81,13 +83,15 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const basisItems = Array.isArray(data?.items) ? data.items : [];
   const gecontroleerdeOpen = basisItems.map((i: any) => openPubliekeKaart(i));
   const rawItems = gecontroleerdeOpen.some((i: any, n: number) => i !== basisItems[n]) ? gecontroleerdeOpen : basisItems;
+  const gecontroleerdPrimair = rawItems.map((i: any) => publiekePrimaireKaart(i));
+  const publicatieItems = gecontroleerdPrimair.every((i: any, n: number) => i === rawItems[n]) ? rawItems : gecontroleerdPrimair.filter((i: any) => i !== null);
   const d0 = data as any;
   const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
   const dagVanData = typeof d0?.gegenereerd === "string" && Number.isFinite(Date.parse(d0.gegenereerd)) ? dag(d0.gegenereerd) : "";
   const perItem = itemIntrekkingen(data);
   ingetrokken.push(...perItem);
   const actief = (i: any) => !i?.ingetrokken && !ingetrokken.some((v) => pastBij(v, artikelId(i ?? {}), dagVanData));
-  const toegestaneItems = ingetrokken.length || rawItems.some((i) => i?.ingetrokken) ? rawItems.filter(actief) : rawItems;
+  const toegestaneItems = ingetrokken.length || publicatieItems.some((i) => i?.ingetrokken) ? publicatieItems.filter(actief) : publicatieItems;
   const items = toegestaneItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(magPubliceren).map(schoonPubItem);
   const dagItems = ontdubbelDag(items);
   const selectie = hoofdselectie(dagItems, nu);
@@ -131,7 +135,7 @@ export function merge(S: any, H: any) {
     return !id || !geblokkeerd.has(id);
   };
   const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i));
+  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
   const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem);

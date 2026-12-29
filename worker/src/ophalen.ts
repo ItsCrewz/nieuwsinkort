@@ -2,6 +2,8 @@ import { openBron, OPEN_UA } from "../../src/open-bronnen";
 import { controleerRobots, paginaBeperking, retryTijd } from "./open-robots";
 import { haalOpenFeed } from "./open-feed";
 import { openArtikelTekst, prorailMeta } from "./open-regels";
+import { alleenTekst, PRIMAIR_UA, primairVan } from "../../src/primaire-bronnen";
+import { primaireArtikelTekst } from "./primair-regels";
 import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -83,7 +85,7 @@ export async function runInsta(j: Job, _since: number, t0: number, ig?: IgCache)
 
 // og:image van een artikel (alleen als de feed zelf geen foto had). Leest alleen de <head>; cachen doet de Runner (3 dagen, DO-opslag).
 export async function runOg(j: Job, t0: number): Promise<Res> {
-  if (openBron(j.url)) return { url: j.url, ok: true, status: 200, ms: 0, text: "" };
+  if ((openBron(j.url) || alleenTekst(j.url))) return { url: j.url, ok: true, status: 200, ms: 0, text: "" };
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
   const r = await haal(j.url, { ua: UA, accept: "text/html", timeout: 8000, redirect: "follow", extern: true });
   let html = "";
@@ -158,7 +160,8 @@ async function runOpenArt(j: Job, t0: number): Promise<Res> {
 
 export async function runArt(j: Job, t0: number): Promise<Res> {
   if (openBron(j.url)) return runOpenArt(j, t0);
-  const r = await haal(j.url, { ua: BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
+  const primair = primairVan(j.url);
+  const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort
     return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
@@ -171,12 +174,17 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     html += dec.decode(value, { stream: true });
   }
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
+  if (primair) {
+    const eind = r.url || j.url;
+    if (primairVan(eind)?.id !== primair.id) return { url: j.url, ok: false, status: r.status, err: "artikel verwijst naar een andere bron", ms: Date.now() - t0, json: [] };
+    return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: primaireArtikelTekst(html, j.url) };
+  }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }
 
 // Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.
 export async function runArtJ(j: Job, t0: number): Promise<Res> {
-  if (openBron(j.url)) return { url: j.url, ok: false, status: 403, err: "geen tussenpartij voor deze bron", ms: 0, json: [] };
+  if ((openBron(j.url) || alleenTekst(j.url))) return { url: j.url, ok: false, status: 403, err: "geen tussenpartij voor deze bron", ms: 0, json: [] };
   if (!externeUrl(j.url)) throw new Error("geweigerde externe URL");
   const r = await haal(`https://r.jina.ai/${j.url}`, { accept: "text/plain", headers: { "X-Return-Format": "markdown", "X-Timeout": "15" }, timeout: 25000 });
   if (!r.ok) { r.body?.cancel().catch(() => {}); /* best-effort */ return { url: j.url, ok: false, status: r.status, err: `jina HTTP ${r.status}`, ms: Date.now() - t0, json: [] }; }
@@ -254,7 +262,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     if (j.kind === "feed" && openBron(j.url)) return await haalOpenFeed(j.url, t0);
     // news.ycombinator.com/rss geeft 419 aan Cloudflare-IP's: dezelfde HN-lijst via hnrss.org (werkt wel)
     const u = HN_RSS.test(j.url) ? "https://hnrss.org/best" : j.url;
-    const ua1 = UA;
+    const ua1 = primairVan(u) ? PRIMAIR_UA : UA;
     let r = await get(u, 15000, ua1).catch(async () => { await sleep(1500); return get(u, 20000, ua1); }); // 1x opnieuw bij time-out/netwerkfout
     // De officiële uploads-playlist hoort bij hetzelfde kanaal; iedere run probeert eerst de kanaalfeed.
     const uploads = j.kind === "feed" ? /^https:\/\/www\.youtube\.com\/feeds\/videos\.xml\?channel_id=UC([A-Za-z0-9_-]+)$/.exec(j.url) : null;
@@ -263,7 +271,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       r = await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=UU${uploads[1]}`, 15000, ua1);
       if (r.ok) ytPad = "fallback";
     }
-    if (r.status === 403 || r.status === 429) { await sleep(1500); r = await get(u, 15000, BR_UA, hostHeaders(u)); }
+    if ((r.status === 403 || r.status === 429) && !primairVan(u)) { await sleep(1500); r = await get(u, 15000, BR_UA, hostHeaders(u)); }
     if (uploads && r.ok && !ytPad) ytPad = "primair";
     status = r.status;
     if (!r.ok) return { url: j.url, ok: false, status, code: "SRC_HTTP", err: `HTTP ${status}`, ms: Date.now() - t0 };

@@ -1,3 +1,4 @@
+import { pasRegelsToe, promptRegels, regelVoor } from "./primair-regels";
 import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
 import { openBron } from "../../src/open-bronnen";
 import { openPrompt, pasOpenToe } from "./open-regels";
@@ -155,7 +156,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
   return out;
 }
 
-export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[] };
+export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string };
 export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; aanvulling?: string[]; feiten?: string[]; geenNieuws?: boolean; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
@@ -167,7 +168,7 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
     const id = Number(x?.id);
     const bron = items.find((i) => i.id === id);
     if (!bron) continue;
-    if (bron.url && openBron(bron.url) && x?.nieuwswaarde === false) {
+    if (bron.url && (openBron(bron.url) || regelVoor(bron.url)) && x?.nieuwswaarde === false) {
       out.set(id, { kop: "", ai: "Geen nieuwswaarde.", samenvatting: "", punten: [], geenNieuws: true });
       continue;
     }
@@ -205,6 +206,9 @@ function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<n
     if (bron?.url && openBron(bron.url)) {
       const vast = pasOpenToe(c.som as Sum, bron.url, bron.artikel || [], bron.titels[0] || "");
       if (vast) goed.set(id, vast); else slecht.add(id);
+    } else if (bron?.url && regelVoor(bron.url)) {
+      const gecontroleerd = pasRegelsToe(c.som as Sum, bron.url, bron.origineel || brontekst || "", bron.artikel || [], bron.titels[0] || "");
+      if (gecontroleerd) goed.set(id, gecontroleerd); else slecht.add(id);
     } else goed.set(id, c.som);
   }
 }
@@ -219,12 +223,13 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
     `- "samenvatting": 2 tot 3 korte zinnen met de belangrijkste feiten\n- "punten": hooguit 2 korte kernpunten (elk max 12 woorden), alleen feiten die nog niet in de samenvatting staan; anders een lege lijst\n` +
     `Alleen wat letterlijk in titel of tekst staat: geen interpretatie, gevolgen of oorzaken. De nieuwsbron is nooit verkoper, aanbieder of kanaal. Onduidelijke afkortingen (zoals GCC) neutraal overnemen, niet uitleggen. Liever tegenwoordige tijd en actieve vorm ("is", niet "wordt"). Te dunne tekst: schrijf kort wat er staat; gok niet.\n` +
     `VERBODEN: "staat beschreven op", "is te vinden op", "is te lezen op", "houdt een liveblog", "is live te volgen", "X punten en Y reacties", "het artikel staat", "het artikel beschrijft". Schrijf NOOIT over het artikel of de bron zelf. Schrijf GEEN overzichtssamenvatting van een top-10 of ranglijst alsof één item het nieuwsfeit is. Neem getallen en rangnummers exact over uit de tekst. Bij een ingekorte lijst alleen de zichtbare rangnummers noemen, nooit ontbrekende posities invullen.\n` +
-    `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). Politie/OM: een verdachte is geen dader, noem geen namen van verdachten; neem bij getuigenoproepen en vermissingen telefoonnummers en omschrijvingen exact over. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
+    `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). OM: een verdachte is geen dader, noem geen namen van verdachten. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
     `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
     JSON.stringify(lijst.map((i) => {
       const p = openBron(i.url);
-      return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : {}) };
-    })) + (lijst.some((i) => openBron(i.url)) ? "\nVolg per bericht de extra regels in het veld regels; die gaan voor de algemene instructies. Geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
+      const r = i.url ? regelVoor(i.url) : undefined;
+      return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : r ? { regels: promptRegels(r) } : {}) };
+    })) + (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; die gaan voor de algemene instructies. Geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
   // kleine modellen: geen JSON-modus (niet overal ondersteund), wel JSON vragen en eruit vissen
   const small = /llama-3\.2-[13]b/.test(model);
   // Minder uitvoer per bericht, met vaste ruimte voor de JSON-structuur.
@@ -264,7 +269,7 @@ export async function summarizeMetVerificatie(
     `- "samenvatting": 2 tot 3 korte zinnen met de belangrijkste feiten\n- "punten": hooguit 2 korte kernpunten (elk max 12 woorden), alleen feiten die nog niet in de samenvatting staan; anders een lege lijst\n` +
     `Alleen wat letterlijk in titel of tekst staat: geen interpretatie, gevolgen of oorzaken. De nieuwsbron is nooit verkoper, aanbieder of kanaal. Onduidelijke afkortingen neutraal overnemen, niet uitleggen. Te dunne tekst: schrijf kort wat er staat; gok niet.\n` +
     `VERBODEN: "staat beschreven op", "is te vinden op", "is te lezen op", "houdt een liveblog", "is live te volgen", "X punten en Y reacties", "het artikel staat", "het artikel beschrijft". Schrijf NOOIT over het artikel of de bron zelf. Neem getallen en rangnummers exact over uit de tekst.\n` +
-    `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). Politie/OM: een verdachte is geen dader, noem geen namen van verdachten; neem bij getuigenoproepen en vermissingen telefoonnummers en omschrijvingen exact over. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
+    `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). OM: een verdachte is geen dader, noem geen namen van verdachten. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
     (redenen && redenen.size
       ? "STRENGE HERPOGING: de vorige samenvatting is afgekeurd. Herstel exact de genoemde fouten, blijf 100% bij de brontekst, neem elk nummer en telefoonnummer letterlijk over en schrijf elke bewering expliciet toe aan de bron.\n" +
         "Afkeuringsredenen per id: " + JSON.stringify(Object.fromEntries(redenen)) + "\n"

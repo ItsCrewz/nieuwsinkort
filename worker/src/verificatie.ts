@@ -12,7 +12,7 @@ const VERIF_SYS =
   "Keur een samenvatting AF bij: (1) verzonnen of niet-onderbouwde feiten, (2) verkeerde of verwisselde nummers, telefoonnummers (zoals 0900-0904 vs 112), data, tijdstippen, adressen of bedragen, " +
   "(3) ongesourced commentaar, eigen conclusies, opvulling of dubbele/herhalende zinnen, " +
   "(4) ontbrekende of onjuiste toeschrijving bij beweringen, waarschuwingen, schattingen of verdenkingen (bijv. 'volgens de politie', 'meldt het KNMI', 'volgens het OM'), " +
-  "of (5) bij politie/OM: een verdachte als dader presenteren, namen van verdachten noemen, of telefoonnummers/omschrijvingen bij getuigenoproepen en vermissingen onnauwkeurig weergeven. " +
+  "of (5) bij het OM: een verdachte als dader presenteren of namen van verdachten noemen. " +
   "Wees precies maar niet onredelijk: gewone B1-herformulering van feiten uit de bron is toegestaan. " +
   "Antwoord uitsluitend met geldige JSON, zonder uitleg of markdown.";
 

@@ -46,10 +46,10 @@ const negatief = rss.replace("is gevonden", "is niet gevonden");
 const artikel1 = rss + " De politie heeft de zoektocht beëindigd en bedankt alle inwoners die tips hebben doorgegeven. Volgens de woordvoerder waren er meerdere politieagenten betrokken bij de zoektocht in de omgeving van het centrum.";
 const artikel2 = negatief + " De politie zet de zoektocht voort en vraagt alle inwoners om tips door te geven. Volgens de woordvoerder zijn er meerdere politieagenten betrokken bij de zoektocht in de omgeving van het centrum.";
 
-function wereld(href = "https://www.politie.nl/nieuws/haarlem-vermist") {
+function wereld(href = "https://www.nhnieuws.nl/nieuws/haarlem-vermist") {
   const w = {
     st: undefined as any,
-    cand: { cat: "haarlem", site: "Politie", href, t: "Vermiste man in Haarlem", s: rss, d: t0 } as Cand,
+    cand: { cat: "haarlem", site: "NH Nieuws", href, t: "Vermiste man in Haarlem", s: rss, d: t0 } as Cand,
     artikel: artikel1,
     fetchFout: false,
     mode: "ok" as "ok" | "uitval" | "afkeur",
@@ -105,7 +105,7 @@ function terugval(c: any, titel: string) {
   assert.equal(c.items.length, 1, "het artikel blijft zichtbaar");
   assert.equal(c.items[0].alleenLink, true);
   assert.equal(c.items[0].kop, titel, "oorspronkelijke artikelkop blijft staan");
-  assert.equal(c.items[0].ai, "Lees bij Politie");
+  assert.equal(c.items[0].ai, "Lees bij NH Nieuws");
   assert.equal(c.items[0].samenvatting, "");
 }
 
@@ -168,7 +168,7 @@ function terugval(c: any, titel: string) {
 }
 
 // 3. Artikeltekst verandert terwijl RSS gelijk blijft
-for (const href of ["https://www.politie.nl/nieuws/haarlem-vermist", "https://www.nu.nl/binnenland/haarlem-vermist"]) {
+for (const href of ["https://www.nhnieuws.nl/nieuws/haarlem-vermist", "https://www.nu.nl/binnenland/haarlem-vermist"]) {
   const { w, run } = wereld(href);
   const eerste = await run(0, { verder: true });
   assert.equal(eerste.items.length, 1);

@@ -87,7 +87,7 @@ const usage = (): Usage => ({ neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 
 // 3. 1x afkeur -> strengere herpoging -> goedgekeurd (inclusief verificatie op poging 2)
 {
   const invoer: In[] = [{
-    id: 1, cat: "haarlem", bronnen: ["Politie"],
+    id: 1, cat: "haarlem", bronnen: ["NH Nieuws"],
     titels: ["Politie zoekt getuigen van aanrijding in Haarlem"],
     tekst: "De politie in Haarlem zoekt getuigen van een aanrijding op de Kruisweg op 27 december rond 18.00 uur. Tips kunnen worden doorgegeven via 0900-8844.",
   }];
@@ -187,9 +187,9 @@ async function draai(c: any) {
 
 {
   const t0 = Date.parse("2026-12-28T10:00:00Z"); // 11:00 CET
-  const cand: Cand = { cat: "haarlem", site: "Politie", href: "https://www.politie.nl/nieuws/2026/december/28/04-haarlem-test", t: "Politie zoekt getuigen in Haarlem", s: "De politie in Haarlem zoekt getuigen van een inbraak op de Grote Houtstraat. Bel 0900-8844 met tips.", d: t0 };
+  const cand: Cand = { cat: "haarlem", site: "NH Nieuws", href: "https://www.nhnieuws.nl/nieuws/2026/december/28/04-haarlem-test", t: "Politie zoekt getuigen in Haarlem", s: "De politie in Haarlem zoekt getuigen van een inbraak op de Grote Houtstraat. Bel 0900-8844 met tips.", d: t0 };
 
-  // 5a. 2x afkeur -> neutrale link 'Lees bij Politie'
+  // 5a. 2x afkeur -> neutrale link 'Lees bij NH Nieuws'
   const c2x = maakCtx([cand], async (_m, o) => {
     const user = String(o?.messages?.[1]?.content || "");
     if (user.includes("Te controleren:\n")) return { response: JSON.stringify({ items: [{ id: 1, ok: false, reden: "verzonnen feit" }] }) };
@@ -199,12 +199,12 @@ async function draai(c: any) {
   assert.equal(c2x.items.length, 1);
   assert.equal(c2x.items[0].alleenLink, true);
   assert.equal(c2x.items[0].kop, cand.t);
-  assert.equal(c2x.items[0].ai, "Lees bij Politie");
+  assert.equal(c2x.items[0].ai, "Lees bij NH Nieuws");
   assert.equal(c2x.items[0].samenvatting, "");
   assert.equal(magPubliceren(c2x.items[0]), true);
   assert.equal(Object.keys(c2x.st.sums).length, 0);
 
-  // 5b. Controle-uitval -> neutrale link 'Lees bij Politie', nooit ongecontroleerde samenvatting
+  // 5b. Controle-uitval -> neutrale link 'Lees bij NH Nieuws', nooit ongecontroleerde samenvatting
   const cUitval = maakCtx([cand], async (_m, o) => {
     const user = String(o?.messages?.[1]?.content || "");
     if (user.includes("Te controleren:\n")) throw new Error("timeout");
@@ -213,7 +213,7 @@ async function draai(c: any) {
   await draai(cUitval);
   assert.equal(cUitval.items.length, 1);
   assert.equal(cUitval.items[0].alleenLink, true);
-  assert.equal(cUitval.items[0].ai, "Lees bij Politie");
+  assert.equal(cUitval.items[0].ai, "Lees bij NH Nieuws");
   assert.equal(Object.keys(cUitval.st.sums).length, 0);
   console.log("✓ end-to-end: 2x afkeur en controle-uitval vallen beide terug op neutrale Lees bij-kaart");
 }
@@ -241,19 +241,19 @@ async function draai(c: any) {
   };
 
   // Run 1: oorspronkelijke samenvatting
-  const c1 = maakCtx([{ cat: "haarlem", site: "Politie", href: "https://www.politie.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bron1, d: t1 }], aiRun, { now: t1 });
+  const c1 = maakCtx([{ cat: "haarlem", site: "NH Nieuws", href: "https://www.nhnieuws.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bron1, d: t1 }], aiRun, { now: t1 });
   await draai(c1);
   assert.equal(samCalls, 1);
   assert.equal(c1.items[0].bijgewerkt, undefined);
 
   // Run 2: triviale wijziging -> hergebruik cache, geen nieuwe AI-call
-  const c2 = maakCtx([{ cat: "haarlem", site: "Politie", href: "https://www.politie.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bronTriviaal, d: t1 }], aiRun, { now: t1 + 600e3, st: c1.st });
+  const c2 = maakCtx([{ cat: "haarlem", site: "NH Nieuws", href: "https://www.nhnieuws.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bronTriviaal, d: t1 }], aiRun, { now: t1 + 600e3, st: c1.st });
   await draai(c2);
   assert.equal(samCalls, 1);
   assert.equal(c2.items[0].bijgewerkt, undefined);
 
   // Run 3: inhoudelijke wijziging -> her-samenvatten + 'Bijgewerkt om 12:35'
-  const c3 = maakCtx([{ cat: "haarlem", site: "Politie", href: "https://www.politie.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bronGewijzigd, d: t2 }], aiRun, { now: t2, st: c2.st });
+  const c3 = maakCtx([{ cat: "haarlem", site: "NH Nieuws", href: "https://www.nhnieuws.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bronGewijzigd, d: t2 }], aiRun, { now: t2, st: c2.st });
   await draai(c3);
   assert.equal(samCalls, 2);
   assert.equal(c3.items[0].bijgewerkt, "12:35", "Bijgewerkt om HH:MM in Nederlandse tijd (Europe/Amsterdam)");

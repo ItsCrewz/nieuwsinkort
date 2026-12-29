@@ -14,10 +14,22 @@ export type PubItem = {
   bronnen?: { site?: string; href?: string }[];
 };
 
+// Eenmalige compatibiliteit met oude caches van de op 29-12-2026 verwijderde nieuwsbron.
+export function verwijderdeBron(url: unknown): boolean {
+  return typeof url === "string" && /^(?:https?:\/\/)?(?:[^/?#]*\.)?politie\.nl\.?(?::\d+)?(?:[/?#]|$)/i.test(url);
+}
+export function verwijderdeBronNaam(naam: unknown, href?: unknown): boolean {
+  return verwijderdeBron(href) || (typeof naam === "string" && /^politie(?:\s+rss(?:\s+.*)?|\s+haarlem(?:\s+\(x\))?|\.nl)?$/i.test(naam.trim()));
+}
+
 /** Mag deze kaart op nieuwsinkort.nl gepubliceerd worden? */
 export function magPubliceren(item: PubItem | null | undefined): boolean {
   if (!item || typeof item !== "object") return false;
   if (item.ruw) return false;
+  if (Array.isArray(item.bronnen) && item.bronnen.length) {
+    const b = item.bronnen[0];
+    if (b && verwijderdeBronNaam(b.site, b.href)) return false;
+  }
   if (item.alleenLink) return Array.isArray(item.bronnen) && item.bronnen.length > 0 && typeof item.kop === "string" && !!item.kop.trim() && typeof item.ai === "string" && item.ai.startsWith("Lees bij ");
   if (isWeigering(item)) return false;
   const kop = typeof item.kop === "string" ? item.kop.trim() : "";
@@ -35,6 +47,9 @@ export function magPubliceren(item: PubItem | null | undefined): boolean {
 
 /** Filtert meta-punten uit een bestaand item (ook bij oudere caches of statische data.json). */
 export function schoonPubItem<T extends PubItem>(item: T): T {
+  if (Array.isArray(item.bronnen) && item.bronnen.some((b) => b && verwijderdeBronNaam(b.site, b.href))) {
+    item = { ...item, bronnen: item.bronnen.filter((b) => !b || !verwijderdeBronNaam(b.site, b.href)) };
+  }
   if (!Array.isArray(item.punten) || !item.punten.some((p) => typeof p === "string" && bevatMetaZin(p))) return item;
   return { ...item, punten: item.punten.filter((p) => typeof p !== "string" || !bevatMetaZin(p)) };
 }

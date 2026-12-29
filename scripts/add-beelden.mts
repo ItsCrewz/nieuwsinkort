@@ -1,4 +1,5 @@
 import { openUrl, openKaart } from "../src/open-kaart.ts";
+import { aparteUrl as alleenTekst, aparteKaart } from "../src/aparte-kaart.ts";
 // Foto's bij de berichten van de routine (public/data.json): per bericht de foto's uit alle bronnen.
 //  1. og:image van elk bron-artikel (max 4 per bericht), gecachet 3 dagen in scripts/.cache/og.json
 //  2. zelfde regels als site/Worker (src/beeld.ts): geen logo's/placeholders/kleine plaatjes, zelfde foto in andere maat = dubbel
@@ -24,7 +25,7 @@ const now = Date.now(), TTL = 3 * 864e5;
 const SOCIAL = /instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|tiktok\.com/;
 
 async function ogOf(href: string): Promise<string> {
-  if (openUrl(href)) return "";
+  if (openUrl(href) || alleenTekst(href)) return "";
   const c = og[href];
   if (c && now - c.t < TTL) return c.u;
   let u = "";
@@ -55,7 +56,7 @@ const FEEDS = process.env.FEEDS_JSON || "/workspace/nieuws/feeds.json";
 let feedsOk = 0;
 const feedsFout: string[] = [];
 if (fs.existsSync(FEEDS)) {
-  const feeds = JSON.parse(fs.readFileSync(FEEDS, "utf8")).filter((f: any) => f.werkt && ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"].includes(f.cat) && !f.alleenTekst && !openUrl(f.url) && !oudeInstagramFeed(f.url) && !/^https?:\/\/(x|twitter)\.com/.test(f.url));
+  const feeds = JSON.parse(fs.readFileSync(FEEDS, "utf8")).filter((f: any) => f.werkt && ["nl", "tech", "haarlem", "showbizz", "politiek", "voetbal", "f1", "auto"].includes(f.cat) && !f.alleenTekst && !openUrl(f.url) && !alleenTekst(f.url) && !oudeInstagramFeed(f.url) && !/^https?:\/\/(x|twitter)\.com/.test(f.url));
   await pool(feeds, 8, async (f: any) => {
     try {
       const r = await fetch(f.url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(12000) });
@@ -70,7 +71,7 @@ const D = JSON.parse(fs.readFileSync(file, "utf8"));
 const items: any[] = Array.isArray(D.items) ? D.items : [];
 const fails: string[] = [];
 const per: string[][] = await pool(items, 6, async (it) => {
-  if (openKaart(it)) return [];
+  if (openKaart(it) || aparteKaart(it)) return [];
   const all = (it.bronnen || []).map((b: any) => b.href).filter(Boolean);
   const fromFeed = all.map((h: string) => feedImg.get(normLink(h)));
   // og:image alleen voor bronnen zonder feed-foto
