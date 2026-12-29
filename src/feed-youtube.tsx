@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerProps, SeekApi } from "./feed-bar";
 import { debugEvent } from "./debug";
-import { ytBufferVast, ytStartBesluit, ytEchteFout, autoplayGeblokkeerd, ytEmbedUrl } from "./ytstart";
+import { ytBufferVast, ytStartBesluit, ytEchteFout, autoplayGeblokkeerd, ytEmbedUrl, ytBericht, ytLuister, ytOpdracht } from "./ytstart";
 
-export const YT_ORIGIN = "https://www.youtube-nocookie.com";
 export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld, onAutoplayBlocked, vangnet, setVangnet, onYtFout, onYtSpeelt }: PlayerProps & { id: string; vangnet: boolean; setVangnet: (aan: boolean) => void; onYtFout: (code: unknown) => void; onYtSpeelt: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const klaar = useRef(false);
@@ -32,7 +31,7 @@ export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld
   const post = useCallback((func: string, args: unknown[] = []) => {
     laatsteOpdracht.current = func;
     if (ref.current) ref.current.dataset.ytOpdracht = func;
-    ref.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), YT_ORIGIN);
+    ytOpdracht(ref.current?.contentWindow, func, args);
   }, []);
   const state = useRef({ active, paused, muted });
   state.current = { active, paused, muted };
@@ -45,7 +44,7 @@ export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld
     } else post("pauseVideo");
   }, [post]);
   const listening = useCallback(() => {
-    ref.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id, channel: "widget" }), YT_ORIGIN);
+    ytLuister(ref.current?.contentWindow, id);
   }, [id]);
   const diagnose = useCallback(() => {
     const el = ref.current;
@@ -60,13 +59,7 @@ export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      if (e.origin !== YT_ORIGIN || e.source !== ref.current?.contentWindow) return;
-      let d: { event?: string; info?: unknown; videoId?: string } | null = null;
-      try {
-        d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-      } catch {
-        return;
-      }
+      const d = ytBericht(e, ref.current);
       if (!d) return;
       const infoId = d.info && typeof d.info === "object" ? (d.info as { videoData?: { video_id?: string }; video_id?: string }).videoData?.video_id ?? (d.info as { video_id?: string }).video_id : undefined;
       if ((d.videoId && d.videoId !== id) || (infoId && infoId !== id)) return;

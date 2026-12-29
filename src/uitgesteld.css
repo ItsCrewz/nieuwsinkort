@@ -478,3 +478,25 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 
 
 .detail .bewaar{position:absolute;top:0;bottom:auto;right:44px;height:44px}
+.filmpje-dialoog {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--rad3);
+  background: var(--card);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.filmpje-dialoog::backdrop { background: rgb(0 0 0 / 65%); }
+
+.filmpje-dialoog header { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.filmpje-dialoog h2 { font-size: 1.125rem; font-weight: 650; }
+.filmpje-dialoog .textbtn { flex: none; min-height: 44px; }
+.filmpje-dialoog p { margin-block: 12px; font-size: .875rem; }
+.filmpje-dialoog a { text-decoration: underline; }
+.filmpje-dialoog video { display: block; width: 100%; max-height: 65dvh; background: #000; }
+
+.f-fail:has(.youtube-terugval) { background: rgb(0 0 0 / 88%); color: #fff; }
+.f-fail a.f-btn { color: #111; text-decoration: none; }

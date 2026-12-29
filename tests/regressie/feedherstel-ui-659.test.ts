@@ -15,7 +15,7 @@ let gesloten = 0;
 const root = createRoot(dom.container as unknown as Element);
 const render = (list: Video[]) => root.render(createElement(VideoGrid, {
   list, cat: "filmpjes", bionic: false, bronFilter: false, enter: false,
-  video: videoSlug(videos[0]), onOpen: () => {}, onCloseFeed: () => { gesloten++; },
+  video: videoSlug(videos[0]), naKlik: true, onOpen: () => {}, onCloseFeed: () => { gesloten++; },
 }));
 const slides = () => dom.doc.body.vind((n: Knoop) => (n.attrs.get("class") ?? "").split(" ").includes("fslide"));
 await act(async () => { render(videos); });

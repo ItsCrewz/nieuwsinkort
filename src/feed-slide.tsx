@@ -7,11 +7,12 @@ import { veiligeUrl } from "./url";
 import { slotVan } from "./videopool";
 import { posterVerborgen } from "./poster";
 import { SamenvattingKnop } from "./feed-samenvatting";
-import { geluidVoorSlide } from "./ytstart";
+import { geluidVoorSlide, ytSpelerFout } from "./ytstart";
 import { YouTubePlayer } from "./feed-youtube";
 import { useBar, type PlayerProps, type SeekApi } from "./feed-bar";
 import type { Pool } from "./feed-pool";
 import { NativePlayer } from "./feed-native";
+import { YouTubeTerugval } from "./youtube-speler";
 
 type SlideProps = {
   pool: Pool;
@@ -31,12 +32,15 @@ type SlideProps = {
   onClose: () => void;
   onAutoplayBlocked: () => void;
   onYtBlok: (i: number) => void;
-  onYtFout: (i: number, code: unknown) => void;
   onYtSpeelt: () => void;
 };
-export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount, preload, paused, want, getikt, nativeBlocked, ytBlocked, onTap, onClose, onAutoplayBlocked, onYtBlok, onYtFout, onYtSpeelt }: SlideProps) {
+export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount, preload, paused, want, getikt, nativeBlocked, ytBlocked, onTap, onClose, onAutoplayBlocked, onYtBlok, onYtSpeelt }: SlideProps) {
   const p = playerFor(v);
-  const ytFout = useCallback((code: unknown) => onYtFout(i, code), [i, onYtFout]);
+  const ytId = p?.kind === "youtube" ? youtubeId(p.src) : null;
+  const [ytGeblokkeerd, zetYtGeblokkeerd] = useState(false);
+  const ytFout = useCallback((code: unknown) => {
+    if (ytSpelerFout(code)) zetYtGeblokkeerd(true);
+  }, []);
   const [failed, setFailed] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
   const barEl = useRef<HTMLSpanElement>(null);
@@ -45,7 +49,7 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
   const [posterOk, setPosterOk] = useState(true);
   const [beeld, setBeeld] = useState(false);
   const [vangnet, setVangnet] = useState(false);
-  const playable = !!p && !failed;
+  const playable = !!p && !failed && !ytGeblokkeerd;
   const ytVangnet = p?.kind === "youtube" && active && playable && mount && vangnet;
   // Geluid per bron: een YouTube-blokkade geldt alleen voor deze slide, nooit voor de poolvideo's.
   const ytBlokkeer = useCallback(() => onYtBlok(i), [i, onYtBlok]);
@@ -85,7 +89,7 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
       <div className={`fcol${p?.kind === "youtube" && playable ? " yt-slide" : ""}`}>
         {playable && mount ? (
           p!.kind === "youtube" ? (
-            <YouTubePlayer {...props} id={youtubeId(p!.src)!} vangnet={ytVangnet} setVangnet={setVangnet} onYtFout={ytFout} onYtSpeelt={onYtSpeelt} />
+            <YouTubePlayer {...props} id={ytId!} vangnet={ytVangnet} setVangnet={setVangnet} onYtFout={ytFout} onYtSpeelt={onYtSpeelt} />
           ) : (
             <NativePlayer {...props} kind={p!.kind} src={p!.src} pool={pool} slot={slotVan(i)} />
           )
@@ -115,6 +119,8 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
               </span>
             ) : null}
           </button>
+        ) : ytGeblokkeerd && ytId ? (
+          <div className="f-fail"><YouTubeTerugval id={ytId} feed /></div>
         ) : !playable ? (
           <div className="f-fail">
             <p>{!p ? "Dit filmpje speelt hier niet af." : v.bron === "Instagram" ? "Afspelen lukt niet: de Instagram-link is verlopen of geblokkeerd." : "Afspelen lukt even niet: de bron gaf geen beeld."}</p>

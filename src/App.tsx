@@ -17,7 +17,7 @@ import { bewaarFocusKeuze, browserSessieStorage, browserStorage, leesFocusKeuze,
 import { actieveBronnen, filterArtikelBronnen, itemBronSleutel } from "./sources";
 import { soortVan, startSoort } from "./videosoort";
 import { useVoorladen } from "./usevoorladen";
-import { videoSlug } from "./slug";
+import { videoSlug, vindSlug } from "./slug";
 import { FilterBalk, TIJD_LABEL, CAT_OPT, STANDAARD, houdVolgorde, filterNieuws, filterVideos, useFilters, useVideoKlok } from "./filters";
 import { touchNu } from "./invoer";
 import { volgGeluid } from "./geluid";
@@ -167,6 +167,10 @@ export default function App() {
     setBionic(v);
     bewaarFocusKeuze(browserStorage(), v, browserSessieStorage());
   };
+  const gekozenVideo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!route.video) gekozenVideo.current = null;
+  }, [route.video]);
   const setView = (v: View) => {
     // Touch: Filmpjes opent meteen de verticale feed (sluiten gaat naar het overzicht); desktop houdt het overzicht met kopjes.
     if (v === "filmpjes" && data && touchNu()) {
@@ -174,7 +178,8 @@ export default function App() {
       const list = fl.filmpjes.filter((x) => soortVan(x) === startSoort(fl.filmpjes));
       if (list.length) {
         feedNav.geopend(false);
-        window.location.hash = `#/filmpjes/${encodeURIComponent(videoSlug(list[0]))}`;
+        gekozenVideo.current = videoSlug(list[0]);
+        window.location.hash = `#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`;
         return;
       }
     }
@@ -182,10 +187,12 @@ export default function App() {
     window.location.hash = viewHash(v);
   };
   const openFeed = useCallback((cat: "filmpjes", slug: string) => {
+    gekozenVideo.current = slug;
     feedNav.geopend(true);
     window.location.hash = `#/${cat}/${encodeURIComponent(slug)}`;
   }, []);
   const closeFeed = useCallback((cat: "filmpjes") => {
+    gekozenVideo.current = null;
     feedNav.sluit(cat);
   }, []);
   const goHome = () => {
@@ -453,6 +460,8 @@ export default function App() {
                 bronFilter
                 enter={!appStatus.introDone && !rustig()}
                 video={route.video}
+                gedeeldeFilm={route.video ? vindSlug(data.filmpjes, route.video) : null}
+                naKlik={!!route.video && route.video === gekozenVideo.current}
                 onOpen={(slug) => openFeed("filmpjes", slug)}
                 onCloseFeed={() => closeFeed("filmpjes")}
               />

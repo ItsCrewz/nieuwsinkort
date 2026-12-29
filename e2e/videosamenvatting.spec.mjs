@@ -3,7 +3,7 @@ import { frames } from "./hulp.mjs";
 
 // Samengevoegd uit videosamenvatting-684 en videosamenvatting-focus-911. De data.json-fixture krijgt verse tijden,
 // anders filtert het dagfilter de filmpjes weg ("Nog geen filmpjes vandaag").
-// De videoroute opent via het raster (een directe #/filmpjes/<id> toont eerst het raster).
+// De videoroute opent via een klik op het raster.
 const blad = (page) => page.getByRole("dialog", { name: "Samenvatting" });
 const openVideo = async (page) => {
   await page.goto("/#/filmpjes");

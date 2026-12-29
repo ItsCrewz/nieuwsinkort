@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { maakBronvrij } from "./videopool";
-import { YT_ORIGIN } from "./feed-youtube";
+import { YT_ORIGIN } from "./ytstart";
 import type { Pool } from "./feed-pool";
 import type { SwipePoging } from "./feed-swipe";
 

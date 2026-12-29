@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Item } from "./types";
 import { veiligeUrl } from "./url";
+import { YouTubePrivacy, YouTubeSpeler } from "./youtube-speler";
 import { vindVideo } from "./artikelvideo";
 import { verseYoutube, YOUTUBE_MAX_LEEFTIJD, type ArtikelYoutube } from "./youtube-api";
 
@@ -22,10 +23,8 @@ export function ArtikelVideo({ item, filmpjes }: { item: Item; filmpjes?: Artike
     <p><a href={veiligeUrl(film.href)} target="_blank" rel="noopener noreferrer">
       <svg width="28" height="20" viewBox="0 0 28 20" aria-label="YouTube" role="img" style={{ verticalAlign: "middle" }}><rect width="28" height="20" rx="5" fill="#f00" /><path d="M11 5v10l9-5z" fill="#fff" /></svg>{" "}{film.titel}
     </a>{" · "}{film.kanaal}</p>
-    {toestemming === film.href ? <iframe key={film.href} src={`https://www.youtube-nocookie.com/embed/${id}`} title={film.titel}
-      style={{ width: "100%", aspectRatio: "16/9", minHeight: 200, border: 0 }}
-      allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-      : <><p>Na je klik maakt de YouTube-speler verbinding met Google en worden gegevens zoals je IP-adres en de paginaverwijzing gedeeld. Je gaat akkoord met de <a href={veiligeUrl("https://www.youtube.com/t/terms")} target="_blank" rel="noopener noreferrer">YouTube-voorwaarden</a>. Lees het <a href={veiligeUrl("https://policies.google.com/privacy")} target="_blank" rel="noopener noreferrer">privacybeleid van Google</a>.</p>
+    {toestemming === film.href ? <YouTubeSpeler key={film.href} id={id} titel={film.titel} />
+      : <><YouTubePrivacy />
         <button type="button" className="btn" onClick={() => setToestemming(film.href)}>YouTube-video laden</button></>}
   </section>;
 }

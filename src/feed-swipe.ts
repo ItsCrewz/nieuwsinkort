@@ -3,7 +3,7 @@ import { herstelSwipe, type SwipeMeting } from "./swipemeting";
 import { geluidMag } from "./ytstart";
 import { geluidTik } from "./geluid";
 import { heeftSpeelbareBron, slotVan } from "./videopool";
-import { YT_ORIGIN } from "./feed-youtube";
+import { YT_ORIGIN } from "./ytstart";
 import type { Pool } from "./feed-pool";
 
 export type SwipePoging = { van: number; naar: number; speelde: boolean };
