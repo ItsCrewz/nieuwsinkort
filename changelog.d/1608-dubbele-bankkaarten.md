@@ -1,0 +1,1 @@
+- Kaarten over dezelfde bankstoring worden ook bij verschillende koppen of rubrieken samengevoegd. De kaart blijft in Nederland staan, met alle unieke bronlinks en de beperking voor spaarders. Refs #1608.

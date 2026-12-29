@@ -14,12 +14,12 @@ const mag = (a: DagKaart, b: DagKaart) => !openKaart(a) && !aparteKaart(a) && !o
   ams(a.t).iso === ams(b.t).iso && !dagFeitenBotsen(a, b) && !/\blive(?:blog)?\b|;/i.test(`${a.kop} ${b.kop}`);
 const tokens = (s: string) => new Set(dagWoorden(s));
 const gemeen = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w) && !/^\d+$/.test(w)).length;
-export function dagKandidaten(items: DagKaart[]): DagPaar[] {
-  const vergelijk = dagVergelijker(items), paren = new Map<string, DagPaar>();
+export function dagKandidaten(items: DagKaart[], vergelijk = dagVergelijker(items)): DagPaar[] {
+  const paren = new Map<string, DagPaar>();
   const veto = dagFeitenVergelijker(items);
   const dagen = items.map((i) => i.t && Number.isFinite(new Date(i.t).getTime()) ? ams(i.t).iso : "");
   const overzichten = items.map((i) => /\blive(?:blog)?\b|;/i.test(i.kop || ""));
-  const magPaar = (a: number, b: number) => !openKaart(items[a]) && !aparteKaart(items[a]) && !openKaart(items[b]) && !aparteKaart(items[b]) && !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]);
+  const magPaar = (a: number, b: number) => !openKaart(items[a]) && !aparteKaart(items[a]) && !openKaart(items[b]) && !aparteKaart(items[b]) && !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]) && !vergelijk.bankVeto(items[a], items[b]);
   const koppen = items.map((i) => tokens(i.kop || ""));
   const namen = items.map((i) => tokens([...(i.kop || "").matchAll(/\b\p{Lu}[\p{L}]+/gu)].filter((m) => m.index > 0).map((m) => m[0]).join(" ")));
   const steun = items.map((i) => tokens(`${i.kop} ${i.ai || ""} ${i.samenvatting || ""} ${(i.bronnen || []).map((b) => `${b.ft || ""} ${b.fd || ""} ${b.href.split("/").slice(3).join(" ")}`).join(" ")}`));
@@ -90,7 +90,7 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   for (const [k, v] of Object.entries(cache)) if (!v || !Number.isFinite(v.at) || v.at > nu || v.at < nu - 86400e3 || typeof v.zelfde !== "boolean") delete cache[k];
   const bekend = new Map<string, boolean>();
   // Inhoud + publicatiedag: gewijzigde tekst krijgt nooit een oud oordeel.
-  const kandidaten = dagKandidaten(items), sleutels = new Map<DagPaar, string>();
+  const kandidaten = dagKandidaten(items, vergelijk), sleutels = new Map<DagPaar, string>();
   await Promise.all(kandidaten.map(async (p) => {
     const data = JSON.stringify([p.a, p.b].map((n) => JSON.stringify({ ...compact(items[n]), dag: ams(items[n].t!).iso })).sort());
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
@@ -126,12 +126,15 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   // Begrens ook langdurige opslag; meeliften met state, geen nieuwe KV-schrijver.
   const oud = Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at);
   for (const k of oud.slice(256)) delete cache[k];
-  const index = new Map(items.map((i, n) => [i, n]));
-  const groepen = dagGroepen(items, (a, b) => {
+  const index = new Map<DagKaart, number>(items.map((i, n) => [i, n]));
+  const naOordeel = (a: DagKaart, b: DagKaart) => {
+    if (vergelijk.bankVeto(a, b)) return 0;
     const score = vergelijk(a, b);
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
-  });
+  };
+  const twijfel = vergelijk.bankTwijfel(naOordeel);
+  const groepen = dagGroepen(items, (a, b) => twijfel(a, b) ? 0 : naOordeel(a, b));
   return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
 }
 

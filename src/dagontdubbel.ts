@@ -3,6 +3,7 @@ import { aparteKaart } from "./aparte-kaart";
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
+import { BUITEN_WOORD, heeftNlAnker } from "./regio";
 
 export type DagKaart = {
   kop?: string; ai?: string; samenvatting?: string; cat?: string; t?: number; tijd?: string;
@@ -12,6 +13,8 @@ export type DagKaart = {
   feitContext?: string[];
   /** Oorspronkelijke tekstleden: uitsluitend om bruggen na opslag te blijven blokkeren. */
   dagDelen?: DagKaart[];
+  /** Vastgestelde rubriek voor een gebundelde Nederlandse bankstoring. */
+  dagLand?: "nl";
 };
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const uniek = (s: string[]) => [...new Set(s)].sort();
@@ -51,6 +54,7 @@ export const dagWoorden = (s: string) => norm(s.replace(/\bVerenigde Staten\b/gi
 const tekst = (i: DagKaart) => `${i.kop || ""} ${i.ai || ""} ${i.samenvatting || ""}`;
 const dag = (i: DagKaart) => typeof i.t === "number" && Number.isFinite(i.t) && i.t > 0 && !isNaN(new Date(i.t).getTime()) ? ams(i.t).iso : "";
 const doorsnee = <T>(a: Set<T>, b: Set<T>) => [...a].filter((x) => b.has(x));
+const overlapt = <T>(a: Set<T>, b: Set<T>) => [...a].some((x) => b.has(x));
 const bots = (a: string[], b: string[]) => a.length > 0 && b.length > 0 && !a.some((x) => b.includes(x));
 const INCIDENT = /brand|ongeval|aanval|steek|schiet|reanimatie|explosie|overstrom|aardverschuiv/i;
 
@@ -146,18 +150,178 @@ function contextBotst(ca: string[], cb: string[]): boolean {
   return bedragEuroBotst(ca, cb);
 }
 
+const BANKINCIDENT = /\b(?:cyber[ -]?\w+|beveiligings(?:incident|problem)\w*|veiligheidsincident\w*|security[ -]?incident\w*)\b/i;
+const BANKTOEGANG = /\b(?:inlog\w*|spaarplatform|spaartegoed\w*|spaargeld|spaarrekening\w*)\b/i;
+const SPAARGELD_GEBLOKKEERD = /\b(?:niet|geen)\b[^.!?;]{0,40}\b(?:bij|toegang (?:meer )?tot)\b[^.!?;]{0,35}\b(?:spaargeld|spaartegoed\w*)\b/i;
+const BANKUITVAL = /\b(?:storing\w*|offline)\b/i;
+const TOEGANG_GEBLOKKEERD = /\b(?:niet|onmogelijk|mislukt|uitgeschakeld|uitgezet|geblokkeerd|blokkeer\w*|onbereikbaar|offline)\b/i;
+const ANDER_BANKNIEUWS = /\b(?:gedupeerden|oproep|gezocht|jaarcijfers|uitkeringen?|leefgeld\w*|pinnen)\b/i;
+const ANDER_INCIDENT = /\b(?:apart\w*|ander\w*|tweede|volgend\w*) (?:\w+[ -])?(?:(?:cyber|beveiligings|veiligheids|security[ -]?)?incident|storing|cyberaanval)\w*\b|\b(?:weer|opnieuw) (?:offline|getroffen|onbereikbaar)\b|\b(?:opnieuw|na (?:het )?herstel)\b[^.!?;]{0,40}\b(?:niet inlog\w*|uitval\w*|uitgevall\w*|storing\w*|offline|(?:cyber|beveiligings|veiligheids)?incident)\b|\b(?:gepland onderhoud|stroomstoring)\b/i;
+const TERUGBLIK = /\b(?:terugblik|reconstructie)\b|\b(?:vorige?|afgelopen) (?:week|maand|jaar)\b|\b\d+ (?:dagen|weken|maanden|jaar) geleden\b/i;
+// Zijpaden (rechtszaak, geld, test, politiek) zijn geen storing; alleen een actueel signaal verbindt op banknamen.
+const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers)\b/i;
+const ACTUEEL = /\b(?:inlogproblemen|onbereikbaar|plat|stil|getroffen|treft|kampen|hinder)\b|\b(?:hebben|heeft|is er|zijn er|door)\b[^.!?;]{0,30}(?:(?:cyber|beveiligings|veiligheids|security)[ -]?incident|cyberaanval)/i;
+const AANVALSTYPE = /\b(ransomware|phishing|ddos|datalek)\w*\b/gi;
+const GELEKT = /\b(?:klant)?gegevens\b[^.!?;]{0,35}\b(?:gelekt|uitgelekt|op straat)\b/i;
+const INCIDENTDATUM = /\b(?:(?:op|van|in) (\d{1,2}) |(?:in|van) )(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)(?: (\d{4}))?\b/i;
+const MAANDEN = "januari februari maart april mei juni juli augustus september oktober november december".split(" ");
+const ACHTERGROND = /^(?:ook|eerder\w*)\b|\bna (?:eerdere )?incidenten\b|\bheeft .* klanten in\b/i;
+const OVERZICHT = /\blive(?:blog)?\b|;|\boverzicht\b/i;
+
+function bankNamen(t: string): Set<string> {
+  const namen = [
+    ...(t.match(/\b(?:ayvens|leaseplan bank|rabobank|triodos|asn bank|abn amro|bng|bank nederlandse gemeenten|nibc|bunq)\b/gi) || []),
+    ...(t.match(/\b(?:ING|SNS|\p{Lu}[\p{L}-]+ Bank)\b/gu) || []),
+  ];
+  const aliassen: Record<string, string> = { leaseplan: "ayvens", "bank nederlandse gemeenten": "bng" };
+  return new Set(namen.map((n) => norm(n).replace(/ bank$/, "")).map((n) => aliassen[n] || n));
+}
+
 type Profiel = { titelInhoud: boolean; dag: string; context: string[]; steun: Set<string>; kop: Set<string>; vol: Set<string>; namen: Set<string>; bigram: Set<string>; };
 const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i];
-export function dagVergelijker(items: DagKaart[]) {
-  const vergelijk = vergelijkEnkel(items.flatMap(delen)), veto = new Map(items.map((i) => [i, context(i)]));
-  return (a: DagKaart, b: DagKaart) => {
-    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
-    let score = 1;
-    for (const x of delen(a)) for (const y of delen(b)) score = Math.min(score, vergelijk(x, y));
-    return contextBotst(veto.get(a)!, veto.get(b)!) ? 0 : score;
-  };
+
+function bankDeel(i: DagKaart) {
+  const kop = i.kop || "";
+  const t = [kop, i.ai, i.samenvatting].filter(Boolean).join(". ");
+  if (OVERZICHT.test(kop) || ANDER_BANKNIEUWS.test(kop)) return;
+  const types = [...t.matchAll(AANVALSTYPE)].map((m) => m[1].toLowerCase());
+  if (GELEKT.test(t)) types.push("datalek");
+  const cyber = !!types.length || BANKINCIDENT.test(t);
+  const zinnen = t.split(/[.!?;]+/);
+  const isUitval = (zin: string) => BANKUITVAL.test(zin) || SPAARGELD_GEBLOKKEERD.test(zin) || BANKTOEGANG.test(zin) &&
+    (TOEGANG_GEBLOKKEERD.test(zin) || /\b(?:zet|zetten)\b[^.!?;]{0,40}\buit\b/i.test(zin));
+  const uitval = zinnen.some(isUitval);
+  const ander = ANDER_INCIDENT.test(t);
+  if (!cyber && !uitval && !ander) return;
+  const namen = bankNamen(t);
+  const buitenland = (zin: string) => BUITEN_WOORD.test(zin) && !heeftNlAnker(zin);
+  const buiten = buitenland(kop) || zinnen.some((zin) => buitenland(zin) && !ACHTERGROND.test(zin.trim()));
+  const plaatsen = [...t.matchAll(/\b(?:in|te) ((?:Den )?\p{Lu}[\p{L}-]+)/gu)].map((m) => m[1])
+    .filter((p) => BUITEN_WOORD.test(p) || heeftNlAnker(p) && !/^Nederland/i.test(p)).map(norm);
+  const aantal = /\b(\d+|twee|drie|vier|vijf) (?:nederlandse banken|banken in nederland)\b/i.exec(t)?.[1];
+  const incidentDag = t.match(/\b(?:incident|storing|aanval) van ((?:maan|dins|woens|donder|vrij|zater|zon)dag)\b/i)?.[1].toLowerCase();
+  const naamloos = !namen.size && cyber && uitval && aantal ? WOORDGETAL[aantal.toLowerCase()] || Number(aantal) : 0;
+  if (!namen.size && naamloos < 2) return;
+  const datum = t.match(INCIDENTDATUM);
+  const relatief = kop.match(/\b(vandaag|gisteren)\b/i)?.[1] || t.match(/\b(?:incident|storing|aanval) van (vandaag|gisteren)\b/i)?.[1];
+  const publicatiedag = relatief && dag(i);
+  const gedateerd = datum ? [datum[1] ? +datum[1] : undefined, MAANDEN.indexOf(datum[2].toLowerCase()) + 1, ...(datum[3] ? [+datum[3]] : [])]
+    : publicatiedag ? new Date(Date.parse(publicatiedag) - (relatief?.toLowerCase() === "gisteren" ? 86400_000 : 0))
+      .toISOString().slice(0, 10).split("-").map(Number).reverse() : [];
+  // Een waarschuwing telt alleen als zijpad wanneer de kop zelf geen uitval meldt.
+  const zijpad = ZIJPAD.test(kop) || /\bOM\b/.test(kop) || /\bwaarschuw/i.test(kop) && !isUitval(kop);
+  return { namen, cyber, uitval, actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik: TERUGBLIK.test(t) };
 }
-function vergelijkEnkel(items: DagKaart[]) {
+
+function bankProfiel(i: DagKaart, profielen: Map<DagKaart, ReturnType<typeof bankDeel>>) {
+  if (openKaart(i) || aparteKaart(i)) return;
+  const datum = dag(i);
+  if (!datum) return;
+  const onderdelen = delen(i).map((deel) => dag(deel) === datum ? profielen.get(deel) : undefined);
+  if (!onderdelen.every((p) => p !== undefined)) return;
+  if (onderdelen.some((p) => p.buiten || p.terugblik || p.ander || p.zijpad)) return;
+  if (!onderdelen.some((p) => p.actueel)) return;
+  const geldig = onderdelen;
+  const namen = new Set(geldig.flatMap((p) => [...p.namen]));
+  // Een opgeslagen bundel mag geen banken toevoegen die nergens gezamenlijk zijn genoemd.
+  if (!geldig.some((p) => p.namen.size === namen.size)) return;
+  if (geldig.some((p) => p.naamloos && p.naamloos < namen.size)) return;
+  return { datum, namen, cyber: geldig.some((p) => p.cyber), uitval: geldig.some((p) => p.uitval),
+    naamloos: geldig.find((p) => p.naamloos)?.naamloos || 0 };
+}
+
+type BankProfiel = NonNullable<ReturnType<typeof bankProfiel>>;
+function bankKernPast(a: BankProfiel, b: BankProfiel): boolean {
+  const gedeeld = doorsnee(a.namen, b.namen).length;
+  return a.datum === b.datum && gedeeld >= 2 && gedeeld === Math.min(a.namen.size, b.namen.size)
+    && (a.cyber && b.cyber || a.uitval && b.uitval);
+}
+
+export function dagVergelijker(items: DagKaart[]) {
+  const oorspronkelijkeDelen = new Map(items.map((i) => [i, delen(i)]));
+  const alleDelen = [...oorspronkelijkeDelen.values()].flat();
+  const veto = new Map([...new Set([...items, ...alleDelen])].map((i) => [i, context(i)]));
+  const vergelijk = vergelijkEnkel(alleDelen, veto);
+  const bankDelen = new Map([...new Set(alleDelen)].map((i) => [i, bankDeel(i)]));
+  const banken = new Map(items.map((i) => [i, bankProfiel(i, bankDelen)]));
+  const bankBotst = (a: DagKaart, b: DagKaart) => {
+    const x = bankDelen.get(a), y = bankDelen.get(b);
+    return !!x && !!y && (x.ander !== y.ander || x.buiten !== y.buiten || x.terugblik !== y.terugblik || x.zijpad !== y.zijpad ||
+      bots(x.types, y.types) || bots(x.plaatsen, y.plaatsen) ||
+      !!x.incidentDag && !!y.incidentDag && x.incidentDag !== y.incidentDag ||
+      x.gedateerd.some((waarde, n) => waarde !== undefined && y.gedateerd[n] !== undefined && waarde !== y.gedateerd[n]));
+  };
+  const perDeelpaar = (a: DagKaart, b: DagKaart, toets: (x: DagKaart, y: DagKaart) => boolean) =>
+    oorspronkelijkeDelen.get(a)!.some((x) => oorspronkelijkeDelen.get(b)!.some((y) => toets(x, y)));
+  const bankVeto = (a: DagKaart, b: DagKaart) => perDeelpaar(a, b, bankBotst);
+  const feitenPassen = (a: DagKaart, b: DagKaart) => !perDeelpaar(a, b, (x, y) => {
+    const dx = bankDelen.get(x), dy = bankDelen.get(y);
+    return contextBotst(veto.get(x)!, veto.get(y)!) || bankBotst(x, y) || !!(dx?.naamloos && !dy || dy?.naamloos && !dx);
+  });
+  const kernen = [...banken].filter((paar): paar is [DagKaart, BankProfiel] => !!paar[1] && paar[1].namen.size >= 2);
+  const bankAnkers = new Map<DagKaart, Set<DagKaart>>();
+  // Bereken per kernpaar één keer of een deelbericht ze uit elkaar moet houden.
+  const strijdig = new Map(kernen.map(([i]) => [i, new Set<DagKaart>()]));
+  for (const [n, [a, x]] of kernen.entries()) for (const [b, y] of kernen.slice(n + 1)) {
+    if (!bankKernPast(x, y) || !feitenPassen(a, b)) {
+      strijdig.get(a)!.add(b);
+      strijdig.get(b)!.add(a);
+    }
+  }
+  for (const [i, p] of banken) {
+    if (!p) continue;
+    const passend = new Set<DagKaart>();
+    for (const [anker, kern] of kernen) {
+      if (p.datum !== kern.datum) continue;
+      const match = p.namen.size >= 2 ? bankKernPast(p, kern)
+        : p.namen.size ? p.uitval && kern.uitval && overlapt(p.namen, kern.namen)
+        : kern.cyber && p.naamloos === kern.namen.size;
+      if (i === anker || match && feitenPassen(i, anker)) passend.add(anker);
+    }
+    if ([...passend].every((anker) => !overlapt(strijdig.get(anker)!, passend))) bankAnkers.set(i, passend);
+  }
+  const scorePaar = (a: DagKaart, b: DagKaart) => {
+    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
+    if (contextBotst(veto.get(a)!, veto.get(b)!) || !feitenPassen(a, b)) return 0;
+    const delenA = oorspronkelijkeDelen.get(a)!, delenB = oorspronkelijkeDelen.get(b)!;
+    const bankA = bankAnkers.get(a), bankB = bankAnkers.get(b);
+    if (bankA && bankB && overlapt(bankA, bankB) &&
+        (!strijdig.has(a) || !strijdig.get(a)!.has(b))) return 0.9;
+    let score = 1;
+    for (const x of delenA) for (const y of delenB) {
+      const px = bankDelen.get(x), py = bankDelen.get(y);
+      if (px && py) {
+        const kleiner = Math.min(px.namen.size, py.namen.size);
+        const gedeeld = doorsnee(px.namen, py.namen).length;
+        if (gedeeld !== kleiner || px.naamloos && py.namen.size || py.naamloos && px.namen.size) return 0;
+      }
+      score = Math.min(score, vergelijk(x, y));
+    }
+    return score;
+  };
+  // Een neutrale kaart hoort niet willekeurig bij een van twee strijdige incidenten.
+  const bankKaarten = [...oorspronkelijkeDelen].filter(([, ds]) => ds.some((d) => bankDelen.get(d))).map(([i]) => i);
+  const bankConflicten: [DagKaart, DagKaart][] = [];
+  for (const [n, a] of bankKaarten.entries()) for (const b of bankKaarten.slice(n + 1)) {
+    if (bankVeto(a, b)) bankConflicten.push([a, b]);
+  }
+  const bankTwijfel = (score: typeof scorePaar) => {
+    const dubbelzinnig = new Map(bankKaarten.map((i) => [i, new Set<DagKaart>()]));
+    for (const [a, b] of bankConflicten) for (const i of bankKaarten) {
+      if (i === a || i === b || score(i, a) < 0.9 || score(i, b) < 0.9) continue;
+      dubbelzinnig.get(i)!.add(a);
+      dubbelzinnig.get(i)!.add(b);
+    }
+    return (a: DagKaart, b: DagKaart) => dubbelzinnig.get(a)?.has(b) || dubbelzinnig.get(b)?.has(a);
+  };
+  const botst = bankTwijfel(scorePaar);
+  return Object.assign(
+    (a: DagKaart, b: DagKaart) => botst(a, b) ? 0 : scorePaar(a, b),
+    { bankVeto: (a: DagKaart, b: DagKaart) => botst(a, b) || bankVeto(a, b), bankTwijfel },
+  );
+}
+
+function vergelijkEnkel(items: DagKaart[], veto: Map<DagKaart, string[]>) {
   const profielen = new Map<DagKaart, Profiel>();
   const df = new Map<string, number>(), titels = new Set<string>();
   for (const i of new Set(items)) {
@@ -165,10 +329,10 @@ function vergelijkEnkel(items: DagKaart[]) {
     const namen = new Set(dagWoorden([...(i.kop || "").matchAll(/\b(?:\p{Lu}[\p{L}]+|[a-z]\p{Lu}[\p{L}]+)/gu)]
       .filter((m) => m.index !== 0 || /^\s+(?:(?:de|van|ten|der)\s+)?\p{Lu}/u.test((i.kop || "").slice(m[0].length)))
       .map((m) => m[0]).join(" ")));
-    const vol = new Set(dagWoorden(tekst(i)));
+    const t = tekst(i), vol = new Set(dagWoorden(t));
     const bigram = new Set(ks.slice(1).map((w, n) => `${ks[n]} ${w}`));
-    const steun = new Set(dagWoorden(`${tekst(i)} ${(i.bronnen || []).map((b) => `${b.ft || ""} ${b.fd || ""} ${b.href.split("/").slice(3).join(" ")}`).join(" ")}`));
-    profielen.set(i, { titelInhoud: ks.some((w) => !/^\d+$/.test(w)), steun, dag: dag(i), context: context(i), kop, vol, namen, bigram });
+    const steun = new Set(dagWoorden(`${t} ${(i.bronnen || []).map((b) => `${b.ft || ""} ${b.fd || ""} ${b.href.split("/").slice(3).join(" ")}`).join(" ")}`));
+    profielen.set(i, { titelInhoud: ks.some((w) => !/^\d+$/.test(w)), steun, dag: dag(i), context: veto.get(i)!, kop, vol, namen, bigram });
     if (!titels.has(norm(i.kop || ""))) for (const w of kop) df.set(w, (df.get(w) || 0) + 1);
     titels.add(norm(i.kop || ""));
   }
@@ -191,7 +355,7 @@ function vergelijkEnkel(items: DagKaart[]) {
       if (bots(waar(pa), waar(pb))) return 0;
     }
     if (!pa.dag || pa.dag !== pb.dag || !a.kop || !b.kop || contextBotst(pa.context, pb.context)) return 0;
-    if (/\blive(?:blog)?\b|;|\boverzicht\b/i.test(a.kop + " " + b.kop)) return 0;
+    if (OVERZICHT.test(a.kop + " " + b.kop)) return 0;
     const h = overlap(pa.kop, pb.kop), v = overlap(pa.vol, pb.vol);
     const cross = Math.max(overlap(pa.kop, pb.vol).o, overlap(pb.kop, pa.vol).o);
     const names = doorsnee(pa.namen, pb.namen).length, big = doorsnee(pa.bigram, pb.bigram).length;
@@ -225,7 +389,7 @@ function vergelijkEnkel(items: DagKaart[]) {
   };
 }
 
-/** Bewaar alle links/foto's, vul ontbrekende kwaliteitsinhoud aan zonder de routine te verdringen. */
+/** Bundel links en foto's, vul ontbrekende kwaliteitsinhoud aan zonder de routine te verdringen. */
 export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: ReadonlySet<T> = new Set()): T {
   if (leden.length === 1) return leden[0];
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);
@@ -253,12 +417,28 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   const contexten = leden.map(context);
   const snijpunt = new Set(contexten.reduce((a: string[], b: string[]) => a.filter((v) => b.includes(v))));
   const feitContext = uniek([...leden.flatMap((l) => l.feitContext || []), ...contexten.flat().filter((v) => !snijpunt.has(v))]);
-  const dagDelen = [...new Map(leden.flatMap(delen).map(({ kop, ai, samenvatting, t }) => {
+  const oorspronkelijkeDelen = leden.flatMap(delen);
+  const dagDelen = [...new Map(oorspronkelijkeDelen.map(({ kop, ai, samenvatting, t }) => {
     const d: DagKaart = JSON.parse(JSON.stringify({ kop, ai, samenvatting, t })); return [JSON.stringify(d), d];
   })).values()];
-  return { ...hoofd, dagDelen, samenvatting: routine?.samenvatting || beste.samenvatting, ai: routine?.ai || beste.ai,
-    ...(volgorde.some((i) => i.punten?.length) ? { punten: routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)!.punten } : {}),
-    ...(volgorde.some((i) => i.meer) ? { meer: routine?.meer || hoofd.meer || volgorde.find((i) => i.meer)!.meer } : {}), bronnen,
+  // Refs #1608: behoud de Nederlandse rubriek en de expliciete beperking voor spaarders.
+  const bankincident = oorspronkelijkeDelen.every((i) => {
+    const p = bankDeel(i);
+    return p && !p.buiten && !p.terugblik && !p.ander;
+  });
+  const cat = bankincident && ["buitenland", "tech"].includes(hoofd.cat || "") && leden.some((i) => i.cat === "nl")
+    ? "nl" : hoofd.cat;
+  const dagLand = bankincident && cat === "nl" && oorspronkelijkeDelen.some((i) => heeftNlAnker(tekst(i))) ? "nl" : undefined;
+  const samenvatting = routine?.samenvatting || beste.samenvatting;
+  const punten = routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)?.punten;
+  const beperking = bankincident && ![samenvatting, ...(punten || []).slice(0, 3)].some((s) => SPAARGELD_GEBLOKKEERD.test(s || ""))
+    ? [...volgorde, ...oorspronkelijkeDelen].flatMap((i) => [i.kop, i.samenvatting, i.ai, ...(i.punten || [])])
+      .flatMap((t) => t?.match(/[^.!?;]+[.!?]?/g) || []).find((zin) => SPAARGELD_GEBLOKKEERD.test(zin))?.trim()
+    : undefined;
+  return { ...hoofd, ...(cat !== hoofd.cat ? { cat } : {}), ...(dagLand ? { dagLand } : {}), dagDelen, samenvatting, ai: routine?.ai || beste.ai,
+    ...(beperking ? { punten: [beperking, ...(punten || [])] } : punten?.length ? { punten } : {}),
+    ...(volgorde.some((i) => i.meer) ? { meer: routine?.meer || hoofd.meer || volgorde.find((i) => i.meer)!.meer } : {}),
+    bronnen,
     ...(beeld ? { beeld } : {}), ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
 }
 
