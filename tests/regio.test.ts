@@ -43,7 +43,7 @@ t("NL-anker herkend bij kleine letters, hoofdletters en gemengde schrijfwijze (#
   }
   assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "" }), true);
   assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "", bronnen: buiten }), true);
-  assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "", bronnen: [b("https://a.nl/binnenland/1")] }), false);
+  assert.equal(isBuitenland({ kop: "Duitsland sluit akkoord", ai: "", bronnen: [b("https://a.nl/binnenland/1")] }), true);
   assert.equal(isBuitenland({ kop: "Akkoord", ai: "het kabinet en duitsland praten" }), false);
 });
 t("NL-anker: eigen woordgrenzen en NS ongeacht hoofdletters (#1330)", () => {

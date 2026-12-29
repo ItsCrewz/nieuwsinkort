@@ -5,6 +5,7 @@ import { aparteKaart } from "./aparte-kaart";
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
+import { corrigeerRubriek } from "./rubriekcorrectie";
 import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
 import { artikelId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
@@ -58,7 +59,7 @@ const kopMet = (eind: number) => {
 export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
   let eind = Math.min(cacheGrens(nu), nu + 3600e3);
   try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2 rubriek=3\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -93,7 +94,8 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const actief = (i: any) => !i?.ingetrokken && !ingetrokken.some((v) => pastBij(v, artikelId(i ?? {}), dagVanData));
   const toegestaneItems = ingetrokken.length || publicatieItems.some((i) => i?.ingetrokken) ? publicatieItems.filter(actief) : publicatieItems;
   const items = toegestaneItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(magPubliceren).map(schoonPubItem);
-  const dagItems = ontdubbelDag(items);
+  const ingedeeld = items.map(corrigeerRubriek);
+  const dagItems = ontdubbelDag(ingedeeld.some((i, n) => i !== items[n]) ? ingedeeld : items);
   const selectie = hoofdselectie(dagItems, nu);
   return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
@@ -254,7 +256,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=2$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=2 rubriek=3$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -370,7 +372,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif2-rubriek3-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

@@ -7,7 +7,6 @@ import { sorteerOpGroep } from "./filmgroep";
 import { zaaiSamenvattingen } from "./samenvattingcache";
 import { schoon } from "./schoon";
 import { valideer } from "./valideer";
-import { herindeel } from "./regio";
 import { dataVerouderd, laadData, laadTerugval, neemVroegeData } from "./vroeg";
 import { bewaakGrens, heeftGisteren, kiesNieuweData, verwijderGisteren } from "./vandaag";
 
@@ -59,7 +58,6 @@ export function useData() {
       afgewezenBerichten = gevalideerd.afgewezen;
       const d = schoon(gevalideerd.data as Data); // ook hier ontdubbelen: statische data zonder Pages Function
       d.items ??= [];
-      d.items = d.items.map(herindeel); // ook statische/oude data: buitenland uit "nl" halen
       d.filmpjes ??= [];
       zaaiSamenvattingen(d.samenvattingen);
       d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken

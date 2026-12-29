@@ -31,12 +31,12 @@ t("F1 en voetbal gaan ook boven de uitzondering voor verkeersongelukken", () => 
   assert.equal(check("nl", "Ajax betrokken bij ongeluk met auto", ["https://voorbeeld.nl/auto/bericht"]), "voetbal");
 });
 
-t("autobron zonder nieuw signaal of met verkeersongeluk behoudt auto", () => {
-  for (const kop of ["Ferrari presenteert een nieuw model", "Auto ongeluk op de snelweg"]) {
+t("autobron zonder nieuw signaal behoudt auto; verkeersongeluk gaat naar Nederland", () => {
+  for (const [kop, verwacht] of [["Ferrari presenteert een nieuw model", "auto"], ["Auto ongeluk op de snelweg", "nl"]]) {
     assert.equal(check("auto", kop), null);
-    const k = { cat: "auto", c: [{ t: kop, href: "https://voorbeeld.nl/nieuws/bericht" }] };
+    const k = { cat: "auto", c: [{ t: kop, href: "https://www.autoweek.nl/nieuws/bericht" }] };
     herindeelSport(k);
-    assert.equal(k.cat, "auto");
+    assert.equal(k.cat, verwacht);
   }
 });
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Cat, Item, Video } from "./types";
 import { ams, amsTijdstip, midnight } from "./tijd";
 import { publicatieTijd } from "./vandaag";
-import { BUITEN_WOORD, heeftNlAnker } from "./regio";
+import { BUITEN_WOORD, heeftNlAnker } from "./regio-woorden";
 import { Icon } from "./icons";
 import { bronSleutel } from "./uitgever";
 
