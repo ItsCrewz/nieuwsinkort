@@ -111,7 +111,10 @@ export function slim(d: any) {
   const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
   if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
-  if (Array.isArray(rest.items)) rest.items = rest.items.map((i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i);
+  const zonderFeedtekst = (i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i;
+  if (Array.isArray(rest.items)) rest.items = rest.items.map(zonderFeedtekst);
+  // De hoofdselectie is uit dezelfde items gemaakt en droeg ft/fd nog wel mee (#1644): zelfde opschoning.
+  if (Array.isArray(rest.hoofdselectie?.items)) rest.hoofdselectie = { ...rest.hoofdselectie, items: rest.hoofdselectie.items.map(zonderFeedtekst) };
   return rest;
 }
 

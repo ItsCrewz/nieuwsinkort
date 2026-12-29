@@ -1,0 +1,1 @@
+- Home laadt het redactie-overzicht eerder doordat de lazy chunk al in de HTML wordt voorgeladen (modulepreload); ft/fd verdwijnen ook uit de hoofdselectie in /data.json (#1644).

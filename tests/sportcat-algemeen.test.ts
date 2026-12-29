@@ -82,6 +82,11 @@ t("slim haalt ft uit de respons", async () => {
   const r = slim({ items: [{ kop: "x", bronnen: [{ site: "A", href: "h", ft: "t", fd: "d" }] }] });
   assert.deepEqual(r.items[0].bronnen, [{ site: "A", href: "h" }]);
 });
+t("slim haalt ft/fd ook uit de hoofdselectie (#1644)", async () => {
+  const { slim } = await import("../functions/data.json");
+  const r = slim({ items: [], hoofdselectie: { items: [{ kop: "x", bronnen: [{ site: "A", href: "h", ft: "t", fd: "d" }] }], woorden: 3 } });
+  assert.deepEqual(r.hoofdselectie, { items: [{ kop: "x", bronnen: [{ site: "A", href: "h" }] }], woorden: 3 });
+});
 t("overige sport wordt rubriek Sport (#435)", () => {
   for (const kop of ["Kjeld Nuis wint 1.500 meter in Thialf", "Fallon Sherrock wint prijzenpot dartsshow", "Tadej Pogačar brak drie wervels", "Wielrenner valt in Tour de France", "Griekspoor wint tennistoernooi", "Hockeysters winnen van Duitsland", "Schaatsers pakken goud op het WK"]) assert.equal(check(kop, ["https://www.nu.nl/x/1"]), "sport", kop);
   assert.equal(check("Dartsster wint", ["https://www.nu.nl/darts/1"]), "sport");
