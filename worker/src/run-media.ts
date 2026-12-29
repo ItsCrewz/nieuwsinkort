@@ -1,6 +1,6 @@
 import { verseYoutube } from "../../src/youtube-api";
 import { openBron, openLicentie } from "../../src/open-bronnen";
-import { alleenTekst, licentieBron } from "../../src/primaire-bronnen";
+import { alleenTekst, gedeeldeUrl, licentieBron, primairVan, zonderVerbodenBeeld } from "../../src/primaire-bronnen";
 import { anonimiseer, regelVoor, zonderSchuld } from "./primair-regels";
 import { namenVanCluster } from "./primair-run";
 import { dagLlm, verifieerDag } from "./dagverificatie";
@@ -117,17 +117,21 @@ export async function fotos(c: RunCtx) {
       const speciaal = alleenTekst(k.c[0]?.href);
       const namen = speciaal ? namenVanCluster(c, k) : [];
       const r = speciaal ? regelVoor(k.c[0].href) : undefined;
-      const fix = (t: string) => r && r.id === "om" ? zonderSchuld(anonimiseer(t, namen)) : t;
+      const fix = (t: string) => r?.straf ? zonderSchuld(anonimiseer(t, namen)) : t;
+      const gedeeld = k.c.some((c) => gedeeldeUrl(c.href));
       let bron: { site: string; href: string; ft?: string; fd?: string; licentie?: string; licentieUrl?: string; vermelding?: string }[] = eenPerUitgever(k.c.map((c) => {
         const b = { site: c.site, href: c.href, ft: fix(c.t).slice(0, 200), fd: fix(c.s || "").slice(0, 300) };
-        return speciaal ? licentieBron(b) : b;
-      })).slice(0, 6); // één link per uitgever (#443)
+        return licentieBron(b);
+      })); // één link per uitgever (#443)
+      // De officiële bron staat achteraan en mag niet buiten de zes links vallen.
+      const officieel = gedeeld ? bron.slice(6).filter((b) => gedeeldeUrl(b.href)).slice(0, 1) : [];
+      bron = [...bron.slice(0, 6 - officieel.length), ...officieel];
       const open = !!openBron(k.c[0]?.href);
       if (open) bron = bron.map((b) => openLicentie(b));
-      const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
+      const beelden = open || speciaal || gedeeld ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
+      else if ((k.cat !== "politiek" && !primairVan(k.c[0]?.href)?.partij && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
       const routineItems = c.routineOvergenomen?.get(k.key);
       const gemaakt = items[items.length - 1];
       if (routineItems?.length && gemaakt) {
@@ -151,4 +155,6 @@ export async function fotos(c: RunCtx) {
     // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
     { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
     { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
+    // Na het samenvoegen over runs heen nogmaals: een kaart met een #1615-bron krijgt geen foto's.
+    for (let i = 0; i < items.length; i++) if (items[i].bronnen?.some((b: any) => gedeeldeUrl(b.href))) items[i] = zonderVerbodenBeeld(items[i]);
 }

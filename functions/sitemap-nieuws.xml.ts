@@ -1,6 +1,7 @@
 import { alsHead } from "../src/head";
 // News-sitemap met de berichtpagina's van de huidige dag (zelfde bron en URL's als /bericht/…); verlopen berichten vallen er vanzelf uit.
-import { artikelPad, heeftArtikelId, indexeerbaar } from "../src/artikelid";
+import { artikelPad, heeftArtikelId } from "../src/artikelid";
+import { indexeerbaar } from "../src/indexeerbaar";
 import { dagdata } from "../src/dagdata";
 import { ams } from "../src/tijd";
 import { GELDIG_TOT, nogGeldig, overzichtBeleid, cacheHit, datasetVerlopen } from "../src/overzichtcache";

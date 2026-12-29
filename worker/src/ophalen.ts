@@ -4,6 +4,7 @@ import { haalOpenFeed } from "./open-feed";
 import { openArtikelTekst, prorailMeta } from "./open-regels";
 import { alleenTekst, PRIMAIR_UA, primairVan } from "../../src/primaire-bronnen";
 import { primaireArtikelTekst } from "./primair-regels";
+import { documentBron } from "./tekstbron";
 import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -161,6 +162,14 @@ async function runOpenArt(j: Job, t0: number): Promise<Res> {
 export async function runArt(j: Job, t0: number): Promise<Res> {
   if (openBron(j.url)) return runOpenArt(j, t0);
   const primair = primairVan(j.url);
+  const doc = documentBron(j.url);
+  // Kamerstuk zonder leesbaar document: nooit de webpagina als brontekst lezen.
+  if (doc === "") return { url: j.url, ok: false, status: 0, err: "geen document", ms: 0, json: [] };
+  if (doc) {
+    const d = await haal(doc.url, { ua: PRIMAIR_UA, accept: "*/*", timeout: 10000, redirect: "follow", extern: true });
+    if (!d.ok || (d.url && primairVan(d.url)?.id !== primair!.id)) { d.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: d.status, err: `HTTP ${d.status}`, ms: Date.now() - t0, json: [] }; }
+    return { url: j.url, ok: true, status: d.status, ms: Date.now() - t0, json: await doc.lees(d) };
+  }
   const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort

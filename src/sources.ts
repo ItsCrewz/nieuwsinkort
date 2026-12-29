@@ -204,7 +204,8 @@ function resolveIn(ix: { byName: Map<string, string>; byHost: Map<string, string
   ).sort((a, b) => b.length - a.length);
   const catalogusHost = kandidaten[0];
   const byHost = catalogusHost ? ix.byHost.get(catalogusHost) : undefined;
-  if (byHost && !n) return byHost;
+  // Partijstandpunten horen bij de bron Tweede Kamer.
+  if (byHost && (!n || n.startsWith("standpuntvan"))) return byHost;
   // Onbekende naam: alleen naar host terugvallen als de naam op die host lijkt (bijv. "NOS" ~ nos.nl)
   if (byHost && catalogusHost.replace(/\.[a-z]+$/, "").replace(/[^a-z0-9]/g, "") === n) return byHost;
   return n || h || "onbekend";

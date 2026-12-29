@@ -26,6 +26,8 @@ function divs(html: string, test: (cls: string) => boolean): string[] {
   return out;
 }
 
+const GELD_WAARSCHUWING = /waarschuw|\blet op\b|oplicht|fraude/i;
+
 function isEngels(t: string): boolean {
   const en = (t.match(/\b(?:the|and|of|with|has|have|were)\b/gi) || []).length;
   const nl = (t.match(/\b(?:de|het|een|en|van|is|zijn|met|voor|op)\b/gi) || []).length;
@@ -44,7 +46,8 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
     else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
   } else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
 
-  const veilig = p?.id === "nvwa" || p?.id === "igj";
+  // AFM-geldwaarschuwingen houden net als NVWA en IGJ de volledige tekst.
+  const veilig = p?.id === "nvwa" || p?.id === "igj" || (p?.id === "afm" && GELD_WAARSCHUWING.test(body.replace(/<[^>]+>/g, " ").slice(0, 1500)));
   const out: string[] = [];
   const seen = new Set<string>();
   let n = 0;
@@ -406,15 +409,25 @@ function heeftToeschrijving(t: string, r: Regel): boolean {
 export function schrijfToe(t: string, r: Regel): string {
   if (!t || heeftToeschrijving(t, r)) return t;
   const n = regelNaam(r);
+  if (r.partij) return "Volgens " + n + ": " + t;
   return n[0].toUpperCase() + n.slice(1) + " meldt: " + t;
 }
 
 export function promptRegels(r: Regel): string {
+  if (r.partij) {
+    return "Dit is een standpunt van " + r.volgens + " uit een Kamerstuk, geen vaststaand feit. Noem " + r.volgens + " in kop, ai en samenvatting en schrijf toegeschreven, bijvoorbeeld '" + r.partij + " vindt ...' of '" + r.partij + " vraagt ...'. Schrijf alleen wat de partij volgens de tekst zelf zegt, vraagt of voorstelt; neem haar beweringen niet als feit over en voeg geen oordeel toe.";
+  }
   const regels = [
     "Schrijf beweringen toe aan " + regelNaam(r) + ", bijvoorbeeld met 'Volgens " + regelNaam(r) + " ...' of '" + regelNaam(r) + " meldt ...'. Doe dit in ai én samenvatting. Suggereer geen instemming of samenwerking.",
     "Als dit alleen een vacature, interne mededeling, agenda, promotie of droge administratieve mededeling zonder nieuwswaarde is, geef dan \"nieuwswaarde\": false.",
   ];
-  if (r.id === "om") {
+  if (r.id === "rechtspraak") {
+    regels.push("Schrijf wat de rechter in deze uitspraak oordeelde; hoger beroep kan nog mogelijk zijn. Noem geen namen en neem pseudoniemen zoals [naam] niet over.");
+  }
+  if (r.id === "afm" || r.id === "ap") {
+    regels.push("Laat bij waarschuwingen en regels over geld, gezondheid of persoonsgegevens de voorwaarden, uitzonderingen, bedragen en het advies niet weg.");
+  }
+  if (r.straf) {
     regels.push("Een verdachte is geen dader. Noem niemand dader en stel schuld niet vast als feit. Noem nooit namen of initialen van verdachten; schrijf 'de verdachte'.");
   }
   if (r.id === "nvwa" || r.id === "igj") {
@@ -428,6 +441,7 @@ export function aanvullingVoor(url: string, titel: string, artikel: string[]): s
   const r = regelVoor(url);
   if (!r) return [];
   if (r.id === "nvwa" || r.id === "igj") return veiligheidsDetails(titel, artikel);
+  if (r.id === "afm" && GELD_WAARSCHUWING.test(titel)) return artikel.filter((a) => a !== ONVOLLEDIG);
   return [];
 }
 
@@ -436,7 +450,7 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
   const r = regelVoor(url);
   if (!r) return som;
   const uit = { ...som, punten: [...(som.punten || [])] };
-  if (r.id === "om") {
+  if (r.straf) {
     const namen = verdachtenNamen(bron);
     const fix = (t: string) => zonderSchuld(anonimiseer(t || "", namen));
     uit.kop = fix(uit.kop);
@@ -448,9 +462,10 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
     // Ook namen die alleen in de uitvoer als verdachte worden herkend, mogen niet door.
     if (teksten.some((t) => verdachtenNamen(t).length > 0)) return null;
   }
+  if (r.partij && uit.kop && !r.alias.test(uit.kop)) uit.kop = r.partij + ": " + uit.kop;
   uit.ai = schrijfToe(uit.ai, r);
   uit.samenvatting = schrijfToe(uit.samenvatting, r);
-  if (r.id === "nvwa" || r.id === "igj") {
+  if (r.id === "nvwa" || r.id === "igj" || (r.id === "afm" && GELD_WAARSCHUWING.test(titel))) {
     if (!artikel.length || artikel.includes(ONVOLLEDIG)) return null;
   }
   const aanvulling = aanvullingVoor(url, titel, artikel.length ? artikel : [bron]);

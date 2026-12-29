@@ -1,0 +1,229 @@
+// #1615: Tweede Kamer, AFM, Autoriteit Persoonsgegevens en Rechtspraak.nl, met ingekorte echte antwoorden (tests/fixtures/1615).
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dagSleutel, primairVan, publiekePrimaireKaart } from "../src/primaire-bronnen";
+import { indexeerbaar } from "../src/indexeerbaar";
+import { berichtHtml } from "../src/berichthtml";
+import { homeNoscript } from "../src/homehtml";
+import { buildSources, filterArtikelBronnen, sourceKey } from "../src/sources";
+import { bronLabel } from "../src/nieuws-hulp";
+import { metHoofdselectie } from "../src/dagdata";
+import { ontdubbelDag } from "../src/dagontdubbel";
+import { ontdubbelVerhalen } from "../src/verhaaldubbel";
+import { parseFeed } from "../worker/src/parse";
+import { cluster, normLink } from "../worker/src/cluster";
+import { documentBron, docxTekst, uitspraakTekst } from "../worker/src/tekstbron";
+import { binnenDagmaximum, haalPrimaireArtikelen, registreerDag } from "../worker/src/primair-run";
+import { pasRegelsToe, primaireArtikelTekst, promptRegels } from "../worker/src/primair-regels";
+import { budget, items, kandidaten, samenvattingen, voorafArtikels } from "../worker/src/run-samenvatten";
+import { runArt } from "../worker/src/ophalen";
+
+let n = 0;
+const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); n++; console.log("✓", naam); };
+const fixture = (f: string) => readFileSync("tests/fixtures/1615/" + f, "utf8");
+const feeds: any[] = JSON.parse(readFileSync("scripts/pipeline/feeds.json", "utf8"));
+const catalogus: any[] = JSON.parse(readFileSync("public/bronnen.json", "utf8")).groepen.flatMap((g: any) => g.bronnen);
+const feedUrl = (deel: string): string => feeds.find((f) => f.url.includes(deel)).url;
+const TK_API = feedUrl("gegevensmagazijn");
+const kamerstukken = () => parseFeed(fixture("kamerstukken.json"), TK_API);
+const DOC_URL = () => kamerstukken().find((e) => e.l.includes("&doc="))!.l;
+
+await t("vier bronnen geregistreerd met voorwaarden, licentie, alleen tekst en laag dagmaximum", () => {
+  const nieuw = feeds.filter((f) => f.notitie?.includes("29-12-2026") && /tweedekamer|afm\.nl|persoonsgegevens|rechtspraak/.test(f.url));
+  assert.equal(nieuw.length, 5);
+  for (const f of nieuw) {
+    assert.equal(f.cat, "nl");
+    assert.equal(f.alleenTekst, true);
+    assert.equal(f.primair, true);
+    assert.equal(f.ua, "bot");
+    assert.ok(f.licentie && f.voorwaarden.startsWith("https://"));
+    assert.ok(f.dagMax >= 2 && f.dagMax <= 3);
+  }
+  for (const naam of ["Tweede Kamer", "AFM", "Autoriteit Persoonsgegevens", "Rechtspraak.nl"]) assert.equal(catalogus.filter((b) => b.naam === naam).length, 1, naam);
+  assert.ok(!feeds.some((f) => /pvv\.nl|fvd\.nl|denk\.nl|sp\.nl|boerburgerbeweging|dnb\.nl|acm\.nl|rivm\.nl/.test(f.url) && f.notitie?.includes("29-12-2026")));
+});
+
+await t("feedparsing per bron", () => {
+  const tk = parseFeed(fixture("tweedekamer.xml"), feedUrl("tweedekamer.nl/rss"));
+  assert.ok(tk.length && tk.every((e) => !e.l.includes("woo-besluiten") && !(e as any).img));
+  const afm = parseFeed(fixture("afm.xml"), feedUrl("afm.nl"));
+  assert.ok(afm.length >= 2 && afm.every((e) => !/\/art-(column|blog)/.test(e.l) && e.d && primairVan(e.l)?.id === "afm"));
+  const ap = parseFeed(fixture("ap.xml"), feedUrl("persoonsgegevens"));
+  assert.ok(ap.length >= 2 && ap.every((e) => primairVan(e.l)?.id === "ap" && e.d && !(e as any).img));
+  const rs = parseFeed(fixture("rechtspraak.xml"), feedUrl("rechtspraak"));
+  assert.equal(rs.length, 3, "zonder inhoudsindicatie, asiel en arbeidszaak vallen af");
+  assert.ok(rs.every((e) => !e.t.startsWith("ECLI") && primairVan(e.l)?.id === "rechtspraak"));
+});
+
+await t("elke fractie krijgt hetzelfde standpuntlabel, dezelfde regels en hetzelfde maximum", () => {
+  const es = kamerstukken();
+  const partijen = [...new Set(es.map((e) => primairVan(e.l)!.partij!))];
+  assert.deepEqual(partijen.sort(), ["CDA", "FVD", "Groep Markuszower", "PVV", "SP", "VVD"]);
+  assert.equal(es.filter((e) => primairVan(e.l)!.partij === "PVV").length, 4, "per fractie begrensd");
+  for (const e of es) {
+    const p = primairVan(e.l)!;
+    assert.equal(p.dagMax, 2);
+    assert.equal(p.volgens, p.partij === "Groep Markuszower" ? "Groep Markuszower" : "de " + p.partij);
+    assert.equal(dagSleutel(p), "tweedekamer:" + p.partij);
+    assert.match(promptRegels(p), /standpunt/);
+    assert.ok(e.s.includes(`(${p.partij}), eerste ondertekenaar`));
+    const uit = pasRegelsToe({ kop: "Kabinet moet ingrijpen", ai: "Het kabinet moet ingrijpen.", samenvatting: "Er is actie nodig.", punten: [] }, e.l, e.s)!;
+    assert.equal(uit.kop, p.partij + ": Kabinet moet ingrijpen");
+    assert.equal(uit.ai, `Volgens ${p.volgens}: Het kabinet moet ingrijpen.`);
+  }
+  // twee stukken per fractie per dag, voor elke fractie apart
+  const clusters = cluster(es.map((e) => ({ cat: "nl", site: "x", href: e.l, t: e.t, s: e.s, d: e.d! })));
+  assert.equal(clusters.length, es.length, "stukken worden nooit onderling samengevoegd");
+  const c: any = { st: {} };
+  const gekozen = binnenDagmaximum(c, clusters);
+  for (const partij of partijen) assert.equal(gekozen.filter((k) => primairVan(k.c[0].href)!.partij === partij).length, partij === "PVV" ? 2 : 1);
+  for (const k of gekozen) registreerDag(c, k);
+  assert.equal(c.st.primairDag["tweedekamer:PVV"].length, 2);
+});
+
+await t("documenttekst: Kamervragen uit docx en uitspraak uit de open-data-API", async () => {
+  const bin = readFileSync("tests/fixtures/1615/kamervragen.docx");
+  const tekst = await docxTekst(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+  assert.match(tekst.join(" "), /Vragen van het lid Voorbeeld \(SP\)/);
+  assert.deepEqual(await docxTekst(new TextEncoder().encode("geen zip, maar wel lang genoeg").buffer as ArrayBuffer), []);
+  const u = uitspraakTekst(fixture("uitspraak.xml"));
+  assert.match(u.join(" "), /gevangenisstraf/);
+  assert.deepEqual(uitspraakTekst("<open-rechtspraak/>"), []);
+  const rs = documentBron("https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:GHARL:2026:7800");
+  assert.ok(rs && rs.url === "https://data.rechtspraak.nl/uitspraken/content?id=ECLI:NL:GHARL:2026:7800");
+  assert.equal(documentBron("https://www.afm.nl/nl-nl/sector/actueel/x"), null);
+  const oud = globalThis.fetch, gezien: string[] = [];
+  globalThis.fetch = (async (url: any) => { gezien.push(String(url)); return new Response(bin); }) as any;
+  try {
+    const r = await runArt({ url: DOC_URL(), kind: "art" }, Date.now());
+    assert.equal(r.ok, true);
+    assert.ok(r.json.length > 3);
+    assert.match(gezien[0], /^https:\/\/gegevensmagazijn\.tweedekamer\.nl\/OData\/v4\/2\.0\/Document\([0-9a-f-]+\)\/resource$/);
+  } finally { globalThis.fetch = oud; }
+});
+
+await t("Kamerstuk zonder docx gebruikt onderwerp en indiener, zonder extra verzoek", async () => {
+  const e = kamerstukken().find((x) => !x.l.includes("&doc="))!;
+  const k = cluster([{ cat: "nl", site: "x", href: e.l, t: e.t, s: e.s, d: e.d!, volledig: e.volledig }]);
+  const env = { FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => { throw new Error("niet ophalen"); } }) } };
+  const c: any = { st: { art: {} }, env, since: 0, now: Date.now(), clusters: k, todo: [...k] };
+  await haalPrimaireArtikelen(c);
+  assert.deepEqual(c.st.art[normLink(e.l)], e.volledig);
+  assert.equal(c.todo.length, 1);
+});
+
+await t("uitspraken: een verdachte wordt niet als dader neergezet", () => {
+  const url = "https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:RBAMS:2026:1";
+  const uit = pasRegelsToe({ kop: "Rechtbank over brand", ai: "De rechtbank sprak over de dader.", samenvatting: "De rechtbank hield de zaak aan.", punten: [] }, url, "De verdachte staat terecht.")!;
+  assert.ok(!/dader/.test(uit.ai));
+  assert.equal(pasRegelsToe({ kop: "Man stak brand", ai: "De man heeft de brand gepleegd.", samenvatting: "De rechtbank kijkt ernaar.", punten: [] }, url, "De verdachte staat terecht."), null);
+});
+
+await t("AFM: een geldwaarschuwing houdt de volledige voorwaarden als details", () => {
+  const url = "https://www.afm.nl/nl-nl/sector/actueel/2026/dec/waarschuwing";
+  const artikel = primaireArtikelTekst("<main><p>De AFM waarschuwt voor een aanbieder zonder vergunning.</p><p>Maak geen geld over en doe aangifte.</p></main>", url);
+  const uit = pasRegelsToe({ kop: "AFM waarschuwt voor aanbieder", ai: "De AFM waarschuwt voor een aanbieder.", samenvatting: "De aanbieder heeft geen vergunning.", punten: [] }, url, artikel.join("\n"), artikel, "AFM waarschuwt voor aanbieder") as { aanvulling?: string[] };
+  assert.ok(uit.aanvulling!.includes("Maak geen geld over en doe aangifte."));
+});
+
+const nu = Date.now();
+const nieuws = { cat: "nl", site: "NOS", href: "https://nos.nl/artikel/1", t: "AFM legt accountantskantoor Baran Audit dwangsom op", s: "Toezichthouder AFM grijpt in bij Baran Audit.", d: nu - 3600e3, img: "https://images.cdn.nos.nl/a.jpg" };
+const afmBericht = { cat: "nl", site: "AFM", href: "https://www.afm.nl/nl-nl/sector/actueel/2026/dec/mr-lod-baran-audit", t: "AFM legt drie lasten onder dwangsom op aan Baran Audit", s: "De AFM legt Baran Audit een dwangsom op vanwege tekortkomingen.", d: nu - 7200e3 };
+
+await t("zelfde feit: één kaart, nieuws leidend, officiële bron als extra link en geen foto's", () => {
+  const [k, ...rest] = cluster([{ ...afmBericht }, { ...nieuws }]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(k.c.map((x) => x.site), ["NOS", "AFM"]);
+  assert.equal(k.key, normLink(nieuws.href));
+  const item = { cat: "nl", kop: "AFM straft Baran Audit", ai: "De AFM legt een dwangsom op.", samenvatting: "Het kantoor moet tekortkomingen herstellen.", bronnen: k.c.map((x) => ({ site: x.site, href: x.href })), beelden: ["https://images.cdn.nos.nl/a.jpg"] };
+  const uit: any = publiekePrimaireKaart(item);
+  assert.equal(uit.beelden, undefined);
+  assert.equal(uit.bronnen.length, 2);
+  assert.match(uit.bronnen[1].vermelding, /^Bron: AFM, met bronvermelding\./);
+  assert.equal(uit.bronnen[0].vermelding, undefined);
+});
+
+await t("dagontdubbeling doet mee, maar twee officiële stukken blijven apart", () => {
+  const kaart = (href: string, site: string) => ({ kop: "AFM legt Baran Audit dwangsom op", ai: "De AFM legt Baran Audit een dwangsom op.", samenvatting: "Het kantoor moet tekortkomingen herstellen.", t: nu, cat: "nl", bronnen: [{ site, href }] });
+  assert.equal(ontdubbelDag([kaart(nieuws.href, "NOS"), kaart(afmBericht.href, "AFM")] as any).length, 1);
+  const es = kamerstukken();
+  const twee = [kaart(es[0].l, "Standpunt van de SP"), kaart(es[1].l, "Standpunt van de VVD")];
+  assert.equal(ontdubbelDag(twee as any).length, 2);
+  assert.equal(ontdubbelVerhalen(twee as any).length, 2);
+});
+
+await t("noindex voor standpunten en gemengde kaarten; bronvermelding altijd zichtbaar", () => {
+  const basis = { id: "abcd1234", cat: "nl", kop: "SP stelt vragen", ai: "Volgens de SP is actie nodig.", samenvatting: "De SP stelt vragen aan de minister.", geverifieerd: true, t: nu };
+  const standpunt = { ...basis, bronnen: [{ site: "Standpunt van de SP", href: DOC_URL() }] };
+  const officieel = { ...basis, bronnen: [{ site: "AFM", href: afmBericht.href }] };
+  const gemengd = { ...basis, bronnen: [{ site: "NOS", href: nieuws.href }, { site: "AFM", href: afmBericht.href }] };
+  assert.equal(indexeerbaar(standpunt), false);
+  assert.equal(indexeerbaar(officieel), true);
+  assert.equal(indexeerbaar(gemengd), false);
+  assert.equal(indexeerbaar({ ...basis, bronnen: [{ href: nieuws.href }] }), true, "bestaand nieuws blijft indexeerbaar");
+  const sjabloon = '<head></head><div id="root"></div>';
+  const html = berichtHtml(sjabloon, standpunt, "2026-12-29");
+  assert.match(html, /name="robots" content="noindex"/);
+  assert.ok(html.includes("Standpunt van de SP") && html.includes("Standpunt uit een Kamerstuk."));
+  assert.ok(berichtHtml(sjabloon, officieel, "2026-12-29").includes("Bron: AFM, met bronvermelding."));
+  assert.ok(homeNoscript({ gegenereerd: new Date(nu).toISOString(), items: [officieel] }).includes("Bron: AFM"));
+  const data: any = metHoofdselectie({ items: [standpunt] }, nu);
+  assert.match(data.items[0].bronnen[0].vermelding, /Tweede Kamer, CC0 1\.0/);
+  assert.match(bronLabel(data.items[0].bronnen), /^Standpunt van de SP/);
+});
+
+await t("Worker: standpunt wacht op een gecontroleerde samenvatting; nieuws met AFM blijft één cluster", async () => {
+  const stukken = kamerstukken().slice(0, 1);
+  const rij = (url: string, entries: any[], naam: string) => ({ key: "nl|" + naam, g: "nl", s: { id: naam, naam, info: "", feeds: [{ url }] }, urls: [url], entries });
+  const bronnen = [rij(TK_API, stukken, "Tweede Kamer"), rij("https://feeds.nos.nl/x", [{ t: nieuws.t, l: nieuws.href, s: nieuws.s, d: nieuws.d }], "NOS"), rij(feedUrl("afm.nl"), [{ t: afmBericht.t, l: afmBericht.href, s: afmBericht.s, d: afmBericht.d }], "AFM")];
+  const c: any = { srcFeeds: bronnen, R: new Map(bronnen.map((b) => [b.urls[0], { url: b.urls[0], ok: true, entries: b.entries }])) };
+  await kandidaten(c);
+  assert.equal(c.clusters.length, 2);
+  assert.ok(c.cands.some((x: any) => x.site === "Standpunt van de " + primairVan(stukken[0].l)!.partij));
+  Object.assign(c, { U: "2026-12-29", env: { NIEUWS: { get: async () => null } }, now: nu, tel: {}, runner: {}, st: { sums: {}, links: {}, hashes: {}, llm: {} } });
+  await samenvattingen(c);
+  assert.equal(c.todo.length, 2);
+
+  const partij = primairVan(stukken[0].l)!.partij!;
+  const ai = { run: async (_m: string, o: any) => {
+    const prompt: string = o.messages[1].content;
+    const lijst = JSON.parse(prompt.slice(prompt.indexOf("\n[") + 1).split("\n")[0]);
+    if (prompt.startsWith("Controleer")) return { response: JSON.stringify({ items: lijst.map((x: any) => ({ id: x.id, ok: true })) }) };
+    return { response: JSON.stringify({ items: lijst.map((x: any) => x.bron.includes("Standpunt")
+      ? { id: x.id, kop: "Vragen over Amerikaanse aanval op Cuba", ai: "De partij wil weten wat het kabinet van de aanval vindt.", samenvatting: "De partij vraagt de minister om de aanval duidelijk te veroordelen.", punten: [] }
+      : { id: x.id, kop: "Toezichthouder AFM straft accountantskantoor", ai: "Baran Audit krijgt drie lasten onder dwangsom van de AFM.", samenvatting: "Het kantoor moet ernstige tekortkomingen in zijn werk herstellen.", punten: [] }) }) };
+  } };
+  Object.assign(c.env, { AI: ai, FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: any) => Response.json(JSON.parse(init.body).jobs.map((j: any) => ({ url: j.url, ok: true, status: 200, ms: 1, json: ["Vragen van een lid (" + partij + ") aan de minister over de Amerikaanse aanval op Cuba. Wat vindt het kabinet daarvan?"] }))) }) } });
+  Object.assign(c, { BUDGET: 9000, CAP: 40, interval: 60, force: true, model: "@cf/google/gemma-4-26b-a4b-it", since: 0, vidN: 0 });
+  c.st.neurons = 0;
+  await voorafArtikels(c);
+  await budget(c);
+  await items(c);
+  assert.equal(c.shown.length, 2);
+  const standpunt = c.shown.find((k: any) => primairVan(k.c[0].href)?.partij);
+  const som = c.sumOf(standpunt)!;
+  assert.ok(som.kop.startsWith(partij + ": "));
+  assert.ok(som.ai.startsWith("Volgens de " + partij + ": "));
+  assert.equal(c.st.primairDag["tweedekamer:" + partij].length, 1);
+  // zonder gecontroleerde samenvatting geen kaart, ook geen terugval
+  c.sumOf = () => null;
+  c.controleUitval = new Set(c.clusters.map((k: any) => k.key));
+  await items(c);
+  assert.ok(c.shown.every((k: any) => !primairVan(k.c[0].href)?.partij));
+});
+
+await t("Bronnen-paneel: nieuwe bronnen en standpunten, ook met oude voorkeuren", () => {
+  const cat = JSON.parse(readFileSync("public/bronnen.json", "utf8"));
+  const items: any[] = [
+    { cat: "nl", bronnen: [{ site: "Standpunt van de SP", href: DOC_URL() }] },
+    { cat: "nl", bronnen: [{ site: "AFM", href: afmBericht.href }] },
+    { cat: "nl", bronnen: [{ site: "Rechtspraak.nl", href: "https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:HR:2026:1" }] },
+  ];
+  const { index } = buildSources(cat, { items } as any);
+  assert.deepEqual(items.map((i) => sourceKey(index, "nl", i.bronnen[0].site, i.bronnen[0].href)), ["nl|tweedekamer", "nl|afm", "nl|rechtspraaknl"]);
+  const uit = new Set(["nl|nu", "nl|tweedekamer"]);
+  assert.equal(filterArtikelBronnen(items[0], index, uit), null);
+  assert.ok(filterArtikelBronnen(items[1], index, uit));
+});
+
+console.log(n + " tests geslaagd");

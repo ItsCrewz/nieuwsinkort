@@ -1,5 +1,6 @@
 import { alsHead } from "../../src/head";
-import { artikelId, artikelPad, heeftArtikelId, indexeerbaar, linkId, oudeLinkId, parsePad } from "../../src/artikelid";
+import { artikelId, artikelPad, heeftArtikelId, linkId, oudeLinkId, parsePad } from "../../src/artikelid";
+import { indexeerbaar } from "../../src/indexeerbaar";
 import { berichtHtml } from "../../src/berichthtml";
 import { dagdata, etag } from "../../src/dagdata";
 import { etagMatch } from "../../src/etagmatch";

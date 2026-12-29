@@ -1,5 +1,5 @@
 import { openKaart } from "./open-kaart";
-import { aparteKaart } from "./aparte-kaart";
+import { aparteKaart, tweeGedeeld } from "./aparte-kaart";
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
@@ -151,7 +151,7 @@ const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i]
 export function dagVergelijker(items: DagKaart[]) {
   const vergelijk = vergelijkEnkel(items.flatMap(delen)), veto = new Map(items.map((i) => [i, context(i)]));
   return (a: DagKaart, b: DagKaart) => {
-    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
+    if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b) || tweeGedeeld(a, b)) return 0;
     let score = 1;
     for (const x of delen(a)) for (const y of delen(b)) score = Math.min(score, vergelijk(x, y));
     return contextBotst(veto.get(a)!, veto.get(b)!) ? 0 : score;

@@ -1,5 +1,5 @@
 import { vulRoutineBronAan } from "./run-samenvatten";
-import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
+import { alleenTekst, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
 import type { RunCtx } from "./run-ctx";
 import { openKaart } from "../../src/open-kaart";
@@ -207,7 +207,7 @@ export async function leesVerder(c: RunCtx) {
     const diepStart = usage.neurons;
     c.diepNieuw = 0;
     c.diepStop = "";
-    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && artVan(m).length);
+    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && !m.bronnen.every((b) => gedeeldeUrl(b.href)) && artVan(m).length);
     const dGroepen: MC[][] = [];
     for (let i = 0; i < diepTodo.length; i += 2) dGroepen.push(diepTodo.slice(i, i + 2));
     const doDiep = async (g: MC[]) => {
@@ -249,7 +249,7 @@ export async function leesVerder(c: RunCtx) {
     const meer: Record<string, any> = {};
     c.meer = meer;
     for (const m of mc) {
-      const d = openKaart(m) || aparteKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
+      const d = openKaart(m) || aparteKaart(m) || m.bronnen.every((b) => gedeeldeUrl(b.href)) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
       if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => {
         const opgeslagen = b.href ? m.bronnen.find((x) => x.href === b.href && x.site === b.site) : undefined;

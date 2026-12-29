@@ -1,7 +1,7 @@
 import { openBron } from "../../src/open-bronnen";
 import { openArtikelUrl, openNieuwswaardig, pasOpenToe } from "./open-regels";
 import { haalOpenArtikelen, ontdubbelOpen, openBinnenDagmaximum, registreerOpenDag } from "./open-run";
-import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
+import { alleenTekst, dagSleutel, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
 import { anonimiseer, heeftNieuwswaarde, pasRegelsToe, regelVoor, zonderSchuld } from "./primair-regels";
 import { bronVanCluster, dagLijst, haalPrimaireArtikelen, namenVanCluster, registreerDag } from "./primair-run";
@@ -61,15 +61,18 @@ export async function kandidaten(c: RunCtx) {
           }
           if (primairVan(u)) {
             // Alleen artikelen op het eigen domein van de goedgekeurde bron.
-            if (primairVan(e.l)?.id !== primairVan(u)!.id) continue;
-            if (!heeftNieuwswaarde(e.t, [e.s, ...(e.volledig || [])].join(" "))) continue;
+            const eigen = primairVan(e.l);
+            if (eigen?.id !== primairVan(u)!.id) continue;
+            // Kamerstukken niet op woorden filteren: elke fractie gelijk.
+            if (!eigen.partij && !heeftNieuwswaarde(e.t, [e.s, ...(e.volledig || [])].join(" "))) continue;
           }
           // Oude caches mogen de verwijderde bron niet opnieuw publiceren.
           if (verwijderdeBron(u) || verwijderdeBron(e.l)) continue;
           if (/buitenland/i.test(u)) buitenL.add(k);
           if (seenL.has(k)) continue;
           seenL.add(k);
-          if (alleenTekst(e.l)) cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, ...(e.volledig ? { volledig: e.volledig } : {}), feed: u });
+          const partij = primairVan(e.l)?.partij;
+          if (alleenTekst(e.l)) cands.push({ cat: f.g, site: partij ? "Standpunt van " + primairVan(e.l)!.volgens : f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, ...(e.volledig ? { volledig: e.volledig } : {}), feed: u });
           else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img });
         }
       }
@@ -420,7 +423,7 @@ export async function samenvattingen(c: RunCtx) {
         const vast = pasRegelsToe(schoon, eerste.href, bronVanCluster(c, k), artikel, eerste.t);
         // De tekst mag na verificatie niet meer veranderen.
         if (!vast || !isGeverifieerd(vast)) return null;
-        const lijst = dagLijst(c, p.id), l = normLink(eerste.href);
+        const lijst = dagLijst(c, dagSleutel(p)), l = normLink(eerste.href);
         if (!lijst.includes(l)) {
           if (lijst.length >= p.dagMax) return null;
           lijst.push(l);
@@ -520,7 +523,9 @@ export async function budget(c: RunCtx) {
       return bruikbareInvoer(invoerMetArt(k));
     }));
     const byCat: Record<string, Cluster[]> = {};
-    for (const k of todoAI.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
+    // Standpunten verdringen geen nieuws: ze komen achteraan in de rij.
+    const standpunt = (k: Cluster) => Number(!!primairVan(k.c[0]?.href)?.partij);
+    for (const k of todoAI.sort((a, b) => standpunt(a) - standpunt(b) || b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
     const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
     const pick = kiesVoorAI(byCat, tier0, capN);
     const ruweCache = (k: Cluster): (Sum & { at: number }) | null => {
@@ -567,13 +572,14 @@ export async function budget(c: RunCtx) {
         const tekst = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         return { id, cat: k.cat, bronnen: [open.naam], titels: [b.t], tekst: tekst.slice(0, open.id === "cbg" ? 8000 : 3500), url: b.href, artikel };
       }
-      const cs = k.c.slice(0, 4);
+      // Een partijstandpunt kleurt de samenvatting van een nieuwsbericht niet.
+      const cs = k.c.filter((b, i) => !i || !primairVan(b.href)?.partij).slice(0, 4);
       if (alleenTekst(cs[0].href)) {
         const b = cs[0];
         const artikel = st.art?.[normLink(b.href)] || [];
         const namen = namenVanCluster(c, k);
         const r = regelVoor(b.href);
-        const straf = r !== undefined && r.id === "om";
+        const straf = !!r?.straf;
         const fix = (t: string) => straf ? zonderSchuld(anonimiseer(t, namen)) : t;
         const volledig = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
@@ -682,7 +688,8 @@ export async function items(c: RunCtx) {
     // ---- items opbouwen: alleen kaarten met een geverifieerde samenvatting; nooit ruw:true / extractieve noodtekst (#2512).
     const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
     c.firstSentence = firstSentence;
-    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (!!sumOf(k) || (k.cat !== "politiek" && (!!c.opgegeven?.(k) || !!c.controleUitval?.has(k.key) || !!c.wachtendeCache?.(k)))));
+    // Een standpunt verschijnt alleen met een gecontroleerde samenvatting, zonder terugval.
+    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (!!sumOf(k) || (k.cat !== "politiek" && !primairVan(k.c[0]?.href)?.partij && (!!c.opgegeven?.(k) || !!c.controleUitval?.has(k.key) || !!c.wachtendeCache?.(k)))));
     // Een overgenomen routineartikel blijft zichtbaar als terugval, ook als de Worker geen nieuwe tekst heeft.
     for (const k of c.clusters) {
       if (!c.routineOvergenomen?.has(k.key) || shown.includes(k)) continue;

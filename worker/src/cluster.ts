@@ -3,6 +3,7 @@ import { aparteUrl } from "../../src/aparte-kaart";
 // Conservatief: liever twee losse berichten dan twee verschillende verhalen samen.
 import { normLink } from "../../src/linknorm";
 import { openBron } from "../../src/open-bronnen";
+import { gedeeldeUrl } from "../../src/primaire-bronnen";
 export { normLink } from "../../src/linknorm";
 import { sportCat } from "./sportcat";
 import { kostenBotst, wedstrijdTeams, zelfdeVerhaal } from "../../src/verhaaldubbel";
@@ -190,6 +191,8 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     const teams = wedstrijdTeams(c.t);
     const pas = (k: Cluster) => !k.c.some((x) => {
       if (aparteUrl(c.href) || aparteUrl(x.href)) return true;
+      // twee stukken van officiële bronnen (ook van twee fracties) zijn nooit hetzelfde bericht (#1615)
+      if (gedeeldeUrl(c.href) && gedeeldeUrl(x.href)) return true;
       const andere = wedstrijdTeams(x.t);
       if (teams.length === 2 && andere.length === 2 && !teams.every((t) => andere.includes(t))) return true;
       if ((teams.length === 2 || andere.length === 2) && /\b(?:transfer|trainer|ontslag)\b/i.test(`${c.t} ${x.t}`)) return true;
@@ -223,6 +226,11 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     if (rest.length) out = out.filter((x) => !rest.includes(x));
     if (nieuweKern.length) { k.kern ||= new Set(); for (const x of nieuweKern) k.kern.add(x); }
     k.c.push(c); k.leden.push(lid); for (const x of tk) k.tok.add(x); for (const x of ts) k.tokS.add(x);
+  }
+  // In een gemengd cluster blijft het nieuws leidend; de officiële bron is een extra bronlink (#1615).
+  for (const k of out) if (k.c.length > 1 && k.c.some((c) => gedeeldeUrl(c.href))) {
+    k.c.sort((a, b) => Number(gedeeldeUrl(a.href)) - Number(gedeeldeUrl(b.href)));
+    k.key = normLink(k.c[0].href);
   }
   const prioriteit = ["f1", "voetbal", "auto", "sport"];
   for (const k of out) k.cat = prioriteit.find((cat) => k.c.some((c) => c.cat === cat)) || k.cat;

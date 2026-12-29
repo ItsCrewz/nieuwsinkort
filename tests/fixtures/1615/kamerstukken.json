@@ -1,0 +1,242 @@
+{
+ "value": [
+  {
+   "Id": "da5c5867-2ad7-4b3d-97d2-1397081e8d3f",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D69006",
+   "Titel": null,
+   "Onderwerp": "Het bericht “Trump says US has launched ‘precision strike’ against Cuba, destroying ‘military facility’ in Port of Havana”",
+   "Datum": "2026-12-29T00:00:00+01:00",
+   "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "GewijzigdOp": "2026-12-29T12:07:52.257+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid A",
+     "ActorFractie": "SP",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "313701ad-73b1-4a22-914b-43fb5adefd62",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D69009",
+   "Titel": null,
+   "Onderwerp": "Nieuwe schoolinitiatieven die zijn gelanceerd door de Gülenbeweging",
+   "Datum": "2026-12-29T00:00:00+01:00",
+   "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "GewijzigdOp": "2026-12-29T12:10:03.587+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid B",
+     "ActorFractie": "VVD",
+     "Relatie": "Mede ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid C",
+     "ActorFractie": "VVD",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "a59e494e-433c-4b63-8226-661c3859ff21",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D69012",
+   "Titel": null,
+   "Onderwerp": "De afbouw van de asielopvang in België",
+   "Datum": "2026-12-29T00:00:00+01:00",
+   "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "GewijzigdOp": "2026-12-29T12:10:49.957+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid D",
+     "ActorFractie": "Groep Markuszower",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "2d59f3c8-a351-4df1-9b69-ac7a01ba4f81",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D69013",
+   "Titel": null,
+   "Onderwerp": "De in december 2026 gemelde aanwijzingen voor mogelijke wetenschapsfraude en de gevolgen voor Nederlands onderzoek, subsidies en overheidsbeleid",
+   "Datum": "2026-12-29T00:00:00+01:00",
+   "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "GewijzigdOp": "2026-12-29T12:11:26.927+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid E",
+     "ActorFractie": "FVD",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "e12039e4-b23a-46b3-812a-c67b7f08cfab",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D69008",
+   "Titel": null,
+   "Onderwerp": "Syrische asielzoekers in het AZC Uden die via meerdere veilige landen naar Nederland zijn doorgereisd",
+   "Datum": "2026-12-29T00:00:00+01:00",
+   "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "GewijzigdOp": "2026-12-29T12:09:17.367+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid F",
+     "ActorFractie": "PVV",
+     "Relatie": "Eerste ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid G",
+     "ActorFractie": "PVV",
+     "Relatie": "Mede ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "28cfa3e8-8726-46fc-a2f5-13fd2554e29a",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D68913",
+   "Titel": null,
+   "Onderwerp": "Het bericht ‘Rechter verbiedt verkoop van Meta-camerabrillen in Nederland’",
+   "Datum": "2026-12-28T00:00:00+01:00",
+   "ContentType": "application/pdf",
+   "GewijzigdOp": "2026-12-29T12:59:21.403+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid H",
+     "ActorFractie": "CDA",
+     "Relatie": "Eerste ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid I",
+     "ActorFractie": "D66",
+     "Relatie": "Mede ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid J",
+     "ActorFractie": "PRO",
+     "Relatie": "Mede ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid K",
+     "ActorFractie": "Volt",
+     "Relatie": "Mede ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "4c72eb5a-3bc6-49ef-b870-7256bfc64c1e",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D68912",
+   "Titel": null,
+   "Onderwerp": "Misbruik van de kennismigrantenregeling om hele gezinnen uit Gaza naar Nederland te halen",
+   "Datum": "2026-12-28T00:00:00+01:00",
+   "ContentType": "application/pdf",
+   "GewijzigdOp": "2026-12-29T12:39:53.553+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid L",
+     "ActorFractie": "PVV",
+     "Relatie": "Eerste ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid F",
+     "ActorFractie": "PVV",
+     "Relatie": "Mede ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "718a860e-d067-478a-9ea4-73668851b6e9",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D68708",
+   "Titel": null,
+   "Onderwerp": "De voorgenomen regeling voor tijdelijke arbeidsmigratie van buiten de EU die permanente vestiging mogelijk maakt",
+   "Datum": "2026-12-23T00:00:00+01:00",
+   "ContentType": "application/pdf",
+   "GewijzigdOp": "2026-12-29T10:47:22.25+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid L",
+     "ActorFractie": "PVV",
+     "Relatie": "Eerste ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid F",
+     "ActorFractie": "PVV",
+     "Relatie": "Mede ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "46bf0f64-f4ba-4963-b070-e3ae75781882",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D68705",
+   "Titel": null,
+   "Onderwerp": "Ingewikkelde en onvolledige jaarafrekeningen energie",
+   "Datum": "2026-12-23T00:00:00+01:00",
+   "ContentType": "application/pdf",
+   "GewijzigdOp": "2026-12-29T10:31:05.017+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid M",
+     "ActorFractie": "PVV",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "cb1a9fae-1295-41be-b753-3958d7220702",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D68465",
+   "Titel": null,
+   "Onderwerp": "Toenemende energiearmoede",
+   "Datum": "2026-12-21T00:00:00+01:00",
+   "ContentType": "application/pdf",
+   "GewijzigdOp": "2026-12-24T15:45:52.797+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid G",
+     "ActorFractie": "PVV",
+     "Relatie": "Mede ondertekenaar"
+    },
+    {
+     "ActorNaam": "Kamerlid M",
+     "ActorFractie": "PVV",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  },
+  {
+   "Id": "145086f4-516a-4ac8-9d59-4b2fc9f3fd99",
+   "Soort": "Schriftelijke vragen",
+   "DocumentNummer": "2026D68466",
+   "Titel": null,
+   "Onderwerp": "De exploderende warmtetarieven",
+   "Datum": "2026-12-21T00:00:00+01:00",
+   "ContentType": "application/pdf",
+   "GewijzigdOp": "2026-12-24T16:12:10.803+01:00",
+   "Verwijderd": false,
+   "DocumentActor": [
+    {
+     "ActorNaam": "Kamerlid M",
+     "ActorFractie": "PVV",
+     "Relatie": "Eerste ondertekenaar"
+    }
+   ]
+  }
+ ]
+}
