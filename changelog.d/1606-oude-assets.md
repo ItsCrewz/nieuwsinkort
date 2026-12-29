@@ -1,0 +1,1 @@
+- Behoud gehashte bestanden na een productiedeploy zeven dagen, zodat oudere tabbladen Bronnen en Filters kunnen openen. De homepagecache volgt de actieve build (#1606).
