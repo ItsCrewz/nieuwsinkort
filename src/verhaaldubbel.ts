@@ -1,5 +1,5 @@
 import { openKaart } from "./open-kaart";
-import { aparteKaart, tweeGedeeld } from "./aparte-kaart";
+import { aparteKaart, standpuntKaart, tweeGedeeld } from "./aparte-kaart";
 import { dagFeitenBotsen, ontdubbelDag } from "./dagontdubbel";
 import { eenPerUitgever } from "./uitgever";
 
@@ -106,13 +106,14 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
       if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
       return kaart;
     }
-    const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
+    const aanvulling = g.map((x) => (x as { aanvulling?: string[] }).aanvulling).find((a) => a?.length);
+    const hoofd = [...g].sort((a, b) => Number(standpuntKaart(a)) - Number(standpuntKaart(b)) || (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     const bronnen = eenPerUitgever([hoofd, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6);
     const routine = g.find((x) => routineItems.has(x));
     const inhoud = routine ? { samenvatting: routine.samenvatting || hoofd.samenvatting, punten: routine.punten?.length ? routine.punten : hoofd.punten, meer: routine.meer || hoofd.meer } : {};
     const beelden = [...new Set(g.flatMap((x) => [...(Array.isArray(x.beelden) ? x.beelden : []), ...(x.beeld ? [x.beeld] : [])]))];
     const nieuwste = g.reduce((a, b) => (b.t || 0) > (a.t || 0) ? b : a);
-    const kaart = { ...hoofd, ...inhoud, bronnen, ...(beelden.length ? { beelden } : {}), t: nieuwste.t, tijd: nieuwste.tijd };
+    const kaart = { ...hoofd, ...inhoud, ...(aanvulling ? { aanvulling } : {}), bronnen, ...(beelden.length ? { beelden } : {}), t: nieuwste.t, tijd: nieuwste.tijd };
     if (routine) routineNaSamenvoegen.add(kaart);
     return kaart;
   });

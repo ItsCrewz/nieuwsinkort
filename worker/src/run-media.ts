@@ -1,8 +1,8 @@
 import { verseYoutube } from "../../src/youtube-api";
 import { openBron, openLicentie } from "../../src/open-bronnen";
 import { alleenTekst, gedeeldeUrl, licentieBron, primairVan, zonderVerbodenBeeld } from "../../src/primaire-bronnen";
-import { anonimiseer, regelVoor, zonderSchuld } from "./primair-regels";
-import { namenVanCluster } from "./primair-run";
+import { anonimiseer, regelVoor, verdachtenNamen, zonderSchuld } from "./primair-regels";
+import { gemengdeBron, namenVanCluster, officieelLid } from "./primair-run";
 import { dagLlm, verifieerDag } from "./dagverificatie";
 import type { RunCtx } from "./run-ctx";
 import { linkId } from "../../src/artikelid";
@@ -115,8 +115,9 @@ export async function fotos(c: RunCtx) {
       const laatst = nieuwsteTijd(k.c);
       if (buitenland) k.cat = "buitenland";
       const speciaal = alleenTekst(k.c[0]?.href);
-      const namen = speciaal ? namenVanCluster(c, k) : [];
-      const r = speciaal ? regelVoor(k.c[0].href) : undefined;
+      const off = officieelLid(k);
+      const r = speciaal ? regelVoor(k.c[0].href) : off ? regelVoor(off.href) : undefined;
+      const namen = speciaal ? namenVanCluster(c, k) : off && r?.straf ? verdachtenNamen(gemengdeBron(c, k, off)) : [];
       const fix = (t: string) => r?.straf ? zonderSchuld(anonimiseer(t, namen)) : t;
       const gedeeld = k.c.some((c) => gedeeldeUrl(c.href));
       let bron: { site: string; href: string; ft?: string; fd?: string; licentie?: string; licentieUrl?: string; vermelding?: string }[] = eenPerUitgever(k.c.map((c) => {
@@ -130,7 +131,7 @@ export async function fotos(c: RunCtx) {
       if (open) bron = bron.map((b) => openLicentie(b));
       const beelden = open || speciaal || gedeeld ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
-      if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
+      if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal || gedeeld) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
       else if ((k.cat !== "politiek" && !primairVan(k.c[0]?.href)?.partij && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
       const routineItems = c.routineOvergenomen?.get(k.key);
       const gemaakt = items[items.length - 1];

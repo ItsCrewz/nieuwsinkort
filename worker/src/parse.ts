@@ -10,6 +10,8 @@ export type Entry = { t: string; l: string; d: number | null; s: string; img?: s
 
 // #1615: per fractie hooguit zoveel stukken, voor elke partij gelijk.
 const TK_PER_PARTIJ = 4;
+// De open data schrijft sommige fracties op twee manieren; één naam, dus één maximum en één label.
+const TK_FRACTIE: Record<string, string> = { Keijzer: "Groep Keijzer", Markuszower: "Groep Markuszower" };
 /** Kamerstukken (moties, vragen, initiatieven): de eerste ondertekenaar of indiener bepaalt de partij. */
 function parseKamerstukken(docs: any[]): Entry[] {
   const out: Entry[] = [], aantal = new Map<string, number>();
@@ -18,14 +20,15 @@ function parseKamerstukken(docs: any[]): Entry[] {
     const a = (Array.isArray(d.DocumentActor) ? d.DocumentActor : []).find((x: any) => x && /^(?:Eerste ondertekenaar|Eerste indiener|Indiener)$/.test(x.Relatie) && x.ActorFractie);
     const onderwerp = typeof d.Onderwerp === "string" ? d.Onderwerp.replace(/\s+/g, " ").trim() : "";
     if (!a || !onderwerp || !/^\w+$/.test(d.DocumentNummer) || !/^[0-9a-f-]{36}$/i.test(d.Id)) continue;
-    const n = aantal.get(a.ActorFractie) || 0;
+    const ruw = String(a.ActorFractie).trim(), fractie = TK_FRACTIE[ruw] || ruw;
+    const n = aantal.get(fractie) || 0;
     if (n >= TK_PER_PARTIJ) continue;
-    aantal.set(a.ActorFractie, n + 1);
+    aantal.set(fractie, n + 1);
     // Datum is middernacht; een wijziging op dezelfde dag geeft een bruikbaarder tijdstip.
     const zelfdeDag = typeof d.GewijzigdOp === "string" && typeof d.Datum === "string" && d.GewijzigdOp.slice(0, 10) === d.Datum.slice(0, 10);
-    const s = `${d.Soort} van ${a.ActorNaam} (${a.ActorFractie}), eerste ondertekenaar: ${onderwerp}.` + (d.Titel ? ` Debat: ${d.Titel}.` : "");
+    const s = `${d.Soort} van ${a.ActorNaam} (${fractie}), eerste ondertekenaar: ${onderwerp}.` + (d.Titel ? ` Debat: ${d.Titel}.` : "");
     const docx = /wordprocessingml/.test(d.ContentType || "") ? `&doc=${d.Id}` : "";
-    const l = `https://www.tweedekamer.nl/kamerstukken/detail?id=${d.DocumentNummer}&did=${d.DocumentNummer}&partij=${encodeURIComponent(a.ActorFractie)}${docx}`;
+    const l = `https://www.tweedekamer.nl/kamerstukken/detail?id=${d.DocumentNummer}&did=${d.DocumentNummer}&partij=${encodeURIComponent(fractie)}${docx}`;
     out.push({ t: onderwerp.slice(0, 200), l, d: date(zelfdeDag ? d.GewijzigdOp : d.Datum), s: s.slice(0, 600), volledig: [s] });
   }
   return out;

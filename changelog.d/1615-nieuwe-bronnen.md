@@ -1,3 +1,3 @@
 - Vier nieuwe bronnen: Tweede Kamer, AFM, Autoriteit Persoonsgegevens en Rechtspraak.nl; alleen tekst, altijd met bronvermelding en met verplichte feitencontrole.
-- Kamerstukken (moties, vragen, initiatieven) van alle fracties verschijnen als „Standpunt van de partij”, met hetzelfde maximum per fractie, en worden niet geïndexeerd door zoekmachines.
+- Kamerstukken (moties, vragen, initiatieven) van alle fracties verschijnen als „Standpunt van de partij”, hooguit één per fractie per dag, en worden niet geïndexeerd door zoekmachines.
 - Hetzelfde feit van een nieuwe bron en een nieuwssite wordt één kaart met alle bronlinks, zonder foto’s.

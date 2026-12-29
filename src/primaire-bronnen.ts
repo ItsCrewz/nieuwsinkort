@@ -12,7 +12,7 @@ export const PRIMAIRE_BRONNEN: Primair[] = [
   { id: "nvwa", naam: "NVWA", domein: "nvwa.nl", volgens: "de NVWA", alias: /\bNVWA\b|Nederlandse Voedsel- en Warenautoriteit/i, licentie: "CC0", dagMax: 4 },
   { id: "igj", naam: "Inspectie Gezondheidszorg en Jeugd", domein: "igj.nl", volgens: "de Inspectie Gezondheidszorg en Jeugd", alias: /\bIGJ\b|Inspectie Gezondheidszorg en Jeugd/i, licentie: "CC0", dagMax: 3 },
   { id: "ilt", naam: "Inspectie Leefomgeving en Transport", domein: "ilent.nl", volgens: "de Inspectie Leefomgeving en Transport", alias: /\bILT\b|Inspectie Leefomgeving en Transport/i, licentie: "CC0 1.0", dagMax: 3 },
-  // #1615: overname met bronvermelding; dagMax van de Tweede Kamer geldt per fractie.
+  // #1615: overname met bronvermelding; een Kamerstuk van een fractie heeft een eigen maximum (primairVan).
   { id: "tweedekamer", naam: "Tweede Kamer", domein: "tweedekamer.nl", volgens: "de Tweede Kamer", alias: /Tweede Kamer/i, licentie: "met bronvermelding", dagMax: 2, gedeeld: true },
   { id: "afm", naam: "AFM", domein: "afm.nl", volgens: "de AFM", alias: /\bAFM\b|Autoriteit Financiële Markten/i, licentie: "met bronvermelding", dagMax: 2, gedeeld: true },
   { id: "ap", naam: "Autoriteit Persoonsgegevens", domein: "autoriteitpersoonsgegevens.nl", volgens: "de Autoriteit Persoonsgegevens", alias: /\bAP\b|Autoriteit Persoonsgegevens/, licentie: "met bronvermelding", dagMax: 2, gedeeld: true },
@@ -32,7 +32,8 @@ export function primairVan(url: unknown): Primair | undefined {
   const partij = p?.id === "tweedekamer" && /[?&]partij=([^&#]+)/.exec(url as string)?.[1];
   if (!p || !partij) return p;
   const naam = decodeURIComponent(partij);
-  return { ...p, partij: naam, volgens: (/^(?:Groep |Lid |Volt$|DENK$|BIJ1$|50PLUS$|PRO$)/.test(naam) ? "" : "de ") + naam, alias: new RegExp("(?<![\\p{L}])" + naam.replace(/[^\p{L}\p{N} ]/gu, ".") + "(?![\\p{L}])", "u"), licentie: "CC0 1.0" };
+  // Eén per fractie per dag: zo is ook het totaal begrensd (het aantal fracties), zonder volgorde-effecten.
+  return { ...p, dagMax: 1, partij: naam, volgens: (/^(?:Groep |Lid |Volt$|DENK$|BIJ1$|50PLUS$|PRO$)/.test(naam) ? "" : "de ") + naam, alias: new RegExp("(?<![\\p{L}])" + naam.replace(/[^\p{L}\p{N} ]/gu, ".") + "(?![\\p{L}])", "u"), licentie: "CC0 1.0" };
 }
 export const dagSleutel = (p: Primair): string => p.partij ? p.id + ":" + p.partij : p.id;
 export const gedeeldeUrl = (url: unknown): boolean => !!primairVan(url)?.gedeeld;

@@ -197,7 +197,7 @@ export async function leesVerder(c: RunCtx) {
     }
     vulRoutineBronAan(c);
 
-    const artVan = (m: MC) => [...artLinks(m), ...(aanvullend.get(m) ?? [])].filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300).slice(0, 3);
+    const artVan = (m: MC) => [...artLinks(m), ...(aanvullend.get(m) ?? [])].filter((b) => !verzamelUrl(b.href) && !primairVan(b.href)?.partij).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300).slice(0, 3);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),
     // per run een eerlijk deel van wat er tot die grens over is (min 120, max 700 neuronen).
     c.vidN = await leesVid(); // video-samenvattingen lopen door tijdens deze run; niet met de waarde van het begin rekenen

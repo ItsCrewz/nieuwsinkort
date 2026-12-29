@@ -413,11 +413,11 @@ export function schrijfToe(t: string, r: Regel): string {
   return n[0].toUpperCase() + n.slice(1) + " meldt: " + t;
 }
 
-export function promptRegels(r: Regel): string {
+export function promptRegels(r: Regel, gemengd = false): string {
   if (r.partij) {
     return "Dit is een standpunt van " + r.volgens + " uit een Kamerstuk, geen vaststaand feit. Noem " + r.volgens + " in kop, ai en samenvatting en schrijf toegeschreven, bijvoorbeeld '" + r.partij + " vindt ...' of '" + r.partij + " vraagt ...'. Schrijf alleen wat de partij volgens de tekst zelf zegt, vraagt of voorstelt; neem haar beweringen niet als feit over en voeg geen oordeel toe.";
   }
-  const regels = [
+  const regels = gemengd ? ["Een deel van dit bericht komt van " + regelNaam(r) + "; schrijf wat van daar komt aan " + regelNaam(r) + " toe."] : [
     "Schrijf beweringen toe aan " + regelNaam(r) + ", bijvoorbeeld met 'Volgens " + regelNaam(r) + " ...' of '" + regelNaam(r) + " meldt ...'. Doe dit in ai én samenvatting. Suggereer geen instemming of samenwerking.",
     "Als dit alleen een vacature, interne mededeling, agenda, promotie of droge administratieve mededeling zonder nieuwswaarde is, geef dan \"nieuwswaarde\": false.",
   ];
@@ -445,8 +445,9 @@ export function aanvullingVoor(url: string, titel: string, artikel: string[]): s
   return [];
 }
 
-/** Controleer en herstel een samenvatting. null = niet publiceren. */
-export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: string, artikel: string[] = [], titel = ""): T | null {
+/** Controleer en herstel een samenvatting. null = niet publiceren.
+ *  `gemengd`: nieuws met deze bron erbij; dezelfde regels, maar niet het hele bericht aan de bron toeschrijven. */
+export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: string, artikel: string[] = [], titel = "", gemengd = false): T | null {
   const r = regelVoor(url);
   if (!r) return som;
   const uit = { ...som, punten: [...(som.punten || [])] };
@@ -463,8 +464,10 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
     if (teksten.some((t) => verdachtenNamen(t).length > 0)) return null;
   }
   if (r.partij && uit.kop && !r.alias.test(uit.kop)) uit.kop = r.partij + ": " + uit.kop;
-  uit.ai = schrijfToe(uit.ai, r);
-  uit.samenvatting = schrijfToe(uit.samenvatting, r);
+  if (!gemengd) {
+    uit.ai = schrijfToe(uit.ai, r);
+    uit.samenvatting = schrijfToe(uit.samenvatting, r);
+  }
   if (r.id === "nvwa" || r.id === "igj" || (r.id === "afm" && GELD_WAARSCHUWING.test(titel))) {
     if (!artikel.length || artikel.includes(ONVOLLEDIG)) return null;
   }

@@ -1,5 +1,5 @@
 import { openKaart } from "./open-kaart";
-import { aparteKaart, tweeGedeeld } from "./aparte-kaart";
+import { aparteKaart, standpuntKaart, tweeGedeeld } from "./aparte-kaart";
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
@@ -228,6 +228,13 @@ function vergelijkEnkel(items: DagKaart[]) {
 /** Bewaar alle links/foto's, vul ontbrekende kwaliteitsinhoud aan zonder de routine te verdringen. */
 export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: ReadonlySet<T> = new Set()): T {
   if (leden.length === 1) return leden[0];
+  // Een partijstandpunt levert alleen zijn bronlink, nooit tekst aan het nieuwsbericht (#1615).
+  const feit = leden.filter((i) => !standpuntKaart(i));
+  if (feit.length && feit.length < leden.length) {
+    const kaart = voegDagSamen(feit, routineItems);
+    return { ...kaart, bronnen: [...(kaart.bronnen || []), ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)] };
+  }
+  const aanvulling = leden.map((i) => (i as { aanvulling?: string[] }).aanvulling).find((a) => a?.length);
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);
   const routine = leden.find((i) => routineItems.has(i));
   const hoofd = [...leden].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || kwaliteit(b) - kwaliteit(a))[0];
@@ -256,7 +263,7 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   const dagDelen = [...new Map(leden.flatMap(delen).map(({ kop, ai, samenvatting, t }) => {
     const d: DagKaart = JSON.parse(JSON.stringify({ kop, ai, samenvatting, t })); return [JSON.stringify(d), d];
   })).values()];
-  return { ...hoofd, dagDelen, samenvatting: routine?.samenvatting || beste.samenvatting, ai: routine?.ai || beste.ai,
+  return { ...hoofd, ...(aanvulling ? { aanvulling } : {}), dagDelen, samenvatting: routine?.samenvatting || beste.samenvatting, ai: routine?.ai || beste.ai,
     ...(volgorde.some((i) => i.punten?.length) ? { punten: routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)!.punten } : {}),
     ...(volgorde.some((i) => i.meer) ? { meer: routine?.meer || hoofd.meer || volgorde.find((i) => i.meer)!.meer } : {}), bronnen,
     ...(beeld ? { beeld } : {}), ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };

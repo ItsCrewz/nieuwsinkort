@@ -7,3 +7,4 @@ export const aparteKaart = (item: { bronnen?: { href?: string }[] } | null | und
 const GEDEELD = /^https?:\/\/(?:[^/?#]*\.)?(?:tweedekamer\.nl|afm\.nl|autoriteitpersoonsgegevens\.nl|rechtspraak\.nl)(?::\d+)?(?:[/?#]|$)/i;
 export const tweeGedeeld = (a: { bronnen?: { href?: string }[] }, b: { bronnen?: { href?: string }[] }): boolean =>
   [a, b].every((i) => !!i.bronnen?.some((x) => GEDEELD.test(x.href || "")));
+export const standpuntKaart = (i: { bronnen?: { href?: string }[] }): boolean => !!i.bronnen?.length && i.bronnen.every((x) => /[?&]partij=/.test(x.href || ""));

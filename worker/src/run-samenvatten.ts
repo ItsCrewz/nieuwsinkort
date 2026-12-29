@@ -4,7 +4,7 @@ import { haalOpenArtikelen, ontdubbelOpen, openBinnenDagmaximum, registreerOpenD
 import { alleenTekst, dagSleutel, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
 import { anonimiseer, heeftNieuwswaarde, pasRegelsToe, regelVoor, zonderSchuld } from "./primair-regels";
-import { bronVanCluster, dagLijst, haalPrimaireArtikelen, namenVanCluster, registreerDag } from "./primair-run";
+import { bronVanCluster, dagLijst, gemengdeBron, haalPrimaireArtikelen, officieelLid, namenVanCluster, registreerDag } from "./primair-run";
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -430,7 +430,12 @@ export async function samenvattingen(c: RunCtx) {
         }
         return vast;
       }
-      if (!openBron(k.c[0]?.href)) return schoon;
+      if (!openBron(k.c[0]?.href)) {
+        const off = officieelLid(k);
+        if (!off || !schoon) return schoon;
+        const vast = pasRegelsToe(schoon, off.href, gemengdeBron(c, k, off), st.art?.[normLink(off.href)] || [], off.t, true);
+        return vast && isGeverifieerd(vast) ? vast : null;
+      }
       const eerste = k.c[0], l = normLink(eerste.href);
       if (!schoon || s.geenNieuws || s.feiten?.length !== 1 || s.feiten[0] !== l) return null;
       const vast = pasOpenToe(schoon, eerste.href, st.art?.[l] || [], eerste.t);
@@ -603,7 +608,9 @@ export async function budget(c: RunCtx) {
           tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
         }
       }
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst };
+      const off = officieelLid(k);
+      const regels = off ? { url: off.href, artikel: st.art?.[normLink(off.href)] || [], origineel: gemengdeBron(c, k, off), gemengd: off.t } : {};
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst, ...regels };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};

@@ -217,7 +217,9 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     const rest: Cluster[] = [];
     const verhaal = (x: Cand) => ({ kop: x.t, tekst: x.s, tijd: x.d });
     const viaVerhaal = (v: Cluster) => v.c.every((x) => zelfdeVerhaal(verhaal(c), verhaal(x)));
-    for (const r of kand) if ([k, ...rest].every((v) =>
+    // ook niet via een brug: hooguit één officieel stuk per cluster (#1615)
+    const officieel = (x: Cluster) => x.c.some((m) => gedeeldeUrl(m.href));
+    for (const r of kand) if (!(officieel(r) && [k, ...rest].some(officieel)) && [k, ...rest].every((v) =>
       r.leden.every((x) => v.leden.every((y) => !afstandBotst(x.afst, y.afst))) &&
       (!(viaVerhaal(r) || viaVerhaal(v)) || r.c.every((x) => v.c.every((y) => zelfdeVerhaal(verhaal(x), verhaal(y))))) &&
       (teams.length <= 2 || r.leden.every((x) => v.leden.every((y) => gelijk(x, y) > 0)))

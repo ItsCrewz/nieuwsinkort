@@ -1,12 +1,22 @@
 import type { RunCtx } from "./run-ctx";
 import type { Cand, Cluster } from "./cluster";
 import { normLink } from "../../src/linknorm";
-import { alleenTekst, dagSleutel, primairVan } from "../../src/primaire-bronnen";
+import { alleenTekst, dagSleutel, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
 import { documentBron } from "./tekstbron";
 import { haalArtikelBatches } from "./ophalen";
 import { auteursrechtUitzondering, heeftNieuwswaarde, ONVOLLEDIG, regelVoor, verdachtenNamen } from "./primair-regels";
 
 export type PrimairCand = Cand & { volledig?: string[]; feed?: string };
+
+/** De officiële bron achter nieuws in een gemengd cluster; een partijstandpunt telt niet (#1615). */
+export function officieelLid(k: Cluster): PrimairCand | undefined {
+  if (primairVan(k.c[0]?.href)) return undefined;
+  return k.c.find((b) => gedeeldeUrl(b.href) && !primairVan(b.href)!.partij);
+}
+
+export function gemengdeBron(c: RunCtx, k: Cluster, b: PrimairCand): string {
+  return [...k.c.filter((x) => !primairVan(x.href)?.partij).flatMap((x) => [x.t || "", x.s || ""]), ...(b.volledig || []), ...(c.st.art?.[normLink(b.href)] || [])].join("\n");
+}
 
 /** Dagmaximum: alleen berichten met een goedgekeurde samenvatting tellen mee. */
 export function dagLijst(c: RunCtx, bron: string): string[] {
@@ -45,7 +55,7 @@ export function binnenDagmaximum(c: RunCtx, clusters: Cluster[]): Cluster[] {
 /** Haal volledige officiële artikelen direct op, vóór de AI. */
 export async function haalPrimaireArtikelen(c: RunCtx) {
   const { st, env, since, now } = c;
-  if (!(c.clusters || []).some((k) => alleenTekst(k.c[0]?.href)) && !(c.todo || []).some((k) => alleenTekst(k.c[0]?.href))) return;
+  if (![...(c.clusters || []), ...(c.todo || [])].some((k) => k.c.some((b) => alleenTekst(b.href)))) return;
   st.art ||= {};
   const nodig: string[] = [];
   // Iets meer artikelen ophalen dan het dagmaximum, zodat afgevallen berichten vervangen kunnen worden.
@@ -56,6 +66,13 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
     // Standpunten komen na gewone berichten.
     return Number(!!primairVan(a.c[0].href)!.partij) - Number(!!primairVan(b.c[0].href)!.partij) || wb - wa || b.c[0].d - a.c[0].d;
   });
+  // Gemengde clusters: het officiële artikel is nodig voor de regels van die bron (geen dagmaximum).
+  for (const k of c.todo) {
+    const b = officieelLid(k);
+    if (!b) continue;
+    const l = normLink(b.href), poging = st.primairPoging?.[l];
+    if (!st.art[l]?.length && !(poging && (poging.n >= 3 || now - poging.at < 30 * 60e3))) nodig.push(b.href);
+  }
   for (const k of kandidaten) {
     const b = k.c[0] as PrimairCand, p = primairVan(b.href)!, l = normLink(b.href);
     if (st.art[l]?.length) continue;

@@ -156,7 +156,7 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
   return out;
 }
 
-export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string };
+export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string; /** titel van de officiële bron achter een nieuwsbericht (#1615) */ gemengd?: string };
 export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; aanvulling?: string[]; feiten?: string[]; geenNieuws?: boolean; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
@@ -168,7 +168,7 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
     const id = Number(x?.id);
     const bron = items.find((i) => i.id === id);
     if (!bron) continue;
-    if (bron.url && (openBron(bron.url) || regelVoor(bron.url)) && x?.nieuwswaarde === false) {
+    if (bron.url && bron.gemengd === undefined && (openBron(bron.url) || regelVoor(bron.url)) && x?.nieuwswaarde === false) {
       out.set(id, { kop: "", ai: "Geen nieuwswaarde.", samenvatting: "", punten: [], geenNieuws: true });
       continue;
     }
@@ -194,6 +194,8 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
   return out;
 }
 
+const bronRegels = (s: Sum, b: In, tekst: string) => pasRegelsToe(s, b.url!, b.origineel || tekst, b.artikel || [], b.gemengd ?? (b.titels[0] || ""), b.gemengd !== undefined);
+
 /** Controle (#476): goede sommen (met opgeschoonde punten) naar `goed`, de rest naar `slecht`.
  *  `items` optioneel: als opgegeven, wordt brontekst per item meegegeven aan controleerSom (#2512). */
 function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<number>, items?: In[]) {
@@ -207,7 +209,7 @@ function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<n
       const vast = pasOpenToe(c.som as Sum, bron.url, bron.artikel || [], bron.titels[0] || "");
       if (vast) goed.set(id, vast); else slecht.add(id);
     } else if (bron?.url && regelVoor(bron.url)) {
-      const gecontroleerd = pasRegelsToe(c.som as Sum, bron.url, bron.origineel || brontekst || "", bron.artikel || [], bron.titels[0] || "");
+      const gecontroleerd = bronRegels(c.som as Sum, bron, brontekst || "");
       if (gecontroleerd) goed.set(id, gecontroleerd); else slecht.add(id);
     } else goed.set(id, c.som);
   }
@@ -228,7 +230,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
     JSON.stringify(lijst.map((i) => {
       const p = openBron(i.url);
       const r = i.url ? regelVoor(i.url) : undefined;
-      return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : r ? { regels: promptRegels(r) } : {}) };
+      return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : r ? { regels: promptRegels(r, i.gemengd !== undefined) } : {}) };
     })) + (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; die gaan voor de algemene instructies. Geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
   // kleine modellen: geen JSON-modus (niet overal ondersteund), wel JSON vragen en eruit vissen
   const small = /llama-3\.2-[13]b/.test(model);
@@ -275,7 +277,7 @@ export async function summarizeMetVerificatie(
         "Afkeuringsredenen per id: " + JSON.stringify(Object.fromEntries(redenen)) + "\n"
       : "") +
     `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
-    JSON.stringify(lijst.map((i) => { const r = i.url ? regelVoor(i.url) : undefined; return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : r ? { regels: promptRegels(r) } : {}) }; })) +
+    JSON.stringify(lijst.map((i) => { const r = i.url ? regelVoor(i.url) : undefined; return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : r ? { regels: promptRegels(r, i.gemengd !== undefined) } : {}) }; })) +
     (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
 
   const small = /llama-3\.2-[13]b/.test(model);
@@ -303,7 +305,7 @@ export async function summarizeMetVerificatie(
     const bron = items.find((i) => i.id === id);
     if (!bron) continue;
     if (s.geenNieuws) { goed.set(id, s); continue; }
-    const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? pasRegelsToe(s, bron.url, bron.origineel || bron.titels.join(" ") + " " + bron.tekst, bron.artikel || [], bron.titels[0] || "") : s;
+    const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
     const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
     if (c.ok) kandidaten1.push({ id, bron, som: c.som });
     else herpogingRedenen.set(id, c.reden);
@@ -343,7 +345,7 @@ export async function summarizeMetVerificatie(
         const bron = opnieuw.find((i) => i.id === id);
         if (!bron) continue;
         if (s.geenNieuws) { goed.set(id, s); continue; }
-        const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? pasRegelsToe(s, bron.url, bron.origineel || bron.titels.join(" ") + " " + bron.tekst, bron.artikel || [], bron.titels[0] || "") : s;
+        const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
         const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
         if (c.ok) kandidaten2.push({ id, bron, som: c.som });
       }

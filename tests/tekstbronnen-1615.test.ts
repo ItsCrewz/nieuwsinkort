@@ -59,10 +59,10 @@ await t("elke fractie krijgt hetzelfde standpuntlabel, dezelfde regels en hetzel
   const es = kamerstukken();
   const partijen = [...new Set(es.map((e) => primairVan(e.l)!.partij!))];
   assert.deepEqual(partijen.sort(), ["CDA", "FVD", "Groep Markuszower", "PVV", "SP", "VVD"]);
-  assert.equal(es.filter((e) => primairVan(e.l)!.partij === "PVV").length, 4, "per fractie begrensd");
+  assert.equal(es.filter((e) => primairVan(e.l)!.partij === "PVV").length, 4, "feed per fractie begrensd");
   for (const e of es) {
     const p = primairVan(e.l)!;
-    assert.equal(p.dagMax, 2);
+    assert.equal(p.dagMax, 1);
     assert.equal(p.volgens, p.partij === "Groep Markuszower" ? "Groep Markuszower" : "de " + p.partij);
     assert.equal(dagSleutel(p), "tweedekamer:" + p.partij);
     assert.match(promptRegels(p), /standpunt/);
@@ -71,14 +71,14 @@ await t("elke fractie krijgt hetzelfde standpuntlabel, dezelfde regels en hetzel
     assert.equal(uit.kop, p.partij + ": Kabinet moet ingrijpen");
     assert.equal(uit.ai, `Volgens ${p.volgens}: Het kabinet moet ingrijpen.`);
   }
-  // twee stukken per fractie per dag, voor elke fractie apart
+  // één stuk per fractie per dag, voor elke fractie apart
   const clusters = cluster(es.map((e) => ({ cat: "nl", site: "x", href: e.l, t: e.t, s: e.s, d: e.d! })));
   assert.equal(clusters.length, es.length, "stukken worden nooit onderling samengevoegd");
   const c: any = { st: {} };
   const gekozen = binnenDagmaximum(c, clusters);
-  for (const partij of partijen) assert.equal(gekozen.filter((k) => primairVan(k.c[0].href)!.partij === partij).length, partij === "PVV" ? 2 : 1);
+  for (const partij of partijen) assert.equal(gekozen.filter((k) => primairVan(k.c[0].href)!.partij === partij).length, 1);
   for (const k of gekozen) registreerDag(c, k);
-  assert.equal(c.st.primairDag["tweedekamer:PVV"].length, 2);
+  assert.equal(c.st.primairDag["tweedekamer:PVV"].length, 1);
 });
 
 await t("documenttekst: Kamervragen uit docx en uitspraak uit de open-data-API", async () => {
@@ -224,6 +224,77 @@ await t("Bronnen-paneel: nieuwe bronnen en standpunten, ook met oude voorkeuren"
   const uit = new Set(["nl|nu", "nl|tweedekamer"]);
   assert.equal(filterArtikelBronnen(items[0], index, uit), null);
   assert.ok(filterArtikelBronnen(items[1], index, uit));
+});
+
+await t("brug: twee officiële stukken komen ook via later nieuws niet op één kaart", () => {
+  const kand = (href: string, site: string, titel: string, uur: number) => ({ cat: "nl", site, href, t: titel, s: titel, d: nu - uur * 3600e3 });
+  const motie = (nr: number, partij: string, titel: string, uur: number) => kand(`https://www.tweedekamer.nl/kamerstukken/detail?id=${nr}&partij=${partij}`, "Standpunt van de " + partij, titel, uur);
+  const gevallen = [
+    [motie(1, "SP", "Motie over hogere huurtoeslag voor gezinnen", 3), motie(2, "VVD", "Motie over hogere huurtoeslag voor gezinnen", 2), kand(nieuws.href, "NOS", "Kamer stemt over hogere huurtoeslag voor gezinnen", 1)],
+    [kand(afmBericht.href, "AFM", "Boete voor Voorbeeldbank om klantgegevens", 3), kand("https://www.autoriteitpersoonsgegevens.nl/actueel/voorbeeld", "Autoriteit Persoonsgegevens", "Boete voor Voorbeeldbank om klantgegevens", 2), kand(nieuws.href, "NOS", "Voorbeeldbank krijgt boete om klantgegevens", 1)],
+  ];
+  for (const g of gevallen) {
+    const uit = cluster(g);
+    assert.equal(uit.length, 2);
+    assert.ok(uit.every((k) => k.c.filter((x) => primairVan(x.href)).length <= 1));
+  }
+});
+
+await t("Keijzer en Groep Keijzer zijn één fractie", () => {
+  const doc = (nr: number, fractie: string) => ({ Id: `00000000-0000-0000-0000-00000000000${nr}`, DocumentNummer: "2026D" + nr, Soort: "Motie", Onderwerp: "Motie " + nr, Datum: "2026-12-29T00:00:00+01:00", DocumentActor: [{ Relatie: "Eerste ondertekenaar", ActorNaam: "A", ActorFractie: fractie }] });
+  const es = parseFeed(JSON.stringify({ value: [doc(1, "Keijzer"), doc(2, "Groep Keijzer"), doc(3, "Keijzer"), doc(4, "Groep Keijzer"), doc(5, "Keijzer")] }), TK_API);
+  assert.equal(es.length, 4, "één maximum voor beide varianten");
+  for (const e of es) {
+    assert.equal(primairVan(e.l)!.partij, "Groep Keijzer");
+    assert.equal(primairVan(e.l)!.volgens, "Groep Keijzer");
+    assert.ok(e.s.includes("(Groep Keijzer)"));
+  }
+});
+
+await t("gemengd cluster: regels van de officiële bron gelden, zonder het nieuws toe te schrijven", () => {
+  const url = "https://www.afm.nl/nl-nl/sector/actueel/2026/dec/waarschuwing";
+  const som = { kop: "Aanbieder zonder vergunning", ai: "Een aanbieder heeft geen vergunning.", samenvatting: "Klanten lopen risico.", punten: [] };
+  const uit: any = pasRegelsToe(som, url, "", ["Maak geen geld over."], "AFM waarschuwt voor aanbieder", true);
+  assert.equal(uit.ai, som.ai);
+  assert.deepEqual(uit.aanvulling, ["Maak geen geld over."]);
+  assert.equal(pasRegelsToe(som, url, "", [], "AFM waarschuwt voor aanbieder", true), null);
+});
+
+await t("dagontdubbeling: standpunt levert alleen de bronlink, aanvulling blijft", () => {
+  const basis = { kop: "AFM legt Baran Audit dwangsom op", ai: "De AFM legt Baran Audit een dwangsom op.", t: nu, cat: "nl" };
+  const nws = { ...basis, samenvatting: "Het kantoor moet tekortkomingen herstellen.", bronnen: [{ site: "NOS", href: nieuws.href }] };
+  const partij = { ...basis, samenvatting: "Het kantoor moet tekortkomingen herstellen, vindt de SP, en snel ook.", punten: ["SP wil actie"], bronnen: [{ site: "Standpunt van de SP", href: DOC_URL() }] };
+  const [k, ...rest] = ontdubbelDag([nws, partij] as any) as any[];
+  assert.equal(rest.length, 0);
+  assert.equal(k.samenvatting, nws.samenvatting);
+  assert.equal(k.punten, undefined);
+  assert.equal(k.bronnen.length, 2);
+  const [a] = ontdubbelDag([nws, { ...nws, aanvulling: ["Advies."], bronnen: [{ site: "AFM", href: afmBericht.href }] }] as any) as any[];
+  assert.deepEqual(a.aanvulling, ["Advies."]);
+});
+
+await t("documenttekst: te grote download of uitpakking levert niets", async () => {
+  const rs = documentBron("https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:HR:2026:1");
+  assert.ok(rs);
+  assert.deepEqual(await rs.lees(new Response(fixture("uitspraak.xml") + " ".repeat(2_000_001))), []);
+  // kleine zip die groter uitpakt dan hij opgeeft
+  const naam = "word/document.xml";
+  const xml = "<w:p><w:t>" + "a".repeat(3_000_000) + "</w:t></w:p>";
+  const data = new Uint8Array(await new Response(new Blob([xml]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  const cd = 30 + naam.length + data.length, eind = cd + 46 + naam.length;
+  const zip = Buffer.alloc(eind + 22);
+  zip.writeUInt16LE(naam.length, 26);
+  zip.write(naam, 30);
+  zip.set(data, 30 + naam.length);
+  zip.writeUInt16LE(8, cd + 10);
+  zip.writeUInt32LE(data.length, cd + 20);
+  zip.writeUInt32LE(10, cd + 24);
+  zip.writeUInt16LE(naam.length, cd + 28);
+  zip.write(naam, cd + 46);
+  zip.writeUInt32LE(0x06054b50, eind);
+  zip.writeUInt16LE(1, eind + 10);
+  zip.writeUInt32LE(cd, eind + 16);
+  assert.deepEqual(await docxTekst(new Uint8Array(zip).buffer), []);
 });
 
 console.log(n + " tests geslaagd");
