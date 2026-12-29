@@ -54,6 +54,8 @@ export interface RunCtx {
   cands: Cand[];
   buitenL: Set<string>;
   clusters: Cluster[];
+  officieleClusters?: Cluster[];
+  officieleStukken?: Record<string, import("./officieel-run").Stuk>;
   statItems: any[];
   routineClusters?: { k: Cluster; items: any[]; zonderFeed?: boolean }[];
   routineOvergenomen?: Map<string, any[]>;

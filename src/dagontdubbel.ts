@@ -1,3 +1,4 @@
+import { kaartDocument } from "./officieel-document";
 import { openKaart } from "./open-kaart";
 import { aparteKaart } from "./aparte-kaart";
 import { ams } from "./tijd";
@@ -150,7 +151,10 @@ type Profiel = { titelInhoud: boolean; dag: string; context: string[]; steun: Se
 const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i];
 export function dagVergelijker(items: DagKaart[]) {
   const vergelijk = vergelijkEnkel(items.flatMap(delen)), veto = new Map(items.map((i) => [i, context(i)]));
+  const documenten = new Map(items.map((i) => [i, kaartDocument(i)]));
   return (a: DagKaart, b: DagKaart) => {
+    const document = documenten.get(a);
+    if (document && document === documenten.get(b)) return 1;
     if (openKaart(a) || openKaart(b) || aparteKaart(a) || aparteKaart(b)) return 0;
     let score = 1;
     for (const x of delen(a)) for (const y of delen(b)) score = Math.min(score, vergelijk(x, y));
@@ -228,6 +232,8 @@ function vergelijkEnkel(items: DagKaart[]) {
 /** Bewaar alle links/foto's, vul ontbrekende kwaliteitsinhoud aan zonder de routine te verdringen. */
 export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: ReadonlySet<T> = new Set()): T {
   if (leden.length === 1) return leden[0];
+  const document = kaartDocument(leden[0]);
+  if (document && leden.every((i) => kaartDocument(i) === document)) return leden[0];
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);
   const routine = leden.find((i) => routineItems.has(i));
   const hoofd = [...leden].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || kwaliteit(b) - kwaliteit(a))[0];

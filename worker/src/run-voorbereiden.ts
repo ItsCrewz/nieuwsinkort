@@ -1,3 +1,4 @@
+import { ruimOudeOfficieleCaches } from "./officieel-run";
 import type { RunCtx } from "./run-ctx";
 import { openBron } from "../../src/open-bronnen";
 import { bewaarOpenWachttijden } from "./open-run";
@@ -56,9 +57,11 @@ export async function voorbereiden(c: RunCtx) {
     if (Array.isArray(stat?.items)) stat.items = stat.items.filter((i: any) => !isWeigering(i));
     // cache per Amsterdamse dag, neuronenteller per UTC-dag: de teller loopt door over de Amsterdamse datumgrens
     const st: State = stateRaw && stateRaw.datum === A.iso ? stateRaw : { datum: A.iso, neurons: stateRaw?.neurons || 0, calls: stateRaw?.calls || 0, inTok: stateRaw?.inTok, outTok: stateRaw?.outTok, geschat: stateRaw?.geschat, foutN: stateRaw?.foutN, neuronDag: stateRaw?.neuronDag ?? stateRaw?.datum, sums: stateRaw?.sums || {}, links: {}, hashes: stateRaw?.hashes || {}, runs: 0, okAt: stateRaw?.okAt || {} };
+    ruimOudeOfficieleCaches(st, stateRaw?.links);
     bewaarOpenWachttijden(stateRaw, st, now);
     c.st = st;
     st.ytEmbed = ruimYtCache(stateRaw?.ytEmbed, now);
+    st.officieleNeuronen = stateRaw?.neuronDag === U ? stateRaw.officieleNeuronen : undefined;
     zetDagTeller(st, U);
     st.llm ||= stateRaw?.llm || {};
     st.okAt ||= {};

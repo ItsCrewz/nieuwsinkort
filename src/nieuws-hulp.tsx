@@ -1,4 +1,4 @@
-import { aparteUrl } from "./aparte-kaart";
+import { aparteUrl, officieleUrl } from "./aparte-kaart";
 import { artikelSlug } from "./artikelid";
 import type { Bron, Item } from "./types";
 
@@ -7,10 +7,13 @@ export const slugify = artikelSlug;
 
 export const itemKey = (i: Item) => slugify(i.kop) || i.bronnen?.[0]?.href || i.kop;
 
+export const bronNaam = (b: Bron) => officieleUrl(b.href) ? b.site + " (bewerkt)"
+  : b.vermelding ? (aparteUrl(b.href) ? (b.licentie === "CC BY 4.0" ? b.site + " (CC BY 4.0, bewerkt)" : b.site) : `${b.site} (${b.licentie}, bewerkt)`) : b.site;
+
 export function bronLabel(bronnen: Bron[]) {
   const names: string[] = [];
   for (const b of bronnen ?? []) {
-    const naam = b.vermelding ? (aparteUrl(b.href) ? (b.licentie === "CC BY 4.0" ? b.site + " (CC BY 4.0, bewerkt)" : b.site) : `${b.site} (${b.licentie}, bewerkt)`) : b.site;
+    const naam = bronNaam(b);
     if (!names.includes(naam)) names.push(naam);
   }
   if (names.length === 0) return "";

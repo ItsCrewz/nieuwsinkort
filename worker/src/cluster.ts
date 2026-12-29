@@ -1,3 +1,4 @@
+import { officieelDocument } from "../../src/officieel-document";
 import { aparteUrl } from "../../src/aparte-kaart";
 // Clusteren van nieuwskandidaten uit feeds: pure module (geen Worker-API's), getest in tests/cluster.test.ts.
 // Conservatief: liever twee losse berichten dan twee verschillende verhalen samen.
@@ -164,13 +165,16 @@ function naamClusters(lid: Lid, out: Cluster[]): { k: Cluster; gedeeld: string[]
 }
 
 export function cluster(cands: Cand[]): Cluster[] {
-  // Nieuwe open bronnen blijven eigen kaarten; bestaande kandidaten clusteren precies zoals voorheen.
-  if (cands.some((c) => openBron(c.href))) {
-    const bestaand = clusterBestaand(cands.filter((c) => !openBron(c.href)));
-    const nieuw = cands.filter((c) => openBron(c.href)).flatMap((c) => clusterBestaand([c]));
-    return [...bestaand, ...nieuw];
+  const gewoon: Cand[] = [], apart: Cluster[] = [];
+  const documenten = new Set<string>();
+  for (const c of cands) {
+    const document = officieelDocument(c.href);
+    if (!document && !openBron(c.href)) { gewoon.push(c); continue; }
+    if (document && documenten.has(document)) continue;
+    if (document) documenten.add(document);
+    apart.push(...clusterBestaand([c]));
   }
-  return clusterBestaand(cands);
+  return [...clusterBestaand(gewoon), ...apart];
 }
 
 function clusterBestaand(cands: Cand[]): Cluster[] {

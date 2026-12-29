@@ -1,15 +1,17 @@
-import { licentieBron, aparteKaart } from "./primaire-bronnen";
+import { officieelToegelaten } from "./aparte-kaart";
+import { licentieBron, tekstKaart } from "./primaire-bronnen";
 import { rechtVoorHost } from "./bronrechten";
 import { openLicentie } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
 // Serverpagina /bericht/…: de echte app-HTML (index.html) met per bericht eigen title/description/OG/JSON-LD in de head,
 // zodat de gedeelde link exact dezelfde weergave opent als in de app. Binnen #root staat tekst voor crawlers; React vervangt die bij het starten.
 import { artikelPad } from "./artikelid";
+import { indexeerbaar } from "./indexeerbaar";
 import { beeldProxyPad } from "./beeldhost";
 import { veiligeUrl } from "./url";
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-type Bericht = { aanvulling?: string[]; alleenLink?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
+type Bericht = { officieel?: true; aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
 type Verwant = { id?: string; kop: string; bronnen?: { href: string }[] };
 const BASIS = "https://nieuwsinkort.nl";
 // Laat een aanvullend Unicode-teken heel als de grens tussen zijn surrogaten valt.
@@ -46,10 +48,11 @@ function deelbeeld(item: Bericht): string {
   return "https://nieuwsinkort.nl/og-image.png";
 }
 export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwant: Verwant[] = []): string {
-  const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = !item.ruw && !item.alleenLink && item.cat !== "politiek";
-  const tekst = indexeer ? item.ai || "" : "", desc = beschrijving(tekst || (indexeer ? item.samenvatting || item.punten?.join(". ") || title : "")) || "Het nieuws van vandaag in het kort."; // indexeerbaar: altijd uniek (kop als laatste terugval)
+  const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = indexeerbaar(item);
+  const toonTekst = indexeer || (item.officieel === true && officieelToegelaten(item));
+  const tekst = toonTekst ? item.ai || "" : "", desc = beschrijving((indexeer ? tekst : "") || (indexeer ? item.samenvatting || item.punten?.join(". ") || title : "")) || "Het nieuws van vandaag in het kort."; // indexeerbaar: altijd uniek (kop als laatste terugval)
   const open = openKaart(item);
-  const beeld = open || aparteKaart(item) ? BASIS + "/og-image.png" : deelbeeld(item);
+  const beeld = open || tekstKaart(item) ? BASIS + "/og-image.png" : deelbeeld(item);
   const bronnen: { site: string; href: string; vermelding?: string; licentie?: string; licentieUrl?: string }[] = (item.bronnen || []).filter((b) => veiligeUrl(b.href)).map((b) => licentieBron(openLicentie(b)));
   const tms = item.t ? new Date(item.t).getTime() : NaN, datum = Number.isFinite(tms) ? new Date(tms).toISOString() : `${dag}T00:00:00+01:00`; // ongeldige t mag de pagina niet breken
   // dateModified alleen bij een echte wijzigingstijd (niet vóór publicatie, hooguit 20 minuten vooruit); nooit afgeleid van de publicatietijd
@@ -74,6 +77,6 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   h = zetMeta(h, "name", "twitter:title", title);
   h = zetMeta(h, "name", "twitter:description", desc);
   const bij = item.bijgewerkt ? `<p>Bijgewerkt om ${esc(item.bijgewerkt)}</p>` : "";
-  const body = `<article><h1>${esc(title)}</h1>${bij}${item.alleenLink ? bronnen.map((b) => `<p>${esc(b.site)} — <a href="${esc(b.href)}" rel="noopener nofollow">Lees bij ${esc(b.site)}</a></p>`).join("") : ""}${tekst ? `<p>${esc(tekst)}</p>` : ""}${indexeer && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${indexeer && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || aparteKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" rel="noopener nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" rel="license noopener">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in het kort</a></p></article>`;
+  const body = `<article><h1>${esc(title)}</h1>${bij}${item.alleenLink ? bronnen.map((b) => `<p>${esc(b.site)} — <a href="${esc(b.href)}" rel="noopener nofollow">Lees bij ${esc(b.site)}</a></p>`).join("") : ""}${tekst ? `<p>${esc(tekst)}</p>` : ""}${toonTekst && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${toonTekst && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || tekstKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" rel="noopener nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" rel="license noopener">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in het kort</a></p></article>`;
   return h.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
 }

@@ -1,3 +1,4 @@
+import { officieleKaart } from "./aparte-kaart";
 import { BewaarKnop, bewaarUitgebreid } from "./bewaar-knop";
 import { bewaarId, toonBewaard, type BewaardBericht } from "./bewaard";
 import OnderNavigatie from "./ondernavigatie";
@@ -240,7 +241,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, fi
           <ul className="d-body">{item.aanvulling.map((p, n) => <li key={n}>{p}</li>)}</ul>
         </section>
       ) : null}
-      <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} bewaard={bewaard} /></Foutgrens>
+      {!officieleKaart(bewaard?.item || item) && !officieleKaart(item) && <Foutgrens code="CLIENT_UITGEBREID"><MeerTekst item={item} bionic={bionic} meerBronnen={meerBronnen} zichtbaar={[item.kop, intro, ...punten, ...paragraphs]} bewaard={bewaard} /></Foutgrens>}
       </>}
       <section className="d-sec d-bronnen" id="artikel-bronnen" tabIndex={-1} aria-label="Bronnen">
         <h2 className="d-h">Bronnen</h2>

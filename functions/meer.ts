@@ -1,3 +1,4 @@
+import { officieleUrl } from "../src/aparte-kaart";
 import { alsHead } from "../src/head";
 // /meer?k=<sleutel>: de extra tekst achter "Lees verder" voor één bericht (uur-Worker zet alles in KV "meer").
 // { uitleg?: string[], perBron?: {site,href,punten[]}[] }, 404 of 503. Oude KV-entries met `uittreksel` (letterlijke uitgeverstekst) worden bij het lezen gestript.
@@ -57,6 +58,7 @@ export const onRequestGet = async (ctx: Ctx): Promise<Response> => {
   const { request, env } = ctx;
   const k = new URL(request.url).searchParams.get("k") || "";
   if (!k || k.length > 600 || !env.NIEUWS) return new Response('{"fout":"geen sleutel"}', { status: 400, headers: HDR });
+  if (officieleUrl("https://" + k) || officieleUrl(k)) return new Response('{"fout":"geen uitleg"}', { status: 404, headers: HDR });
   return metEdge(ctx, k, () => meerAntwoord(request, env as { NIEUWS: KV }, k));
 };
 

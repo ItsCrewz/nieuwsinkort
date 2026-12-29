@@ -1,6 +1,6 @@
 import { vulRoutineBronAan } from "./run-samenvatten";
 import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
-import { aparteKaart } from "../../src/aparte-kaart";
+import { aparteKaart, officieleKaart } from "../../src/aparte-kaart";
 import type { RunCtx } from "./run-ctx";
 import { openKaart } from "../../src/open-kaart";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -38,7 +38,10 @@ export async function leesVerder(c: RunCtx) {
     c.mc = mc;
     const mGezien = new Set<string>();
     const pushM = (m: MC) => { if (m.key && !mGezien.has(m.key)) { mGezien.add(m.key); mc.push(m); } };
-    for (const i of items) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
+    for (const i of items) {
+      if (officieleKaart(i)) { delete i.meer; continue; }
+      if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
+    }
     for (const i of statItems) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
     const hp = (h: string) => { try { const x = new URL(h); return /^https?:$/.test(x.protocol) ? x.hostname + x.pathname : ""; } catch { return ""; /* ongeldige URL */ } };
     // Verschillende uitgevers gaan voor een tweede artikel van dezelfde uitgever; NOS en Nieuwsuur delen een domein, maar zijn aparte bronnen.

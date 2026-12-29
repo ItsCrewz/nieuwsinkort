@@ -3,7 +3,10 @@ import { controleerRobots, paginaBeperking, retryTijd } from "./open-robots";
 import { haalOpenFeed } from "./open-feed";
 import { openArtikelTekst, prorailMeta } from "./open-regels";
 import { alleenTekst, PRIMAIR_UA, primairVan } from "../../src/primaire-bronnen";
-import { primaireArtikelTekst } from "./primair-regels";
+import { AUTEURSRECHT, leesPrimairArtikel, ONVOLLEDIG } from "./primair-regels";
+import { officieleUrl } from "../../src/aparte-kaart";
+import { officieelDocument } from "../../src/officieel-document";
+import { documentBron } from "./tekstbron";
 import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -24,9 +27,9 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { auteursrecht?: true; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
-export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
+export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number, timeout = 180000): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
   const resultaten = await Promise.all(batches.map(async (jobs, i) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,7 +41,7 @@ export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: 
         if (!Array.isArray(data) || !data.every((r) => r && typeof r.url === "string")) throw new Error("ongeldig antwoord");
         return data as Res[];
       };
-      return await Promise.race([ophalen(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 180000); })]);
+      return await Promise.race([ophalen(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), timeout); })]);
     } catch {
       console.error(`fetcher-batch mislukt: fase=${fase} batch=${i}`);
       mislukt.push(i);
@@ -161,23 +164,38 @@ async function runOpenArt(j: Job, t0: number): Promise<Res> {
 export async function runArt(j: Job, t0: number): Promise<Res> {
   if (openBron(j.url)) return runOpenArt(j, t0);
   const primair = primairVan(j.url);
-  const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
+  const antwoord = (status: number, tekst: string[]): Res =>
+    tekst.includes(AUTEURSRECHT)
+      ? { url: j.url, ok: false, status, ms: Date.now() - t0, auteursrecht: true }
+      : { url: j.url, ok: true, status, ms: Date.now() - t0, json: tekst };
+  const doc = documentBron(j.url);
+  // Kamerstuk zonder leesbaar document: nooit de webpagina als brontekst lezen.
+  if (doc === "") return { url: j.url, ok: false, status: 0, err: "geen document", ms: 0, json: [] };
+  if (doc) {
+    const d = await haal(doc.url, { ua: PRIMAIR_UA, accept: "*/*", timeout: 10000, extern: true, ...(doc.vastAdres ? { weigerRedirect: () => true } : {}) });
+    if (d.status !== 200 || (d.url && (doc.vastAdres ? d.url !== new URL(doc.url).href : primairVan(d.url)?.id !== primair!.id))) { d.body?.cancel().catch(() => {}); return { url: j.url, ok: false, status: d.status, err: `HTTP ${d.status}`, ms: Date.now() - t0, json: [] }; }
+    return antwoord(d.status, await doc.lees(d));
+  }
+  const document = officieelDocument(j.url);
+  const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true, ...(document ? { weigerRedirect: (url: string) => officieelDocument(url) !== document } : {}) });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort
     return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
   }
-  const rd = r.body.getReader(), dec = new TextDecoder();
+  const rd = r.body.getReader(), dec = new TextDecoder("utf-8", { fatal: officieleUrl(j.url), ignoreBOM: false });
   let html = "";
   while (html.length < 900000) {
     const { done, value } = await rd.read();
-    if (done) break;
+    if (done) { html += dec.decode(); break; }
     html += dec.decode(value, { stream: true });
   }
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
   if (primair) {
     const eind = r.url || j.url;
-    if (primairVan(eind)?.id !== primair.id) return { url: j.url, ok: false, status: r.status, err: "artikel verwijst naar een andere bron", ms: Date.now() - t0, json: [] };
-    return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: primaireArtikelTekst(html, j.url) };
+    if (primairVan(eind)?.id !== primair.id || (document && officieelDocument(eind) !== document)) return { url: j.url, ok: false, status: r.status, err: "artikel verwijst naar een andere bron", ms: Date.now() - t0, json: [] };
+    const tekst = leesPrimairArtikel(html, j.url);
+    if (tekst.includes(AUTEURSRECHT)) return antwoord(r.status, tekst);
+    return antwoord(r.status, officieleUrl(j.url) && (html.length >= 900000 || r.status !== 200) ? [ONVOLLEDIG] : tekst);
   }
   return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
 }

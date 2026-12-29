@@ -1,3 +1,4 @@
+import { officieleKaart } from "./aparte-kaart";
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { Item } from "./types";
 import { artikelId } from "./artikelid";
@@ -104,7 +105,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
         {item.tijd ? <time className="tnum">{item.tijd}</time> : null}
         {item.bijgewerkt ? <span className="tnum">Bijgewerkt om {item.bijgewerkt}</span> : null}
         {item.ruw ? <span>nog niet samengevat</span> : null}
-        <span className="nc-src" title={bronnen.map((b) => b.site).join(", ")}>
+        <span className={officieleKaart(item) ? "nc-src nc-src-wrap" : "nc-src"} title={bronLabel(bronnen)}>
           {bronnen.length ? bronLabel(bronnen) : "Geen bron"}
         </span>
       </div>

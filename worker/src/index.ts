@@ -1,3 +1,4 @@
+import { laadOfficieleStand, officieleKaarten, planOfficieleTaak, toonOfficieleKaarten, type OfficieleStand, type OfficieleTaak } from "./officieel-run";
 // nieuwsinkort-uur: elke 5 minuten (06:00–23:00 Amsterdam; zwaardere bronnen elke 15 of 30 minuten, zie tier.ts) feeds ophalen, samenvatten met Workers AI en in KV zetten.
 // De Pages Function /data.json voegt dit samen met de data.json van de routine.
 // Free plan: de cron zelf doet bijna niets (10 ms CPU); het werk gebeurt in Durable Objects (30 s CPU per verzoek)
@@ -99,6 +100,24 @@ export class Runner extends DurableObject<Env> {
   }
 
   async alarm() {
+    const opslag = this.ctx.storage;
+    const taak = await opslag.get<OfficieleTaak>("officieel-taak").catch(() => undefined);
+    if (taak) {
+      // Plan eerst het bestaande video-alarm opnieuw. Beide alarms hebben hun eigen subrequestlimiet.
+      await opslag.setAlarm(Date.now() + 1000);
+      await opslag.delete("officieel-taak");
+      if (taak.dag === ams().iso && taak.utc === utcDag() && Date.now() - taak.now < 4 * 60e3) {
+        try {
+          const stand = await opslag.get<OfficieleStand>("officieel");
+          await officieleKaarten(this.env, opslag as DurableObjectStorage, taak, stand);
+        } catch { console.error("officiële stukken: verwerking mislukt"); }
+      }
+      return;
+    }
+    await this.videoAlarm();
+  }
+
+  private async videoAlarm() {
     const tel = maakTel(this.env.NIEUWS, this.ctx.storage), env = { ...this.env, NIEUWS: tel.kv } as Env, opslag = tel.opslag as DurableObjectStorage;
     const A = ams(), U = utcDag(), BUDGET = +(env.BUDGET || 9000) / neuronFactor(env.NEURON_FACTOR);
     const uurNu = uurSleutel(Date.now());
@@ -107,7 +126,9 @@ export class Runner extends DurableObject<Env> {
     // eerlijk deel per run van wat er tot 85% nog over is na de nieuwsreserve, x1.5 (begin van de dag inhalen)
     const st: any = (await leesStateRest(opslag).catch(() => { console.error("alarm: DO-state lezen mislukt"); return null; })) ?? await env.NIEUWS.get("state", "json").catch(() => { console.error("alarm: KV state lezen mislukt"); return null; }); // DO-state; KV alleen vóór de eerste run na de overstap
     const vidN = +((await env.NIEUWS.get(`vid-neurons:${U}`).catch(() => { console.error("alarm: KV video-neuronen lezen mislukt"); return null; })) || 0) || 0;
-    const used = nieuwsNeuronen(st, U) + vidN;
+    const officieel = await opslag.get<OfficieleStand>("officieel");
+    const extra = officieel?.utc === U ? Math.max(0, officieel.neuronen - (st?.neuronDag === U ? st.officieleNeuronen || 0 : 0)) : 0;
+    const used = nieuwsNeuronen(st, U) + vidN + extra;
     const runsLeft = Math.max(1, 23 - A.h + 1);
     const vrij = 0.85 * BUDGET - used - Math.max(0, 23 - A.h) * 260;
     const perAlarm = Math.max(0, Math.min(1200, (vrij / runsLeft) * 1.5));
@@ -195,14 +216,19 @@ export class Runner extends DurableObject<Env> {
     await routine(c);
     await samenvattingen(c);
     await voorafArtikels(c);
+    laadOfficieleStand(c, await c.opslag.get<OfficieleStand>("officieel").catch(() => undefined));
     await budget(c);
     await items(c);
     await filmpjes(c);
     await fotos(c);
     await leesVerder(c);
     await weer(c);
+    const ruimte = Math.min(c.BUDGET - c.used(), c.runBudget - c.usage.neurons);
+    toonOfficieleKaarten(c);
     await wegschrijven(c);
-    return await kvOpslaan(c);
+    const resultaat = await kvOpslaan(c);
+    await planOfficieleTaak(c, ruimte).catch(() => console.error("officiële stukken: plannen mislukt"));
+    return resultaat;
   }
 }
 

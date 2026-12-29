@@ -1,9 +1,10 @@
-import { licentieBron, aparteKaart } from "../src/primaire-bronnen";
+import { licentieBron, tekstKaart } from "../src/primaire-bronnen";
 import { alsHead } from "../src/head";
 import { openLicentie } from "../src/open-bronnen";
 import { openKaart } from "../src/open-kaart";
 // Lichte server-HTML met links naar alle berichtpagina's van vandaag: zonder JavaScript hebben crawlers anders geen interne links.
-import { artikelPad, heeftArtikelId, indexeerbaar } from "../src/artikelid";
+import { artikelPad, heeftArtikelId } from "../src/artikelid";
+import { indexeerbaar } from "../src/indexeerbaar";
 import { dagdata } from "../src/dagdata";
 import { ams } from "../src/tijd";
 import { GELDIG_TOT, nogGeldig, overzichtBeleid, cacheHit, datasetVerlopen } from "../src/overzichtcache";
@@ -18,7 +19,7 @@ const RUBRIEKEN: [string, string][] = [["nl", "Nederland"], ["buitenland", "Buit
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 function bronVermelding(i: { bronnen?: { site?: string; href: string }[] }): string {
   const b = i.bronnen?.[0];
-  if (!b || !aparteKaart(i)) return "";
+  if (!b || !tekstKaart(i)) return "";
   const l = licentieBron({ site: b.site || "", href: b.href });
   return " – " + esc(l.vermelding || "") + (l.licentieUrl ? ' <a href="' + esc(l.licentieUrl) + '" rel="license noopener">' + esc(l.licentie || "") + "</a>" : "");
 }
@@ -26,7 +27,7 @@ export function vandaagHtml(items: Item[], dag: string): string {
   const lijst = items.filter((i) => i.kop && heeftArtikelId(i) && indexeerbaar(i));
   const delen = RUBRIEKEN.map(([cat, naam]) => {
     const rij = lijst.filter((i) => i.cat === cat);
-    return rij.length ? `<h2>${naam}</h2><ul>${rij.map((i) => `<li><a href="${esc(artikelPad(i, dag))}">${esc(i.kop)}</a>${aparteKaart(i) ? bronVermelding(i) : ""}${openKaart(i) ? " – " + esc(openLicentie({ site: "", href: i.bronnen!.find((b) => openKaart({ bronnen: [b] }))!.href }).vermelding || "") : ""}</li>`).join("")}</ul>` : "";
+    return rij.length ? `<h2>${naam}</h2><ul>${rij.map((i) => `<li><a href="${esc(artikelPad(i, dag))}">${esc(i.kop)}</a>${tekstKaart(i) ? bronVermelding(i) : ""}${openKaart(i) ? " – " + esc(openLicentie({ site: "", href: i.bronnen!.find((b) => openKaart({ bronnen: [b] }))!.href }).vermelding || "") : ""}</li>`).join("")}</ul>` : "";
   }).join("");
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nieuws van vandaag – Nieuws in het kort</title><meta name="description" content="Alle nieuwsberichten van vandaag in het kort, per rubriek."><link rel="canonical" href="https://nieuwsinkort.nl/vandaag">${ICOON_TAGS}<style>body{font:1.1rem system-ui;max-width:45rem;margin:3rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Nieuws van vandaag</h1>${delen || "<p>Er zijn nog geen berichten voor vandaag.</p>"}<p><a href="/">Naar Nieuws in het kort</a></p></main></body></html>`;
 }

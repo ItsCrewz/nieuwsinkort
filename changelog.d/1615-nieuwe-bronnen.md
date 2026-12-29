@@ -1,0 +1,2 @@
+- Voeg vijf feeds toe van Tweede Kamer, AFM, Autoriteit Persoonsgegevens en Rechtspraak.nl.
+- Toon alleen gecontroleerde samenvattingen op aparte tekstkaarten met bronvermelding. Kamerstukken van fracties krijgen een standpuntlabel.

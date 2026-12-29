@@ -1,5 +1,5 @@
 import { pasRegelsToe, promptRegels, regelVoor } from "./primair-regels";
-import { isDagQuota, meetChat, meetFout, type Meting } from "../../src/budget";
+import { isDagQuota, meetChat, meetFout, schatTokens, type Meting } from "../../src/budget";
 import { openBron } from "../../src/open-bronnen";
 import { openPrompt, pasOpenToe } from "./open-regels";
 import { controleerSom, vageKop } from "./somcheck";
@@ -18,7 +18,7 @@ export { RATES };
 export type AiBron = "cloudflare" | "groq" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { officieleRuimte?: () => number; laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -63,6 +63,10 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
   const cf = async (gekozenModel: string) => {
     const tarief = RATES[gekozenModel] || [10000, 30000];
     if (!ai || u.llm?.cloudflare === false) throw new Error("Cloudflare niet beschikbaar");
+    if (u.officieleRuimte) {
+      const kosten = ((schatTokens(sys + user) * 1.5 + 32) * tarief[0] + maxTokens * tarief[1]) / 1e6;
+      if (kosten > u.officieleRuimte()) throw new Error("AI-budget voor volledige officiële bron uitgeput");
+    }
     let r: any;
     const i0 = u.inTok, o0 = u.outTok, start = Date.now();
     const tokensCf = (i: number, o: number) => { const t = (u.aanbieders ||= {}).cloudflare ||= { inTok: 0, outTok: 0 }; t.inTok += u.inTok - i; t.outTok += u.outTok - o; };
@@ -70,11 +74,11 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
 
       // timeout + hooguit één retry (#873); elke mislukte poging wordt apart gemeten, want een niet-afgebroken call kan toch neuronen kosten
       r = await metRetry(() => ai.run(gekozenModel as any, {
-        messages: [{ role: "system", content: sys }, { role: "user", content: user }],
-        max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
-        chat_template_kwargs: { enable_thinking: false, thinking: false },
-        ...(json ? { response_format: { type: "json_object" } } : {}),
-      } as any), { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry });
+          messages: [{ role: "system", content: sys }, { role: "user", content: user }],
+          max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
+          chat_template_kwargs: { enable_thinking: false, thinking: false },
+          ...(json ? { response_format: { type: "json_object" } } : {}),
+        } as any), { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry, geenRetry: !!u.officieleRuimte });
     } catch (e) { tokensCf(i0, o0); logLlmFout(llmCode(e), "cloudflare", gekozenModel, Date.now() - start); throw e; }
     u.calls++;
     meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);
@@ -194,6 +198,8 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
   return out;
 }
 
+const bronRegels = (s: Sum, b: In, tekst: string) => pasRegelsToe(s, b.url!, b.origineel || tekst, b.artikel || [], b.titels[0] || "");
+
 /** Controle (#476): goede sommen (met opgeschoonde punten) naar `goed`, de rest naar `slecht`.
  *  `items` optioneel: als opgegeven, wordt brontekst per item meegegeven aan controleerSom (#2512). */
 function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<number>, items?: In[]) {
@@ -207,7 +213,7 @@ function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<n
       const vast = pasOpenToe(c.som as Sum, bron.url, bron.artikel || [], bron.titels[0] || "");
       if (vast) goed.set(id, vast); else slecht.add(id);
     } else if (bron?.url && regelVoor(bron.url)) {
-      const gecontroleerd = pasRegelsToe(c.som as Sum, bron.url, bron.origineel || brontekst || "", bron.artikel || [], bron.titels[0] || "");
+      const gecontroleerd = bronRegels(c.som as Sum, bron, brontekst || "");
       if (gecontroleerd) goed.set(id, gecontroleerd); else slecht.add(id);
     } else goed.set(id, c.som);
   }
@@ -303,7 +309,7 @@ export async function summarizeMetVerificatie(
     const bron = items.find((i) => i.id === id);
     if (!bron) continue;
     if (s.geenNieuws) { goed.set(id, s); continue; }
-    const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? pasRegelsToe(s, bron.url, bron.origineel || bron.titels.join(" ") + " " + bron.tekst, bron.artikel || [], bron.titels[0] || "") : s;
+    const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
     const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
     if (c.ok) kandidaten1.push({ id, bron, som: c.som });
     else herpogingRedenen.set(id, c.reden);
@@ -333,7 +339,7 @@ export async function summarizeMetVerificatie(
   const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
   const magExtern = !!(u.llm && ruimteVoor(externe(u), u.llm.state, v));
   const magCf = !!(ai && u.llm?.cloudflare !== false);
-  if (magExtern || magCf) {
+  if (!u.officieleRuimte && (magExtern || magCf)) {
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
       const tweedeTxt = await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, magExtern);
@@ -343,7 +349,7 @@ export async function summarizeMetVerificatie(
         const bron = opnieuw.find((i) => i.id === id);
         if (!bron) continue;
         if (s.geenNieuws) { goed.set(id, s); continue; }
-        const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? pasRegelsToe(s, bron.url, bron.origineel || bron.titels.join(" ") + " " + bron.tekst, bron.artikel || [], bron.titels[0] || "") : s;
+        const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
         const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
         if (c.ok) kandidaten2.push({ id, bron, som: c.som });
       }

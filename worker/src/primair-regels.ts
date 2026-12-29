@@ -1,3 +1,4 @@
+import { officieleUrl } from "../../src/aparte-kaart";
 import { primairVan, type Primair } from "../../src/primaire-bronnen";
 import { decode } from "./parse";
 
@@ -6,24 +7,49 @@ export type TekstSom = { kop: string; ai: string; samenvatting: string; punten: 
 
 export const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
 export const ONVOLLEDIG = "[artikeltekst onvolledig]";
+export const INGEKORT = "[artikeltekst ingekort]";
+export const AUTEURSRECHT = "[auteursrechtweigering]";
+
+export const MAX_OFFICIELE_TEKST = 8000;
+
+export function volledigeOfficieleTekst(alineas: string[], uitspraak = false): boolean {
+  const tekst = alineas.join("\n");
+  return !!tekst.trim() && tekst.length <= (uitspraak ? 2 * MAX_OFFICIELE_TEKST : MAX_OFFICIELE_TEKST) &&
+    !alineas.some((a) => a === ONVOLLEDIG || a === INGEKORT || a === AUTEURSRECHT);
+}
+
+export function begrensOfficieel(alineas: string[], uitspraak = false): string[] {
+  if (auteursrechtUitzondering(alineas.join(" "))) return [AUTEURSRECHT];
+  return volledigeOfficieleTekst(alineas, uitspraak) ? alineas : [];
+}
 
 /** Gebalanceerde inhoud van div-elementen waarvan de class aan de test voldoet. */
 function divs(html: string, test: (cls: string) => boolean): string[] {
-  const out: string[] = [];
-  const re = /<(\/?)div\b([^>]*)>/gi;
-  let start = -1, depth = 0;
-  for (const m of html.matchAll(re)) {
-    const close = !!m[1];
-    if (start < 0) {
-      if (close) continue;
-      const cls = /\bclass\s*=\s*["']([^"']*)["']/i.exec(m[2])?.[1] || "";
-      if (test(cls)) { start = (m.index ?? 0) + m[0].length; depth = 1; }
-    } else if (close) {
-      depth--;
-      if (depth === 0) { out.push(html.slice(start, m.index)); start = -1; }
-    } else depth++;
+  return elementInhoud(html, "div", (attrs) => test(/\bclass\s*=\s*["']([^"']*)["']/i.exec(attrs)?.[1] || ""));
+}
+
+/** Lees alle tekst van een afgebakend element, ook bij geneste elementen van hetzelfde type. */
+export function elementInhoud(markup: string, tag: string, kies = (_attrs: string) => true): string[] {
+  const uit: string[] = [];
+  const re = new RegExp(`<(\\/?)${tag}(?=[\\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>`, "gi");
+  let begin = 0, diepte = 0;
+  for (const m of markup.matchAll(re)) {
+    if (m[1]) {
+      if (diepte && --diepte === 0) uit.push(markup.slice(begin, m.index));
+    } else if (!m[2].endsWith("/")) {
+      if (diepte) diepte++;
+      else if (kies(m[2])) { begin = m.index + m[0].length; diepte = 1; }
+    }
   }
-  return out;
+  return diepte ? [] : uit;
+}
+
+export function tekstUitMarkup(markup: string): string[] {
+  const plat = markup.replace(/<(?:[^"'<>]|"[^"]*"|'[^']*')*>/g, (tag) => {
+    if (/^<\/?t[dh](?=[\s/>])/i.test(tag)) return " | ";
+    return /^<\/?(?:p|li|h[1-6]|br|div|tr|dt|dd|section|para|title|al|vraag|nr|noot|tekstregel)(?=[\s/>])/i.test(tag) ? "\n" : "";
+  });
+  return decode(plat).split("\n").map((a) => a.replace(/\s+/g, " ").trim()).filter(Boolean);
 }
 
 function isEngels(t: string): boolean {
@@ -34,7 +60,17 @@ function isEngels(t: string): boolean {
 
 /** Tekst uit de officiële artikelpagina, inclusief korte product- en batchregels en tabellen. */
 export function primaireArtikelTekst(html: string, url: string): string[] {
+  const artikel = leesPrimairArtikel(html, url);
+  return artikel.includes(AUTEURSRECHT) ? [] : artikel;
+}
+
+export function leesPrimairArtikel(html: string, url: string): string[] {
   const p = primairVan(url);
+  if (officieleUrl(url)) {
+    const schoon = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|svg|nav|button|form)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    const blok = elementInhoud(schoon, "article")[0] ?? elementInhoud(schoon, "main")[0];
+    return blok === undefined ? [] : begrensOfficieel(tekstUitMarkup(blok.replace(/\s+/g, " ")));
+  }
   let body = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|svg|figure|figcaption|aside|nav|button|form|header|footer)\b[\s\S]*?<\/\1>/gi, " ");
   const rich = p && p.id !== "haarlem" && p.id !== "cbs" && p.id !== "knmi" ? divs(body, (c) => /(^|\s)rich-text(\s|$)/.test(c)) : [];
   if (rich.length) body = rich.join("\n");
@@ -43,7 +79,6 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
     if (h.length) body = h.map((x) => /<(?:p|li|h2|h3|h4)\b/i.test(x) ? x : "<p>" + x + "</p>").join("\n");
     else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
   } else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
-
   const veilig = p?.id === "nvwa" || p?.id === "igj";
   const out: string[] = [];
   const seen = new Set<string>();
@@ -406,15 +441,27 @@ function heeftToeschrijving(t: string, r: Regel): boolean {
 export function schrijfToe(t: string, r: Regel): string {
   if (!t || heeftToeschrijving(t, r)) return t;
   const n = regelNaam(r);
+  if (r.partij) return "Volgens " + n + ": " + t;
   return n[0].toUpperCase() + n.slice(1) + " meldt: " + t;
 }
 
 export function promptRegels(r: Regel): string {
+  const voorwaarden = "Behoud bij geld en wetgeving de essentiële voorwaarden en beperkingen uit de bron, zoals voor wie de regel geldt, termijnen, drempels en uitzonderingen.";
+  if (r.partij) {
+    return "Dit is een standpunt van " + r.volgens + " uit een Kamerstuk, geen vaststaand feit. Noem " + r.volgens + " in kop, ai en samenvatting en schrijf toegeschreven, bijvoorbeeld '" + r.partij + " vindt ...' of '" + r.partij + " vraagt ...'. Schrijf alleen wat de partij volgens de tekst zelf zegt, vraagt of voorstelt; neem haar beweringen niet als feit over en voeg geen oordeel toe. " + voorwaarden;
+  }
   const regels = [
     "Schrijf beweringen toe aan " + regelNaam(r) + ", bijvoorbeeld met 'Volgens " + regelNaam(r) + " ...' of '" + regelNaam(r) + " meldt ...'. Doe dit in ai én samenvatting. Suggereer geen instemming of samenwerking.",
     "Als dit alleen een vacature, interne mededeling, agenda, promotie of droge administratieve mededeling zonder nieuwswaarde is, geef dan \"nieuwswaarde\": false.",
   ];
-  if (r.id === "om") {
+  if (r.id === "rechtspraak") {
+    regels.push("Schrijf wat de rechter in deze uitspraak oordeelde; hoger beroep kan nog mogelijk zijn. Noem geen namen en neem pseudoniemen zoals [naam] niet over.");
+  }
+  if (r.id === "afm" || r.id === "ap") {
+    regels.push("Laat bij waarschuwingen en regels over geld, gezondheid of persoonsgegevens de voorwaarden, uitzonderingen, bedragen en het advies niet weg.");
+  }
+  if (r.licentie === "met bronvermelding") regels.push(voorwaarden);
+  if (r.straf) {
     regels.push("Een verdachte is geen dader. Noem niemand dader en stel schuld niet vast als feit. Noem nooit namen of initialen van verdachten; schrijf 'de verdachte'.");
   }
   if (r.id === "nvwa" || r.id === "igj") {
@@ -436,7 +483,7 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
   const r = regelVoor(url);
   if (!r) return som;
   const uit = { ...som, punten: [...(som.punten || [])] };
-  if (r.id === "om") {
+  if (r.straf) {
     const namen = verdachtenNamen(bron);
     const fix = (t: string) => zonderSchuld(anonimiseer(t || "", namen));
     uit.kop = fix(uit.kop);
@@ -448,10 +495,12 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
     // Ook namen die alleen in de uitvoer als verdachte worden herkend, mogen niet door.
     if (teksten.some((t) => verdachtenNamen(t).length > 0)) return null;
   }
+  if (r.partij && uit.kop && !r.alias.test(uit.kop)) uit.kop = r.partij + ": " + uit.kop;
   uit.ai = schrijfToe(uit.ai, r);
   uit.samenvatting = schrijfToe(uit.samenvatting, r);
+  if (officieleUrl(url) && !volledigeOfficieleTekst(artikel, r.id === "rechtspraak")) return null;
   if (r.id === "nvwa" || r.id === "igj") {
-    if (!artikel.length || artikel.includes(ONVOLLEDIG)) return null;
+    if (!artikel.length || artikel.includes(ONVOLLEDIG) || artikel.includes(INGEKORT)) return null;
   }
   const aanvulling = aanvullingVoor(url, titel, artikel.length ? artikel : [bron]);
   if (aanvulling.length) uit.aanvulling = aanvulling;

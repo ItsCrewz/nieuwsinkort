@@ -1,3 +1,5 @@
+import { officieleUrl } from "../../src/aparte-kaart";
+import { officieelDocument } from "../../src/officieel-document";
 import { openBron } from "../../src/open-bronnen";
 import { openArtikelUrl, openNieuwswaardig, pasOpenToe } from "./open-regels";
 import { haalOpenArtikelen, ontdubbelOpen, openBinnenDagmaximum, registreerOpenDag } from "./open-run";
@@ -38,6 +40,7 @@ export async function kandidaten(c: RunCtx) {
     // ---- nieuws-kandidaten
     const cands: Cand[] = [];
     c.cands = cands;
+    const officieel: Cand[] = [];
     const seenL = new Set<string>();
     const buitenL = new Set<string>();
     c.buitenL = buitenL; // links uit buitenlandfeeds, ook als een algemene feed ze eerder bracht
@@ -47,10 +50,20 @@ export async function kandidaten(c: RunCtx) {
       for (const u of f.urls) {
         if (nietAlsNieuws(f.g, f.s.info || "", u)) continue; // per feed-URL: RTL Boulevard-site telt, de YouTube-feed niet
         if (/known_exploited|\.json($|\?)/.test(u)) continue;
+        const feedBron = primairVan(u);
         for (const e of [...(R.get(u)?.entries || [])].sort((a, b) => (b.d || 0) - (a.d || 0)).slice(0, f.s.feeds.find((feed: any) => feed.url === u)?.max)) {
           if (!e.t || !e.l) continue;
           if (isPromotie(e.t, e.l, e.s)) continue; // ook gecachete of via andere ophaalpaden binnengekomen promotie
           if (f.s.id === "officielebekendmakingen" && !BEKENDMAKING_HINTS.test(e.t + " " + e.s)) continue;
+          if (officieleUrl(u) || officieleUrl(e.l)) {
+            const p = primairVan(e.l), document = officieelDocument(e.l);
+            if (!officieleUrl(u) || !p || p.id !== feedBron?.id || !document || seenL.has(document)) continue;
+            const kamerData = u.startsWith("https://gegevensmagazijn.tweedekamer.nl/OData/v4/");
+            if (!!p.partij !== kamerData || !heeftNieuwswaarde(e.t, e.s)) continue;
+            seenL.add(document);
+            officieel.push({ cat: "nl", site: p.naam, href: e.l, t: e.t, s: e.s, d: e.d! });
+            continue;
+          }
           const k = normLink(e.l);
           if (openBron(u)) {
             const l = openArtikelUrl(u, e.l);
@@ -74,6 +87,7 @@ export async function kandidaten(c: RunCtx) {
         }
       }
     }
+    c.officieleClusters = cluster(officieel);
     c.clusters = cluster(cands);
     ontdubbelOpen(c);
     // Een politieke post over hetzelfde verhaal hoort bij dat nieuwsbericht (rubriek van het nieuws, partij als extra bron)

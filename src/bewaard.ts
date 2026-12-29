@@ -1,3 +1,4 @@
+import { officieleKaart, officieelToegelaten } from "./aparte-kaart";
 // Bewaar de inhoud lokaal, zodat een bericht na een dagwissel leesbaar blijft.
 import type { Data, Item, Meer } from "./types";
 import { artikelId, artikelPad, linkId, oudeLinkId, parsePad } from "./artikelid";
@@ -43,6 +44,7 @@ export function maakBewaard(item: Item, dag: string): BewaardBericht {
     bronnen: (item.bronnen ?? []).map(({ site, href, ft, licentie, licentieUrl, vermelding }) => ({ site, href, ...(ft ? { ft } : {}), licentie, licentieUrl, vermelding })),
     ...(strings(item.aanvulling) ? { aanvulling: [...item.aanvulling] } : {}),
   };
+  if (item.officieel === true) kopie.officieel = true;
   if (item.geverifieerd !== undefined) kopie.geverifieerd = item.geverifieerd;
   if (item.alleenLink !== undefined) kopie.alleenLink = item.alleenLink;
   if (item.bijgewerkt !== undefined) kopie.bijgewerkt = item.bijgewerkt;
@@ -57,6 +59,7 @@ export function maakBewaard(item: Item, dag: string): BewaardBericht {
 /** Beveilig alleen de weergave; de lokale kopie blijft beschikbaar voor correcties en verwijderen. */
 export function toonBewaard(b: BewaardBericht): BewaardBericht {
   if (b.ontbreekt || b.status === "ingetrokken") return b;
+  if (!officieelToegelaten(b.item)) return trekIn(b);
   if (b.item.geverifieerd === true && !b.item.alleenLink) return b;
   const item = b.item.alleenLink ? { ...b.item } : maakControleTerugval(b.item, b.item.bronnen.find((s) => typeof s.ft === "string" && s.ft.trim())?.ft);
   delete item.aanvulling;
@@ -90,7 +93,8 @@ export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
   });
   herstelItemTekst(item);
   const uit: BewaardBericht = { ...b, item };
-  if (b.uitgebreid !== undefined) {
+  if (officieleKaart(item)) { delete item.meer; delete uit.uitgebreid; }
+  else if (b.uitgebreid !== undefined) {
     const m = schoonUitgebreid(corrigeerMeer(item, b.uitgebreid));
     if (m) uit.uitgebreid = m; else delete uit.uitgebreid;
   }

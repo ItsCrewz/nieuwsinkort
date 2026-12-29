@@ -1,3 +1,4 @@
+import { officieleKaart } from "./aparte-kaart";
 // Corrigeert ook al opgeslagen kaarten bij het uitgeven, zonder op de volgende Worker-run te wachten.
 import { herindeel, opgeslagenNederlandsOnderwerp } from "./regio";
 import { sportCatItem } from "../worker/src/sportcat";
@@ -5,6 +6,7 @@ import { sportCatItem } from "../worker/src/sportcat";
 export function corrigeerRubriek<T>(item: T): T {
   if (!item || typeof item !== "object") return item;
   const i = item as any;
+  if (officieleKaart(i)) return i.cat === "nl" ? item : { ...i, cat: "nl" } as T;
   if (i.cat === "buitenland") {
     if (opgeslagenNederlandsOnderwerp(i)) return { ...i, cat: "nl" } as T;
     // Behoud de bestaande AEX-/Amsterdam-correctie die eerder in de frontend via herindeel() liep.

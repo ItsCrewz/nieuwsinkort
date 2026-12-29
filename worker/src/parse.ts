@@ -1,12 +1,54 @@
 // Deze parser draait ook direct in Node (scripts/add-beelden.mts); daarom geen imports zonder extensie.
 // Zelfde domeinen als src/primaire-bronnen.ts.
-const PRIMAIR_DOMEIN = /^https?:\/\/(?:[^/?#]*\.)?(?:haarlem\.nl|rijksoverheid\.nl|cbs\.nl|knmi\.nl|om\.nl|nvwa\.nl|igj\.nl|ilent\.nl)(?::\d+)?(?:[/?#]|$)/i;
+const PRIMAIR_DOMEIN = /^https?:\/\/(?:[^/?#]*\.)?(?:haarlem\.nl|rijksoverheid\.nl|cbs\.nl|knmi\.nl|om\.nl|nvwa\.nl|igj\.nl|ilent\.nl|tweedekamer\.nl|afm\.nl|autoriteitpersoonsgegevens\.nl|rechtspraak\.nl)(?::\d+)?(?:[/?#]|$)/i;
 const primairVan = (u: string): boolean => PRIMAIR_DOMEIN.test(u || "");
 const alleenTekst = (u: string): boolean => primairVan(u);
 export const oudeInstagramFeed = (url: string) => /kg\.meowing\.de|kittygram/i.test(url);
 
 // Kleine, regex-gebaseerde feed-parser (geen DOMParser in Workers). RSS 2.0, Atom, SRU, Google-news-sitemaps, een paar JSON-API's.
 export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[] };
+
+// #1615: per fractie hooguit zoveel stukken, voor elke partij gelijk.
+const TK_PER_PARTIJ = 4;
+// De open data schrijft sommige fracties op twee manieren; één naam, dus één maximum en één label.
+const TK_FRACTIE: Record<string, string> = { Keijzer: "Groep Keijzer", Markuszower: "Groep Markuszower" };
+/** Kamerstukken (moties, vragen, initiatieven): de eerste ondertekenaar of indiener bepaalt de partij. */
+function parseKamerstukken(docs: any[]): Entry[] {
+  const out: Entry[] = [], aantal = new Map<string, number>();
+  for (const d of docs) {
+    if (!d || typeof d !== "object" || d.Verwijderd || !/^(?:Motie|Schriftelijke vragen|Initiatiefnota|Voorstel van wet \(initiatiefvoorstel\))$/.test(d.Soort)) continue;
+    const a = (Array.isArray(d.DocumentActor) ? d.DocumentActor : []).find((x: any) => x && /^(?:Eerste ondertekenaar|Eerste indiener|Indiener)$/.test(x.Relatie) && x.ActorFractie);
+    const onderwerp = typeof d.Onderwerp === "string" ? d.Onderwerp.replace(/\s+/g, " ").trim() : "";
+    if (!a || !onderwerp || !/^\w+$/.test(d.DocumentNummer) || !/^[0-9a-f-]{36}$/i.test(d.Id)) continue;
+    const ruw = String(a.ActorFractie).trim(), fractie = TK_FRACTIE[ruw] || ruw;
+    const n = aantal.get(fractie) || 0;
+    if (n >= TK_PER_PARTIJ) continue;
+    aantal.set(fractie, n + 1);
+    // Datum is middernacht; een wijziging op dezelfde dag geeft een bruikbaarder tijdstip.
+    const zelfdeDag = typeof d.GewijzigdOp === "string" && typeof d.Datum === "string" && d.GewijzigdOp.slice(0, 10) === d.Datum.slice(0, 10);
+    const s = `${d.Soort} van ${a.ActorNaam} (${fractie}), eerste ondertekenaar: ${onderwerp}.` + (d.Titel ? ` Debat: ${d.Titel}.` : "");
+    const document = `&doc=${d.Id}` + (/wordprocessingml/.test(d.ContentType || "") ? "" : "&xml=1");
+    const l = `https://www.tweedekamer.nl/kamerstukken/detail?id=${d.DocumentNummer}&did=${d.DocumentNummer}&partij=${encodeURIComponent(fractie)}${document}`;
+    out.push({ t: onderwerp.slice(0, 200), l, d: date(zelfdeDag ? d.GewijzigdOp : d.Datum), s: s.slice(0, 600), volledig: [s] });
+  }
+  return out;
+}
+
+const RECHT_WEL = /gevangenisstraf|celstraf|\btbs\b|veroordeel|vrijgesproken|vrijspraak|kort geding|de Staat\b|doodslag|\bmoord|fraude|oplichting|milieu|stikstof|staking|privacy|discriminatie/i;
+const RECHT_NIET = /\bBNT\b|\bPKV\b|inreisverbod|terugkeerbesluit|vreemdelingenbewaring|asiel|huisverbod|echtscheiding|alimentatie|ondertoezicht|uithuisplaats|curatele|minderjarig|gezag over|omgangsregeling|WSNP|schuldsanering|faillissement|belasting|\bWOZ\b|arbeidsovereenkomst/i;
+/** Alleen recente uitspraken met een inhoudsindicatie en nieuwswaarde; hooguit vijf. */
+function kiesUitspraken(entries: Entry[]): Entry[] {
+  return entries.flatMap((e) => {
+    const m = /^ECLI:[^,]+,\s*([^,]+),\s*(\d{2})-(\d{2})-(\d{4})/.exec(e.t);
+    if (!m || !e.d || e.s.length < 120 || !RECHT_WEL.test(e.s) || RECHT_NIET.test(e.s)) return [];
+    if (e.d - Date.parse(`${m[4]}-${m[3]}-${m[2]}`) > 45 * 864e5) return [];
+    const zin = e.s.match(/^.{30,160}?[.!?](?=\s|$)/)?.[0] || e.s.slice(0, 160).replace(/\s+\S*$/, "");
+    return [{ ...e, t: `${m[1]}: ${zin}` }];
+  }).slice(0, 5);
+}
+// Bij de nieuwe bronnen geen Woo-besluiten, columns, blogs of toespraken.
+const geenBericht = (feed: string, t: string, l: string) => /afm\.nl|autoriteitpersoonsgegevens\.nl|tweedekamer\.nl/.test(feed) &&
+  (/\/woo-besluiten\/|\/art-(?:column|blog|speech)|\/blog-/i.test(l) || /^(?:FD-column|Column|Blog|Speech|Toespraak)\b/i.test(t));
 
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", euro: "€", eacute: "é", euml: "ë", iuml: "ï", ouml: "ö", uuml: "ü", aacute: "á", egrave: "è" };
 export function decode(s: string): string {
@@ -213,17 +255,18 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
       const encoded = tag(b, ["content:encoded"]);
       const desc = stripHtml(raw);
       const volledig = encoded ? cdata(encoded).split(/<\/(?:p|li|h[1-6]|div)>|<br\s*\/?>/i).map((x) => stripHtml(x)).filter(Boolean) : [];
-      if (t || l) out.push({ t, l, d, s: desc.slice(0, 600), ...(volledig.length ? { volledig } : {}) });
+      if ((t || l) && !geenBericht(url, t, l)) out.push({ t, l, d, s: desc.slice(0, 600), ...(volledig.length ? { volledig } : {}) });
       continue;
     }
     if (t || l) out.push({ t, l, d, s: stripHtml(raw).slice(0, 600), ...(im ? { img: im } : {}) });
   }
-  return out;
+  return /^https:\/\/data\.rechtspraak\.nl\//.test(url) ? kiesUitspraken(out) : out;
 }
 
 function parseJson(body: string, url: string, pad?: string): Entry[] {
   let j: any;
   try { j = JSON.parse(body); } catch { throw new Error("geen geldige JSON"); }
+  if (/^https:\/\/gegevensmagazijn\.tweedekamer\.nl\//.test(url) && Array.isArray(j?.value)) return parseKamerstukken(j.value);
   // Onbruikbare records (null, getal, tekst, array) overslaan zodat geldige berichten blijven
   const rec = (a: any[]): any[] => a.filter((x) => x && typeof x === "object" && !Array.isArray(x));
   if (Array.isArray(j?.vulnerabilities)) // CISA KEV

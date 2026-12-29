@@ -330,6 +330,7 @@ iframe.f-media{opacity:1}
 .nc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:0.84375rem;line-height:1.4;color:var(--muted)}
 .nc-meta > * + *::before{content:"·";margin-right:8px;color:var(--muted)}
 .nc-cat{color:var(--a);font-weight:600}
+.nc-src-wrap.nc-src{white-space:normal;overflow-wrap:anywhere}
 .nc-src{color:var(--i2);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .nc-title{font-size:clamp(1.625rem,calc(5.4cqw + 1rem - 12pt),2.875rem);line-height:1.1;font-weight:600;letter-spacing:-.032em;text-wrap:balance;overflow-wrap:anywhere;hyphens:auto}
 .nc-sum{font-size:1.125rem;line-height:1.6;color:var(--i2);max-width:62ch}
@@ -554,6 +555,7 @@ iframe.f-media{opacity:1}
 .rij .bron{display:inline;min-height:0;padding:0;background:none;font-weight:500}
 .rij .bron + .bron::before{content:"·";margin:0 5px}
 .rij-onder time{flex:none}
+.rij .bronchips-officieel{white-space:normal;overflow-wrap:anywhere}
 .rij .bronchips:not(:empty) + time::before{content:"·";margin-right:6px}
 .rij .bewaar{top:auto;bottom:0;right:calc(var(--sp4) + 88px);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:0;z-index:1}
 .rij:not(:has(.row-img)) .bewaar{right:0}

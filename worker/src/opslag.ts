@@ -160,7 +160,7 @@ function krimp(naam: string, tekst: string): string {
 }
 
 /** Tellers en markeringen die `st:rest` nooit mag verliezen (budget, verbruik, commit-markering). */
-const REST_ESSENTIEEL = ["datum", "neuronDag", "neurons", "calls", "runs", "stAt", "inTok", "outTok", "geschat", "foutN", "okAt"];
+const REST_ESSENTIEEL = ["datum", "neuronDag", "neurons", "calls", "runs", "stAt", "officieleNeuronen", "inTok", "outTok", "geschat", "foutN", "okAt"];
 
 /** Te grote `st:rest`: laat de grootste niet-essentiële velden vallen tot het past; null = ook met alleen de essentiële velden te groot. */
 function krimpRest(tekst: string): string | null {
@@ -232,7 +232,7 @@ export function herstelBasis(doSt: any, kvSt: any): any {
   const dd = doSt.neuronDag ?? doSt.datum, kd = kvSt.neuronDag ?? kvSt.datum;
   if (typeof dd !== "string" || dd !== kd) return kvSt;
   const uit = { ...kvSt };
-  for (const k of ["neurons", "calls", "inTok", "outTok", "geschat", "foutN"]) {
+  for (const k of ["neurons", "officieleNeuronen", "calls", "inTok", "outTok", "geschat", "foutN"]) {
     const m = Math.max(Number(kvSt[k]) || 0, Number(doSt[k]) || 0);
     if (m > 0 || kvSt[k] !== undefined || doSt[k] !== undefined) uit[k] = m;
   }

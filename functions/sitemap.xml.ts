@@ -1,6 +1,7 @@
 import { alsHead } from "../src/head";
 // Sitemap met de vaste pagina's en alle indexeerbare berichtpagina's van vandaag (zelfde URL's als /bericht/…); verlopen berichten vallen er vanzelf uit.
-import { artikelId, artikelPad, heeftArtikelId, indexeerbaar } from "../src/artikelid";
+import { artikelId, artikelPad, heeftArtikelId } from "../src/artikelid";
+import { indexeerbaar } from "../src/indexeerbaar";
 import { dagdata } from "../src/dagdata";
 import { ams } from "../src/tijd";
 import { GELDIG_TOT, nogGeldig, overzichtBeleid, cacheHit, datasetVerlopen } from "../src/overzichtcache";

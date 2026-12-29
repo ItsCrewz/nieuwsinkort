@@ -1,3 +1,4 @@
+import { officieleKaart } from "./aparte-kaart";
 import { WeerKaart } from "./weer-kaart";
 import { useAppBronnen } from "./app-bronnen";
 import { FilterNotitie, GedeeldVerlopen, LaadStatus } from "./app-status";
@@ -78,7 +79,7 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
   const selectedItem = !isStatisch && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
-    ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
+    ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => !officieleKaart(i) && (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
   useLayoutEffect(() => {
     document.title = pagina

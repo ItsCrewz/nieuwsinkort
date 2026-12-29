@@ -1,3 +1,4 @@
+import { officieleUrl } from "../../src/aparte-kaart";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseFeed } from "../../worker/src/parse";
@@ -24,11 +25,13 @@ const catalogus: any = JSON.parse(readFileSync("public/bronnen.json", "utf8"));
 const usage = (): Usage => ({ neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0 });
 
 await t("precies acht nieuwe primaire bronnen, oude feeds en alle politiefeeds opgeruimd", () => {
-  const namen = PRIMAIRE_BRONNEN.map((p) => p.naam);
+  // De vier bronnen met eigen kaarten (#1615) staan in tests/tekstbronnen-1615.test.ts.
+  const acht = PRIMAIRE_BRONNEN.filter((p) => !officieleUrl("https://" + p.domein));
+  const namen = acht.map((p) => p.naam);
   const nieuw = feeds.filter((f) => f.primair && namen.includes(f.naam));
   // De tien open bronnen van #1586 blijven ook aanwezig.
-  assert.equal(feeds.filter((f) => f.primair && !namen.includes(f.naam)).length, 10);
-  assert.deepEqual(nieuw.map((f) => f.naam).sort(), PRIMAIRE_BRONNEN.map((p) => p.naam).sort());
+  assert.equal(feeds.filter((f) => f.primair && !PRIMAIRE_BRONNEN.some((p) => p.naam === f.naam)).length, 10);
+  assert.deepEqual(nieuw.map((f) => f.naam).sort(), [...namen].sort());
   assert.equal(nieuw.length, 8);
   for (const f of nieuw) {
     assert.equal(f.werkt, true);
@@ -40,7 +43,6 @@ await t("precies acht nieuwe primaire bronnen, oude feeds en alle politiefeeds o
     assert.ok(!feeds.some((f) => f.url === oud), oud);
   }
   assert.ok(feeds.some((f) => f.naam === "Rijksoverheid (YouTube)"));
-  assert.ok(!feeds.some((f) => /rechtspraak\.nl/.test(f.url) && f.primair));
   for (const pad of ["scripts/pipeline/feeds.json", "scripts/pipeline/feeds_detail.json", "public/bronnen.json"]) {
     const tekst = readFileSync(pad, "utf8");
     assert.doesNotMatch(tekst, /politie\.nl|toestemming van de politie|robotsUitzondering/i, pad);
