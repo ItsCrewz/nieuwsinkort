@@ -1,0 +1,1 @@
+- Nieuwe samenvattingen gebruiken meer van de bestaande feed- en artikeltekst, met opgeschoonde HTML, onder 70% van het AI-budget (#1604).
