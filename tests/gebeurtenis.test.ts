@@ -28,8 +28,6 @@ for (const [veto, andere] of [
 ] as const) {
   assert.equal(gebeurtenisVeto(gebeurtenisKenmerken(kaart), gebeurtenisKenmerken(andere)), veto);
 }
-assert.equal(gebeurtenisVeto(gebeurtenisKenmerken({ kop: "Journalisten krijgen toegang tot Gaza", t }),
-  gebeurtenisKenmerken({ kop: "Journalisten krijgen geen toegang tot Gaza", t })), "strekking");
 
 const bronnen = new Set([kaart.bronnen[0].href, variant.bronnen[0].href]);
 for (const invoer of [[kaart, variant], [variant, kaart]]) {

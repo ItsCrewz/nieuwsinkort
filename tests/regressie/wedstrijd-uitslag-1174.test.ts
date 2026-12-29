@@ -20,11 +20,5 @@ for (const [b, verwacht] of [[gelijk, true], [anders, false], [omgekeerd, true],
     if (verwacht) assert.equal(uit[0].bronnen.length, 2, b.kop);
   }
 }
-// Zonder score blijft het bericht los als beide uitslagen passen.
-const botsend = [a, zonder, anders];
-for (const eerste of botsend) {
-  const rest = botsend.filter((kaart) => kaart !== eerste);
-  for (const volgorde of [rest, [...rest].reverse()]) {
-    assert.equal(ontdubbelVerhalen([eerste, ...volgorde]).length, 3);
-  }
-}
+// Een bericht zonder score mag verschillende uitslagen niet via een tussenstap verbinden.
+for (const volgorde of [[a, zonder, anders], [anders, zonder, a]]) assert.equal(ontdubbelVerhalen(volgorde).length, 2);

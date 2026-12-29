@@ -155,10 +155,11 @@ export function merge(S: any, H: any) {
       // zijn behouden hoofdkop afwijkt van die van de routine.
       const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
-      const gebeurtenisId = bestaand.gebeurtenisId || i.gebeurtenisId;
+      const bundel = i.gebeurtenisId && i.dagDelen?.length ? i : bestaand;
+      const gebeurtenisId = bundel.gebeurtenisId || i.gebeurtenisId;
       const gebeurtenisLand = bestaand.gebeurtenisLand || i.gebeurtenisLand;
       const aanvulling = { bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}),
-        ...(gebeurtenisId ? { gebeurtenisId } : {}), ...(gebeurtenisLand ? { gebeurtenisLand } : {}) };
+        ...(gebeurtenisId ? { gebeurtenisId, dagDelen: bundel.dagDelen } : {}), ...(gebeurtenisLand ? { gebeurtenisLand } : {}) };
       const samen = { ...bestaand, ...aanvulling };
       // Een gecontroleerde Worker-versie vervangt een terugval; een nieuwere terugval vervangt een verouderde samenvatting.
       if (bestaand.alleenLink || i.alleenLink) {

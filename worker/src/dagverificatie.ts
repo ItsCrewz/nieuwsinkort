@@ -1,5 +1,5 @@
 import { aparteKaart } from "../../src/aparte-kaart";
-import { dagWoorden, dagFeitenBotsen, dagFeitenVergelijker, dagGroepen, dagVergelijker, voegDagSamen, type DagKaart } from "../../src/dagontdubbel";
+import { dagWoorden, dagFeitenBotsen, dagFeitenVergelijker, dagGroepen, dagVergelijker, uniekeGebeurtenissen, voegDagSamen, type DagKaart } from "../../src/dagontdubbel";
 import { gebeurtenisDag } from "../../src/gebeurtenis";
 import { openKaart } from "../../src/open-kaart";
 import { chat, telAanroepFout, telOutputFout, type Usage } from "./ai";
@@ -135,7 +135,7 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
     if (score >= 0.9) return score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
   });
-  return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
+  return uniekeGebeurtenissen(groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden)));
 }
 
 /** Bestaande externe keten + verbruikstellers; nul extra Workers AI-neuronen.

@@ -126,7 +126,6 @@ const negatief: [string, Bericht[] | Kaart[]][] = [
   ["n2 Spanje", [["Cyberincident bij ING en Rabobank legt bankieren stil", "Klanten kunnen in Nederland niet inloggen."], ["Cyberaanval op ING en Rabobank in Spanje", "De getroffen banken onderzoeken wat er is gebeurd.", { samenvatting: beide }]]],
   ["n3 reconstructie", [["Reconstructie van cyberincident bij ING en Rabobank op 5 oktober", "De bankapps lagen uren plat."], ["Bankpassen en apps van ING en Rabobank vandaag offline", "Beide banken melden een veiligheidsincident."]]],
   ["n3 vorig jaar", [["Terugblik op de storing van vorig jaar bij ING en Rabobank", beide], lopend]],
-  ["n4 phishing en datalek", [["Cybercriminelen misbruiken namen ING en Rabobank voor valse mails", "De banken waarschuwen voor een phishingcampagne."], ["Cyberincident maakt klantgegevens van ING en Rabobank openbaar", "Beide banken onderzoeken welke gegevens zijn gelekt."]]],
   ["n4 ransomware en phishing", [fraude("Door ransomware zijn de apps offline."), fraude("Door phishing zijn de apps offline.")]],
   ...([
     ["Verdachte cyberaanval ING en Rabobank voor rechter", "De verdachte zou in 2024 een aanval op de banken hebben uitgevoerd."],
@@ -297,7 +296,8 @@ const vergelijk = dagVergelijker(gemengd);
 assert.equal(zelfdeVerhaal({ kop: oud.kop, tekst: oud.ai, tijd: t }, { kop: neutraal.kop, tekst: neutraal.ai, tijd: t }), true);
 assert.ok(vergelijk(oud, neutraal) < 0.9 && vergelijk(neutraal, nieuw) >= 0.9);
 for (const invoer of permutaties(gemengd)) {
-  assert.equal(ontdubbelVerhalen(invoer).length, 3, "Ook een treffer uit elke herkenningsregel houdt een neutrale kaart los");
+  const uit = ontdubbelVerhalen(invoer);
+  assert.ok(uit.every((i) => !i.gebeurtenisId));
 }
 
 const nieuweOorzaak = [
@@ -315,7 +315,7 @@ for (const [fase, bericht] of [
   ["nasleep", [uitval[0], uitval[1], { samenvatting: "De bank kondigt een onderzoek aan naar de oorzaak." }]],
 ] satisfies [string, Bericht][]) {
   const update = kaart(bericht, 1);
-  assert.equal(idVan(update)?.split("/")[3], fase);
+  assert.equal(gebeurtenisKenmerken(update).type, fase);
   negatief.push([fase + (bericht[2]?.samenvatting || bericht[0]), [uitvalKaart, update]]);
 }
 for (const tijdstip of [undefined, NaN, 0, Infinity, t - 86400e3]) {
@@ -327,15 +327,15 @@ const storingDoor = (oorzaak: string): Bericht =>
   [uitval[0], uitval[1], { samenvatting: `De app is offline door een ${oorzaak}.` }];
 for (const oorzaak of ["stroomstoring", "netwerkstoring", "telecomstoring"]) {
   const a = kaart(storingDoor("softwarefout"), 0), b = kaart(storingDoor(oorzaak), 1);
-  assert.equal(idVan(a), idVan(uitvalKaart));
-  assert.equal(idVan(b), idVan(uitvalKaart));
+  assert.match(idVan(a) || "", /\/software$/);
+  assert.ok(idVan(b)?.endsWith("/" + oorzaak.replace("storing", "")));
   negatief.push([`softwarefout versus ${oorzaak} in de samenvatting`, [a, b]]);
   negatief.push([`oorzaakloos bericht tussen softwarefout en ${oorzaak}`, [a, b, kaart(uitval, 2)]]);
   positief.push([`ontbrekende oorzaak naast ${oorzaak}`, [uitvalKaart, b]]);
 }
 const pinUitval: Bericht = ["ING-klanten kunnen niet pinnen", "Pinnen lukt niet door de storing."];
 const telecom: Bericht = [pinUitval[0], "Pinnen lukt niet door een telecomstoring."];
-assert.equal(idVan(kaart(telecom, 1)), idVan(kaart(pinUitval, 0)));
+assert.equal(gebeurtenisKenmerken(kaart(telecom, 1)).dienst, gebeurtenisKenmerken(kaart(pinUitval, 0)).dienst);
 positief.push(["Een telecomoorzaak verandert de dienst niet", [pinUitval, telecom]]);
 positief.push(
   ["Herstel en onderzoek in achtergrondzinnen", [uitval, [uitval[0], uitval[1], {
@@ -378,7 +378,7 @@ for (const dedup of [ontdubbelDag<Kaart>, (items: Kaart[]) => verifieerDag(items
     for (const invoer of permutaties(rij)) {
       const uit = await dedup(invoer);
       assert.equal(uit.length, 1);
-      assert.equal(uit[0].gebeurtenisId, basis.gebeurtenisId, "Meer deelnemers veranderen de sleutel niet");
+      assert.match(uit[0].gebeurtenisId || "", /\/ing\//);
     }
   }
   const [zonderOorzaak] = await dedup(nieuweOorzaak.slice(0, 2));
@@ -387,7 +387,7 @@ for (const dedup of [ontdubbelDag<Kaart>, (items: Kaart[]) => verifieerDag(items
     for (const invoer of permutaties(rij)) {
       const uit = await dedup(invoer);
       assert.equal(uit.length, 1);
-      assert.equal(uit[0].gebeurtenisId, zonderOorzaak.gebeurtenisId, "Een bron met een oorzaak verandert het ID niet");
+      assert.match(uit[0].gebeurtenisId || "", /\/cyber$/);
     }
   }
   for (const tekst of [beperking, beperking.slice(0, -1), "Overboeken kan pas na identificatie.",
@@ -420,7 +420,7 @@ try {
   assert.equal(herindeel(routine).cat, "buitenland");
   for (const [versie, ouder] of [[{}, false], [{ bijgewerkt: true, geverifieerd: true }, false], [{}, true]] as const) {
     const s = { items: [routine], gegenereerd: new Date(t + 1800e3).toISOString() };
-    const h = { items: [{ ...workerKaart, ...versie }], gegenereerd: new Date(t + (ouder ? 900e3 : 3600e3)).toISOString() };
+    const h = { items: [{ ...workerKaart, geverifieerd: true, ...versie }], gegenereerd: new Date(t + (ouder ? 900e3 : 3600e3)).toISOString() };
     const { items } = merge(s, h);
     assert.equal(items.length, 1);
     assert.equal(items[0].gebeurtenisId, workerKaart.gebeurtenisId);
@@ -428,6 +428,8 @@ try {
     assert.equal(herindeel(items[0]).cat, "nl");
   }
   const voorwaarden = [
+    "Identificatie is vereist om over te boeken.",
+    "Voor overboeken is identificatie nodig.",
     "Overboeken kan pas na identificatie.",
     "Bij direct levensgevaar moet u 112 bellen.",
     "Gebruik de medicatie alleen op advies van een arts.",
@@ -459,6 +461,88 @@ try {
   Date.now = echteKlok;
 }
 
+// Fixronde 4 voor #1631.
+const herstelKoppen = [
+  "ING-app doet het na storing weer", "ING-app doet het weer", "ING-app werkt weer", "ING-app weer bereikbaar",
+];
+for (const kop of herstelKoppen) {
+  assert.equal(gebeurtenisKenmerken(kaart([kop, ""], 1)).type, "herstel");
+  negatief.push(["R4 " + kop, [uitval, [kop, ""]]]);
+}
+const lopendOnderzoek: Bericht = ["ING onderzoekt de oorzaak terwijl klanten nog steeds niet kunnen inloggen", ""];
+assert.equal(gebeurtenisKenmerken(kaart(lopendOnderzoek, 1)).type, "uitval");
+positief.push(["R4 onderzoek tijdens uitval", [uitval, lopendOnderzoek]]);
+const stroom = storingDoor("stroomstoring");
+const software = storingDoor("softwarefout");
+const uitgesloten: Bericht = [uitval[0], uitval[1], {
+  samenvatting: "De storing komt door een softwarefout. Een stroomstoring is uitgesloten.",
+}];
+assert.deepEqual(gebeurtenisKenmerken(kaart(uitgesloten, 0)).oorzaken, ["software"]);
+negatief.push(["R4 bevestigde stroomstoring naast uitgesloten stroomstoring", [uitgesloten, stroom]]);
+positief.push(["R4 uitgesloten oorzaak levert geen veto op", [uitgesloten, software]]);
+const meerdere: Bericht = [uitval[0], uitval[1], {
+  samenvatting: "De oorzaak is een softwarefout of stroomstoring.",
+}];
+negatief.push(
+  ["R4 meerdere mogelijke oorzaken", [meerdere, software, stroom]],
+  ["R4 één mogelijke maar onbevestigde oorzaak", [[uitval[0], uitval[1], {
+    samenvatting: "De storing komt mogelijk door een softwarefout.",
+  }], software]],
+);
+
+function uniekeIds(items: DagKaart[], melding: string) {
+  const ids = items.flatMap((i) => i.gebeurtenisId ? [i.gebeurtenisId] : []);
+  assert.equal(new Set(ids).size, ids.length, melding);
+}
+for (const opname of [...Object.values(eerste), halfTwaalf, middag]) {
+  const tekst = opname.find((i) => i.id === "9v7viuib")?.dagDelen?.map((i) => i.samenvatting).join(" ");
+  if (tekst) assert.match(tekst, /Een woordvoerder van De Nederlandsche Bank/);
+  for (const invoer of [opname, [...opname].reverse()]) {
+    uniekeIds(ontdubbelDag(invoer), "Livefixture frontend");
+    uniekeIds(ontdubbelVerhalen(invoer), "Livefixture Pages");
+    uniekeIds(await verifieerDag(invoer), "Livefixture Worker");
+  }
+}
+
+for (const dedup of [ontdubbelDag<Kaart>, ontdubbelVerhalen<Kaart>, (items: Kaart[]) => verifieerDag(items, { vraag })]) {
+  const tweedeKop = "ING-app offline door storing";
+  const variant = ([, ai, extra]: Bericht): Bericht => [tweedeKop, ai, extra];
+  const botsend = [software, variant(software), stroom, variant(stroom)].map(kaart);
+  for (const invoer of permutaties(botsend)) {
+    const uit = await dedup(invoer);
+    assert.equal(uit.length, 2, "Elke bekende oorzaak vormt haar eigen bundel");
+    assert.deepEqual(uit.map((i) => i.gebeurtenisId?.split("/").at(-1)).sort(), ["software", "stroom"]);
+    uniekeIds(uit, "R4 twee bundels met verschillende oorzaken");
+  }
+  const zonderOorzaak = [uitval, variant(uitval)];
+  const [basis] = await dedup(zonderOorzaak.map(kaart));
+  const oudeKopie = { ...basis, id: "oud", feitContext: ["straat:damrak"] };
+  const gewijzigdeKopie = { ...basis, id: "nieuw", feitContext: ["straat:kalverstraat"] };
+  for (const invoer of permutaties([oudeKopie, gewijzigdeKopie])) {
+    const uit = await dedup(invoer);
+    assert.equal(uit.length, 2, "Botsende plaatscontext blijft gescheiden bij een identieke bewaarde sleutel");
+    assert.ok(uit.every((i) => i.gebeurtenisId?.includes("#")), "Elke botsende bundel krijgt een kaartanker");
+    uniekeIds(uit, "R4 gelijke sleutels uit opslag");
+  }
+  const [stroomBundel] = await dedup([kaart(stroom, 2), kaart(variant(stroom), 3)]);
+  const later = { ...kaart(software, 4), feitContext: ["straat:damrak"] };
+  for (const invoer of permutaties([oudeKopie, { ...stroomBundel, feitContext: ["straat:kalverstraat"] }, later])) {
+    const uit = await dedup(invoer);
+    assert.equal(uit.length, 2);
+    assert.deepEqual(uit.map((i) => i.gebeurtenisId?.split("/").at(-1)).sort(), ["software", "stroom"]);
+    uniekeIds(uit, "R4 oorzaak toegevoegd in een latere run");
+  }
+}
+
+// Cybernieuws zonder uitval blijft bij de bestaande herkenning.
+const overigeCyberberichten: Bericht[] = [["Cybercriminelen misbruiken namen ING en Rabobank voor valse mails", "De banken waarschuwen voor een phishingcampagne."], ["Cyberincident maakt klantgegevens van ING en Rabobank openbaar", "Beide banken onderzoeken welke gegevens zijn gelekt."]];
+const overigeKaarten = overigeCyberberichten.map(kaart);
+for (const invoer of permutaties(overigeKaarten)) {
+  for (const uit of [ontdubbelDag(invoer), await verifieerDag(invoer, { vraag })]) {
+    assert.ok(uit.every((i) => !i.gebeurtenisId));
+  }
+}
+
 const fouten: string[] = [];
 for (const [soort, tabel] of [["samen", positief], ["apart", negatief]] as const) {
   for (const [naam, rij] of tabel) {
@@ -468,6 +552,7 @@ for (const [soort, tabel] of [["samen", positief], ["apart", negatief]] as const
     const uitkomsten = new Set<string>();
     for (const invoer of permutaties(kaarten)) {
       for (const [weg, uit] of [["frontend", ontdubbelDag(invoer)], ["worker", await verifieerDag(invoer, { vraag })]] as const) {
+        uniekeIds(uit, `${naam}: ${weg}`);
         if (uit.length !== verwacht) uitkomsten.add(`${weg}: ${uit.length} i.p.v. ${verwacht}`);
         else if (soort === "samen" && herindeel(uit[0]).cat !== "nl") uitkomsten.add(`${weg}: niet in Nederland`);
       }

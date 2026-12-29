@@ -1,6 +1,7 @@
 import { openKaart } from "./open-kaart";
 import { aparteKaart } from "./aparte-kaart";
-import { dagFeitenVergelijker, dagGroepen, dagVergelijker, voegDagSamen } from "./dagontdubbel";
+import { dagFeitenBotsen, ontdubbelDag } from "./dagontdubbel";
+import { gebeurtenisKenmerken } from "./gebeurtenis";
 import { eenPerUitgever } from "./uitgever";
 
 // Strenge herkenning van dezelfde rechtszaak of wedstrijduitslag, zonder AI.
@@ -80,26 +81,34 @@ export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
 
 type Item = { kop?: string; ai?: string; samenvatting?: string; t?: number; tijd?: string; bronnen?: { site: string; href: string }[]; beeld?: string; beelden?: string[]; punten?: string[]; meer?: string; uur?: boolean };
 export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: ReadonlySet<T> = new Set()): T[] {
-  const botst = dagFeitenVergelijker(items), vergelijkDag = dagVergelijker(items);
+  const groepen: T[][] = [];
   const verhaal = (i: Item) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
   const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
     a.kop === b.kop && a.ai === b.ai && a.samenvatting === b.samenvatting;
-  const vergelijkVerhaal = (a: T, b: T) => !openKaart(a) && !aparteKaart(a) && !openKaart(b) && !aparteKaart(b) &&
-    (identiek(a, b) || zelfdeVerhaal(verhaal(a), verhaal(b))) && !botst(a, b);
-  // Beoordeel beide soorten treffers tegelijk, zodat de eerste pass geen neutrale kaart vastlegt.
-  const groepen = dagGroepen(items, (a, b) => {
-    const score = vergelijkDag(a, b);
-    return score >= 0.9 || !vergelijkVerhaal(a, b) ? score : 0.9;
-  });
-  return groepen.map((g) => {
+  const uitval = new Set(items.filter((i) => gebeurtenisKenmerken(i).type === "uitval"));
+  for (const i of items) {
+    // De dagpass beoordeelt de uitval samen met alle mogelijke oorzaken.
+    if (uitval.has(i)) { groepen.push([i]); continue; }
+    const g = groepen.find((groep) => groep.every((x) => !uitval.has(x) && !openKaart(x) && !aparteKaart(x) && !openKaart(i) && !aparteKaart(i) && (identiek(x, i) || zelfdeVerhaal(verhaal(x), verhaal(i))) && !dagFeitenBotsen(x, i)));
+    if (g) g.push(i); else groepen.push([i]);
+  }
+  const routineNaSamenvoegen = new Set(routineItems);
+  const samengevoegd = groepen.map((g) => {
     if (g.length === 1) return g[0];
-    const alleParen = (past: (a: T, b: T) => boolean) => g.every((a, n) => g.slice(n + 1).every((b) => past(a, b)));
-    // De oude uitgeverlimiet geldt voor volledig herkenbare wedstrijd- en kostenverhalen.
-    if (alleParen((a, b) => vergelijkDag(a, b) >= 0.9) || !alleParen(vergelijkVerhaal)) return voegDagSamen(g, routineItems);
+    // Ook identieke kop/AI/tekst kunnen een nieuw dagfeit zijn: laat dan de
+    // dagpass de bronnen bundelen vóór de oude uitgeverlimiet ze afkapt.
+    const dagGroep = ontdubbelDag(g, routineItems);
+    if (dagGroep.length === 1) {
+      const kaart = dagGroep[0];
+      if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
+      return kaart;
+    }
     if (g.some((i) => (i as any).alleenLink)) {
       const kies = [...g].sort((a, b) => Number(!!(a as any).alleenLink) - Number(!!(b as any).alleenLink)
         || (b.bronnen?.length || 0) - (a.bronnen?.length || 0))[0];
-      return { ...kies, bronnen: eenPerUitgever([kies, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6) };
+      const kaart = { ...kies, bronnen: eenPerUitgever([kies, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6) };
+      if (g.some((i) => routineItems.has(i))) routineNaSamenvoegen.add(kaart);
+      return kaart;
     }
     const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     const bronnen = eenPerUitgever([hoofd, ...g].flatMap((x) => x.bronnen || [])).slice(0, 6);
@@ -107,6 +116,9 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
     const inhoud = routine ? { samenvatting: routine.samenvatting || hoofd.samenvatting, punten: routine.punten?.length ? routine.punten : hoofd.punten, meer: routine.meer || hoofd.meer } : {};
     const beelden = [...new Set(g.flatMap((x) => [...(Array.isArray(x.beelden) ? x.beelden : []), ...(x.beeld ? [x.beeld] : [])]))];
     const nieuwste = g.reduce((a, b) => (b.t || 0) > (a.t || 0) ? b : a);
-    return { ...hoofd, ...inhoud, bronnen, ...(beelden.length ? { beelden } : {}), t: nieuwste.t, tijd: nieuwste.tijd };
+    const kaart = { ...hoofd, ...inhoud, bronnen, ...(beelden.length ? { beelden } : {}), t: nieuwste.t, tijd: nieuwste.tijd };
+    if (routine) routineNaSamenvoegen.add(kaart);
+    return kaart;
   });
+  return ontdubbelDag(samengevoegd, routineNaSamenvoegen);
 }
