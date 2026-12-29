@@ -22,10 +22,12 @@ import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterSum } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
+import { artKern, INVOER_RUIM, kapZinnen, merkArt, nieuweTellers, telLeeg } from "./brontekst";
+import { externeUrl } from "./url";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
 import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
-import { type Res } from "./ophalen";
+import { haalArtikelBatches, type Res } from "./ophalen";
 import { runPlafonds, runsOver } from "./runslot";
 import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
 import { zuiverSom } from "./somcheck";
@@ -70,7 +72,7 @@ export async function kandidaten(c: RunCtx) {
           if (seenL.has(k)) continue;
           seenL.add(k);
           if (alleenTekst(e.l)) cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, ...(e.volledig ? { volledig: e.volledig } : {}), feed: u });
-          else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img });
+          else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img, ...(e.lang && !primairVan(u) ? { lang: e.lang } : {}) });
         }
       }
     }
@@ -146,7 +148,7 @@ function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
     const l = normLink(b.href), id = tekstHash(l);
     rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
     if (idx < 3 && !verzamelUrl(b.href)) {
-      const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
+      const a = artikelTekstCache(c.st, l) ? artKern(b.href, c.st.art![l].filter((x) => typeof x === "string" && x.trim())).join(" ") : c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
     }
   });
@@ -348,7 +350,7 @@ async function nieuweArtikels(c: RunCtx) {
       st.artJ![l] = 1;
       (st.artAt ||= {})[l] = c.now;
       const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-      if (al.join(" ").length >= 300) { st.art![l] = al; artVooraf.set(l, kortBronTekstAf(al, 1500)); }
+      if (al.join(" ").length >= 300) { st.art![l] = al; merkArt(st, l, r); artVooraf.set(l, kortBronTekstAf(al, 1500)); }
     }
   } catch (e: any) { console.error("vooraf-artikels: Jina-fetch mislukt:", String(e?.message || e).slice(0, 80)); }
   finally { clearTimeout(timer); }
@@ -510,7 +512,7 @@ export async function budget(c: RunCtx) {
       const l = normLink(b.href);
       const art = st.art?.[l];
       const vooraf = c.artVooraf.get(l);
-      return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : b;
+      return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : tier0 === 1 && b.lang ? { ...b, artikel: [b.lang] } : b;
     });
     const todoAI = openBinnenDagmaximum(c, todo.filter((k) => {
       if (openBron(k.c[0]?.href)) {
@@ -560,6 +562,36 @@ export async function budget(c: RunCtx) {
     if (c.quotaOut) usage.llm!.cloudflare = false;
     const modelNu = () => { const m = kiesModel(tier(), model, SMALL); modelsUsed.add(m); return m; };
     c.modelNu = modelNu;
+    const tellers = (c.invoer ||= nieuweTellers());
+    // Artikeltekst alleen van pagina's die vrij bleken.
+    const vrijeTekst = (b: Cand) => {
+      const l = normLink(b.href);
+      return st.artVrij?.[l] === 1 && artikelTekstCache(st, l).length >= 300 ? st.art![l] : [];
+    };
+    const ruimeInvoer = (k: Cluster, cs: Cand[], bestaand: string): string => {
+      const lengte = (al: string[]) => al.join(" ").length;
+      // De cachetekst van vóór de AI (ook Jina) telt alleen waar die al in de invoer ging: korte RSS, hoofdbron.
+      const kort = cs.map((b) => invoerBijKop(b.s, b.href)).join(" // ").trim().length < 150;
+      const langste = (b: Cand, hoofd: boolean) => {
+        if (verzamelUrl(b.href) || openBron(b.href) || alleenTekst(b.href)) return { al: [] as string[], feed: false };
+        const art = vrijeTekst(b), jina = hoofd && kort ? c.artVooraf.get(normLink(b.href)) || "" : "", lang = b.lang || "";
+        const al = lengte(art) >= jina.length ? art : [jina];
+        const feed = lang.length > lengte(al);
+        const best = feed ? lang.split("\n") : al;
+        return { al: lengte(best) > (b.s || "").length ? best : [], feed };
+      };
+      const eerste = langste(cs[0], true);
+      const tweede = vrijeTekst(cs[0]).length ? undefined : cs.slice(1).map((b) => langste(b, false)).sort((a, b) => lengte(b.al) - lengte(a.al))[0];
+      if (!eerste.al.length && !tweede?.al.length) return bestaand;
+      const basis = kapZinnen([cs.map((b) => invoerBijKop(b.s, b.href)).filter(Boolean).join(" // ")], 900);
+      const ruimte = INVOER_RUIM - basis.length - 8;
+      const een = kapZinnen(eerste.al, tweede?.al.length && eerste.al.length ? Math.floor(ruimte * 2 / 3) : ruimte);
+      const twee = tweede ? kapZinnen(tweede.al, ruimte - een.length) : "";
+      const uit = [een, twee, basis].filter(Boolean).join(" // ");
+      if (uit.length <= bestaand.length) return bestaand;
+      if ((een && eerste.feed) || (twee && tweede!.feed)) tellers.feed.add(k.key);
+      return uit;
+    };
     const toIn = (k: Cluster, id: number): In => {
       const open = openBron(k.c[0]?.href);
       if (open) {
@@ -597,6 +629,8 @@ export async function budget(c: RunCtx) {
           tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
         }
       }
+      // Meer brontekst voor nieuwe samenvattingen, alleen in de ruimste neuronentrap (#1604).
+      if (tier() === 1 && !c.quotaOut && !c.artikelGewijzigd?.has(k.key) && !oudeCache(k)) tekst = ruimeInvoer(k, cs, tekst);
       return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
@@ -673,8 +707,42 @@ export async function budget(c: RunCtx) {
       }
       await cfStand();
     };
+    if (groups.length && tier() === 1 && !c.quotaOut && env.FETCHER) await haalVoorAI(c, pick.filter((k) => !oudeCache(k)));
     for (const groep of groups) await doGroup(groep);
     bijwerkGezien(st.aiGezien, todoAI.filter((k) => !sumOf(k)).map((k) => k.key), now);
+}
+
+const SOCIAAL = /instagram\.com|youtube\.com|youtu\.be|(^|\.)x\.com|twitter\.com|officielebekendmakingen|openraadsinformatie/;
+
+/** Hoofdbron van gekozen nieuwe clusters vóór de AI ophalen (#1604): hooguit twee Fetcher-batches van 20.
+ *  Uitkomst in st.art, ook leeg, zodat leesVerder niet opnieuw ophaalt. */
+async function haalVoorAI(c: RunCtx, pick: Cluster[]) {
+  const { env, st, since, now } = c;
+  st.art ||= {};
+  const urls = new Map<string, string>();
+  for (const k of pick) {
+    const b = k.c[0], l = normLink(b.href);
+    if (openBron(b.href) || primairVan(b.href) || alleenTekst(b.href) || verzamelUrl(b.href) || externeUrl(b.href) === null) continue;
+    const u = new URL(b.href);
+    // bij ruime feedtekst voegt ophalen weinig toe
+    if (SOCIAAL.test(u.hostname + u.pathname) || l in st.art || (b.lang?.length || 0) >= 1500 || c.artikelGewijzigd?.has(k.key)) continue;
+    urls.set(l, b.href);
+  }
+  const jobs = [...urls.values()].slice(0, 40).map((url) => ({ url, kind: "art" as const }));
+  if (!jobs.length) return;
+  const { uit } = await haalArtikelBatches(env, "vooraf", [jobs.slice(0, 20), jobs.slice(20)].filter((b) => b.length), since);
+  const tellers = c.invoer!;
+  tellers.vooraf += jobs.length;
+  for (const r of uit) {
+    const l = normLink(r.url);
+    if (!urls.has(l)) continue;
+    const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+    st.art[l] = al;
+    (st.artAt ||= {})[l] = now;
+    merkArt(st, l, r);
+    if (al.join(" ").length >= 300) tellers.voorafTekst++;
+    telLeeg(tellers, r);
+  }
 }
 
 export async function items(c: RunCtx) {

@@ -20,6 +20,7 @@ import { hash } from "./state";
 import { bronTekstKern, tekstHash } from "./verificatie";
 import { artikelTekstCache, verversArtikels } from "./artikel-verversen";
 import { vindClusterSum } from "./clusterhash";
+import { begrensArtOpslag, merkArt, nieuweTellers, telLeeg } from "./brontekst";
 import { herstelTekst } from "../../src/afkap";
 import { externeUrl } from "./url";
 import { videoToegestaan } from "./videomoment";
@@ -72,6 +73,7 @@ export async function leesVerder(c: RunCtx) {
     c.artOk = 0;
     c.artFout = 0;
     c.artJina = 0;
+    const tellers = (c.invoer ||= nieuweTellers());
     const artErr: Record<string, string> = {};
     c.artErr = artErr;
     try {
@@ -89,6 +91,8 @@ export async function leesVerder(c: RunCtx) {
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         st.art[normLink(r.url)] = al;
         (st.artAt ||= {})[normLink(r.url)] = now;
+        merkArt(st, normLink(r.url), r);
+        telLeeg(tellers, r);
         if (al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }
       }
@@ -115,7 +119,7 @@ export async function leesVerder(c: RunCtx) {
           st.artJ[l] = 1;
           (st.artAt ||= {})[l] = now;
           const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-          if (al.join(" ").length >= 300) { st.art[l] = al; c.artJina++; }
+          if (al.join(" ").length >= 300) { st.art[l] = al; merkArt(st, l, r); c.artJina++; }
           else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
         }
       } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
@@ -186,6 +190,8 @@ export async function leesVerder(c: RunCtx) {
           if (!r || !extraGezien.has(normLink(r.url))) continue;
           const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
           st.art[normLink(r.url)] = al;
+          merkArt(st, normLink(r.url), r);
+          telLeeg(tellers, r);
           if (al.join(" ").length >= 300) c.artOk++;
           else {
             c.artFout++;
@@ -265,6 +271,10 @@ export async function leesVerder(c: RunCtx) {
     for (const i of items) if (i.alleenLink) for (const b of i.bronnen || []) nuLinks.add(normLink(b.href || ""));
     const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] }) || alleenTekst(b.href)).map((b) => normLink(b.href)));
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l) && !openLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
+    for (const l of Object.keys(st.artVrij || {})) if (!(l in st.art)) delete st.artVrij![l];
+    begrensArtOpslag(st);
+    // Aparte regel: de run-samenvatting wordt in de log op 2000 tekens afgekapt (#1604).
+    console.log("invoer", JSON.stringify({ feedUitgebreid: tellers.feed.size, artikelVooraf: tellers.vooraf, voorafMetTekst: tellers.voorafTekst, leeg: tellers.leeg }));
     if (st.artAt) for (const l of Object.keys(st.artAt)) if (!(l in st.art)) delete st.artAt[l];
     for (const k of Object.keys(st.diep)) if (!mGezien.has(k) && now - st.diep[k].at > 6 * 3600e3) delete st.diep[k];
 }

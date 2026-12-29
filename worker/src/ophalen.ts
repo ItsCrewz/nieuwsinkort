@@ -8,7 +8,7 @@ import { ogImage } from "../../src/beeld";
 import { instagramToegestaan } from "../../src/bronrechten";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
-import { artikelTekst, jinaTekst } from "./artikel";
+import { ART_KERN, artikelTekst, jinaTekst } from "./artikel";
 import { Env, hhmm } from "./basis";
 import { UA, BR_UA, IG_UA } from "./ua";
 import { foutcode, type Broncode } from "./bronfouten";
@@ -24,9 +24,9 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { /** artikelpagina zonder betaalmuur, TDM-voorbehoud, noai of blokkade */ vrij?: boolean; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
-export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
+export async function haalArtikelBatches(env: Env, fase: "og" | "art" | "vooraf", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
   const resultaten = await Promise.all(batches.map(async (jobs, i) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -179,7 +179,8 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     if (primairVan(eind)?.id !== primair.id) return { url: j.url, ok: false, status: r.status, err: "artikel verwijst naar een andere bron", ms: Date.now() - t0, json: [] };
     return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: primaireArtikelTekst(html, j.url) };
   }
-  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: artikelTekst(html) };
+  const vrij = !paginaBeperking(r, html);
+  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: vrij ? artikelTekst(html) : artikelTekst(html, ART_KERN, false), vrij };
 }
 
 // Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.

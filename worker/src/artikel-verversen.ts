@@ -1,10 +1,12 @@
 import { openBron } from "../../src/open-bronnen";
+import { primairVan } from "../../src/primaire-bronnen";
 import type { RunCtx } from "./run-ctx";
 import { normLink } from "../../src/linknorm";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { externeUrl } from "./url";
 import type { Job, Res } from "./ophalen";
 import { bronTekstKern } from "./verificatie";
+import { artKern, merkArt, verschuifVersie } from "./brontekst";
 
 /** Gecachete artikelen hooguit elke 30 minuten opnieuw lezen. */
 export const ART_VERVERS_MS = 30 * 60e3;
@@ -94,9 +96,13 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
       if (al.join(" ").length < 300) continue;
       gelukt.add(l);
-      const oud = artikelTekstCache(st, l);
+      const oudeAl = st.art![l] || [], oud = artikelTekstCache(st, l);
+      const oudeCode = st.artVrij?.[l] === undefined && !primairVan(r.url);
       st.art![l] = al;
-      if (oud && bronTekstKern(oud) !== bronTekstKern(al.join(" "))) {
+      merkArt(st, l, r);
+      const kern = (x: string[]) => bronTekstKern(artKern(r.url, x).join(" "));
+      if (oud && oudeCode && oudeAl.every((p) => al.includes(p))) verschuifVersie(st, l, oud, artKern(r.url, al).join(" "));
+      else if (oud && kern(oudeAl) !== kern(al)) {
         // Verouderde uitgebreide uitleg niet blijven tonen.
         for (const k of clusters) {
           if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {

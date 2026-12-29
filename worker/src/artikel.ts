@@ -17,7 +17,18 @@ function zinnig(p: string) {
   return woorden >= 10 && (p.match(/[a-zà-ÿ]/gi)?.length || 0) / p.length > 0.6;
 }
 
-function ldBody(html: string): string[] {
+// Overlange JSON-LD-alinea's (#1604) in stukken van hele zinnen.
+function inStukken(p: string): string[] {
+  if (p.length <= 2500) return [p];
+  const uit: string[] = [""];
+  for (const z of p.split(/(?<=[^\d\s][.!?]["”’)]?)\s+(?=[\p{Lu}"“‘])/u)) {
+    if (uit[uit.length - 1] && uit[uit.length - 1].length + z.length > 600) uit.push("");
+    uit[uit.length - 1] += (uit[uit.length - 1] ? " " : "") + z;
+  }
+  return uit;
+}
+
+function ldBody(html: string, splits = false): string[] {
   const out: string[] = [];
   for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     let j: any;
@@ -29,7 +40,7 @@ function ldBody(html: string): string[] {
       if (Array.isArray(x)) { stack.push(...x); continue; }
       if (typeof x.articleBody === "string" && x.articleBody.length > 200) {
         const t = decode(x.articleBody.replace(/<[^>]+>/g, "\n"));
-        out.push(...t.split(/\n\s*\n|\r?\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(zinnig));
+        out.push(...t.split(/\n\s*\n|\r?\n/).map((p) => p.replace(/\s+/g, " ").trim()).flatMap((p) => splits ? inStukken(p) : [p]).filter(zinnig));
       }
       if (x["@graph"]) stack.push(x["@graph"]);
     }
@@ -38,23 +49,11 @@ function ldBody(html: string): string[] {
   return out;
 }
 
-/** Alinea's van het artikel (max ~maxLen tekens, hele alinea's). Leeg = niets bruikbaars. */
-export function artikelTekst(html: string, maxLen = 2400): string[] {
-  let ps = ldBody(html);
-  if (ps.join(" ").length < 300) {
-    // Zonder JSON-LD: de langste aaneengesloten reeks zinnige <p>'s (gat tussen twee alinea's < 4000 tekens HTML).
-    // Zo vallen zijbalken, teasers en "lees ook"-blokken buiten de tekst.
-    const body = html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, (m) => " ".repeat(Math.min(m.length, 50)));
-    let best: string[] = [], bestN = 0, cur: string[] = [], curN = 0, end = -1;
-    for (const m of body.matchAll(/<p[\s>][\s\S]*?<\/p>/gi)) {
-      const p = clean(m[0]);
-      if (!zinnig(p)) continue;
-      if (end >= 0 && m.index! - end > 4000) { cur = []; curN = 0; }
-      cur.push(p); curN += p.length; end = m.index! + m[0].length;
-      if (curN > bestN) { best = [...cur]; bestN = curN; }
-    }
-    if (bestN > ps.join(" ").length) ps = best;
-  }
+export const ART_KERN = 2400;
+export const ART_MAX = 6000;
+
+/** Hele alinea's tot ~maxLen tekens, zonder dubbele. */
+export function begrensAlineas(ps: string[], maxLen: number): string[] {
   const out: string[] = [], seen = new Set<string>();
   let n = 0;
   for (const p of ps) {
@@ -66,6 +65,41 @@ export function artikelTekst(html: string, maxLen = 2400): string[] {
     n += p.length;
   }
   return out;
+}
+
+// Per positie het binnenste <article> (0 = geen).
+function artikelBij(body: string): (i: number) => number {
+  const grenzen: [number, number][] = [], stapel: number[] = [];
+  let nr = 0;
+  for (const m of body.matchAll(/<(\/?)article\b[^>]*>/gi)) {
+    if (m[1]) stapel.pop(); else stapel.push(++nr);
+    grenzen.push([m.index!, stapel[stapel.length - 1] || 0]);
+  }
+  return (i) => { let id = 0; for (const [p, a] of grenzen) { if (p > i) break; id = a; } return id; };
+}
+
+/** Alinea's van het artikel (max ~maxLen tekens, hele alinea's). Leeg = niets bruikbaars.
+ *  `ruim` (#1604): ook over grote gaten binnen hetzelfde <article> en overlange JSON-LD-alinea's; uit voor pagina's met een beperking. */
+export function artikelTekst(html: string, maxLen = ART_MAX, ruim = true): string[] {
+  let ps = ldBody(html);
+  if (ps.join(" ").length < 300) {
+    // Zonder JSON-LD: de langste aaneengesloten reeks zinnige <p>'s (gat tussen twee alinea's < 4000 tekens HTML).
+    // Zo vallen zijbalken, teasers en "lees ook"-blokken buiten de tekst.
+    const body = html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, (m) => " ".repeat(Math.min(m.length, 50)));
+    const artikel = ruim ? artikelBij(body) : () => 0;
+    let best: string[] = [], bestN = 0, cur: string[] = [], curN = 0, end = -1;
+    for (const m of body.matchAll(/<p[\s>][\s\S]*?<\/p>/gi)) {
+      const p = clean(m[0]);
+      if (!zinnig(p)) continue;
+      if (end >= 0 && m.index! - end > 4000 && !(artikel(m.index!) && artikel(m.index!) === artikel(end - 1))) { cur = []; curN = 0; }
+      cur.push(p); curN += p.length; end = m.index! + m[0].length;
+      if (curN > bestN) { best = [...cur]; bestN = curN; }
+    }
+    if (bestN > ps.join(" ").length) ps = best;
+    // Alleen als er verder niets bruikbaars is, zodat bestaande uitkomsten niet verschuiven.
+    if (ruim && ps.join(" ").length < 300) { const ld = ldBody(html, true); if (ld.join(" ").length > ps.join(" ").length) ps = ld; }
+  }
+  return begrensAlineas(ps, maxLen);
 }
 
 const LIJST_ITEM_RE = /^\d+\.\s+\S/;

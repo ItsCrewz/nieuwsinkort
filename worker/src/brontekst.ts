@@ -1,0 +1,63 @@
+// Artikeltekst als AI-invoer (#1604): vaste vingerafdruk, herkomstmerk, opslaggrens en tellers.
+import { openBron } from "../../src/open-bronnen";
+import { primairVan } from "../../src/primaire-bronnen";
+import { ART_KERN, ART_MAX, begrensAlineas, kortBronTekstAf } from "./artikel";
+import type { Res } from "./ophalen";
+import type { State } from "./state";
+import { bronTekstKern, tekstHash } from "./verificatie";
+
+export const INVOER_RUIM = 3000;
+export const ART_OPSLAG_MAX = 1e6;
+
+/** Deel van de opgeslagen tekst dat telt als bronversie: de oude grens, zodat meer bewaren geen hersamenvatting geeft. */
+export function artKern(href: string, al: string[]): string[] {
+  // Wat al binnen de oude grens past blijft letterlijk gelijk (ook "…" en de Jina-lijstmarkering).
+  const past = al.reduce((n, p) => n + p.length, 0) <= ART_KERN + (al.length === 1 ? 1 : 0);
+  if (past || openBron(href) || primairVan(href) || al[al.length - 1]?.startsWith("[lijst ingekort")) return al;
+  return begrensAlineas(al, ART_KERN);
+}
+
+/** 1 = volgens de pagina vrij te gebruiken, 0 = beperkt of onbekend; geen merk = tekst van vóór #1604. */
+export function merkArt(st: State, l: string, r: Res): void {
+  (st.artVrij ||= {})[l] = r.vrij === true ? 1 : 0;
+}
+
+/** Een oude cache-tekst die alleen langer geworden is, is geen bronwijziging: schuif de bestaande vingerafdrukken mee. */
+export function verschuifVersie(st: State, l: string, oud: string, nieuw: string): void {
+  const id = tekstHash(l), van = bronTekstKern(oud), naar = bronTekstKern(nieuw);
+  for (const v of [...Object.values(st.sums || {}).map((s) => s.bronVersie), ...Object.values(st.routineBron || {}).map((r) => r.bronVersie), ...Object.values(st.somAfgekeurdBron || {})]) {
+    if (v?.art[id] === van) v.art[id] = naar;
+  }
+}
+
+/** state.art blijft ruim onder de DO-grens: boven het plafond gaan de langste teksten terug naar de oude grens. */
+export function begrensArtOpslag(st: State, max = ART_OPSLAG_MAX): void {
+  const lengtes = Object.entries(st.art || {}).map(([l, al]) => [l, al.join(" ").length] as const);
+  let totaal = lengtes.reduce((n, [, x]) => n + x, 0);
+  for (const [l, lengte] of lengtes.sort((a, b) => b[1] - a[1])) {
+    if (totaal <= max || lengte <= ART_KERN) break;
+    // veel grotere teksten komen niet van de ruimere extractie: die vangt schrijfState af
+    if (lengte > 2 * ART_MAX) continue;
+    // open en primaire bronnen hebben hun eigen grens; l is een genormaliseerde link zonder protocol
+    if (openBron(`https://${l}`) || primairVan(`https://${l}`)) continue;
+    st.art![l] = begrensAlineas(st.art![l], ART_KERN);
+    totaal -= lengte - st.art![l].join(" ").length;
+  }
+}
+
+/** Kap op zinsgrens. */
+export function kapZinnen(alineas: string[], max: number): string {
+  return max > 0 ? kortBronTekstAf(alineas.flatMap((p) => p.split(/\n|(?<=[^\d\s][.!?]["”’)]?)\s+(?=[\p{Lu}"“‘])/u)).filter(Boolean), max) : "";
+}
+
+export type InvoerTellers = { feed: Set<string>; vooraf: number; voorafTekst: number; leeg: Record<string, number> };
+export const nieuweTellers = (): InvoerTellers => ({ feed: new Set(), vooraf: 0, voorafTekst: 0, leeg: {} });
+
+/** Per host en uitkomst tellen waar een ophaalpoging geen bruikbare tekst gaf. */
+export function telLeeg(t: InvoerTellers, r: Res): void {
+  if (Array.isArray(r.json) && r.json.join(" ").length >= 300) return;
+  let host = "onbekend";
+  try { host = new URL(r.url).hostname.replace(/^www\./, ""); } catch { /* geen geldige URL */ }
+  const k = `${host} ${r.ok ? "leeg" : r.status || "fout"}`;
+  t.leeg[k] = (t.leeg[k] || 0) + 1;
+}

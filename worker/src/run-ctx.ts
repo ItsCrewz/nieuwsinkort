@@ -71,6 +71,7 @@ export interface RunCtx {
   todo: Cluster[];
   artVooraf: Map<string, string>;
   jinaGebruikt?: number;
+  invoer?: import("./brontekst").InvoerTellers;
   controleUitval?: Set<string>;
   herzienClusters?: Set<string>;
   artikelGewijzigd?: Set<string>;

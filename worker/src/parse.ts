@@ -6,7 +6,7 @@ const alleenTekst = (u: string): boolean => primairVan(u);
 export const oudeInstagramFeed = (url: string) => /kg\.meowing\.de|kittygram/i.test(url);
 
 // Kleine, regex-gebaseerde feed-parser (geen DOMParser in Workers). RSS 2.0, Atom, SRU, Google-news-sitemaps, een paar JSON-API's.
-export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[] };
+export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[]; /** langere feedtekst, alleen als AI-invoer (#1604) */ lang?: string };
 
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", euro: "€", eacute: "é", euml: "ë", iuml: "ï", ouml: "ö", uuml: "ü", aacute: "á", egrave: "è" };
 export function decode(s: string): string {
@@ -23,6 +23,21 @@ export const stripHtml = (s: string): string =>
   /&lt;\/?[a-z]/i.test(s) ? stripHtml(decode(cdata(s))) : decode(cdata(s).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/p>/gi, " ").replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
+export const LANG_MAX = 4000;
+// Langste tekst die de feed zelf aanlevert, alinea's gescheiden door "\n", afgekapt op een alinea- of zinseinde.
+function langeTekst(ruw: string[]): string {
+  let best = "";
+  for (let r of ruw) {
+    if (/&lt;\/?[a-z]/i.test(r)) r = decode(r);
+    const t = cdata(r).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").split(/<\/(?:p|li|h[1-6]|div)>|<br\s*\/?>/i).map(stripHtml).filter(Boolean).join("\n");
+    if (t.length > best.length) best = t;
+  }
+  if (best.length <= LANG_MAX) return best;
+  const kop = best.slice(0, LANG_MAX + 1);
+  let eind = 0;
+  for (const m of kop.matchAll(/\n|[.!?]["”’)]?(?=\s)/g)) eind = m.index! + (m[0] === "\n" ? 0 : m[0].length);
+  return kop.slice(0, eind || kop.lastIndexOf(" ")).trim();
+}
 // Alleen http(s), relatieve links worden absoluut: een feed mag geen javascript:-href aanleveren
 export const absUrl = (l: string, base: string): string => { try { if (!l.trim()) return ""; const u = new URL(l.trim(), base); return /^https?:$/.test(u.protocol) ? u.toString() : ""; } catch { return ""; /* ongeldige link: leeg */ } };
 function tag(block: string, names: string[]): string {
@@ -216,7 +231,9 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
       if (t || l) out.push({ t, l, d, s: desc.slice(0, 600), ...(volledig.length ? { volledig } : {}) });
       continue;
     }
-    if (t || l) out.push({ t, l, d, s: stripHtml(raw).slice(0, 600), ...(im ? { img: im } : {}) });
+    const s = stripHtml(raw).slice(0, 600);
+    const lang = tekstbron ? "" : langeTekst([...["description", "summary", "content"].map((n) => tag(b, pn([n]))), tag(b, ["content:encoded"])]);
+    if (t || l) out.push({ t, l, d, s, ...(im ? { img: im } : {}), ...(lang.length > s.length ? { lang } : {}) });
   }
   return out;
 }
