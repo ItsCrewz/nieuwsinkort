@@ -90,8 +90,8 @@ export async function leesVerder(c: RunCtx) {
         if (!r) continue;
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
         const l = normLink(r.url);
-        const beperkt = trekArtVrijIn(st, l, r);
-        if (!beperkt) { st.art[l] = al; merkArt(st, l, r); }
+        const beperkt = trekArtVrijIn(c, l, r);
+        if (!beperkt) { st.art[l] = al; merkArt(c, l, r); }
         (st.artAt ||= {})[l] = now;
         telLeeg(tellers, r);
         if (!beperkt && al.join(" ").length >= 300) c.artOk++;
@@ -118,10 +118,11 @@ export async function leesVerder(c: RunCtx) {
           if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
           const l = normLink(r.url);
           if (st.artVrij?.[l] === -1) continue;
-          st.artJ[l] = 1;
           (st.artAt ||= {})[l] = now;
+          if (trekArtVrijIn(c, l, r, true)) continue;
+          st.artJ[l] = 1;
           const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-          if (al.join(" ").length >= 300) { st.art[l] = al; merkArt(st, l, r, true); c.artJina++; }
+          if (r.ok && al.join(" ").length >= 300) { st.art[l] = al; merkArt(c, l, r, true); c.artJina++; }
           else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
         }
       } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
@@ -130,6 +131,16 @@ export async function leesVerder(c: RunCtx) {
     // Zelfstandige aanroep van deze fase: ook dan gecachete artikelen verversen.
     // In de normale run is dit al vóór het samenvatten gebeurd.
     if (!c.herberekenTodo) await verversArtikels(c);
+
+    const wisGewijzigdeUitleg = () => {
+      const veranderd = c.uitlegGewijzigdeArtikels;
+      if (!veranderd?.size) return;
+      for (const m of mc) {
+        if (st.diep![m.key] && m.bronnen.some((b) => veranderd.has(normLink(b.href)))) delete st.diep![m.key];
+      }
+      veranderd.clear();
+    };
+    wisGewijzigdeUitleg();
 
     // De eerste opgehaalde artikeltekst is het uitgangspunt voor latere bronwijzigingen.
     for (const k of c.clusters || []) {
@@ -192,8 +203,8 @@ export async function leesVerder(c: RunCtx) {
           if (!r || !extraGezien.has(normLink(r.url))) continue;
           const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
           const l = normLink(r.url);
-          const beperkt = trekArtVrijIn(st, l, r);
-          if (!beperkt) { st.art[l] = al; merkArt(st, l, r); }
+          const beperkt = trekArtVrijIn(c, l, r);
+          if (!beperkt) { st.art[l] = al; merkArt(c, l, r); }
           (st.artAt ||= {})[l] = now;
           telLeeg(tellers, r);
           if (!beperkt && al.join(" ").length >= 300) c.artOk++;
@@ -205,6 +216,7 @@ export async function leesVerder(c: RunCtx) {
         }
       } catch (e: any) { artErr._aanvulling = String(e?.message || e).slice(0, 80); }
     }
+    wisGewijzigdeUitleg();
     const ingetrokken = blokkeerIngetrokkenKaarten(c);
     for (let idx = mc.length - 1; idx >= 0; idx--) {
       if (!ingetrokken.has(mc[idx].key)) continue;

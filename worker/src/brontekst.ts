@@ -1,10 +1,12 @@
 // Artikeltekst als AI-invoer (#1604): vaste vingerafdruk, herkomstmerk, opslaggrens en tellers.
+import { normLink } from "../../src/linknorm";
 import { openBron } from "../../src/open-bronnen";
 import { invoerBijKop } from "../../src/puntenrelevantie";
 import { primairVan } from "../../src/primaire-bronnen";
 import { ART_KERN, ART_MAX, begrensAlineas, kortBronTekstAf } from "./artikel";
 import type { Cand } from "./cluster";
 import type { Res } from "./ophalen";
+import type { RunCtx } from "./run-ctx";
 import type { State } from "./state";
 import { bronTekstKern, tekstHash, type BronBewijs } from "./verificatie";
 
@@ -29,8 +31,20 @@ export function opgeslagenArtVersie(st: State, l: string, href: string): string 
   return kern ?? artVersie(href, st.art?.[l] || []);
 }
 
+export function wisUitleg(c: RunCtx, bronnen: { href: string }[]): void {
+  for (const b of bronnen) delete c.st.diep?.[normLink(b.href)];
+}
+
+export function markeerUitlegbron(c: RunCtx, l: string): void {
+  (c.uitlegGewijzigdeArtikels ||= new Set()).add(l);
+  delete c.st.diep?.[l];
+}
+
 /** -1 = beperking vastgesteld, 0 = onbekend, 1 = rechtstreeks als vrij gecontroleerd. */
-export function trekArtVrijIn(st: State, l: string, r: Res): boolean {
+export function trekArtVrijIn(c: RunCtx, l: string, r: Res, jina = false): boolean {
+  const { st } = c;
+  // Een fout van de Reader zegt alleen bij HTTP 410 dat het artikel is ingetrokken.
+  if (jina && r.status !== 410) return false;
   const id = tekstHash(l);
   const sommen = () => Object.values(st.sums || {});
   const wasVrij = () => st.artVrij?.[l] === 1 || sommen().some((s) => s.bronBewijs?.vrij?.includes(id));
@@ -38,15 +52,20 @@ export function trekArtVrijIn(st: State, l: string, r: Res): boolean {
   (st.artVrij ||= {})[l] = -1;
   (st.art ||= {})[l] = [];
   delete st.artKernen?.[l];
-  delete st.diep?.[l];
+  c.artVooraf?.delete(l);
+  markeerUitlegbron(c, l);
   if (st.artJ) delete st.artJ[l];
   for (const s of sommen()) {
-    if (s.bronBewijs?.artikel.includes(id)) s.bronBewijs.ingetrokken = true;
+    if (s.bronBewijs?.artikel.includes(id)) {
+      s.bronBewijs.ingetrokken = true;
+      wisUitleg(c, s.bronBewijs.bronnen);
+    }
   }
   return true;
 }
 
-export function merkArt(st: State, l: string, r: Res, jina = false): void {
+export function merkArt(c: RunCtx, l: string, r: Res, jina = false): void {
+  const { st } = c;
   if (!jina || st.artVrij?.[l] !== -1) (st.artVrij ||= {})[l] = !jina && r.ok && r.vrij === true ? 1 : 0;
   const al = st.art?.[l];
   if (al?.length && !openBron(r.url) && !primairVan(r.url)) (st.artKernen ||= {})[l] = artVersie(r.url, al);
@@ -57,6 +76,8 @@ export function merkArt(st: State, l: string, r: Res, jina = false): void {
     if (!bewijs?.artikel.includes(id)) continue;
     if (bewijs.delen?.some((d) => d.id === id && d.soort.startsWith("artikel") && anderDeel(d, undefined, al))) {
       bewijs.ingetrokken = true;
+      markeerUitlegbron(c, l);
+      wisUitleg(c, bewijs.bronnen);
       const gewijzigd = (bewijs.gewijzigdArt ||= []);
       if (!gewijzigd.includes(id)) gewijzigd.push(id);
     }
@@ -106,7 +127,13 @@ export function tekstVoorDeel(soort: BronDeel["soort"], grens: number, b?: Cand,
 }
 
 function anderDeel(d: BronDeel, b?: Cand, al?: string[]): boolean {
-  return tekstHash(tekstVoorDeel(d.soort, d.grens, b, al)) !== d.hash;
+  const tekst = tekstVoorDeel(d.soort, d.grens, b, al);
+  const kern = bronTekstKern(tekst);
+  if (d.hash === kern) return false;
+  // Zet eerder opgeslagen letterlijke hashes om zodra dezelfde invoer weer beschikbaar is.
+  if (d.hash.startsWith("v2|") || d.hash !== tekstHash(tekst)) return true;
+  d.hash = kern;
+  return false;
 }
 
 /** Een aanwezige feed-entry is ook bewijs als de eerder gebruikte lange tekst ontbreekt. */

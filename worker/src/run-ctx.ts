@@ -70,6 +70,7 @@ export interface RunCtx {
   llmKlaar: { stAt: number; llm: string } | null;
   geweigerd: Set<string>;
   todo: Cluster[];
+  uitlegGewijzigdeArtikels?: Set<string>;
   artVooraf: Map<string, string>;
   jinaGebruikt?: number;
   invoer?: import("./brontekst").InvoerTellers;

@@ -5,7 +5,7 @@ import { normLink } from "../../src/linknorm";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { externeUrl } from "./url";
 import type { Job, Res } from "./ophalen";
-import { merkArt, opgeslagenArtVersie, trekArtVrijIn, verschuifVersie } from "./brontekst";
+import { markeerUitlegbron, merkArt, opgeslagenArtVersie, trekArtVrijIn, verschuifVersie } from "./brontekst";
 import { tekstHash } from "./verificatie";
 
 /** Gecachete artikelen hooguit elke 30 minuten opnieuw lezen. */
@@ -95,13 +95,6 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
     return (await Promise.all(batches)).flat();
   };
 
-  const wisUitleg = (l: string) => {
-    for (const k of clusters) {
-      if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {
-        for (const b of k.c) delete st.diep[normLink(b.href)];
-      }
-    }
-  };
   const verwerk = (jobs: Job[], rs: Res[]): string[] => {
     const gevraagd = new Map(jobs.map((j) => [normLink(j.url), j]));
     const gelukt = new Set<string>();
@@ -116,10 +109,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       const job = gevraagd.get(l);
       if (!job) continue;
       const viaJina = job.kind === "artj";
-      if (!viaJina && trekArtVrijIn(st, l, r)) {
-        c.artVooraf?.delete(l);
-        wisUitleg(l);
-      }
+      if (trekArtVrijIn(c, l, r, viaJina)) continue;
       if (st.artVrij?.[l] === -1 && (viaJina || r.vrij !== true || !r.ok)) continue;
       if (r.ok === false || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
@@ -128,11 +118,11 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       gelukt.add(l);
       const oud = opgeslagenArtVersie(st, l, r.url);
       st.art![l] = al;
-      merkArt(st, l, r, viaJina);
+      merkArt(c, l, r, viaJina);
       const nieuw = opgeslagenArtVersie(st, l, r.url);
       if (viaJina) st.artJ![l] = 1;
       if (job.oudeExtractie && r.oudeArtikelKern === oud) verschuifVersie(st, l, oud, nieuw);
-      else if (oud !== nieuw) wisUitleg(l);
+      else if (oud !== nieuw) markeerUitlegbron(c, l);
     }
     return jobs.filter((j) => !gelukt.has(normLink(j.url))).map((j) => j.url);
   };
@@ -140,6 +130,14 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   c.jinaGebruikt = (c.jinaGebruikt || 0) + jina.length;
   const jobs = [...direct, ...jina];
   const mis = verwerk(jobs, await haal(jobs, "artververs"));
+
+  // Controleer een mislukte Reader-verversing bij de uitgever binnen het bestaande directe plafond.
+  const jinaSet = new Set(jina.map((j) => j.url));
+  const controle: Job[] = mis.filter((url) => {
+    const l = normLink(url);
+    return jinaSet.has(url) && st.artVrij?.[l] !== -1 && (gebruikteArtikels.has(tekstHash(l)) || artikelTekstCache(st, l));
+  }).slice(0, MAX_DIRECT - direct.length).map((url) => ({ url, kind: "art" }));
+  if (controle.length) verwerk(controle, await haal(controle, "artverversdirect"));
 
   // Directe ophaalpoging mislukt: zoals bij nieuwe artikelen terugvallen op r.jina.ai, binnen dezelfde limiet.
   const directSet = new Set(direct.map((j) => j.url));

@@ -24,7 +24,7 @@ import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterId } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
-import { INVOER_RUIM, vergelijkFeedBewijs, merkArt, nieuweTellers, opgeslagenArtVersie, telLeeg, tekstVoorDeel, trekArtVrijIn, type BronDeel } from "./brontekst";
+import { INVOER_RUIM, vergelijkFeedBewijs, merkArt, nieuweTellers, opgeslagenArtVersie, telLeeg, tekstVoorDeel, trekArtVrijIn, wisUitleg, type BronDeel } from "./brontekst";
 import { externeUrl } from "./url";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
@@ -285,6 +285,7 @@ function bronWijziging(c: RunCtx, k: Cluster, versie: BronVersie, som?: Sum) {
   const bewijs = som?.bronBewijs;
   if (bewijs?.delen) {
     vergelijkFeedBewijs(bewijs, c.feedVoorBewijs || new Map(k.c.filter((b) => !b.uitPublicatie).map((b) => [tekstHash(normLink(b.href)), b])));
+    if (bewijs.ingetrokken) wisUitleg(c, bewijs.bronnen);
     return { gewijzigd: !!bewijs.ingetrokken, art: bewijs.gewijzigdArt || [] };
   }
   const actueel = bronVersieVan(c, k, versie);
@@ -477,10 +478,11 @@ async function nieuweArtikels(c: RunCtx) {
       if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
       const l = normLink(r.url);
       if (st.artVrij?.[l] === -1) continue;
-      st.artJ![l] = 1;
       (st.artAt ||= {})[l] = c.now;
+      if (trekArtVrijIn(c, l, r, true)) continue;
+      st.artJ![l] = 1;
       const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-      if (al.join(" ").length >= 300) { st.art![l] = al; merkArt(st, l, r, true); artVooraf.set(l, kortBronTekstAf(al, 1500)); }
+      if (r.ok && al.join(" ").length >= 300) { st.art![l] = al; merkArt(c, l, r, true); artVooraf.set(l, kortBronTekstAf(al, 1500)); }
     }
   } catch (e: any) { console.error("vooraf-artikels: Jina-fetch mislukt:", String(e?.message || e).slice(0, 80)); }
   finally { clearTimeout(timer); }
@@ -536,6 +538,7 @@ export async function samenvattingen(c: RunCtx) {
       if (!isGeverifieerd(s) || !s.bronVersie) return null;
       const v = bronWijziging(c, k, s.bronVersie, s);
       if (v.gewijzigd) {
+        wisUitleg(c, k.c);
         c.herzienClusters!.add(k.key);
         if (v.art.length) c.artikelGewijzigd!.add(k.key);
         return null;
@@ -697,7 +700,7 @@ export async function budget(c: RunCtx) {
     const neemDeel = (delen: BronDeel[], b: Cand, soort: BronDeel["soort"], grens: number, al?: string[]) => {
       if (grens <= 0) return "";
       const tekst = tekstVoorDeel(soort, grens, b, al);
-      if (tekst) delen.push({ id: tekstHash(normLink(b.href)), soort, grens, hash: tekstHash(tekst) });
+      if (tekst) delen.push({ id: tekstHash(normLink(b.href)), soort, grens, hash: bronTekstKern(tekst) });
       return tekst;
     };
     const rssInvoer = (cs: Cand[], delen: BronDeel[]) => {
@@ -917,9 +920,8 @@ async function haalVoorAI(c: RunCtx, pick: Cluster[]) {
     const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
     st.art[l] = al;
     (st.artAt ||= {})[l] = now;
-    if (trekArtVrijIn(st, l, r)) c.artVooraf.delete(l);
-    else {
-      merkArt(st, l, r);
+    if (!trekArtVrijIn(c, l, r)) {
+      merkArt(c, l, r);
       if (al.join(" ").length >= 300) tellers.voorafTekst++;
     }
     telLeeg(tellers, r);
