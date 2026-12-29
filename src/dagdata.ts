@@ -1,3 +1,4 @@
+import { verseYoutube, YOUTUBE_MAX_LEEFTIJD } from "./youtube-api";
 import { publiekePrimaireKaart } from "./primaire-bronnen";
 import { aparteKaart } from "./aparte-kaart";
 // Cloudflare Pages Function: /data.json = data.json van de routine (08:00, statisch in dist/)
@@ -58,7 +59,10 @@ const kopMet = (eind: number) => {
 /** `data-vooraf` (C1): tweede regel = ETag plus tot wanneer (ms) de al verwerkte body ongewijzigd uitgegeven mag worden: niet voorbij 10:00 (gisteren-video's), middernacht of een uur. Oude opslag zonder ` klaar=` blijft werken. */
 export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
   let eind = Math.min(cacheGrens(nu), nu + 3600e3);
-  try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
+  try {
+    const data = JSON.parse(body); // ook niet voorbij het verval van de oudste artikelvideo: het snelle pad parset niet
+    eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
+  } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2 rubriek=3\n${body}`;
 }
 
@@ -97,13 +101,14 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const ingedeeld = items.map(corrigeerRubriek);
   const dagItems = ontdubbelDag(ingedeeld.some((i, n) => i !== items[n]) ? ingedeeld : items);
   const selectie = hoofdselectie(dagItems, nu);
-  return { ...data, ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
+  return { ...data, ...("artikelVideos" in d0 ? { artikelVideos: verseYoutube(d0.artikelVideos, nu) } : {}), ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
   const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
+  if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   if (Array.isArray(rest.items)) rest.items = rest.items.map((i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i);
   return rest;
@@ -231,6 +236,7 @@ export function merge(S: any, H: any) {
     weer: weer ? { ...weer, verwachting: weer.verwachting || "" } : undefined,
     items: ontdubbelVerhalen([...nieuw.map(metMeer), ...routineItems], new Set(routineItems)),
     filmpjes: (sOk ? [...extraF, ...(base.filmpjes || [])] : H.filmpjes || []).filter(toegestaan),
+    ...("artikelVideos" in H ? { artikelVideos: verseYoutube(H.artikelVideos) } : {}),
     bronstats: h.bronstats || base.bronstats,
     gegenereerd: hNieuwer ? H.gegenereerd : S.gegenereerd,
     routine_gegenereerd: sOk ? S.gegenereerd : null,

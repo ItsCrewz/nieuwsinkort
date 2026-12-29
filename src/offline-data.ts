@@ -5,6 +5,8 @@ const MAX_BYTES = 1024 * 1024;
 
 export function bewaarOffline(data: unknown, tijd = Date.now()) {
   try {
+    // API-metadata uitsluitend online; geen onbeheersbare kopie in lokale opslag.
+    if (data && typeof data === "object" && !Array.isArray(data)) { const { artikelVideos, ...rest } = data as Record<string, unknown>; data = rest; }
     const tekst = JSON.stringify({ tijd, data });
     if (new TextEncoder().encode(tekst).length <= MAX_BYTES) localStorage.setItem(SLEUTEL, tekst);
     else localStorage.removeItem(SLEUTEL);

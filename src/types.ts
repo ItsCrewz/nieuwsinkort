@@ -74,6 +74,7 @@ export type Data = {
   dag_samenvatting?: string;
   weer: Weer;
   filmpjes: Video[];
+  artikelVideos?: import("./youtube-api").ArtikelYoutube[];
   samenvattingen?: Record<string, { punten: string[]; bron: "ondertiteling" | "spraak"; sec?: number }>;
   items: Item[];
   gegenereerd?: string;

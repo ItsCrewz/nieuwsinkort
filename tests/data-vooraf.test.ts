@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { onRequestGet, berekenBody, etag, merge, slim } from "../functions/data.json";
+import { onRequestGet, berekenBody, etag, merge, slim, voorafTekst } from "../functions/data.json";
 import { alleenVandaag } from "../src/vandaag";
 import { schoon } from "../src/schoon";
 
@@ -140,3 +140,21 @@ console.log("✓ vooraf berekenen, snel pad, 304 en terugval");
   } finally { Date.now = echteTijd; JSON.parse = echteParse; }
 }
 console.log("✓ #297 geheugencache identiek, 30 s en dagwissel");
+
+// Artikelvideo's (#1573): het snelle pad blijft aan, met lege én gevulde lijst, en loopt niet voorbij het verval.
+{
+  const echteTijd = Date.now;
+  try {
+    const t = Date.parse("2026-10-28T10:00:00Z");
+    Date.now = () => t;
+    const video = { api: "youtube-v3", titel: "Test", kanaal: "NOS", href: "https://www.youtube.com/watch?v=IWIHfyXCL7o", t, opgehaald: t - 30 * 86400e3 + 60e3 };
+    for (const artikelVideos of [[], [video]]) {
+      const ruw = JSON.stringify({ items: [], artikelVideos }); // zonder hoofdselectie: opnieuw verwerken zou die toevoegen
+      const tekst = voorafTekst("2026-10-28", await etag(ruw), ruw, t);
+      assert.match(tekst, new RegExp(` klaar=${artikelVideos.length ? t + 60e3 : t + 3600e3} `));
+      const snel = { ASSETS: { fetch: async () => { throw new Error("geen asset"); } }, NIEUWS: { get: async () => tekst } };
+      const res = await onRequestGet({ request: new Request("https://site.test/data.json"), env: snel });
+      assert.equal(await res.text(), ruw, "kant-en-klare body ongewijzigd");
+    }
+  } finally { Date.now = echteTijd; }
+}

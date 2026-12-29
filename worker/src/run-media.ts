@@ -1,3 +1,4 @@
+import { verseYoutube } from "../../src/youtube-api";
 import { openBron, openLicentie } from "../../src/open-bronnen";
 import { alleenTekst, licentieBron } from "../../src/primaire-bronnen";
 import { anonimiseer, regelVoor, zonderSchuld } from "./primair-regels";
@@ -24,6 +25,17 @@ import { maakControleTerugval } from "../../src/controle-terugval";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
+    // Artikelvideo's: eigen API-lijst, nooit RSS-metadata of de AI-keten in.
+    c.artikelVideos = [];
+    if (c.env.YOUTUBE_API_KEY && c.env.BUDGET_DO) {
+      try {
+        const kanalen = [...new Set([...Object.values(YT_NIEUWS), ...c.srcFeeds.flatMap((f) => f.urls.flatMap((u) => {
+          try { const url = new URL(u); const id = url.hostname === "www.youtube.com" || url.hostname === "youtube.com" ? url.searchParams.get("channel_id") : null; return id ? [id] : []; } catch { return []; }
+        }))])];
+        const r = await c.env.BUDGET_DO.get(c.env.BUDGET_DO.idFromName("dag")).fetch("https://budget/youtube", { method: "POST", body: JSON.stringify({ kanalen }) });
+        if (r.ok) c.artikelVideos = verseYoutube(await r.json());
+      } catch { console.error("artikelvideo: API tijdelijk niet beschikbaar"); }
+    }
     // ---- filmpjes
     const kortAi = (s: string) => (s.length > 140 ? s.slice(0, 137).replace(/\s+\S*$/, "") + "…" : s);
     const fv: Video[] = [];

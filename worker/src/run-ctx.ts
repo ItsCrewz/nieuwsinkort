@@ -94,6 +94,7 @@ export interface RunCtx {
   bundel: { wachtend: number; uitgesteld: boolean; };
   firstSentence: (s: string) => string;
   shown: Cluster[];
+  artikelVideos?: import("../../src/youtube-api").ArtikelYoutube[];
   fv: Video[];
   polHref: Set<string>;
   ytIds: string[];

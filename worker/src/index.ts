@@ -5,6 +5,7 @@
 // Opbouw (#303): basis.ts (Env), ophalen.ts (Fetcher/runJob), state.ts, run-*.ts (de fases van een run), run-ctx.ts (gedeelde staat).
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 import { ams } from "../../src/tijd";
+import { zonderOphaaltijd } from "../../src/youtube-api";
 import { Env, UA } from "./basis";
 import { haal } from "./haal";
 import { type Bronfout } from "./bronfouten";
@@ -129,7 +130,7 @@ export class Runner extends DurableObject<Env> {
           const uurData = uur as any;
           if (Array.isArray(uurData?.items)) uurData.items = uurData.items.filter(magPubliceren);
           const body = await berekenBody(stat, uur, sv);
-          const tag = await etag(body), h = `${ams().iso}|${await etag(await berekenBody(zonderGisteren(stat), zonderGisteren(uurData), sv))}`;
+          const tag = await etag(body), h = `${ams().iso}|${await etag(zonderOphaaltijd(await berekenBody(zonderGisteren(stat), zonderGisteren(uurData), sv)))}`;
           // alleen schrijven als de etag anders is (of de vorige write 24 uur of ouder is)
           if (moetSchrijven(ks["data-vooraf"], h, Date.now(), DAG_MS)) {
             await env.NIEUWS.put("data-vooraf", voorafTekst(ams().iso, tag, body));

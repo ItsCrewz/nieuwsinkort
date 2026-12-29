@@ -1,11 +1,13 @@
 // Durable Object `Budget`: één instantie ("dag") is de enige eigenaar van slot, video-neuronen en uurrem van
 // /samenvatting (Pages Function roept deze aan via de binding BUDGET_DO). Logica: src/budget.ts.
+import { haalYoutube, ruimKvYoutube, ruimYoutube, youtubeWektijd, YOUTUBE_DATA } from "./youtube-api";
+import { verseYoutube, YOUTUBE_MAX_LEEFTIJD, type ArtikelYoutube } from "../../src/youtube-api";
 import { DurableObject } from "cloudflare:workers";
 import { BudgetLogica, type Reservering } from "../../src/budget";
 // meting, foutclassificatie en UTC-dagteller: pure logica in src/budget.ts (ook voor de Pages Function), hier voor de Worker
 export { utcDag, neuronFactor, aiFout, nieuwsNeuronen, zetDagTeller, quotaSleutel } from "../../src/budget";
 
-interface BudgetEnv { NIEUWS: KVNamespace }
+interface BudgetEnv { NIEUWS: KVNamespace; YOUTUBE_API_KEY?: string }
 
 export class Budget extends DurableObject<BudgetEnv> {
   private l = new BudgetLogica({
@@ -34,7 +36,46 @@ export class Budget extends DurableObject<BudgetEnv> {
   async fetch(req: Request): Promise<Response> {
     if (req.method !== "POST") return new Response("nee", { status: 405 });
     const b: any = await req.json().catch(() => { console.error("budget: ongeldige request-body"); return {}; });
-    return this.serieel(() => this.doe(new URL(req.url).pathname.slice(1), b));
+    const pad = new URL(req.url).pathname.slice(1);
+    // YouTube staat buiten de mutex: tientallen trage API-calls mogen het budget niet ophouden.
+    return pad === "youtube" ? this.youtube(b) : this.serieel(() => this.doe(pad, b));
+  }
+  private ytOpslag = {
+    get: <T>(k: string) => this.ctx.storage.get<T>(k),
+    put: (k: string, v: unknown) => this.ctx.storage.put(k, v),
+    delete: (k: string) => this.ctx.storage.delete(k),
+  };
+  private ytRonde: Promise<ArtikelYoutube[]> | null = null;
+  private async planYoutube(): Promise<void> {
+    const tijd = await youtubeWektijd(this.ytOpslag);
+    if (tijd !== null) await this.ctx.storage.setAlarm(tijd);
+  }
+  /** Wacht op de ronde, zodat dezelfde uurrun nieuwe video's publiceert; de budgetmutex blijft vrij. */
+  private async youtube(b: any): Promise<Response> {
+    if (!Array.isArray(b.kanalen) || b.kanalen.length > 40 || b.kanalen.some((id: unknown) => typeof id !== "string")) return new Response("ongeldig", { status: 400 });
+    const sleutel = this.env.YOUTUBE_API_KEY;
+    if (!sleutel) return Response.json(await haalYoutube(this.ytOpslag, sleutel, b.kanalen));
+    // Geen await tussen controle en toewijzing: gelijktijdige aanroepen delen dezelfde ronde.
+    this.ytRonde ??= this.ytHaal(sleutel, b.kanalen).finally(() => { this.ytRonde = null; });
+    return Response.json(await this.ytRonde);
+  }
+  private async ytHaal(sleutel: string, kanalen: string[]): Promise<ArtikelYoutube[]> {
+    try {
+      // Eerst een opruimalarm zetten, ook als het proces tijdens netwerk-I/O stopt.
+      if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + YOUTUBE_MAX_LEEFTIJD);
+      const videos = await haalYoutube(this.ytOpslag, sleutel, kanalen);
+      await this.planYoutube();
+      return videos;
+    } catch {
+      console.error("budget: YouTube-ronde mislukt");
+      return verseYoutube((await this.ytOpslag.get<{ videos: ArtikelYoutube[] }>(YOUTUBE_DATA))?.videos);
+    }
+  }
+  async alarm(): Promise<void> {
+    await this.ytRonde;
+    await ruimYoutube(this.ytOpslag, Date.now());
+    await ruimKvYoutube(this.env.NIEUWS as any, Date.now());
+    await this.planYoutube();
   }
   private async doe(a: string, b: any): Promise<Response> {
     if (a === "claim" && typeof b.id === "string") return Response.json({ tok: await this.l.claim(b.id) });

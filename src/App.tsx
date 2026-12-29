@@ -352,6 +352,7 @@ export default function App() {
             <ArtikelDetail
               item={selectedItem}
               meerBronnen={off.size ? actieveBronnen(selectedItem, index, off) : undefined}
+              filmpjes={data?.artikelVideos}
               dag={ams(Date.parse(raw.gegenereerd!)).iso}
               bionic={bionic}
               onBack={(opties) => {
