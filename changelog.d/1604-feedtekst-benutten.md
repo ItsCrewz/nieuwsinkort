@@ -1,0 +1,1 @@
+- Nieuwe samenvattingen behouden hun oorspronkelijke invoer en krijgen onder 70% van het AI-budget aanvullende, opgeschoonde tekst uit bestaande feeds en artikelen (#1604).

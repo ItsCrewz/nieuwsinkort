@@ -24,6 +24,8 @@ import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterSum } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
+import { uitgebreideInvoer } from "./samenvat-invoer";
+import { schoneFeedTekst } from "./parse";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
 import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
@@ -83,7 +85,7 @@ export async function kandidaten(c: RunCtx) {
           if (seenL.has(k)) continue;
           seenL.add(k);
           if (alleenTekst(e.l)) cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, ...(e.volledig ? { volledig: e.volledig } : {}), feed: u });
-          else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img });
+          else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img, ...(e.feedTekst ? { feedTekst: e.feedTekst } : {}) });
         }
       }
     }
@@ -426,7 +428,8 @@ export async function samenvattingen(c: RunCtx) {
         return null;
       }
       vulBronAan(s.bronVersie, versie);
-      const schoon = zuiver(s, bt);
+      // Nieuwe samenvattingen met extra invoer blijven controleerbaar als het feeditem verdwijnt.
+      const schoon = zuiver(s, bt) || (s.extraInvoer ? zuiver(s, bt + " " + s.extraInvoer) : null);
       if (k.c[0] && alleenTekst(k.c[0].href)) {
         const eerste = k.c[0], p = primairVan(eerste.href);
         if (!schoon || s.geenNieuws || !p) return null;
@@ -600,6 +603,20 @@ export async function budget(c: RunCtx) {
         ? (jinaT + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
         : basis.slice(0, 900);
       const vorige = ruweCache(k);
+      const oorspronkelijkeTekst = tekst;
+      // Alleen volledig nieuwe samenvattingen onder 70% van het AI-budget; correcties en caches blijven zoals ze waren.
+      if (!vorige && !c.artikelGewijzigd?.has(k.key) && !c.herzienClusters?.has(k.key) && tier() === 1 && !cs.some((b) => verzamelUrl(b.href))) {
+        const hoofd = cs[0];
+        const l = normLink(hoofd.href);
+        // Tekst uit de feed zelf gaat voor; anders de al opgeslagen artikeltekst van de hoofdbron.
+        const feed = hoofd.feedTekst || "";
+        if (feed) tekst = uitgebreideInvoer(tekst, [feed]);
+        if (tekst === oorspronkelijkeTekst && artikelTekstCache(st, l).length >= 300) {
+          const al = st.art?.[l]?.filter((x) => typeof x === "string" && x.trim()).join("\n") || "";
+          tekst = uitgebreideInvoer(tekst, [schoneFeedTekst(al)]);
+        }
+      }
+      const extraGebruikt = tekst !== oorspronkelijkeTekst;
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
         // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
         const gewijzigd = vorige?.bronVersie ? new Set(vergelijkBron(vorige.bronVersie, bronVersieVan(c, k)).art) : null;
@@ -611,7 +628,7 @@ export async function budget(c: RunCtx) {
           tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
         }
       }
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst };
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};
@@ -664,6 +681,7 @@ export async function budget(c: RunCtx) {
           const bijgewerkt = herzien ? now : vorige && isGeverifieerd(vorige) ? vorige.bijgewerkt : undefined;
           if (vorige && (herzien || oudeCache(k))) verwijderOude(k);
           st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), bronVersie: versie,
+            ...(invoer[i].extraInvoer ? { extraInvoer: invoer[i].extraInvoer } : {}),
             ...(!s.geenNieuws && !isWeigering(s) ? { geverifieerd: verificatieMerk(s) } : {}),
             ...(bijgewerkt ? { bijgewerkt } : {}) };
           if (openBron(k.c[0]?.href)) {

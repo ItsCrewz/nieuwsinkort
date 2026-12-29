@@ -6,7 +6,7 @@ const alleenTekst = (u: string): boolean => primairVan(u);
 export const oudeInstagramFeed = (url: string) => /kg\.meowing\.de|kittygram/i.test(url);
 
 // Kleine, regex-gebaseerde feed-parser (geen DOMParser in Workers). RSS 2.0, Atom, SRU, Google-news-sitemaps, een paar JSON-API's.
-export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[] };
+export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[]; feedTekst?: string };
 
 // #1615: per fractie hooguit zoveel stukken, voor elke partij gelijk.
 const TK_PER_PARTIJ = 4;
@@ -133,6 +133,43 @@ function atomLink(b: string, base: string, ps: string[] = []): string {
 }
 
 // RSS-terugval: tekst van <link>, maar niet van een link met rel zonder alternate (self/hub/enclosure)
+// Alleen voor nieuwe AI-samenvattingen; de bestaande s blijft ongewijzigd (#1604).
+export function schoneFeedTekst(ruw: string): string {
+  let s = cdata(ruw);
+  // Voorkom veel werk aan uitzonderlijk lange feeditems.
+  let afgekapt = false;
+  if (s.length > 20000) { s = s.slice(0, 20000); afgekapt = true; }
+  for (let i = 0; i < 2 && /&(?:lt|#0*60|#x0*3c);\/?(?:[a-z]|!)/i.test(s); i++) s = decode(s);
+  s = s
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(?:[\w-]+:)?(script|style|figure|figcaption|aside|nav|iframe|noscript|svg|button|form)\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?\1\s*>/gi, " ")
+    .replace(/<\/?(?:a|abbr|b|strong|em|i|span|u|small|sup|sub|mark|code|q|cite)(?:\s[^>]*)?>/gi, "")
+    .replace(/<\/?(?:[\w-]+:)?(?:p|div|li|ul|ol|h[1-6]|br|blockquote|section|article|tr|table)\b[^>]*>/gi, "\n")
+    .replace(/<\/?[a-z][^>]*>/gi, " ");
+  s = decode(s);
+  if (/&(?:amp|lt|gt|quot|apos|nbsp|hellip|ndash|mdash|rsquo|lsquo|rdquo|ldquo|euro|#\d+|#x[0-9a-f]+);/i.test(s)) s = decode(s);
+  const regels = s.split(/\r?\n/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean)
+    .filter((x) => !/^(?:Het bericht\b.*\bverscheen eerst op\b.*|The post\b.*\bappeared first on\b.*)$/i.test(x))
+    .filter((x) => !/^(?:Lees ook|Lees meer|Read more|Read also|Bekijk ook|Zie ook)\s*:/i.test(x))
+    .filter((x) => !/^(?:Read the full story (?:at|on)|Continue reading(?: at| on)?|Lees (?:dit|het hele) (?:artikel|verhaal) (?:op|verder))\b.{0,80}$/i.test(x));
+  if (afgekapt) regels.pop();
+  return regels.join("\n");
+}
+
+function extraFeedTekst(b: string, pn: (n: string[]) => string[], s: string): string {
+  let best = "";
+  for (const names of [pn(["description"]), pn(["summary"]), ["content:encoded"], pn(["content"])]) {
+    const raw = tag(b, names);
+    if (!raw) continue;
+    const t = schoneFeedTekst(raw);
+    if (t.length > best.length) best = t;
+  }
+  // Bewaar iets meer dan de AI-invoer, zodat inkorten nog een volgende voorwaarde kan zien.
+  if (best.length <= s.length + 20) return "";
+  if (best.length <= 3000) return best;
+  return best.slice(0, 3000).replace(/\s+\S*$/, "");
+}
+
 function linkTekst(b: string, names: string[]): string {
   for (const n of names) {
     const m = new RegExp(`<${n}(\\s[^>]*)?>`, "i").exec(b);
@@ -258,7 +295,11 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
       if ((t || l) && !geenBericht(url, t, l)) out.push({ t, l, d, s: desc.slice(0, 600), ...(volledig.length ? { volledig } : {}) });
       continue;
     }
-    if (t || l) out.push({ t, l, d, s: stripHtml(raw).slice(0, 600), ...(im ? { img: im } : {}) });
+    if (t || l) {
+      const s = stripHtml(raw).slice(0, 600);
+      const feedTekst = tekstbron || kg ? "" : extraFeedTekst(b, pn, s);
+      out.push({ t, l, d, s, ...(im ? { img: im } : {}), ...(feedTekst ? { feedTekst } : {}) });
+    }
   }
   return /^https:\/\/data\.rechtspraak\.nl\//.test(url) ? kiesUitspraken(out) : out;
 }

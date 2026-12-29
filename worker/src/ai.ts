@@ -160,8 +160,8 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
   return out;
 }
 
-export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string };
-export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; aanvulling?: string[]; feiten?: string[]; geenNieuws?: boolean; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
+export type In = { /** interne invoer, gaat niet naar publieke data (#1604) */ extraInvoer?: string; id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string };
+export type Sum = { /** interne brontekst voor hercontrole van nieuwe samenvattingen (#1604) */ extraInvoer?: string; kop: string; ai: string; samenvatting: string; punten: string[]; aanvulling?: string[]; feiten?: string[]; geenNieuws?: boolean; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
 function leesSommen(txt: string, items: In[]): Map<number, Sum> {
