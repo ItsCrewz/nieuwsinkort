@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { herindeel } from "../../src/regio";
+import { herstelDag } from "../../src/schoon";
 import { ontdubbelDag, type DagKaart } from "../../src/dagontdubbel";
 import { verifieerDag } from "../../worker/src/dagverificatie";
 
@@ -183,6 +184,93 @@ const negatief: [string, Bericht[] | Kaart[]][] = [
 for (const kop of ["Klanten ING kunnen niet pinnen na plofkraak", "Klanten ING kunnen vanaf volgend jaar niet meer pinnen met oude pas"]) {
   const paar = [kaart(["Grote storing bij ING treft klanten in heel Nederland", nietBetalen], 0), kaart([kop, "ING meldt dit."], 1)];
   for (const invoer of permutaties(paar)) assert.equal(ontdubbelDag(invoer).length, 2, kop);
+}
+
+// Fixronde 1 voor #1631. De Worker krijgt ook bij twijfel een positief testantwoord.
+const bankapp: Bericht = ["Storing bij ING legt de bankapp plat", "Klanten kunnen niet inloggen."];
+const lokaal: Bericht = ["ING meldt lokale storing", "Geldautomaten in Utrecht zijn offline door een kapotte router."];
+positief.push(
+  ["tijd in één kop", [bankapp, ["Storing bij ING legt de bankapp plat sinds 09:00 uur", bankapp[1]]]],
+  ["tijd in kop en uitleg met andere notatie", [
+    ["Storing bij ING legt de bankapp plat sinds 09:00 uur", bankapp[1]],
+    [bankapp[0], "De bankapp is sinds 9.00 uur offline."],
+  ]],
+  ["achtergrondplaats is geen storingsplaats", [lokaal, [lokaal[0], lokaal[1] + " De leverancier is gevestigd in Groningen."]]],
+);
+negatief.push(
+  ["herstel en uitval", [
+    ["ING-klanten hebben weer toegang na storing", "De bankapp werkt weer."],
+    ["ING-klanten hebben geen toegang door storing", "De bankapp is nog offline."],
+  ]],
+  ["bestaand ontkenningsveto vóór ID-match", [
+    ["ING meldt geen storing in bankapp", "Klanten kunnen inloggen."],
+    ["ING meldt storing in bankapp", "Klanten kunnen niet inloggen."],
+  ]],
+  ...["betaalt gedupeerden terug", "vergoedt de schade", "stelt klanten schadeloos"].map((werkwoord) =>
+    ander(werkwoord, [`ING ${werkwoord} na storing`, "De gedupeerden krijgen hun geld terug."], bankapp)),
+  ["verschillende diensten", [
+    ["Storing bij ING legt geldautomaten plat", "De geldautomaten zijn defect door een telecomstoring."],
+    ["Storing bij ING legt hypotheekportaal plat", "Het hypotheekportaal is offline door een mislukte update."],
+  ]],
+  ...["eergisteren", "gisteravond"].map((dag) =>
+    ander(dag, [`Storing bij ING legde ${dag} de bankapp plat`, "Klanten konden toen niet inloggen."], bankapp)),
+  ["verleden dag in uitleg", [bankapp, [bankapp[0], "De bankapp was gisteren offline, maar werkt vandaag weer."]]],
+  ["verschillende plaatsen in uitleg", [lokaal, [lokaal[0], lokaal[1].replace("Utrecht", "Groningen")]]],
+  ["verschillende tijden aan weerskanten van een neutrale kaart", [
+    [bankapp[0] + " sinds 09:00 uur", bankapp[1]], bankapp, [bankapp[0] + " sinds 11:00 uur", bankapp[1]],
+  ]],
+);
+
+const lloyds = ["Duitsland", "Spanje", ""].map((land, n) => kaart([
+  "Storing legt bankapp Lloyds plat", "Klanten kunnen niet inloggen.", {
+    samenvatting: land ? `Klanten kunnen in ${land} niet inloggen.` : "Klanten kunnen niet inloggen.",
+    bronnen: [{ site: "Nieuws", href: "https://voorbeeld.nl/bericht/lloyds" }],
+  },
+], n));
+const ing = [
+  kaart(["ING-klanten kunnen niet pinnen", "Klanten kunnen niet pinnen."], 0),
+  kaart(["ING offline na cyberincident", "Klanten kunnen niet inloggen."], 1),
+  kaart(["ING en Rabobank offline na cyberincident", "Bij beide banken zijn de bankapps offline."], 2),
+];
+const beperking = "Spoedoverschrijvingen kunnen alleen aan het loket.";
+const beperkt = [
+  kaart([bankapp[0], bankapp[1], { bronnen: [...ing[0].bronnen, ...ing[1].bronnen] }], 0),
+  kaart(["ING-klanten kunnen niet overmaken", beperking], 2),
+];
+const nibc = [
+  kaart(["Storing houdt NIBC offline", "Klanten kunnen niet inloggen.", { cat: "tech" }], 0),
+  kaart(["Bankapp bij NIBC offline door storing", "De bankapp is offline.", { cat: "buitenland" }], 1),
+];
+
+for (const dedup of [ontdubbelDag<Kaart>, (items: Kaart[]) => verifieerDag(items, { vraag })]) {
+  for (const invoer of permutaties(lloyds)) {
+    assert.equal((await dedup(invoer)).length, 3, "Een onbekend land kan twee landen niet verbinden");
+  }
+  const [basis] = await dedup(ing.slice(0, 2));
+  assert.match(basis.gebeurtenisId || "", /\/ing\//);
+  for (const rij of [ing.slice(0, 2), ing, [structuredClone(basis), ing[2]]]) {
+    for (const invoer of permutaties(rij)) {
+      const uit = await dedup(invoer);
+      assert.equal(uit.length, 1);
+      assert.equal(uit[0].gebeurtenisId, basis.gebeurtenisId, "Meer deelnemers veranderen de sleutel niet");
+    }
+  }
+  for (const tekst of [beperking, beperking.slice(0, -1)]) for (const invoer of permutaties([
+    beperkt[0], { ...beperkt[1], ai: tekst, samenvatting: tekst },
+  ])) {
+    const uit = await dedup(invoer);
+    assert.equal(uit.length, 1);
+    const [zichtbaar] = herstelDag({ items: uit }).items;
+    assert.ok([zichtbaar.ai, zichtbaar.samenvatting, ...(zichtbaar.punten || [])].some((zin) => zin?.includes(tekst)),
+      "De unieke voorwaarde blijft ook na de publicatieopschoning zichtbaar");
+    assert.equal(uit[0].bronnen.length, 3);
+  }
+  for (const invoer of permutaties(nibc)) {
+    const uit = await dedup(invoer);
+    assert.equal(uit.length, 1);
+    assert.equal(uit[0].gebeurtenisLand, "nederland");
+    assert.equal(herindeel(uit[0]).cat, "nl");
+  }
 }
 
 const fouten: string[] = [];
