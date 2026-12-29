@@ -112,13 +112,20 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     return i > 0 ? [s[i], ...s.filter((_, n) => n !== i)] : s;
   }, [items, keepOrder, view]);
   useEffect(() => {
+    let vorigeHash = window.location.hash;
     const volg = () => {
+      if (vorigeHash === window.location.hash) return;
+      vorigeHash = window.location.hash;
       setDirect(directeLink());
       if (opBewaard()) { setModus("bewaard"); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); }
       else setModus((m) => m === "bewaard" ? (rubrieken ? "rubrieken" : "vandaag") : m);
     };
+    window.addEventListener("popstate", volg);
     window.addEventListener("hashchange", volg);
-    return () => window.removeEventListener("hashchange", volg);
+    return () => {
+      window.removeEventListener("popstate", volg);
+      window.removeEventListener("hashchange", volg);
+    };
   }, [rubrieken]);
   useEffect(() => {
     if (vorige.current === sleutel) return;
@@ -131,10 +138,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const kies = (m: typeof modus) => {
     setDirect(null);
     if (m === "feed") feedVanuit.current = modus === "bewaard" ? "bewaard" : "vandaag";
-    else if (m !== "bewaard" && opBewaard()) {
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    }
+    else if (m !== "bewaard" && opBewaard()) window.location.hash = "#/";
     setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus());
   };
   const directBewaard = direct && !data.items.some((i) => bewaarId(i) === direct || itemKey(i) === direct)

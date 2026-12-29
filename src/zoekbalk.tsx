@@ -54,9 +54,9 @@ function terugFocus(k: HTMLButtonElement | null) {
 }
 
 export function Zoekbalk({ openZoekroute, filtert, query, onChange, aantal, invoer, scope, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { openZoekroute?: () => void; filtert?: boolean; heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; query: string; onChange: (query: string) => void; aantal: number; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope }) {
-  const [open, setOpen] = useState(!!query);
+  const [open, setOpen] = useState(!!query || !!filtert);
   const formId = useId();
-  useEffect(() => { if (query) setOpen(true); }, [query]);
+  useEffect(() => { if (query || filtert) setOpen(true); }, [query, filtert]);
   const [melding, setMelding] = useState<{ query: string; aantal: number } | null>(null);
   // Op een artikel en in Bewaard blijft de zoekterm in de URL. Het formulier staat bij de zoekresultaten.
   const toon = open && !openZoekroute;

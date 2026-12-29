@@ -285,10 +285,14 @@ for (const verdwenen of [false, true]) test(`zoekresultaat behoudt focus bij ter
   await resultaat.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Terug naar het nieuws" })).toBeVisible();
-  if (verdwenen) await page.evaluate(() => { location.hash = "#/tech"; });
-  else await page.getByRole("button", { name: "Terug naar het nieuws" }).press("Enter");
+  if (verdwenen) {
+    await page.evaluate(() => { location.hash = "#/tech"; });
+    await expect(page.getByRole("tab", { name: "Tech & AI", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(invoer).toHaveCount(0);
+    await page.goBack();
+  }
+  await page.getByRole("button", { name: "Terug naar het nieuws" }).press("Enter");
   await expect(invoer).toHaveValue(titel);
-  // #1629: zoeken is niet aan de rubriek gebonden, dus ook na een andere rubriek staat het resultaat er nog.
   await expect(page.locator(`${ARTIKEL}[href="${href}"]`)).toBeFocused();
   await invoer.focus();
   await invoer.press("Escape");

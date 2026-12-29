@@ -139,6 +139,66 @@ test("#1629: het bewaaricoon opent de bewaarlijst en terug herstelt de zoekopdra
   await expect(page.getByRole("heading", { name: "Showbizz", exact: true }).last()).toBeVisible();
 });
 
+const ondernav = (page, naam) => page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: naam, exact: true });
+const naarVandaag = (page) => ondernav(page, "Vandaag");
+const naarRubrieken = (page) => ondernav(page, "Rubrieken");
+const naarHome = (page) => page.getByRole("link", { name: /naar de voorpagina/ });
+const bestemmingen = [
+  ["Vandaag", naarVandaag, "#/", ".bento"],
+  ["Rubrieken", naarRubrieken, "#/rubrieken", ".rub-pagina"],
+  ["Showbizz", (page) => page.getByRole("tab", { name: "Showbizz", exact: true }), "#/showbizz", ".bento"],
+  ["Filmpjes", (page) => page.getByRole("tab", { name: "Filmpjes", exact: true }), "#/filmpjes", ".pagina-video"],
+  ["logo", naarHome, "#/", ".bento"],
+];
+
+for (const vanaf of ["Bewaard", "artikel"]) {
+  for (const [naam, link, hash, inhoud] of bestemmingen) {
+    if (vanaf === "artikel" && ["Showbizz", "Filmpjes"].includes(naam)) continue;
+    test(`#1629: via ${naam} weg van ${vanaf} wist de actieve zoekopdracht`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      await bereidZoekenVoor(page);
+      await page.goto("/#/showbizz");
+      await expect(page.locator("article.verhaal").first()).toBeVisible();
+      await openZoeken(page);
+      await zoekveld(page).fill("vuurwerk");
+      await page.locator(".zoek-filters-knop").click();
+      await page.getByRole("combobox", { name: "Rubriek" }).selectOption("nl");
+      await expect(resultaten(page)).toHaveCount(7);
+      if (vanaf === "Bewaard") {
+        await page.getByRole("link", { name: /^Bewaard:/ }).click();
+        await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
+        await expect(page).toHaveURL(/\?q=vuurwerk#\/bewaard$/);
+      } else {
+        await resultaten(page).first().locator("a.verhaal-link").click();
+        await expect(page.locator(".detail .d-title")).toBeVisible();
+        await expect(page).toHaveURL(/\?q=vuurwerk#\/bericht\//);
+      }
+      await link(page).click();
+      await expect(page).toHaveURL(new URL(`/${hash}`, page.url()).href);
+      await expect(page.locator(inhoud).first()).toBeVisible();
+      await expect(zoekveld(page)).toHaveCount(0);
+      await openZoeken(page);
+      await expect(zoekveld(page)).toHaveValue("");
+      await page.locator(".zoek-filters-knop").click();
+      await expect(page.getByRole("combobox", { name: "Rubriek" })).toHaveValue("");
+      await page.getByRole("button", { name: "Sluiten", exact: true }).click();
+      await page.goBack();
+      if (vanaf === "Bewaard") {
+        await expect(page).toHaveURL(/\?q=vuurwerk#\/bewaard$/);
+        await page.getByRole("button", { name: "Terug naar zoeken" }).click();
+      } else {
+        await expect(page).toHaveURL(/\?q=vuurwerk#\/bericht\//);
+        await expect(page.locator(".detail .d-title")).toBeVisible();
+        await page.goBack();
+      }
+      await expect(page).toHaveURL(/\?q=vuurwerk#\/showbizz$/);
+      await expect(zoekveld(page)).toHaveValue("vuurwerk");
+      await expect(page.locator(".zoek-chip")).toHaveCount(1);
+      await expect(resultaten(page)).toHaveCount(7);
+    });
+  }
+}
+
 test("#1629: uitgezette bronnen verdwijnen uit oudere bewaarde zoekresultaten", async ({ page }) => {
   await bereidZoekenVoor(page);
   const item = basis.items.find((i) => i.kop === "Zelensky in Den Haag");

@@ -91,7 +91,7 @@ export default function App() {
   const [sheet, setSheet] = useState(false);
   const [fsheet, setFsheet] = useState(false);
   const sluitFilters = useCallback(() => setFsheet(false), []); // stabiel: FilterBlad herstelt anders focus bij elke filterwijziging (#623)
-  const { zoekTijd, setZoekTijd, zoekBron, setZoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, setZoekmodus, zoekterm, alleenKoppen, setAlleenKoppen, heleWoorden, setHeleWoorden, zoekRubriek, setZoekRubriek, zoekPeriode, setZoekPeriode, wijzigZoekterm, schrijfZoekUrl, zoekInvoer } = useAppZoeken();
+  const { zoekTijd, zoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, zoekterm, alleenKoppen, heleWoorden, zoekRubriek, zoekPeriode, wijzigFilter, wijzigZoekterm, bewaarZoekopdracht, volgZoekroute, zoekInvoer, zoekbalkSleutel } = useAppZoeken();
   const focusZoekenNaRoute = useRef(false);
   const flt = useFilters();
   const [bewaardItems, setBewaardItems] = useState<Item[]>([]);
@@ -107,7 +107,7 @@ export default function App() {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)
 
-  const geveegd = useHashRoute(route, setRoute, setFocusKey);
+  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute);
 
   // Scroll na het wisselen van pagina: naar boven bij detail en bij een andere rubriek, bij "terug" naar de eerdere
   // lijstpositie (#2612). De lijst scrolt met het venster, dus onthouden we scrollY zolang er geen artikel openstaat.
@@ -185,12 +185,6 @@ export default function App() {
   const closeFeed = useCallback((cat: "filmpjes") => {
     feedNav.sluit(cat);
   }, []);
-  const open = useCallback((key: string) => {
-    schrijfZoekUrl(zoekterm);
-    markeerFeed(key);
-    openedInside = true;
-    window.location.hash = `#/bericht/${key}`;
-  }, [schrijfZoekUrl, zoekterm]);
   const goHome = () => {
     document.querySelector<HTMLButtonElement>(".zoek-sluit")?.click();
     if (isOver) { window.location.href = "/#/"; return; }
@@ -220,33 +214,50 @@ export default function App() {
   useEffect(() => {
     if (!zoekBron || !data || bronLabelGekozen) return;
     setZoekBronGewist(zoekBronNaam.current || zoekBron.split("|").slice(1).join("|"));
-    setZoekBron("");
-  }, [zoekBron, data, bronLabelGekozen]);
+    wijzigFilter("zoekBron", "");
+  }, [zoekBron, data, bronLabelGekozen, wijzigFilter]);
   useEffect(() => { if (bronLabelGekozen) zoekBronNaam.current = bronLabelGekozen; }, [bronLabelGekozen]);
-  const kiesZoekBron = (sleutel: string) => { setZoekBronGewist(""); setZoekBron(sleutel); };
+  const kiesZoekBron = (sleutel: string) => { setZoekBronGewist(""); wijzigFilter("zoekBron", sleutel); };
   const metZoekTijd = (items: Item[]) => zoekTijd.pas?.(items, raw?.gegenereerd) ?? items;
   const rubriekLabel = CAT_LABEL[zoekRubriek as Cat];
   const periodeLabel = TIJD_LABEL[zoekPeriode as keyof typeof TIJD_LABEL];
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
   const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
   const zoekt = zoekcontext && !route.bewaard;
+  const open = useCallback((key: string) => {
+    const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
+    markeerFeed(key);
+    openedInside = true;
+    window.location.hash = `#/bericht/${key}`;
+    if (zoekfilters !== undefined) history.replaceState({ zoekfilters }, "");
+  }, [bewaarZoekopdracht, zoekt]);
   const openZoekroute = () => {
     focusZoekenNaRoute.current = true;
     if (route.bewaard && window.history.state?.zoekTerug) window.history.back();
-    else window.location.hash = "#/";
+    else {
+      const zoekfilters = bewaarZoekopdracht();
+      window.location.hash = "#/";
+      history.replaceState({ zoekfilters }, "");
+    }
   };
   let zoekBasis = zoekt ? filterOpBron(zoekRubriek ? corpus.filter((i) => i.cat === zoekRubriek) : corpus, zoekBron, bronSleutel) : [];
   if (zoekt && zoekPeriode) zoekBasis = filterNieuws(zoekBasis, { ...STANDAARD, tijd: zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
   if (zoekt) zoekBasis = metZoekTijd(zoekBasis);
   const zoekUitkomst = zoekt ? rangschikZoek(zoekItems(zoekBasis, zoekterm, zoekmodus, alleenKoppen, heleWoorden), zoekterm, zoekmodus, heleWoorden, raw?.gegenereerd) : [];
   const suggesties = zoekt && zoekterm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekBasis, zoekterm, alleenKoppen, zoekmodus, heleWoorden) : [];
-  const wisZoekFilters = () => { setZoekRubriek(""); setZoekPeriode(""); kiesZoekBron(""); setZoekTijd({}); };
+  const wisZoekFilters = () => {
+    if (history.state?.zoekfilters !== undefined) history.replaceState({ ...history.state, zoekfilters: undefined }, "");
+    wijzigFilter("zoekRubriek", "");
+    wijzigFilter("zoekPeriode", "");
+    kiesZoekBron("");
+    wijzigFilter("zoekTijd", {});
+  };
   const zoekScope: ZoekScope | undefined = kanZoeken ? {
     tekst: gekozen.length ? `Gefilterd op ${gekozen.join(", ")}` : "Zoekt in alle rubrieken en beschikbare berichten",
     wis: wisZoekFilters,
-    rubriek: { waarde: zoekRubriek, naam: rubriekLabel, opties: CAT_OPT.map((c) => [c.id, c.label]), onKies: setZoekRubriek },
-    periode: { waarde: zoekPeriode, naam: periodeLabel, opties: (["vandaag", "3u", "1u"] as const).map((t) => [t, TIJD_LABEL[t]]), onKies: setZoekPeriode },
-    tijdvenster: { ...zoekTijd, wijzig: setZoekTijd },
+    rubriek: { waarde: zoekRubriek, naam: rubriekLabel, opties: CAT_OPT.map((c) => [c.id, c.label]), onKies: (v) => wijzigFilter("zoekRubriek", v) },
+    periode: { waarde: zoekPeriode, naam: periodeLabel, opties: (["vandaag", "3u", "1u"] as const).map((t) => [t, TIJD_LABEL[t]]), onKies: (v) => wijzigFilter("zoekPeriode", v) },
+    tijdvenster: { ...zoekTijd, wijzig: (v) => wijzigFilter("zoekTijd", v) },
     bron: { opties: bronKeuzes, gekozen: zoekBron, label: bronLabelGekozen, onKies: kiesZoekBron, gewist: zoekBronGewist || undefined },
   } : undefined;
   const top = (
@@ -263,12 +274,13 @@ export default function App() {
         filters={kanZoeken && !route.selected && !route.rubrieken && !zoekt}
         zoeken={(
           <Zoekbalk
+            key={zoekbalkSleutel}
             alleenKoppen={alleenKoppen}
-            onAlleenKoppen={setAlleenKoppen}
+            onAlleenKoppen={(v) => wijzigFilter("alleenKoppen", v)}
             heleWoorden={heleWoorden}
-            onHeleWoorden={setHeleWoorden}
+            onHeleWoorden={(v) => wijzigFilter("heleWoorden", v)}
             modus={zoekmodus}
-            onModus={setZoekmodus}
+            onModus={(v) => wijzigFilter("zoekmodus", v)}
             query={zoekterm}
             openZoekroute={route.selected || route.bewaard ? openZoekroute : undefined}
             onChange={(term) => {
@@ -288,11 +300,12 @@ export default function App() {
         )}
       />
       <Suspense fallback={null}><KopBewaard data={raw} live={!error} onLijst={setBewaardItems} onOpen={isOver ? undefined : (e) => {
-        schrijfZoekUrl(zoekterm);
-        if (zoekt && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        if (!zoekt) return;
+        const zoekfilters = bewaarZoekopdracht();
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
           window.location.hash = "#/bewaard";
-          window.history.replaceState({ zoekTerug: true }, "");
+          window.history.replaceState({ zoekTerug: true, zoekfilters }, "");
         }
       }} /></Suspense>
       {sheet ? (
@@ -345,6 +358,7 @@ export default function App() {
                 geveegd.current = !!opties?.geveegd;
                 if (geveegd.current) setTimeout(() => { geveegd.current = false; }, 1000);
                 if (openedInside || window.history.state?.binnen) window.history.back();
+                else if (zoekcontext) openZoekroute();
                 else window.location.hash = "#/";
               }}
             />
