@@ -158,21 +158,34 @@ const BANKUITVAL = /\b(?:storing\w*|offline(?! (?:betalen|bankieren|betaal\w*)))
 const TOEGANG_GEBLOKKEERD = /\b(?:niet|onmogelijk|mislukt|uitgeschakeld|uitgezet|geblokkeerd|blokkeer\w*|onbereikbaar|offline)\b/i;
 // Vervolgverhalen: eigen kaart, ook als ze de storing en de banken noemen.
 const VERVOLGONDERWERP = /\b(?:gedupeerden|oproep|gezocht|jaarcijfers|uitkeringen?|uitbetal\w*|leefgeld\w*)\b/i;
-// Een gevolg (pinnen, een gemeente) is pas een eigen verhaal als de kop niet zelf de storing bij een bank meldt.
-const GEVOLG = /\bpinnen\b|(?<!Nederlandse )\bgemeenten?\b/i;
+// Een gevolg is pas een eigen verhaal als de kop niet zelf de storing (bij een bank) meldt.
+const PINNEN = /\bpinnen\b/i, GEMEENTE = /(?<!Nederlandse )\bgemeenten?\b/i;
 const MELDT_STORING = /\b(?:storing\w*|cyber\w*|\w*aanval\w*|\w*incident\w*|hack\w*|uitval\w*|uitgevallen|offline|plat|klanten)\b/i;
 // Geld van een gemeente dat blijft liggen is wel een eigen verhaal.
 const GEMEENTEGELD = /^(?=.*(?<!Nederlandse )\bgemeenten?\b)(?=.*\b(?:betalen|betaling\w*)\b)/i;
-const isVervolg = (kop: string) => VERVOLGONDERWERP.test(kop) || GEMEENTEGELD.test(kop) ||
-  GEVOLG.test(kop) && !(MELDT_STORING.test(kop) && bankNamen(kop).size);
+function isVervolg(invoer: string) {
+  // "Gemeente X: Bank-storing, ..." noemt alleen de afzender.
+  const kop = invoer.replace(/^gemeente [^:]{1,30}:\s*(?=(?:[\w ]+-)?storing\b)(?!.*\bbetaling)/i, "");
+  const meldt = MELDT_STORING.test(kop), bank = bankNamen(kop).size;
+  return VERVOLGONDERWERP.test(kop) || GEMEENTEGELD.test(kop) ||
+    PINNEN.test(kop) && !meldt && !bank || GEMEENTE.test(kop) && !(meldt && bank);
+}
+const SYMPTOOM = /\b(?:niet|geen|nergens) (?:[\w-]+ ){0,2}(?:inloggen|betalen|pinnen|overmaken)\b|\b(?:inloggen|betalen|pinnen|overmaken)\b[^.!?;:,]{0,40}\b(?:niet|onmogelijk|mislukt)\b/i;
+// Een andere oorzaak of toekomstig beleid is geen storing.
+const ANDERE_OORZAAK = /\b(?:vanaf|straks|binnenkort|voortaan)\b|\b(?:door|na|wegens|vanwege) (?![^.!?;]{0,30}(?:storing|problemen|cyber|aanval|incident|uitval|hack))/i;
+const symptoom = (kop: string) => SYMPTOOM.test(kop) && !ANDERE_OORZAAK.test(kop);
 // Een kop die zelf de actuele uitval meldt; nodig om twee berichten over één bank te koppelen.
-const UITVALKOP = /\b(?:storing|uitval|uitgevallen|offline|plat)\b|\b(?:niet|geen) (?:[\w-]+ ){0,2}(?:inloggen|betalen|pinnen|overmaken)\b/i;
+const MELDKOP = /^(?:(?:opnieuw|weer|grote|landelijke|zware) )*(?:storing|uitval)\b|-storing\b|\b(?:storing|uitval) (?:bij|treft|legt)\b|\b(?:treft|kampt met|heeft|last van|door)\b[^.!?;]{0,25}\bstoring\b|\b(?:offline|plat|uitgevallen)\b/i;
+// Nasleep van een storing, tenzij de kop of de uitleg meldt dat iets nu niet werkt.
+const NASLEEP = /\bwaarschuw|\b(?:na|over|om|voor|vanwege|wegens) (?:(?:de|een|die|grote|landelijke) )?(?:\w+-)?storing\b/i;
+const NOG_UIT = /\b(?:offline|plat|uitgevallen|onbereikbaar|inlogproblemen)\b/i;
+const NU_UIT = /\b(?:is|zijn|liggen|ligt)\b[^.!?;]{0,20}\b(?:offline|plat|onbereikbaar)\b|\bkrijgen\b[^.!?;]{0,30}\bgeen toegang\b/i;
 // Zo'n oproep binnen een al gebundelde storingskaart telt niet mee en blokkeert die kaart niet.
 const OPROEP = /\b(?:oproep|gedupeerden)\b/i;
 const ANDER_INCIDENT = /\b(?:apart\w*|ander\w*|tweede|volgend\w*) (?:\w+[ -])?(?:(?:cyber|beveiligings|veiligheids|security[ -]?)?incident|storing|cyberaanval)\w*\b|\b(?:weer|opnieuw) (?:offline|getroffen|onbereikbaar)\b|\b(?:opnieuw|na (?:het )?herstel)\b[^.!?;]{0,40}\b(?:niet inlog\w*|uitval\w*|uitgevall\w*|storing\w*|offline|(?:cyber|beveiligings|veiligheids)?incident)\b|\b(?:gepland onderhoud|stroomstoring)\b/i;
 const TERUGBLIK = /\b(?:terugblik|reconstructie)\b|\b(?:vorige?|afgelopen) (?:week|maand|jaar)\b|\b\d+ (?:dagen|weken|maanden|jaar) geleden\b/i;
 // Zijpaden (rechtszaak, geld, test, politiek) zijn geen storing; alleen een actueel signaal verbindt op banknamen.
-const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compensatie|versterk\w*|eis(?:t|en)|minder storingen|\w*vergoeding\w*|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
+const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compens\w+|\w*vergoed\w*|nepmail\w*|oplicht\w+|excuses|klachten|versterk\w*|eis(?:t|en)|minder storingen|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
 const ACTUEEL = /\b(?:inlogproblemen|onbereikbaar|plat|stil|getroffen|treft|kampen|hinder)\b|\b(?:hebben|heeft|is er|zijn er|door)\b[^.!?;]{0,30}(?:(?:cyber|beveiligings|veiligheids|security)[ -]?incident|cyberaanval)/i;
 const AANVALSTYPE = /\b(ransomware|phishing|ddos|datalek)\w*\b/gi;
 const GELEKT = /\b(?:klant)?gegevens\b[^.!?;]{0,35}\b(?:gelekt|uitgelekt|op straat)\b/i;
@@ -218,7 +231,7 @@ function bankDeel(i: DagKaart) {
   const zinnen = t.split(/[.!?;]+/);
   const isUitval = (zin: string) => BANKUITVAL.test(zin) || SPAARGELD_GEBLOKKEERD.test(zin) || BANKTOEGANG.test(zin) &&
     (TOEGANG_GEBLOKKEERD.test(zin) || /\b(?:zet|zetten)\b[^.!?;]{0,40}\buit\b/i.test(zin));
-  const uitval = zinnen.some(isUitval);
+  const uitval = zinnen.some(isUitval) || symptoom(kop);
   const ander = ANDER_INCIDENT.test(t);
   if (!cyber && !uitval && !ander) return;
   const namen = bankNamen(t);
@@ -236,9 +249,9 @@ function bankDeel(i: DagKaart) {
   const gedateerd = datum ? [datum[1] ? +datum[1] : undefined, MAANDEN.indexOf(datum[2].toLowerCase()) + 1, ...(datum[3] ? [+datum[3]] : [])]
     : publicatiedag ? new Date(Date.parse(publicatiedag) - (relatief?.toLowerCase() === "gisteren" ? 86400_000 : 0))
       .toISOString().slice(0, 10).split("-").map(Number).reverse() : [];
-  // Een waarschuwing telt alleen als zijpad wanneer de kop zelf geen uitval meldt.
-  const zijpad = ZIJPAD.test(kop) || /\bOM\b/.test(kop) || /\bwaarschuw/i.test(kop) && !isUitval(kop);
-  return { namen, cyber, uitval, uitvalkop: UITVALKOP.test(kop), actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik: TERUGBLIK.test(t) };
+  const zijpad = ZIJPAD.test(kop) || /\bOM\b/.test(kop) || NASLEEP.test(kop) && !SYMPTOOM.test(kop) && !NOG_UIT.test(kop) && !NU_UIT.test(t);
+  const gisteren = /\b(?:eer)?gisteren\b/i.test(kop);
+  return { namen, cyber, uitval, uitvalkop: MELDKOP.test(kop) || symptoom(kop), gisteren, actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik: TERUGBLIK.test(t) };
 }
 
 function bankProfiel(i: DagKaart, profielen: Map<DagKaart, ReturnType<typeof bankDeel>>) {
@@ -280,7 +293,7 @@ export function dagVergelijker(items: DagKaart[]) {
     // Ook zonder eigen storingswoorden blijft een zijpad over dezelfde bank buiten de storingskaart.
     const zijpadNaast = (p: typeof x, q: DagKaart) => !!p && !p.zijpad && ZIJPAD.test(q.kop || "") && overlapt(p.namen, bankNamen(q.kop || ""));
     if (!x || !y) return zijpadNaast(x, b) || zijpadNaast(y, a);
-    return (x.ander !== y.ander || x.buiten !== y.buiten || x.terugblik !== y.terugblik || x.zijpad !== y.zijpad ||
+    return (x.ander !== y.ander || x.buiten !== y.buiten || x.terugblik !== y.terugblik || x.zijpad !== y.zijpad || x.gisteren !== y.gisteren ||
       bots(x.types, y.types) || bots(x.plaatsen, y.plaatsen) ||
       !!x.incidentDag && !!y.incidentDag && x.incidentDag !== y.incidentDag ||
       x.gedateerd.some((waarde, n) => waarde !== undefined && y.gedateerd[n] !== undefined && waarde !== y.gedateerd[n]));

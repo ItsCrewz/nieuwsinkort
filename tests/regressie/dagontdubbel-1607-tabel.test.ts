@@ -59,6 +59,20 @@ const positief: [string, Bericht[] | Kaart[]][] = [
   ["p9 echte kaarten 12:15", echt(["47rnyg36", "9v7viuib", "0jkcp39h", "9wngs7m2", "alun5j1l"], middag)],
   ["spaarder: zetel van de bank is geen incidentplaats", [["Storing bij BNG en NIBC", "BNG is gevestigd in Den Haag. Klanten van BNG en NIBC kunnen niet inloggen."], ["Storing bij BNG en NIBC", "Gemeenten in Amsterdam merken dat klanten van BNG en NIBC niet kunnen inloggen."]]],
   ["ontkend datalek is geen type", [["Ddos-aanval legt ING en Rabobank plat", "Door een ddos-aanval kunnen klanten niet inloggen."], ["Aanval legt ING en Rabobank plat", "Klanten kunnen niet inloggen. Er zijn geen aanwijzingen voor een datalek."]]],
+  ...((): [string, Bericht[]][] => {
+    const a: Bericht = ["Grote storing bij ING treft klanten in heel Nederland", nietBetalen];
+    const pin = "Klanten van ING kunnen niet pinnen.";
+    return ([
+      ["Pinnen lukt niet bij ING", pin],
+      ["Klanten kunnen niet pinnen door grote storing", nietBetalen],
+      ["Honderdduizenden kunnen niet pinnen bij ING", pin],
+      ["ING-klanten kunnen nergens pinnen", pin],
+      ["Inloggen bij ING lukt niet", "Klanten van ING kunnen niet inloggen."],
+      ["Betalen bij ING lukt niet", "Klanten van ING kunnen niet betalen."],
+    ] as Bericht[]).map((b) => [`p10 ${b[0]}`, [a, b]]);
+  })(),
+  ["p10 pinnen na cyberaanval", [["Cyberaanval treft ING en Rabobank", beide], ["Pinnen lukt niet na cyberaanval", "Klanten van ING en Rabobank kunnen niet pinnen."]]],
+  ["p10 gemeente meldt betalen", [["Storing bij Rabobank legt internetbankieren plat", "Door een storing kunnen klanten van Rabobank niet inloggen."], ["Gemeente Utrecht: Rabobank-storing, betalen lukt niet", "Door een storing kunnen klanten van Rabobank niet betalen."]]],
 ];
 
 const ander = (naam: string, b: Bericht, a: Bericht = lopend): [string, Bericht[]] => [naam, [a, b]];
@@ -104,7 +118,32 @@ const negatief: [string, Bericht[] | Kaart[]][] = [
   ["n8 Duitse dochter", [[cyberKop, geenToegang], [cyberKop, "Klanten van de Duitse dochter van Ayvens en NIBC kunnen niet inloggen."]]],
   ["n8 Duitsland", [["Cyberincident legt digitaal bankieren in Duitsland plat", "Klanten van Deutsche Bank kunnen niet inloggen."], lopend]],
   ["n9 neutrale kaart als brug", [["ING en Rabobank waarschuwen voor phishing na storing", "Door phishing zijn de bankapps offline."], ["Klanten kunnen niet inloggen bij ING en Rabobank", "De bankapps van ING en Rabobank zijn offline door een storing."], ["ING en Rabobank onderzoeken ransomware na storing", "Door ransomware krijgen klanten geen toegang tot de bankapps."]]],
+  ...((): [string, Bericht[]][] => {
+    const a: Bericht = ["Grote storing bij ING treft klanten in heel Nederland", nietBetalen];
+    const na = "Na de storing bij ING sturen oplichters mails.";
+    return ([
+      ["Klanten ING gewaarschuwd voor nepmails na storing", na],
+      ["ING waarschuwt voor nepmails na storing", na],
+      ["Oplichters misbruiken storing bij ING", na],
+      ["ING vergoedt schade na storing", "ING betaalt klanten terug na de storing."],
+      ["ING compenseert klanten voor storing", "De bank betaalt klanten terug."],
+      ["ING biedt excuses aan voor storing", "De bank biedt excuses aan."],
+      ["Klachten over ING na storing lopen op", "Klanten klagen over de storing bij ING."],
+      ["Topman ING geeft uitleg over storing", "De topman van ING sprak over de storing."],
+      ["Rechtszaak tegen ING om storing", "Een klant stapt naar de rechter."],
+      ["Kamervragen over storing bij ING", "Kamerleden stellen vragen over de storing bij ING."],
+      ["Storing bij ING gisteren kwam door update", "De storing van gisteren bij ING kwam door een update."],
+      ["Daklozen in Amsterdam kunnen niet meer pinnen", "De leefgeldpassen van ING werken niet."],
+      ["Gemeente Utrecht: storing bij ING vertraagt betalingen", "Door de storing bij ING blijven betalingen liggen."],
+    ] as Bericht[]).map((b) => [`n10 ${b[0]}`, [a, b]]);
+  })(),
 ];
+
+// Andere oorzaak of toekomstig beleid: zonder AI-oordeel nooit samen.
+for (const kop of ["Klanten ING kunnen niet pinnen na plofkraak", "Klanten ING kunnen vanaf volgend jaar niet meer pinnen met oude pas"]) {
+  const paar = [kaart(["Grote storing bij ING treft klanten in heel Nederland", nietBetalen], 0), kaart([kop, "ING meldt dit."], 1)];
+  for (const invoer of permutaties(paar)) assert.equal(ontdubbelDag(invoer).length, 2, kop);
+}
 
 const fouten: string[] = [];
 for (const [soort, tabel] of [["samen", positief], ["apart", negatief]] as const) {
