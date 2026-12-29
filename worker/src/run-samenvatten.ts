@@ -1,10 +1,10 @@
 import { openBron } from "../../src/open-bronnen";
 import { openArtikelUrl, openNieuwswaardig, pasOpenToe } from "./open-regels";
 import { haalOpenArtikelen, ontdubbelOpen, openBinnenDagmaximum, registreerOpenDag } from "./open-run";
-import { alleenTekst, dagSleutel, primairVan } from "../../src/primaire-bronnen";
+import { alleenTekst, dagSleutel, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
-import { anonimiseer, heeftNieuwswaarde, pasRegelsToe, regelVoor, zonderSchuld } from "./primair-regels";
-import { bronVanCluster, dagLijst, gemengdeBron, haalPrimaireArtikelen, officieelLid, namenVanCluster, registreerDag } from "./primair-run";
+import { anonimiseer, heeftNieuwswaarde, pasRegelsToe, regelVoor, verdachtenNamen, zonderSchuld } from "./primair-regels";
+import { bronVanCluster, bruikbaarOfficieel, dagLijst, gemengdeBron, haalPrimaireArtikelen, officieelLid, namenVanCluster, registreerDag, verwijderOnbruikbaarOfficieel } from "./primair-run";
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -143,12 +143,17 @@ export async function routine(c: RunCtx) {
  *  Resultaat in c.artVooraf (href → tekst) en gedeeld via st.art met de leesVerder-fase.
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
-function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
+function bronVersieVan(c: RunCtx, k: Cluster, off?: Cand): BronVersie {
   const rss: Record<string, string> = {}, art: Record<string, string> = {};
-  k.c.slice(0, 4).forEach((b, idx) => {
+  const leden = k.c.filter((b, idx) => !idx || !gedeeldeUrl(b.href)).slice(0, 4);
+  if (off) leden.push(off);
+  leden.forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
     rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
-    if (idx < 3 && !verzamelUrl(b.href)) {
+    if (gedeeldeUrl(b.href)) {
+      const artikel = c.st.art?.[l];
+      if (artikel?.length) art[id] = bronTekstKern(artikel.join("\n"));
+    } else if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
     }
@@ -161,6 +166,11 @@ function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art:
     rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h),
     art: Object.entries(nieuw.art).filter(([id, h]) => id in oud.art && oud.art[id] !== h).map(([id]) => id),
   };
+}
+
+function cacheGeverifieerd(k: Cluster, s: Sum): boolean {
+  const url = k.c[0]?.href;
+  return isGeverifieerd(s) && !!s.bronVersie && (!gedeeldeUrl(url) || s.officieelGeverifieerd === normLink(url));
 }
 
 /** Nieuwe bronnen en voor het eerst opgehaalde artikelteksten worden het uitgangspunt; ontbrekende cache wist geen eerdere vingerafdruk. */
@@ -242,7 +252,7 @@ function neemGewijzigdeRoutineOver(c: RunCtx) {
           };
           oud.geverifieerd = verificatieMerk(oud);
           st.sums[k.key] = oud;
-          for (const b of k.c) st.links[normLink(b.href)] = k.key;
+          for (const b of k.c) if (!gedeeldeUrl(b.href)) st.links[normLink(b.href)] = k.key;
           delete st.somAfgekeurd?.[k.key];
           delete st.somAfgekeurdBron?.[k.key];
           c.geweigerd?.delete(k.key);
@@ -271,7 +281,7 @@ function neemGewijzigdeRoutineOver(c: RunCtx) {
     }
     // Zorg dat de Worker-cache van dit cluster gevonden wordt, ook als het cluster anders is samengesteld.
     if (r.cluster && r.cluster !== k.key && st.sums[r.cluster] && !k.c.some((b) => st.links[normLink(b.href)] && st.sums[st.links[normLink(b.href)]])) {
-      for (const b of k.c) st.links[normLink(b.href)] = r.cluster;
+      for (const b of k.c) if (!gedeeldeUrl(b.href)) st.links[normLink(b.href)] = r.cluster;
     }
   }
 }
@@ -363,10 +373,12 @@ export async function samenvattingen(c: RunCtx) {
     bereidRoutineVoor(c);
     // ---- samenvattingen: eerst per link, daarna per titel en rubriek
     // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
-    const bronTekstVan = (k: Cluster) => {
+    const bronTekstVan = (k: Cluster, off?: Cand) => {
       const l = normLink(k.c[0].href);
       const art = st.art?.[l]?.join(" ") || c.artVooraf.get(l) || "";
-      return [k.c.slice(0, 4).map((b) => `${b.t || ""} ${b.s || ""}`).join(" "), art].filter(Boolean).join(" ");
+      const leden = k.c.filter((b, idx) => !idx || !gedeeldeUrl(b.href)).slice(0, 4);
+      if (off) leden.push(off);
+      return [...leden.map((b) => `${b.t || ""} ${b.s || ""}`), art, ...(off ? st.art?.[normLink(off.href)] || [] : [])].filter(Boolean).join(" ");
     };
     c.bronTekstVan = bronTekstVan;
     const zuiver = (som: (Sum & { at: number }) | null | undefined, bron?: string) => som && !isWeigering(som) ? zuiverSom(som, bron) : null;
@@ -376,7 +388,8 @@ export async function samenvattingen(c: RunCtx) {
       if (!st.somAfgekeurd![k.key]) return false;
       const vorige = st.somAfgekeurdBron![k.key];
       if (vorige) {
-        const v = vergelijkBron(vorige, bronVersieVan(c, k));
+        const off = officieelLid(k);
+        const v = vergelijkBron(vorige, bronVersieVan(c, k, off && bruikbaarOfficieel(c, off) ? off : undefined));
         if (v.rss || v.art.length) {
           delete st.somAfgekeurd![k.key];
           delete st.somAfgekeurdBron![k.key];
@@ -386,29 +399,57 @@ export async function samenvattingen(c: RunCtx) {
       return true;
     };
     c.opgegeven = opgegeven;
+    // Oude versies hielden ook bronlinks bij die later aan een cachekaart zijn toegevoegd.
+    const gedeeldeLinks = new Set([...Object.keys(st.links), ...Object.keys(st.art || {})]
+      .filter((l) => gedeeldeUrl("https://" + l)));
+    const clusters = [...c.clusters, ...(c.routineClusters || []).map((r) => r.k)];
+    const gemengd = new Set(clusters.filter((k) => !alleenTekst(k.c[0]?.href) && k.c.some((b) => gedeeldeUrl(b.href))));
+    for (const k of clusters) for (const b of k.c) if (gedeeldeUrl(b.href)) gedeeldeLinks.add(normLink(b.href));
+    const gedeeldeVingerafdrukken = new Set([...gedeeldeLinks].map(tekstHash));
+    const gedeeldeCacheIds = new Set([...gedeeldeLinks].map((l) => st.links[l]).filter(Boolean));
     const ruweSumOf = (k: Cluster) => {
       const eerste = k.c[0];
       if (eerste && alleenTekst(eerste.href)) {
         const id = st.links[normLink(eerste.href)];
+        if (gedeeldeUrl(eerste.href) && id !== k.key) return null;
         const s = id ? st.sums[id] : undefined;
-        if (!s) return null;
-        if (!s.bronVersie) return null;
-        return s;
+        return s?.bronVersie ? s : null;
       }
-      for (const c of k.c) { const id = st.links[normLink(c.href)]; if (id && st.sums[id]) return st.sums[id]; }
-      return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);
+      const off = officieelLid(k);
+      const onafhankelijk = (s: Sum) => {
+        if (s.officieelGeverifieerd) return false;
+        const rss = Object.keys(s.bronVersie?.rss || {});
+        const art = Object.keys(s.bronVersie?.art || {});
+        if (s.officieelGeverifieerd === "") return !gemengd.has(k) || rss.includes(tekstHash(normLink(eerste.href)));
+        if ([...rss, ...art].some((id) => gedeeldeVingerafdrukken.has(id))) return false;
+        if (!gemengd.has(k)) return true;
+        // Bij terugval moet een oude cache aantoonbaar bij de leidende nieuwsbron horen.
+        const nieuws = new Set(k.c.filter((b) => !gedeeldeUrl(b.href)).map((b) => tekstHash(normLink(b.href))));
+        return rss.includes(tekstHash(normLink(eerste.href))) && [...rss, ...art].every((id) => nieuws.has(id));
+      };
+      for (const b of gemengd.has(k) ? [eerste] : k.c) {
+        if (gedeeldeUrl(b.href)) continue;
+        const id = st.links[normLink(b.href)] || (gemengd.has(k) ? k.key : ""), s = id ? st.sums[id] : undefined;
+        if (s && (s.officieelGeverifieerd
+          ? id === k.key && off && s.officieelGeverifieerd === normLink(off.href) && bruikbaarOfficieel(c, off)
+          : (s.officieelGeverifieerd === "" || !gedeeldeCacheIds.has(id)) && onafhankelijk(s))) return s;
+      }
+      if (gemengd.has(k)) return null;
+      const hash = clusterHash(eerste.t, k.cat);
+      const s = vindClusterSum(st.hashes!, st.sums, eerste.t, k.cat, now);
+      return s && !gedeeldeCacheIds.has(st.hashes![hash]) && onafhankelijk(s) ? s : null;
     };
+    c.ruweSumOf = ruweSumOf;
     c.controleUitval = new Set<string>();
     c.herzienClusters = new Set<string>();
     c.artikelGewijzigd = new Set<string>();
-    c.zonderOfficieel = new Set<Cluster>();
     const sumOf = (k: Cluster) => {
       const s = ruweSumOf(k);
-      if (!s) return null;
-      const bt = bronTekstVan(k);
       // Caches van vóór de verplichte AI-feitencontrole nooit publiceren.
-      if (!isGeverifieerd(s) || !s.bronVersie) return null;
-      const versie = bronVersieVan(c, k);
+      if (!s?.bronVersie || !cacheGeverifieerd(k, s)) return null;
+      const off = s.officieelGeverifieerd ? officieelLid(k) : undefined;
+      const bt = bronTekstVan(k, off);
+      const versie = bronVersieVan(c, k, off);
       const v = vergelijkBron(s.bronVersie, versie);
       if (v.rss || v.art.length) {
         c.herzienClusters!.add(k.key);
@@ -419,7 +460,7 @@ export async function samenvattingen(c: RunCtx) {
       const schoon = zuiver(s, bt);
       if (k.c[0] && alleenTekst(k.c[0].href)) {
         const eerste = k.c[0], p = primairVan(eerste.href);
-        if (!schoon || s.geenNieuws || !p) return null;
+        if (!schoon || s.geenNieuws || !p || (p.gedeeld && !p.partij && !bruikbaarOfficieel(c, eerste))) return null;
         const artikel = st.art?.[normLink(eerste.href)] || [];
         const vast = pasRegelsToe(schoon, eerste.href, bronVanCluster(c, k), artikel, eerste.t);
         // De tekst mag na verificatie niet meer veranderen.
@@ -432,13 +473,10 @@ export async function samenvattingen(c: RunCtx) {
         return vast;
       }
       if (!openBron(k.c[0]?.href)) {
-        const off = officieelLid(k);
-        if (!off || !schoon) return schoon;
+        if (!off) return schoon && (!gemengd.has(k) || isGeverifieerd(schoon)) ? schoon : null;
+        if (!schoon) return null;
         const vast = pasRegelsToe(schoon, off.href, gemengdeBron(c, k, off), st.art?.[normLink(off.href)] || [], off.t, true);
-        // Een extra officiële bron laat bestaand nieuws nooit verdwijnen; items() haalt de bron dan van de kaart (#1615).
-        if (vast && isGeverifieerd(vast)) { c.zonderOfficieel!.delete(k); return vast; }
-        c.zonderOfficieel!.add(k);
-        return schoon;
+        return vast && isGeverifieerd(vast) ? vast : null;
       }
       const eerste = k.c[0], l = normLink(eerste.href);
       if (!schoon || s.geenNieuws || s.feiten?.length !== 1 || s.feiten[0] !== l) return null;
@@ -464,6 +502,10 @@ export async function samenvattingen(c: RunCtx) {
     c.runner.llmBewaar = async () => { await c.runner.bewaarLlmDo(tel, ketenVoor, ketenStand, c.llmKlaar); };
     // Alleen-politiek (losse partijposts) nooit door de AI: die tonen we zoals de partij ze schrijft.
     const geweigerd = new Set(c.clusters.filter((k) => {
+      if (gedeeldeUrl(k.c[0]?.href)) {
+        const s = ruweSumOf(k);
+        return !!s && (!!s.geenNieuws || isWeigering(s));
+      }
       if (openBron(k.c[0]?.href) || alleenTekst(k.c[0]?.href)) {
         const id = st.links[normLink(k.c[0].href)], s = id ? st.sums[id] : undefined;
         return !!s && (!!s.geenNieuws || isWeigering(s));
@@ -484,8 +526,12 @@ export async function samenvattingen(c: RunCtx) {
     }
     c.wachtendeCache = (k: Cluster) => {
       const s = ruweSumOf(k);
+      if (!s && gemengd.has(k)) {
+        const id = st.links[normLink(k.c[0].href)] || k.key;
+        return !!st.sums[id] && !isWeigering(st.sums[id]);
+      }
       if (!s || isWeigering(s) || sumOf(k)) return false;
-      return !isGeverifieerd(s) || !s.bronVersie || !!c.herzienClusters?.has(k.key);
+      return !cacheGeverifieerd(k, s) || !!c.herzienClusters?.has(k.key);
     };
 }
 
@@ -537,13 +583,10 @@ export async function budget(c: RunCtx) {
     for (const k of todoAI.sort((a, b) => standpunt(a) - standpunt(b) || b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
     const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
     const pick = kiesVoorAI(byCat, tier0, capN);
-    const ruweCache = (k: Cluster): (Sum & { at: number }) | null => {
-      for (const b of k.c) { const id = st.links[normLink(b.href)]; if (id && st.sums[id]) return st.sums[id]; }
-      return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);
-    };
+    const ruweCache = c.ruweSumOf;
     const oudeCache = (k: Cluster) => {
       const s = ruweCache(k);
-      return s && !isWeigering(s) && (!isGeverifieerd(s) || !s.bronVersie) ? s : null;
+      return s && !isWeigering(s) && !cacheGeverifieerd(k, s) ? s : null;
     };
     // Alle artikelen samen, ook oude caches, vallen onder hetzelfde maximum per run.
     const maximum = Math.max(0, capN);
@@ -581,8 +624,8 @@ export async function budget(c: RunCtx) {
         const tekst = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         return { id, cat: k.cat, bronnen: [open.naam], titels: [b.t], tekst: tekst.slice(0, open.id === "cbg" ? 8000 : 3500), url: b.href, artikel };
       }
-      // Een partijstandpunt kleurt de samenvatting van een nieuwsbericht niet.
-      const cs = k.c.filter((b, i) => !i || !primairVan(b.href)?.partij).slice(0, 4);
+      // De officiële tekst krijgt een eigen plek in de invoer. Standpunten leveren alleen hun link.
+      const cs = k.c.filter((b, i) => !i || !gedeeldeUrl(b.href)).slice(0, 4);
       if (alleenTekst(cs[0].href)) {
         const b = cs[0];
         const artikel = st.art?.[normLink(b.href)] || [];
@@ -592,7 +635,7 @@ export async function budget(c: RunCtx) {
         const fix = (t: string) => straf ? zonderSchuld(anonimiseer(t, namen)) : t;
         const volledig = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
-        return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
+        return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(r?.gedeeld ? volledig : volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
       const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
       // Verrijking met artikeltekst (Jina) als de RSS-beschrijving te kort is (#2512)
@@ -613,7 +656,12 @@ export async function budget(c: RunCtx) {
         }
       }
       const off = officieelLid(k);
-      const regels = off ? { url: off.href, artikel: st.art?.[normLink(off.href)] || [], origineel: gemengdeBron(c, k, off), gemengd: off.t } : {};
+      const regels = off && bruikbaarOfficieel(c, off) ? { url: off.href, artikel: st.art![normLink(off.href)], origineel: gemengdeBron(c, k, off), gemengd: off.t } : {};
+      if (regels.artikel && off) {
+        const officieel = [off.t, off.s || "", ...regels.artikel].join("\n");
+        tekst += "\n" + (regelVoor(off.href)?.straf ? zonderSchuld(anonimiseer(officieel, verdachtenNamen(regels.origineel))) : officieel);
+        cs.push(off);
+      }
       return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst, ...regels };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
@@ -651,7 +699,7 @@ export async function budget(c: RunCtx) {
           }
           if (afgekeurd.has(i + 1)) {
             st.somAfgekeurd![k.key] = now; // geen som bewaren; valt terug op oorspronkelijke kop ("Lees bij <uitgever>")
-            (st.somAfgekeurdBron ||= {})[k.key] = bronVersieVan(c, k);
+            (st.somAfgekeurdBron ||= {})[k.key] = bronVersieVan(c, k, invoer[i].gemengd !== undefined ? officieelLid(k) : undefined);
             if (c.herzienClusters?.has(k.key) || oudeCache(k)) verwijderOude(k);
             return;
           }
@@ -662,11 +710,15 @@ export async function budget(c: RunCtx) {
           const bt = c.bronTekstVan ? c.bronTekstVan(k) : `${invoer[i].titels.join(" ")} ${invoer[i].tekst}`;
           const herzien = !!c.herzienClusters?.has(k.key);
           const vorige = ruweCache(k);
-          const versie = bronVersieVan(c, k);
+          const verifUrl = invoer[i].url;
+          const officieelGeverifieerd = gedeeldeUrl(verifUrl) ? normLink(verifUrl) : "";
+          const off = invoer[i].gemengd !== undefined ? officieelLid(k) : undefined;
+          const versie = bronVersieVan(c, k, off);
           if (herzien && vorige?.bronVersie) vulBronAan(versie, vorige.bronVersie);
           const bijgewerkt = herzien ? now : vorige && isGeverifieerd(vorige) ? vorige.bijgewerkt : undefined;
           if (vorige && (herzien || oudeCache(k))) verwijderOude(k);
           st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), bronVersie: versie,
+            ...(officieelGeverifieerd || k.c.some((b) => gedeeldeUrl(b.href)) ? { officieelGeverifieerd } : {}),
             ...(!s.geenNieuws && !isWeigering(s) ? { geverifieerd: verificatieMerk(s) } : {}),
             ...(bijgewerkt ? { bijgewerkt } : {}) };
           if (openBron(k.c[0]?.href)) {
@@ -680,7 +732,9 @@ export async function budget(c: RunCtx) {
             if (!s.geenNieuws && !isWeigering(s)) registreerDag(c, k);
             return;
           }
-          for (const c of k.c) st.links[normLink(c.href)] = id;
+          st.links[normLink(k.c[0].href)] = id;
+          if (off) return; // Een gemengde tekst hoort bij deze nieuwsbron en dit officiële stuk.
+          for (const b of k.c) if (!gedeeldeUrl(b.href)) st.links[normLink(b.href)] = id;
           const hash = clusterHash(k.c[0].t, k.cat);
           if (hash) st.hashes![hash] = id;
         });
@@ -696,6 +750,7 @@ export async function budget(c: RunCtx) {
 
 export async function items(c: RunCtx) {
     const { geweigerd, sumOf } = c;
+    verwijderOnbruikbaarOfficieel(c);
     // ---- items opbouwen: alleen kaarten met een geverifieerde samenvatting; nooit ruw:true / extractieve noodtekst (#2512).
     const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
     c.firstSentence = firstSentence;
@@ -705,11 +760,6 @@ export async function items(c: RunCtx) {
     for (const k of c.clusters) {
       if (!c.routineOvergenomen?.has(k.key) || shown.includes(k)) continue;
       shown.push(k);
-    }
-    for (const k of shown) {
-      if (!sumOf(k) || !c.zonderOfficieel?.has(k)) continue;
-      const off = officieelLid(k);
-      k.c = k.c.filter((b) => b !== off);
     }
     c.shown = shown;
 }

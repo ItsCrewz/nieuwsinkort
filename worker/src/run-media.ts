@@ -110,7 +110,7 @@ export async function fotos(c: RunCtx) {
     c.items = items;
     for (const k of shown) {
       const s = sumOf(k);
-      const id = linkId(k.c.map((c) => st.links[normLink(c.href)]).find((x) => x && st.sums[x]) || k.key);
+      const id = linkId(k.c.filter((b, idx) => !idx || !gedeeldeUrl(b.href)).map((b) => st.links[normLink(b.href)]).find((x) => x && st.sums[x]) || k.key);
       const buitenland = k.cat === "nl" && isBuitenland({ kop: k.c.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: k.c.map((c) => (c.s || "").slice(0, 300)).join(" "), samenvatting: s?.samenvatting, bronnen: k.c.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
       const laatst = nieuwsteTijd(k.c);
       if (buitenland) k.cat = "buitenland";

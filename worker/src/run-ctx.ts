@@ -61,6 +61,7 @@ export interface RunCtx {
   nCovered: number;
   opgegeven: (k: Cluster) => boolean;
   sumOf: (k: Cluster) => (Sum & { at: number; }) | null;
+  ruweSumOf: (k: Cluster) => (Sum & { at: number; }) | null;
   slechtGecachet: (k: Cluster) => boolean;
   groqChatKey: string;
   ketenStand: { [x: string]: Teller; };
@@ -74,7 +75,6 @@ export interface RunCtx {
   controleUitval?: Set<string>;
   herzienClusters?: Set<string>;
   artikelGewijzigd?: Set<string>;
-  zonderOfficieel?: Set<Cluster>;
   herberekenTodo?: () => void;
   wachtendeCache?: (k: Cluster) => boolean;
   bronTekstVan?: (k: Cluster) => string;

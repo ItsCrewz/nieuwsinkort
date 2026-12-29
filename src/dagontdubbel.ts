@@ -233,9 +233,8 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   const feit = leden.filter((i) => !standpuntKaart(i));
   if (feit.length && feit.length < leden.length) {
     const kaart = voegDagSamen(feit, routineItems);
-    const eigen = kaart.bronnen || [];
-    const extra = eenPerUitgever([...eigen, ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)]).filter((b) => !eigen.includes(b));
-    return { ...kaart, bronnen: [...eigen, ...extra.slice(0, Math.max(0, 6 - eigen.length))] };
+    const bronnen = [...(kaart.bronnen || []), ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)];
+    return { ...kaart, bronnen: eenPerUitgever(bronnen).slice(0, 6) };
   }
   const aanvulling = leden.map((i) => (i as { aanvulling?: string[] }).aanvulling).find((a) => a?.length);
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);

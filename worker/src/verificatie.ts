@@ -1,4 +1,5 @@
 import { chat, type In, type Sum, type Usage } from "./ai";
+import { gedeeldeUrl } from "../../src/primaire-bronnen";
 
 export type VerifPaar = { id: number; bron: In; som: Sum };
 export type VerifOordeel = { ok: boolean; reden?: string };
@@ -22,6 +23,9 @@ export function verifPrompt(paren: VerifPaar[]): string {
     bronnen: p.bron.bronnen,
     titels: p.bron.titels,
     brontekst: p.bron.tekst,
+    ...(gedeeldeUrl(p.bron.url) ? {
+      extraControle: "Keur AF als bij een beschreven geldbedrag, financiële regel, wet, wetsvoorstel of uitspraak een essentiële voorwaarde of beperking uit de bron ontbreekt. Controleer onder meer doelgroep, toepassingsbereik, termijnen, drempels en uitzonderingen. Keur ook af als weglaten de claim breder maakt, bijvoorbeeld als een toetsrente alleen geldt bij een rentevastperiode van minder dan tien jaar en die beperking ontbreekt.",
+    } : {}),
     samenvatting: {
       kop: p.som.kop,
       ai: p.som.ai,
@@ -31,6 +35,7 @@ export function verifPrompt(paren: VerifPaar[]): string {
   }));
   return (
     "Controleer elke samenvatting streng op feitelijke juistheid, exacte nummers/telefoonnummers/data/bedragen, toeschrijving en afwezigheid van ongesourced commentaar of opvulling.\n" +
+    (payload.some((p) => p.extraControle) ? "Volg per bericht ook de instructie in extraControle als dit veld aanwezig is.\n" : "") +
     'Antwoord als {"items":[{"id":1,"ok":true},{"id":2,"ok":false,"reden":"korte reden"}]}\n\n' +
     "Te controleren:\n" +
     JSON.stringify(payload)

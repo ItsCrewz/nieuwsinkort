@@ -127,12 +127,14 @@ export async function leesVerder(c: RunCtx) {
 
     // De eerste opgehaalde artikeltekst is het uitgangspunt voor latere bronwijzigingen.
     for (const k of c.clusters || []) {
-      let s: (typeof st.sums)[string] | null = null;
-      for (const b of k.c) { const id = st.links?.[normLink(b.href)]; if (id && st.sums?.[id]) { s = st.sums[id]; break; } }
-      if (!s && st.hashes && st.sums) s = vindClusterSum(st.hashes, st.sums, k.c[0].t, k.cat, now);
+      let s = c.ruweSumOf?.(k);
+      if (!c.ruweSumOf) {
+        for (const b of k.c) { const id = st.links?.[normLink(b.href)]; if (id && st.sums?.[id]) { s = st.sums[id]; break; } }
+        if (!s && st.hashes && st.sums) s = vindClusterSum(st.hashes, st.sums, k.c[0].t, k.cat, now);
+      }
       if (!s?.bronVersie) continue;
       for (const b of k.c.slice(0, 3)) {
-        if (verzamelUrl(b.href)) continue;
+        if (verzamelUrl(b.href) || gedeeldeUrl(b.href)) continue;
         const l = normLink(b.href), id = tekstHash(l), a = artikelTekstCache(st, l);
         if (a && !(id in s.bronVersie.art)) s.bronVersie.art[id] = bronTekstKern(a);
       }

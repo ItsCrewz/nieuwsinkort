@@ -45,6 +45,7 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
     if (h.length) body = h.map((x) => /<(?:p|li|h2|h3|h4)\b/i.test(x) ? x : "<p>" + x + "</p>").join("\n");
     else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
   } else body = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(body)?.[1] || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(body)?.[1] || body;
+  if (p?.gedeeld && !p.partij && auteursrechtUitzondering(decode(body.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " "))) return [];
 
   // AFM-geldwaarschuwingen houden net als NVWA en IGJ de volledige tekst.
   const veilig = p?.id === "nvwa" || p?.id === "igj" || (p?.id === "afm" && GELD_WAARSCHUWING.test(body.replace(/<[^>]+>/g, " ").slice(0, 1500)));
@@ -414,8 +415,9 @@ export function schrijfToe(t: string, r: Regel): string {
 }
 
 export function promptRegels(r: Regel, gemengd = false): string {
+  const voorwaarden = "Behoud bij geld en wetgeving de essentiële voorwaarden en beperkingen uit de bron, zoals voor wie de regel geldt, termijnen, drempels en uitzonderingen.";
   if (r.partij) {
-    return "Dit is een standpunt van " + r.volgens + " uit een Kamerstuk, geen vaststaand feit. Noem " + r.volgens + " in kop, ai en samenvatting en schrijf toegeschreven, bijvoorbeeld '" + r.partij + " vindt ...' of '" + r.partij + " vraagt ...'. Schrijf alleen wat de partij volgens de tekst zelf zegt, vraagt of voorstelt; neem haar beweringen niet als feit over en voeg geen oordeel toe.";
+    return "Dit is een standpunt van " + r.volgens + " uit een Kamerstuk, geen vaststaand feit. Noem " + r.volgens + " in kop, ai en samenvatting en schrijf toegeschreven, bijvoorbeeld '" + r.partij + " vindt ...' of '" + r.partij + " vraagt ...'. Schrijf alleen wat de partij volgens de tekst zelf zegt, vraagt of voorstelt; neem haar beweringen niet als feit over en voeg geen oordeel toe. " + voorwaarden;
   }
   const regels = gemengd ? ["Een deel van dit bericht komt van " + regelNaam(r) + "; schrijf wat van daar komt aan " + regelNaam(r) + " toe."] : [
     "Schrijf beweringen toe aan " + regelNaam(r) + ", bijvoorbeeld met 'Volgens " + regelNaam(r) + " ...' of '" + regelNaam(r) + " meldt ...'. Doe dit in ai én samenvatting. Suggereer geen instemming of samenwerking.",
@@ -427,6 +429,7 @@ export function promptRegels(r: Regel, gemengd = false): string {
   if (r.id === "afm" || r.id === "ap") {
     regels.push("Laat bij waarschuwingen en regels over geld, gezondheid of persoonsgegevens de voorwaarden, uitzonderingen, bedragen en het advies niet weg.");
   }
+  if (r.gedeeld) regels.push(voorwaarden);
   if (r.straf) {
     regels.push("Een verdachte is geen dader. Noem niemand dader en stel schuld niet vast als feit. Noem nooit namen of initialen van verdachten; schrijf 'de verdachte'.");
   }

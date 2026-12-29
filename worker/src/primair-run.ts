@@ -14,6 +14,19 @@ export function officieelLid(k: Cluster): PrimairCand | undefined {
   return k.c.find((b) => gedeeldeUrl(b.href) && !primairVan(b.href)!.partij);
 }
 
+export function bruikbaarOfficieel(c: RunCtx, b: PrimairCand): boolean {
+  const artikel = c.st.art?.[normLink(b.href)] || [];
+  return artikel.length > 0 && !artikel.includes(ONVOLLEDIG) &&
+    !auteursrechtUitzondering([b.t, b.s, ...(b.volledig || []), ...artikel].join(" "));
+}
+
+export function verwijderOnbruikbaarOfficieel(c: RunCtx) {
+  for (const k of c.clusters) {
+    const off = officieelLid(k);
+    if (off && !bruikbaarOfficieel(c, off)) k.c = k.c.filter((b) => b !== off);
+  }
+}
+
 export function gemengdeBron(c: RunCtx, k: Cluster, b: PrimairCand): string {
   return [...k.c.filter((x) => !primairVan(x.href)?.partij).flatMap((x) => [x.t || "", x.s || ""]), ...(b.volledig || []), ...(c.st.art?.[normLink(b.href)] || [])].join("\n");
 }
@@ -108,6 +121,7 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
     }
   }
   // Artikelen die na het lezen geen nieuwswaarde hebben of apart auteursrecht dragen, vallen af.
+  verwijderOnbruikbaarOfficieel(c);
   const weg = new Set<Cluster>();
   for (const k of c.clusters) {
     const b = k.c[0], p = b && primairVan(b.href);
