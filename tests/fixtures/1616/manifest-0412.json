@@ -1,0 +1,14 @@
+{
+  "versie": 1,
+  "dedup1608": null,
+  "opnamen": [
+    {
+      "naam": "0412-0923",
+      "tijd": "2026-12-04T09:23:33+01:00",
+      "respons": "../1469-meting/data.json",
+      "onbekendeVelden": ["alleenLink", "geverifieerd"],
+      "kv": { "uur": null, "data-vooraf": null },
+      "browseropname": "browser-0412-0923.json"
+    }
+  ]
+}
