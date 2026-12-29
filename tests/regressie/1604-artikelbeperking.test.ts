@@ -34,6 +34,8 @@ try {
     ["TDM", () => pagina(html(al.slice(0, 1)), { "tdm-reservation": "1" })],
     ["betaalmuur", () => pagina('<script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":false}</script>')],
     ["challenge", () => new Response(null, { status: 503, headers: { "cf-mitigated": "challenge" } })],
+    ["blokkade in foutbody", () => new Response("<title>Access denied</title>", { status: 503 })],
+    ["noai in foutbody", () => new Response('<meta name="robots" content="noai">', { status: 429 })],
     ["403 na vrij artikel", () => new Response(null, { status: 403 })],
   ];
   for (const [naam, antwoord] of gevallen) {
@@ -59,6 +61,21 @@ try {
     assert.equal(st.artVrij[l], 1, naam);
     assert.deepEqual(st.art[l], al, naam);
   }
+  const tijdelijk = maakContext(() => new Response("<title>Tijdelijk onbereikbaar</title>", { status: 503 }));
+  await verversArtikels(tijdelijk.c);
+  assert.equal(tijdelijk.st.artVrij[l], 1);
+  assert.deepEqual(tijdelijk.st.art[l], al);
+  assert.deepEqual(tijdelijk.jobs.map((j) => j.kind), ["art"]);
+
+  let geannuleerd = false;
+  const stream = new ReadableStream({
+    start(c) { c.enqueue(new TextEncoder().encode(" ".repeat(128 * 1024) + "<title>Access denied</title>")); },
+    cancel() { geannuleerd = true; },
+  });
+  globalThis.fetch = async () => new Response(stream, { status: 503 });
+  assert.equal((await runArt({ url, kind: "art" }, Date.now())).vrij, undefined);
+  assert.equal(geannuleerd, true, "de foutbody wordt na het begrensde begin geannuleerd");
+
   const { c, st, jobs } = maakContext(() => { throw new Error("onverwachte directe ophaling"); });
   st.artVrij[l] = 0;
   c.st.artJ![l] = 1;

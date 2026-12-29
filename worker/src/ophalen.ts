@@ -54,6 +54,27 @@ export async function haalArtikelBatches(env: Env, fase: "og" | "art" | "vooraf"
 
 export const igGet = (url: string) => haal(url, { ua: IG_UA, accept: "text/html", headers: { "Accept-Language": "nl-NL,nl;q=0.9" }, timeout: 15000 });
 
+async function leesArtikelBody(r: Response, max: number): Promise<string> {
+  const rd = r.body?.getReader();
+  if (!rd) return "";
+  const dec = new TextDecoder();
+  let html = "";
+  try {
+    while (max > 0) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      html += dec.decode(value.subarray(0, max), { stream: true });
+      max -= value.length;
+    }
+  } catch (e) {
+    // Bij een HTTP-fout blijft een al gelezen blokkadesignaal bruikbaar.
+    if (r.ok) throw e;
+  } finally {
+    void rd.cancel().catch(() => {});
+  }
+  return html + dec.decode();
+}
+
 // Instagram: profiel-embed -> entries (bronstats) + van vandaag de video's met hun MP4 (max 3 per account).
 export async function runInsta(j: Job, _since: number, t0: number, ig?: IgCache): Promise<Res> {
   const user = igUser(j.url);
@@ -131,19 +152,12 @@ async function runOpenArt(j: Job, t0: number): Promise<Res> {
     throw e;
   }
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
-    r.body?.cancel().catch(() => {}); // best-effort
-    if ([401, 402, 403, 451].includes(r.status) || r.headers.get("tdm-reservation") === "1" || r.headers.get("cf-mitigated") === "challenge") return blok("HTTP " + r.status, r.status);
+    const beperking = paginaBeperking(r, await leesArtikelBody(r, 64 * 1024));
+    if (beperking || [401, 402, 403, 451].includes(r.status)) return blok(beperking || "HTTP " + r.status, r.status);
     const wacht = retryTijd(r);
     return { url: j.url, ok: false, status: r.status, err: "HTTP " + r.status, ms: Date.now() - t0, json: [], ...(wacht ? { openWachtTot: wacht } : {}) };
   }
-  const rd = r.body.getReader(), dec = new TextDecoder();
-  let html = "";
-  while (html.length < 900000) {
-    const { done, value } = await rd.read();
-    if (done) break;
-    html += dec.decode(value, { stream: true });
-  }
-  rd.cancel().catch(() => {}); // best-effort: stream sluiten
+  const html = await leesArtikelBody(r, 900000);
   const beperking = paginaBeperking(r, html);
   if (beperking) return blok(beperking, r.status);
   if (openBron(r.url || j.url)?.id !== open.id) return blok("artikel verwijst naar een andere bron", r.status);
@@ -164,18 +178,11 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
   const primair = primairVan(j.url);
   const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
-    r.body?.cancel().catch(() => {}); // best-effort
-    const beperkt = !primair && ([401, 402, 451].includes(r.status) || paginaBeperking(r, ""));
+    const html = await leesArtikelBody(r, 64 * 1024);
+    const beperkt = paginaBeperking(r, html) || (!primair && [401, 402, 451].includes(r.status));
     return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [], ...(beperkt ? { vrij: false } : {}) };
   }
-  const rd = r.body.getReader(), dec = new TextDecoder();
-  let html = "";
-  while (html.length < 900000) {
-    const { done, value } = await rd.read();
-    if (done) break;
-    html += dec.decode(value, { stream: true });
-  }
-  rd.cancel().catch(() => {}); // best-effort: stream sluiten
+  const html = await leesArtikelBody(r, 900000);
   if (primair) {
     const eind = r.url || j.url;
     if (primairVan(eind)?.id !== primair.id) return { url: j.url, ok: false, status: r.status, err: "artikel verwijst naar een andere bron", ms: Date.now() - t0, json: [] };

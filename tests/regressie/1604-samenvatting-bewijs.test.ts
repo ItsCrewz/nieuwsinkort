@@ -1,14 +1,14 @@
 // Meer beschikbare artikeltekst voor samenvattingen (#1604). Alles met mocks: geen netwerk, geen echte AI.
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { Runner } from "../worker/src/index";
-import { ART_KERN, artikelTekst } from "../worker/src/artikel";
-import { verversArtikels } from "../worker/src/artikel-verversen";
-import { artKern, begrensArtOpslag } from "../worker/src/brontekst";
-import { runArt } from "../worker/src/ophalen";
-import { parseFeed } from "../worker/src/parse";
-import { bronTekstKern, tekstHash } from "../worker/src/verificatie";
-import { normLink } from "../src/linknorm";
+import { Runner } from "../../worker/src/index";
+import { ART_KERN, artikelTekst } from "../../worker/src/artikel";
+import { verversArtikels } from "../../worker/src/artikel-verversen";
+import { artKern, begrensArtOpslag } from "../../worker/src/brontekst";
+import { runArt } from "../../worker/src/ophalen";
+import { parseFeed } from "../../worker/src/parse";
+import { bronTekstKern, tekstHash } from "../../worker/src/verificatie";
+import { normLink } from "../../src/linknorm";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 let n = 0;
@@ -70,6 +70,7 @@ await t("verversen: dezelfde oude HTML-extractie schuift de vingerafdruk mee, oo
     pagina = html([zin(99), ...zinnen(49, 73)]);
     st.art[l] = oud;
     delete st.artVrij[l];
+    delete st.artKernen[l];
     st.artAt[l] = 0;
     st.sums.k.bronVersie.art[id] = oudeHash;
     await verversArtikels(c);
@@ -99,7 +100,9 @@ await t("runArt: pagina met betaalmuur is niet vrij en krijgt geen extra tekst",
 });
 
 // geldig: één bericht met een geslaagde samenvatting; het getal staat in de lange feedtekst of in het artikel van een tweede bron
-async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel"; routine?: boolean }) {
+async function run(neuronen = 0, runs = 1, geldig?: {
+  bron: "feed" | "artikel"; routine?: boolean; weg?: number[]; artikelcache?: "kort" | "leeg"; wijzig?: "artikel" | "beperking" | 403; oudeState?: boolean;
+}, batchMislukt = false) {
   const nu = Date.now();
   const e = (l: string, titel: string, extra: { lang?: string; d?: number } = {}) => ({ t: titel, l, s: "De gemeente geeft vandaag uitleg over het onderwerp en verwacht binnenkort meer duidelijkheid voor inwoners en ondernemers in de stad, die al lang op nieuws wachten en vragen hebben over de planning en de kosten.", d: nu - 20 * 60e3, ...extra });
   const FEED = "https://www.voorbeeld.nl/rss";
@@ -110,26 +113,35 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel"; 
     e(muur, "Station krijgt nieuwe fietsenstalling"),
     e(feed, "Zwembad opent na verbouwing", { lang: Array.from({ length: 20 }, (_, i) => `Feedzin ${i} beschrijft dat het zwembad na de verbouwing weer bezoekers ontvangt.`).join("\n") }),
   ];
-  const getal = "In totaal komen er 4900 woningen bij.";
-  const metGetal = [...zinnen(0, 7), getal, ...zinnen(7, 40)];
-  const tweedeBron: unknown[] = [];
+  let getal = "In totaal komen er 4900 woningen bij.";
+  const metGetal = () => [...zinnen(0, 7), getal, ...zinnen(7, 40)];
+  const tweedeBron: ReturnType<typeof e>[] = [], derdeBron: ReturnType<typeof e>[] = [];
   if (geldig) {
     const titel = "Gemeente bouwt nieuwe woningen aan het spoor";
-    const eerste = e(art, titel, geldig.bron === "feed" ? { lang: metGetal.join("\n") } : {});
+    const eerste = e(art, titel, geldig.bron === "feed" && !geldig.weg ? { lang: metGetal().join("\n") } : {});
     entries.splice(0, entries.length, eerste);
-    if (geldig.bron === "artikel") tweedeBron.push(e(feed, titel, { d: nu - 30 * 60e3 }));
+    if (geldig.bron === "artikel" || geldig.weg) tweedeBron.push(e(feed, titel, {
+      d: nu - 30 * 60e3, ...(geldig.bron === "feed" ? { lang: metGetal().join("\n") } : {}),
+    }));
+    if (geldig.weg) derdeBron.push(e(dicht, titel));
   }
   const som = { id: 1, kop: "Gemeente bouwt nieuwe woningen aan spoor", ai: "De gemeente bouwt 4900 woningen aan het spoor in het centrum.", samenvatting: "De gemeente geeft uitleg over de planning en de kosten voor inwoners en ondernemers in de stad.", punten: [] };
   const publicaties: string[] = [];
   let statisch = "", zonderFeed = false;
+  let verdwenen: number[] = [];
+  let beperking = false;
   const aanroepen: number[] = [];
   const gevraagd: string[] = [], invoer: { titel: string; tekst: string }[] = [], logs: string[] = [];
   const antwoord = (j: any) => {
-    if (j.url === FEED) return { url: FEED, ok: true, entries: zonderFeed ? [] : entries, videos: [] };
-    if (j.url === FEED + "2") return { url: j.url, ok: true, entries: tweedeBron, videos: [] };
+    if (j.url === FEED) return { url: FEED, ok: true, entries: zonderFeed || verdwenen.includes(0) ? [] : entries, videos: [] };
+    if (j.url === FEED + "2") return { url: j.url, ok: true, entries: verdwenen.includes(1) ? [] : tweedeBron, videos: [] };
+    if (j.url === FEED + "3") return { url: j.url, ok: true, entries: verdwenen.includes(2) ? [] : derdeBron, videos: [] };
     if (j.kind !== "art") return { url: j.url, ok: false, status: 404 };
     gevraagd.push(j.url);
-    if (geldig?.bron === "artikel" && j.url === feed) return { url: j.url, ok: true, status: 200, vrij: true, json: metGetal };
+    if (geldig?.bron === "artikel" && j.url === feed) {
+      if (beperking) return geldig.wijzig === 403 ? { url: j.url, ok: false, status: 403 } : { url: j.url, ok: false, status: 503, vrij: false };
+      return { url: j.url, ok: true, status: 200, vrij: true, json: metGetal() };
+    }
     if (j.url === art) return { url: j.url, ok: true, status: 200, vrij: true, json: zinnen(0, 40) };
     if (j.url === muur) return { url: j.url, ok: true, status: 200, vrij: false, json: zinnen(100, 120) };
     return { url: j.url, ok: false, status: 403, json: [] };
@@ -146,9 +158,16 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel"; 
       return { response: geldig ? JSON.stringify({ items: [som] }) : "{}" };
     } },
     NIEUWS: { get: async (k: string, tp?: string) => { const v = k.startsWith("vid-neurons:") ? String(neuronen) : kv.get(k); return v == null ? null : tp === "json" ? JSON.parse(v) : v; }, put: async (k: string, v: string) => { kv.set(k, v); } },
-    FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: any) => Response.json(JSON.parse(init.body).jobs.map(antwoord)) }) },
+    FETCHER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (_u: string, init: any) => {
+      const rs = JSON.parse(init.body).jobs.map(antwoord);
+      return batchMislukt && id.startsWith("vooraf") ? new Response(null, { status: 503 }) : Response.json(rs);
+    } }) },
   };
-  const bronnen = { groepen: [{ id: "nl", bronnen: [{ id: "v", naam: "Voorbeeld", feeds: [{ url: FEED }] }, ...(tweedeBron.length ? [{ id: "d", naam: "Derde", feeds: [{ url: FEED + "2" }] }] : [])] }] };
+  const bronnen = { groepen: [{ id: "nl", bronnen: [
+    { id: "v", naam: "Voorbeeld", feeds: [{ url: FEED }] },
+    ...(tweedeBron.length ? [{ id: "d", naam: "Derde", feeds: [{ url: FEED + "2" }] }] : []),
+    ...(derdeBron.length ? [{ id: "a", naam: "Ander", feeds: [{ url: FEED + "3" }] }] : []),
+  ] }] };
   const echte = globalThis.fetch, log = console.log;
   globalThis.fetch = (async (u: any) => String(u).includes("/bronnen.json") ? Response.json(bronnen)
     : statisch && String(u).includes("/data.json?statisch=1") ? new Response(statisch) : new Response("nee", { status: 404 })) as any;
@@ -156,9 +175,32 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel"; 
   try {
     const ctx: any = { storage: { get: async (k: string) => data.get(k), put: async (k: string, v: unknown) => { data.set(k, v); }, setAlarm: async () => {}, getAlarm: async () => null, delete: async (k: string) => { data.delete(k); } }, blockConcurrencyWhile: async (fn: any) => fn() };
     for (let i = 0; i < runs; i++) {
-      if (geldig?.routine) {
+      if (geldig) {
         const stand = data.get("kvstand") as { uur?: { at: number } } | undefined;
         if (stand?.uur) stand.uur.at = 0;
+      }
+      if (geldig?.weg && i === 1) {
+        verdwenen = geldig.weg;
+        if (geldig.routine) statisch = publicaties[0];
+        if (geldig.oudeState) {
+          const sums = JSON.parse(String(data.get("st:sums")));
+          for (const s of Object.values(sums) as { bronBewijs?: unknown }[]) delete s.bronBewijs;
+          data.set("st:sums", JSON.stringify(sums));
+        }
+        if (geldig.artikelcache === "leeg") data.set("st:art", "{}");
+        if (geldig.artikelcache === "kort") data.set("st:art", JSON.stringify({ [normLink(feed)]: zinnen(0, 7) }));
+        if (geldig.wijzig) {
+          const rest = JSON.parse(String(data.get("st:rest")));
+          rest.artAt = {};
+          if (geldig.wijzig === "beperking" || geldig.wijzig === 403) beperking = true;
+          else {
+            getal = getal.replace("4900", "5100");
+            som.ai = som.ai.replace("4900", "5100");
+          }
+          if (geldig.wijzig === 403) delete rest.artVrij;
+          data.set("st:rest", JSON.stringify(rest));
+        }
+      } else if (geldig?.routine && !geldig.weg) {
         if (i === 1) {
           statisch = publicaties[0];
           entries[0].s += " Volgens de gemeente is het ontwerp besproken. Binnenkort ligt het plan ter inzage voor alle bewoners van de stad en krijgen zij meer informatie.";
@@ -166,10 +208,18 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel"; 
         }
         zonderFeed = i === 2 || i === 4;
         if (i === 3) {
-          entries[0].lang = metGetal.join("\n").replace("4900", "5100");
+          entries[0].lang = metGetal().join("\n").replace("4900", "5100");
           som.ai = som.ai.replace("4900", "5100");
         }
-        if (i === 4) statisch = "";
+        if (i === 4) {
+          statisch = "";
+          const sums = JSON.parse(String(data.get("st:sums")));
+          for (const s of Object.values(sums) as { at: number; bronBewijs: { d: number } }[]) {
+            s.at -= 48 * 3600e3;
+            s.bronBewijs.d -= 48 * 3600e3;
+          }
+          data.set("st:sums", JSON.stringify(sums));
+        }
       }
       invoer.length = 0;
       aanroepen.push(0);
@@ -233,13 +283,64 @@ await t("routine: gepubliceerde kaart zonder feed hergebruikt de samenvatting; g
   assert.equal(item.geverifieerd, true);
   assert.ok(!r.publicaties[2].includes(zin(7)) && !r.publicaties[2].includes('"lang"'));
   assert.match(JSON.parse(r.uur).items[0].ai, /5100 woningen/);
-  assert.match(String(r.data.get("st:feedLang")), /5100 woningen/);
+  assert.ok(!String(r.data.get("st:sums")).includes(zin(7)));
 });
 
-await t("routine: lange feedtekst wordt opgeruimd als de kaart wegvalt", async () => {
+await t("bronbewijs verloopt samen met de samenvatting", async () => {
   const r = await run(0, 5, { bron: "feed", routine: true });
   assert.equal(r.aanroepen[4], 0);
-  assert.equal(r.data.get("st:feedLang"), "{}");
+  assert.equal(r.data.get("st:sums"), "{}");
+});
+
+await t("routine en gewone kaarten houden hun oordeel bij uitval van elke combinatie van bronnen", async () => {
+  for (const routine of [false, true]) {
+    for (const bron of ["feed", "artikel"] as const) {
+      for (const weg of [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]]) {
+        for (const artikelcache of (bron === "artikel" ? ["kort", "leeg"] : [undefined]) as ("kort" | "leeg" | undefined)[]) {
+          const geval = JSON.stringify({ routine, bron, weg, artikelcache });
+          const r = await run(0, 2, { routine, bron, weg, artikelcache });
+          assert.match(r.publicaties[0], /4900 woningen/, geval);
+          assert.deepEqual(r.aanroepen, [2, 0], geval);
+          const items = JSON.parse(r.uur).items;
+          if (routine) assert.deepEqual(items, [], geval); // statische routinekaart blijft in gebruik
+          else assert.equal(items.filter((i: any) => i.geverifieerd && i.ai.includes("4900 woningen")).length, 1, geval);
+          assert.ok(!r.uur.includes(zin(7)) && !r.uur.includes('"bronBewijs"'), geval);
+        }
+      }
+    }
+  }
+});
+
+await t("een oudere gewone kaart krijgt zijn ontbrekende bronlinks uit de vorige publicatie", async () => {
+  const r = await run(0, 2, { bron: "artikel", weg: [0, 1, 2], oudeState: true, artikelcache: "leeg" });
+  assert.deepEqual(r.aanroepen, [2, 0]);
+  assert.equal(JSON.parse(r.uur).items[0].geverifieerd, true);
+  assert.match(r.uur, /4900 woningen/);
+});
+
+await t("een verdwenen artikelbron blijft controleerbaar na verwijdering uit de artikelcache", async () => {
+  for (const routine of [false, true]) {
+    const r = await run(0, 2, { routine, bron: "artikel", weg: [1], artikelcache: "leeg", wijzig: "artikel" });
+    assert.deepEqual(r.aanroepen, [2, 2]);
+    assert.match(r.uur, /5100 woningen/);
+  }
+});
+
+await t("een beperking trekt het oordeel in, ook voor een verdwenen artikelbron waarvan de cache weg is", async () => {
+  for (const routine of [false, true]) {
+    for (const wijzig of ["beperking", 403] as const) {
+      const r = await run(0, 2, { routine, bron: "artikel", weg: [1], artikelcache: "leeg", wijzig });
+      assert.ok(!r.uur.includes("4900 woningen"));
+      assert.equal(JSON.parse(r.uur).items[0].alleenLink, true);
+      assert.ok(r.tekst("Gemeente") && !r.tekst("Gemeente").includes("4900 woningen"));
+    }
+  }
+});
+
+await t("een mislukte Fetcher-batch leidt niet tot een tweede directe ophaalpoging", async () => {
+  const r = await run(0, 1, { bron: "feed", weg: [1] }, true);
+  assert.match(r.uur, /4900 woningen/);
+  assert.equal(r.gevraagd.filter((u) => u === r.art).length, 1);
 });
 
 console.log(`\n${n} artikeltekst-tests geslaagd`);

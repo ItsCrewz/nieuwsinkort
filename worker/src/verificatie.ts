@@ -125,3 +125,13 @@ export function isGeverifieerd(s: Sum): boolean {
 }
 
 export type BronVersie = { rss: Record<string, string>; art: Record<string, string>; lang?: Record<string, string> };
+
+/** Positief oordeel over de oorspronkelijke invoer, gebonden aan geverifieerd en bronVersie. */
+export type BronBewijs = {
+  artikel: string[];
+  vrij?: string[];
+  ingetrokken?: true;
+  cat: string;
+  d: number;
+  bronnen: { href: string; site: string; t: string }[];
+};

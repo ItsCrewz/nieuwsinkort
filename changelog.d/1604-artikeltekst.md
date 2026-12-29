@@ -1,2 +1,2 @@
 - Nieuwe samenvattingen rusten vaker op de volledige brontekst: langere feedtekst en het artikel zelf (vrij toegankelijke pagina's) gaan vóór het samenvatten mee, zolang het AI-budget ruim is (#1604).
-- Routinekaarten behouden hun verificatietekst als de feed wegvalt. Een nieuw voorbehoud trekt de vrijgave van artikeltekst meteen in. Ongewijzigde HTML behoudt haar samenvatting bij de overgang naar ruimere extractie (#1604).
+- Routinekaarten en gewone kaarten van vandaag behouden hun geverifieerde samenvatting als bronnen uit de feed verdwijnen of de artikelcache wordt opgeschoond. Een vastgesteld voorbehoud trekt het bronbewijs in, ook als het signaal in een HTTP-foutpagina staat. Een mislukte Fetcher-batch leidt niet tot een tweede directe ophaalpoging (#1604).

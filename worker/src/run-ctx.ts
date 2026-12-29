@@ -77,7 +77,6 @@ export interface RunCtx {
   artikelGewijzigd?: Set<string>;
   herberekenTodo?: () => void;
   wachtendeCache?: (k: Cluster) => boolean;
-  bronTekstVan?: (k: Cluster) => string;
   leesVid: () => Promise<number>;
   vidN: number;
   used: () => number;

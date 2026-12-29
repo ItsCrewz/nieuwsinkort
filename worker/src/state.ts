@@ -16,7 +16,8 @@ export type State ={ /** dagmaximum primaire bronnen: bron-id → genormaliseerd
   ytEmbed?: YtCache;
   /** artikeltekst per link (normLink); [] = niets bruikbaars/geweigerd */ art?: Record<string, string[]>;
   /** herkomst van art (zie brontekst.ts merkArt) */ artVrij?: Record<string, -1 | 0 | 1>;
-  /** Langere feedtekst voor het intern reconstrueren van actieve kaarten. */ feedLang?: Record<string, string>;
+  /** Oude cache die bij de eerstvolgende run wordt verwijderd. */ feedLang?: Record<string, string>;
+  /** Vingerafdruk bij ophalen, ook als tekst daarna voor opslag wordt ingekort. */ artKernen?: Record<string, string>;
   /** al via r.jina.ai geprobeerd */ artJ?: Record<string, 1>;
   /** laatste keer dat een artikeltekst is opgehaald (ms) */ artAt?: Record<string, number>;
   tabAfgekeurd?: Record<string, { inhoud: string; at: number }>;

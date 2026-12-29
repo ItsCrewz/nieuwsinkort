@@ -7,6 +7,11 @@ export function clusterHash(titel: string, rubriek: string): string {
 }
 
 export function vindClusterSum<T extends { at: number }>(hashes: Record<string, string>, sums: Record<string, T>, titel: string, rubriek: string, nu: number): T | null {
-  const hash = clusterHash(titel, rubriek), sum = hash && sums[hashes[hash]];
-  return sum && nu >= sum.at && nu - sum.at < 24 * 3600e3 ? sum : null;
+  const id = vindClusterId(hashes, sums, titel, rubriek, nu);
+  return id ? sums[id] : null;
+}
+
+export function vindClusterId(hashes: Record<string, string>, sums: Record<string, { at: number }>, titel: string, rubriek: string, nu: number): string | undefined {
+  const hash = clusterHash(titel, rubriek), id = hash && hashes[hash], sum = id && sums[id];
+  if (sum && nu >= sum.at && nu - sum.at < 24 * 3600e3) return id;
 }

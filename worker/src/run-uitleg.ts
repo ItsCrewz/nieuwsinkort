@@ -1,4 +1,4 @@
-import { vulRoutineBronAan } from "./run-samenvatten";
+import { blokkeerIngetrokkenKaarten, vulRoutineBronAan } from "./run-samenvatten";
 import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart } from "../../src/aparte-kaart";
 import type { RunCtx } from "./run-ctx";
@@ -20,7 +20,7 @@ import { hash } from "./state";
 import { tekstHash } from "./verificatie";
 import { artikelTekstCache, verversArtikels } from "./artikel-verversen";
 import { vindClusterSum } from "./clusterhash";
-import { artVersie, begrensArtOpslag, merkArt, nieuweTellers, telLeeg, trekArtVrijIn } from "./brontekst";
+import { begrensArtOpslag, merkArt, nieuweTellers, opgeslagenArtVersie, telLeeg, trekArtVrijIn } from "./brontekst";
 import { herstelTekst } from "../../src/afkap";
 import { externeUrl } from "./url";
 import { videoToegestaan } from "./videomoment";
@@ -140,7 +140,7 @@ export async function leesVerder(c: RunCtx) {
       for (const b of k.c.slice(0, 3)) {
         if (verzamelUrl(b.href)) continue;
         const l = normLink(b.href), id = tekstHash(l);
-        if (artikelTekstCache(st, l) && !(id in s.bronVersie.art)) s.bronVersie.art[id] = artVersie(b.href, st.art![l]);
+        if (artikelTekstCache(st, l) && !(id in s.bronVersie.art)) s.bronVersie.art[id] = opgeslagenArtVersie(st, l, b.href);
       }
     }
     // Vervang onleesbare bronnen door latere bronnen, alleen voor berichten zonder gecachete uitleg.
@@ -204,6 +204,12 @@ export async function leesVerder(c: RunCtx) {
           }
         }
       } catch (e: any) { artErr._aanvulling = String(e?.message || e).slice(0, 80); }
+    }
+    const ingetrokken = blokkeerIngetrokkenKaarten(c);
+    for (let idx = mc.length - 1; idx >= 0; idx--) {
+      if (!ingetrokken.has(mc[idx].key)) continue;
+      delete st.diep[mc[idx].key];
+      mc.splice(idx, 1);
     }
     vulRoutineBronAan(c);
 
@@ -278,6 +284,7 @@ export async function leesVerder(c: RunCtx) {
     const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] }) || alleenTekst(b.href)).map((b) => normLink(b.href)));
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l) && !openLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     for (const l of Object.keys(st.artVrij || {})) if (!(l in st.art)) delete st.artVrij![l];
+    for (const l of Object.keys(st.artKernen || {})) if (!(l in st.art)) delete st.artKernen![l];
     begrensArtOpslag(st);
     // Aparte regel: de run-samenvatting wordt in de log op 2000 tekens afgekapt (#1604).
     console.log("invoer", JSON.stringify({ feedUitgebreid: tellers.feed.size, artikelVooraf: tellers.vooraf, voorafMetTekst: tellers.voorafTekst, leeg: tellers.leeg }));

@@ -5,7 +5,8 @@ import { normLink } from "../../src/linknorm";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { externeUrl } from "./url";
 import type { Job, Res } from "./ophalen";
-import { artVersie, merkArt, trekArtVrijIn, verschuifVersie } from "./brontekst";
+import { merkArt, opgeslagenArtVersie, trekArtVrijIn, verschuifVersie } from "./brontekst";
+import { tekstHash } from "./verificatie";
 
 /** Gecachete artikelen hooguit elke 30 minuten opnieuw lezen. */
 export const ART_VERVERS_MS = 30 * 60e3;
@@ -26,9 +27,14 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   st.artAt ||= {};
   st.artJ ||= {};
   const kandidaten = new Map<string, string>();
+  const bekendeArtikels = new Set([
+    ...Object.values(st.sums || {}).flatMap((s) => Object.keys(s.bronVersie?.art || {})),
+    ...Object.values(st.routineBron || {}).flatMap((r) => Object.keys(r.bronVersie.art)),
+  ]);
   const clusters = [...new Set([...c.clusters, ...(c.routineClusters || []).map((r) => r.k)])];
   // Eerst de hoofdbron van elk bericht, daarna aanvullende bronnen.
-  for (let idx = 0; idx < 3; idx++) {
+  const maxBronnen = clusters.reduce((max, k) => Math.max(max, k.c.length), 0);
+  for (let idx = 0; idx < maxBronnen; idx++) {
     for (const k of clusters) {
       if (k.cat === "politiek") continue;
       const b = k.c[idx];
@@ -36,7 +42,7 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       const u = new URL(b.href);
       if (SOCIAAL.test(u.hostname + u.pathname)) continue;
       const l = normLink(b.href);
-      if (!(l in st.art) || kandidaten.has(l)) continue;
+      if (kandidaten.has(l) || ((idx >= 3 || !(l in st.art)) && !bekendeArtikels.has(tekstHash(l)))) continue;
       const at = st.artAt[l];
       if (typeof at === "number" && now >= at && now - at < ART_VERVERS_MS - 60e3) continue;
       kandidaten.set(l, b.href);
@@ -97,7 +103,11 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   const verwerk = (jobs: Job[], rs: Res[]): string[] => {
     const gevraagd = new Map(jobs.map((j) => [normLink(j.url), j]));
     const gelukt = new Set<string>();
-    for (const j of jobs) st.artAt![normLink(j.url)] = now;
+    for (const j of jobs) {
+      const l = normLink(j.url);
+      st.artAt![l] = now;
+      st.art![l] ??= [];
+    }
     for (const r of rs) {
       if (!r || typeof r.url !== "string") continue;
       const l = normLink(r.url);
@@ -113,9 +123,10 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
       if (al.join(" ").length < 300) continue;
       gelukt.add(l);
-      const oud = artVersie(r.url, st.art![l] || []), nieuw = artVersie(r.url, al);
+      const oud = opgeslagenArtVersie(st, l, r.url);
       st.art![l] = al;
       merkArt(st, l, r, viaJina);
+      const nieuw = opgeslagenArtVersie(st, l, r.url);
       if (viaJina) st.artJ![l] = 1;
       if (job.oudeExtractie && r.oudeArtikelKern === oud) verschuifVersie(st, l, oud, nieuw);
       else if (oud !== nieuw) wisUitleg(l);
@@ -130,7 +141,11 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   // Directe ophaalpoging mislukt: zoals bij nieuwe artikelen terugvallen op r.jina.ai, binnen dezelfde limiet.
   const directSet = new Set(direct.map((j) => j.url));
   const rest = Math.max(0, jinaMax - jina.length);
-  const extra: Job[] = mis.filter((url) => directSet.has(url) && st.artVrij?.[normLink(url)] !== -1 && jinaHostToegestaan(url)).slice(0, rest).map((url) => ({ url, kind: "artj" }));
+  const extra: Job[] = mis.filter((url) => {
+    const l = normLink(url);
+    const vrij = st.artVrij?.[l];
+    return directSet.has(url) && vrij !== -1 && (vrij !== 1 || artikelTekstCache(st, l).length < 300) && jinaHostToegestaan(url);
+  }).slice(0, rest).map((url) => ({ url, kind: "artj" }));
   if (extra.length) {
     c.jinaGebruikt = (c.jinaGebruikt || 0) + extra.length;
     verwerk(extra, await haal(extra, "artverversjina"));

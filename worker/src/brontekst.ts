@@ -22,17 +22,33 @@ export function artVersie(href: string, al: string[]): string {
   return bronTekstKern(artKern(href, al.filter((x) => typeof x === "string" && x.trim())).join(" "));
 }
 
+export function opgeslagenArtVersie(st: State, l: string, href: string): string {
+  const kern = openBron(href) || primairVan(href) ? undefined : st.artKernen?.[l];
+  return kern ?? artVersie(href, st.art?.[l] || []);
+}
+
 /** -1 = beperking vastgesteld, 0 = onbekend, 1 = rechtstreeks als vrij gecontroleerd. */
 export function trekArtVrijIn(st: State, l: string, r: Res): boolean {
-  if (r.vrij !== false && !r.geblokkeerd && !(r.status === 403 && st.artVrij?.[l] === 1)) return false;
+  const id = tekstHash(l);
+  const sommen = () => Object.values(st.sums || {});
+  const wasVrij = () => st.artVrij?.[l] === 1 || sommen().some((s) => s.bronBewijs?.vrij?.includes(id));
+  if (r.vrij !== false && !r.geblokkeerd && !(r.status === 403 && wasVrij())) return false;
   (st.artVrij ||= {})[l] = -1;
   (st.art ||= {})[l] = [];
+  delete st.artKernen?.[l];
+  delete st.diep?.[l];
   if (st.artJ) delete st.artJ[l];
+  for (const s of sommen()) {
+    if (s.bronBewijs?.artikel.includes(id)) s.bronBewijs.ingetrokken = true;
+  }
   return true;
 }
 
 export function merkArt(st: State, l: string, r: Res, jina = false): void {
   if (!jina || st.artVrij?.[l] !== -1) (st.artVrij ||= {})[l] = !jina && r.ok && r.vrij === true ? 1 : 0;
+  const al = st.art?.[l];
+  if (al?.length && !openBron(r.url) && !primairVan(r.url)) (st.artKernen ||= {})[l] = artVersie(r.url, al);
+  else delete st.artKernen?.[l];
 }
 
 /** De oude extractie levert nog dezelfde tekst op: schuif de bestaande vingerafdrukken mee. */
@@ -53,6 +69,7 @@ export function begrensArtOpslag(st: State, max = ART_OPSLAG_MAX): void {
     if (lengte > 2 * ART_MAX) continue;
     // open en primaire bronnen hebben hun eigen grens; l is een genormaliseerde link zonder protocol
     if (openBron(`https://${l}`) || primairVan(`https://${l}`)) continue;
+    (st.artKernen ||= {})[l] ??= artVersie(`https://${l}`, st.art![l]);
     st.art![l] = begrensAlineas(st.art![l], ART_KERN);
     totaal -= lengte - st.art![l].join(" ").length;
   }
