@@ -58,7 +58,8 @@ export function isBuitenland(it: { kop?: string; ai?: string; omschrijving?: str
   return false;
 }
 
-export function herindeel<T extends { cat: string; kop?: string; ai?: string; omschrijving?: string; bronnen?: BronIn[] }>(it: T): T {
+export function herindeel<T extends { cat: string; kop?: string; ai?: string; omschrijving?: string; bronnen?: BronIn[]; gebeurtenisLand?: "nederland" }>(it: T): T {
+  if (it.gebeurtenisLand === "nederland") return it.cat === "nl" ? it : { ...it, cat: "nl" };
   if (it.cat === "buitenland" && /\b(?:AEX|(?:in|te) Amsterdam)\b/i.test(it.kop || "")) return { ...it, cat: "nl" };
   return it.cat === "nl" && isBuitenland(it) ? { ...it, cat: "buitenland" } : it;
 }

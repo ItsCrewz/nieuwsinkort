@@ -24,6 +24,8 @@ export type Item = {
   meer?: string;
   /** Opgeslagen veto-context van een samengevoegd dagfeit (bijv. straat); nooit matchbewijs. */
   feitContext?: string[];
+  gebeurtenisId?: string;
+  gebeurtenisLand?: "nederland";
   /** Nog niet door AI samengevat: extractieve tekst uit de feed (uur-Worker). */
   ruw?: boolean;
   /** Bewust ingetrokken bericht. */

@@ -57,8 +57,13 @@ export function useData() {
       const gevalideerd = valideer(antwoord);
       if (offline === null) bewaarOffline(antwoord);
       afgewezenBerichten = gevalideerd.afgewezen;
-      const d = schoon(gevalideerd.data as Data); // ook hier ontdubbelen: statische data zonder Pages Function
+      const d = schoon(gevalideerd.data as Data);
       d.items ??= [];
+      if (offline !== null) {
+        const { ontdubbelDag } = await import("./dagontdubbel");
+        if (aanvraag !== volgnummer.current) return;
+        d.items = ontdubbelDag(d.items);
+      }
       d.items = d.items.map(herindeel); // ook statische/oude data: buitenland uit "nl" halen
       d.filmpjes ??= [];
       zaaiSamenvattingen(d.samenvattingen);
