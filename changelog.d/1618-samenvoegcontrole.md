@@ -1,0 +1,1 @@
+- Alleen meten (#1618): het dagrapport controleert automatisch of bronnen op één kaart over hetzelfde nieuws gaan, met aparte replay en bankregressie via `scripts/samenvoegcontrole.mjs`. De site verandert niet.

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Redactie from "./redactie";
 import { bewaarId } from "./bewaard";
 import { meetDubbels } from "./dubbelmeting";
+import { clusterRegels, controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, type Doel } from "./samenvoegcontrole";
 import { feitGroepen, type FeitGroep } from "./feitdubbelmeting";
 import { STANDAARD, filterNieuws } from "./filters";
 import { schoon } from "./schoon";
@@ -120,6 +121,32 @@ function meetOppervlak(items: Item[], opname: Opname, nu: number, groepen: FeitG
   };
 }
 
+/** Controle op samenvoegingen (#1618) over de dagfeed; een opname met een afkeurreden haalt nooit een doel. */
+function samenvoegSectie(kaarten: { raw: any; item: Item }[], groepen: string[][], home: { mobiel: string[]; desktop: string[] }, koppen: Map<string, string>, geldig: boolean) {
+  const controle = controleerKaarten(kaarten.map((k) => k.item));
+  const overbodig = doelOverbodig(groepen, kaarten.length, false);
+  const top = { mobiel: doelTop(groepen, home.mobiel), desktop: doelTop(groepen, home.desktop) };
+  const nooit = (d: Doel): Doel => (!geldig && d === "gehaald" ? "onbekend" : d);
+  const topDoelen = [top.mobiel.doel, top.desktop.doel];
+  return {
+    ...controle,
+    overbodig: { ...overbodig, doel: nooit(overbodig.doel) },
+    top,
+    doelen: {
+      overbodig: nooit(overbodig.doel),
+      foutSamengevoegd: nooit(doelFout(controle.meting)),
+      geenBekendDubbelInTop: nooit(topDoelen.includes("niet gehaald") ? "niet gehaald" : topDoelen.includes("onbekend") ? "onbekend" : "gehaald"),
+    },
+    behoudClient: controleerBehoud(kaarten.map((k) => ({ voor: [k.raw], na: k.item }))),
+    // De respons bevat alleen de uitkomst van het samenvoegen, niet de kaarten van ervoor.
+    behoudSamenvoegen: "onbekend (geen invoer van vóór het samenvoegen)",
+    terugkoppeling1608: {
+      fout: [...controle.clusters, ...controle.eenUitgever].filter((c) => c.onterecht === true).map((c) => ({ id: c.id, kop: c.kop, conflicten: c.conflicten })),
+      gemist: groepen.map((ids) => ({ ids, koppen: ids.map((id) => koppen.get(id) ?? "") })),
+    },
+  };
+}
+
 function leesJson(tekst: string | null): any {
   if (tekst === null) return undefined;
   try { return JSON.parse(tekst); } catch { return null; }
@@ -205,8 +232,12 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
       ...(browser.status === "vergeleken" && browser.mobiel.afwijkingen.length + browser.desktop.afwijkingen.length ? ["browserafwijkingen"] : []),
     ];
 
+    const dagPaar = kaarten.flatMap((k, n) => (k.status === "dagfeed" ? [{ raw: data.items[n], item: k.item! }] : []));
+    const samenvoeging = samenvoegSectie(dagPaar, oppervlakken.dagfeed.dubbeleFeiten?.groepen ?? [], { mobiel: lidVan.homeMobiel, desktop: lidVan.homeDesktop }, new Map(kaarten.map((k) => [k.id, k.kop])), !redenen.length);
+
     return {
       ...basis,
+      samenvoeging,
       oordeel: redenen.length ? "onbekend" : kanttekeningen.length ? `gemeten met ${kanttekeningen.join(" en ")}` : "gemeten",
       redenen, ontbrekend,
       generatie: { gegenereerd: data.gegenereerd, amsterdam: amsterdam(gen), ouderdomMinuten: Math.round((nu - gen) / 60e3), model: data.uur?.model ?? "onbekend", aiStand: data.uur?.ai ?? "onbekend" },
@@ -253,7 +284,7 @@ export function rapportTekst(r: Dagrapport): string {
   const lijst = (x: string[]) => x.join(", ") || "-";
   for (const o of r.opnamen) {
     uit.push("", `== ${o.naam}: ${o.tijd} (${o.tijdUtc}), commit ${o.commit}`, `Oordeel: ${o.oordeel}${o.redenen.length ? ` (${o.redenen.join("; ")})` : ""}`, `Ontbrekende invoer: ${lijst(o.ontbrekend)}`);
-    if (!("oppervlakken" in o)) continue;
+    if (!("oppervlakken" in o)) { uit.push("Controle op samenvoegingen (#1618): onbekend (geen bruikbare respons)"); continue; }
     const s = o.verantwoording.statussen;
     uit.push(
       `Generatie: ${o.generatie.amsterdam}, ${o.generatie.ouderdomMinuten} min oud, model ${o.generatie.model}, AI ${o.generatie.aiStand}`,
@@ -276,6 +307,15 @@ export function rapportTekst(r: Dagrapport): string {
       uit.push(`Dubbelgroep (${g.soort}), overbodig ${g.ids.length - 1}:`);
       g.ids.forEach((id, n) => uit.push(`  ${id}  ${g.koppen[n]}  [${lijst(o.kaarten.find((k) => k.id === id)?.in ?? [])}]`));
     }
+    const s2 = o.samenvoeging, behoud = (x: { totaal: number; verdwenen: unknown[] }) => (x.totaal ? `${x.totaal - x.verdwenen.length}/${x.totaal}` : "onbekend (geen in de invoer)");
+    uit.push(
+      "Controle op samenvoegingen (#1618, automatisch):",
+      ...clusterRegels(s2, s2.doelen.foutSamengevoegd),
+      `Overbodig: ${s2.overbodig.overbodig}/${s2.overbodig.noemer} kaarten${s2.overbodig.aandeel === null ? "" : ` (${(s2.overbodig.aandeel * 100).toFixed(1)}%, ondergrens)`} (doel <2%: ${s2.doelen.overbodig})`,
+      `Bekend dubbel in Home eerste ${HOME_PLAATSEN}: mobiel ${lijst(s2.top.mobiel.dubbel.map((g) => g.join("+")))}, desktop ${lijst(s2.top.desktop.dubbel.map((g) => g.join("+")))} (doel geen: ${s2.doelen.geenBekendDubbelInTop})`,
+      `Behoud na clientverwerking: bronlinks ${behoud(s2.behoudClient.links)}, beelden ${behoud(s2.behoudClient.beelden)}; bij het samenvoegen: ${s2.behoudSamenvoegen}`,
+      `Voor #1608, fout samengevoegd: ${lijst(s2.terugkoppeling1608.fout.map((f) => f.id))}; gemist: ${lijst(s2.terugkoppeling1608.gemist.map((g) => g.ids.join("+")))}`,
+    );
     if (o.apiTegenHome) for (const [naam, v] of Object.entries(o.apiTegenHome)) uit.push(`API tegen Home ${naam}: gedeeld ${v.gedeeld}, zelfde volgorde ${v.zelfdeVolgorde ? "ja" : "nee"}; alleen API: ${lijst(v.alleenApi)}; alleen Home: ${lijst(v.alleenHome)}`);
     if (o.browser.status === "vergeleken") {
       for (const naam of ["mobiel", "desktop"] as const) uit.push(`Browseropname ${naam}: ${o.browser[naam].vergeleken} plaatsen, ${o.browser[naam].afwijkingen.length} afwijkingen${o.browser[naam].afwijkingen.map((a) => ` [${a.plaats}: model ${a.model}, browser ${a.browser}]`).join("")}`);
