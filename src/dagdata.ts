@@ -155,11 +155,15 @@ export function merge(S: any, H: any) {
       // zijn behouden hoofdkop afwijkt van die van de routine.
       const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
-      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+      const gebeurtenisId = bestaand.gebeurtenisId || i.gebeurtenisId;
+      const gebeurtenisLand = bestaand.gebeurtenisLand || i.gebeurtenisLand;
+      const aanvulling = { bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}),
+        ...(gebeurtenisId ? { gebeurtenisId } : {}), ...(gebeurtenisLand ? { gebeurtenisLand } : {}) };
+      const samen = { ...bestaand, ...aanvulling };
       // Een gecontroleerde Worker-versie vervangt een terugval; een nieuwere terugval vervangt een verouderde samenvatting.
       if (bestaand.alleenLink || i.alleenLink) {
         const kies = hNieuwer ? i : (bestaand.geverifieerd === true ? bestaand : i.geverifieerd === true ? i : bestaand);
-        routine[n] = { ...kies, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+        routine[n] = { ...kies, ...aanvulling };
         sLinks[n] = gezien;
         continue;
       }
@@ -175,7 +179,7 @@ export function merge(S: any, H: any) {
       if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
       if (hNieuwer && i.bijgewerkt && i.geverifieerd === true) {
         // Bij een gecontroleerde bronwijziging de hele nieuwe samenvatting overnemen.
-        routine[n] = { ...i, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+        routine[n] = { ...i, ...aanvulling };
       } else routine[n] = samen;
       sLinks[n] = gezien;
     }

@@ -1,2 +1,3 @@
 - Bundel berichten over dezelfde bankstoring per Amsterdamse dag met een gedeeld gebeurtenis-ID en behoud de Nederlandse rubriek. Oproepen en vervolgverhalen houden hun eigen kaart.
 - Houd herstel, nasleep en storingen met botsende diensten, plaatsen of tijden apart. Bewaar bestaande bundel-ID’s bij uitbreiding en toon unieke beperkingen uit de samengevoegde berichten.
+- Scheid ontkenningen, herstel en onderzoek van actuele uitval. Houd kaarten zonder onderscheidende context los als ze bij twee botsende verhalen passen. Behoud storings-ID’s bij later oorzaaknieuws en bij een gedeelde bronlink tussen de Worker en Pages.

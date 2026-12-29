@@ -1,9 +1,11 @@
 // Refs #1608: alle gevallen uit de reviews van #1627, in elke volgorde, in de frontend en via de Worker.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { merge } from "../../src/dagdata";
+import { ontdubbelVerhalen, zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { herindeel } from "../../src/regio";
 import { herstelDag } from "../../src/schoon";
-import { ontdubbelDag, type DagKaart } from "../../src/dagontdubbel";
+import { dagVergelijker, ontdubbelDag, type DagKaart } from "../../src/dagontdubbel";
 import { verifieerDag } from "../../worker/src/dagverificatie";
 
 type Kaart = DagKaart & { id: string; cat: string; t: number; kop: string; bronnen: NonNullable<DagKaart["bronnen"]> };
@@ -25,6 +27,10 @@ function permutaties<T>(items: T[]): T[][] {
 const fixture = (naam: string): { items: Kaart[] } => JSON.parse(readFileSync(`tests/regressie/fixtures/bankkaarten-${naam}.json`, "utf8"));
 const eerste = JSON.parse(readFileSync("tests/regressie/fixtures/bankkaarten-1607.json", "utf8")) as Record<string, Kaart[]>;
 const middag = fixture("1608-1215").items, halfTwaalf = fixture("1608-1130").items;
+assert.deepEqual(halfTwaalf.map((i) => i.id).sort(), [
+  "0jkcp39h", "1e1ox74j", "2dkohfmo", "47rnyg36", "afbi8ofb", "alun5j1l", "dfnpeny5",
+], "De fixture bevat precies de bank- en betaalkaarten uit de tabel");
+
 const echt = (ids: string[], items: Kaart[]) => ids.map((id) => items.find((i) => i.id === id)!);
 const als = ([kop, ai, extra]: Bericht): Bericht => [kop, ai, extra];
 
@@ -221,6 +227,79 @@ negatief.push(
   ]],
 );
 
+// Fixronde 2 voor #1631.
+const uitval: Bericht = ["ING meldt storing in bankapp", "Klanten kunnen niet inloggen."];
+for (const kop of [
+  "ING ontkent storing in bankapp", "ING weerspreekt berichten over storing in bankapp",
+  "Melding dat bankapp van ING offline is, is niet waar",
+  "ING meldt einde storing in bankapp", "Storing in bankapp van ING voorbij",
+  "Storing in bankapp van ING opgelost", "Dienst van ING hersteld na storing",
+  "Bankapp van ING weer beschikbaar", "Klanten van ING hebben weer toegang",
+  "ING zegt onderzoek toe naar uitval van bankapp", "ING kondigt evaluatie aan na uitval van bankapp",
+  "ING biedt excuses aan voor storing in bankapp", "ING gaat klanten terugbetalen na storing",
+  "ING kondigt vergoeding aan na storing in bankapp", "ING krijgt boete na storing in bankapp",
+  "Rechtszaak tegen ING na storing in bankapp", "Oproep aan klanten van ING na uitval",
+]) {
+  negatief.push([kop, [uitval, [kop, uitval[1]]]]);
+}
+negatief.push(
+  ["pinnen door telecomstoring en app door softwarefout", [
+    ["Klanten ING kunnen niet pinnen na landelijke telecomstoring", ""],
+    ["ING-app offline door softwarefout", ""],
+  ]],
+  ["botsende oorzaken bij dezelfde dienst", [
+    ["ING-app offline door softwarefout", ""], ["ING-app offline door telecomstoring", ""],
+  ]],
+  ["expliciete betaalterminals en bankapp", [
+    ["Betaalterminals van ING offline", ""], ["ING-bankapp offline", ""],
+  ]],
+  ["verschillende tijden zonder uur met tijdloze kaart", [
+    ["ING-app offline sinds 09:00", ""], ["ING-app offline", ""], ["ING-app offline sinds 11:00", ""],
+  ]],
+  ["verschillende plaatsnamen zonder voorzetsel", [
+    ["Geldautomaten Utrecht zijn offline", ""], ["Geldautomaten Groningen zijn offline", ""],
+  ]],
+);
+const amsterdam = { t: Date.parse("2026-12-28T23:15:00Z") };
+positief.push(
+  ["expliciete Amsterdamse dag is vandaag", [
+    ["ING-app offline op 29 december", "", amsterdam], ["ING-app offline vandaag", "", amsterdam],
+  ]],
+  ["tijd zonder uur naast tijdloze kaart", [
+    ["ING-app offline sinds 09:00", ""], ["ING-app offline", ""],
+  ]],
+);
+negatief.push(["dezelfde datum in een vorig jaar", [
+  ["ING-app offline op 29 december 2025", "", amsterdam], ["ING-app offline vandaag", "", amsterdam],
+]]);
+const straat = ["damrak", "kalverstraat", ""].map((naam, n) => kaart([
+  uitval[0], uitval[1], { feitContext: naam ? ["straat:" + naam] : [] },
+], n));
+negatief.push(["opgeslagen straatconflict met neutrale kaart", straat]);
+for (const invoer of permutaties(straat)) {
+  assert.equal(ontdubbelVerhalen(invoer).length, 3, "Ook Pages houdt neutrale kaarten los bij botsende straten");
+}
+
+const gemengd = [
+  kaart(["Domtoren stort in", "Omstanders in Utrecht zijn geschrokken.", { feitContext: ["straat:domstraat"] }], 0),
+  kaart(["Domtoren stort in tijdens renovatie", "Tijdens werkzaamheden in Utrecht bezwijkt een deel van het gebouw."], 1),
+  kaart(["Domtoren stort in tijdens renovatie", "Tijdens werkzaamheden in Utrecht bezwijkt een deel van het gebouw.",
+    { feitContext: ["straat:servetstraat"] }], 2),
+];
+const [oud, neutraal, nieuw] = gemengd;
+const vergelijk = dagVergelijker(gemengd);
+assert.equal(zelfdeVerhaal({ kop: oud.kop, tekst: oud.ai, tijd: t }, { kop: neutraal.kop, tekst: neutraal.ai, tijd: t }), true);
+assert.ok(vergelijk(oud, neutraal) < 0.9 && vergelijk(neutraal, nieuw) >= 0.9);
+for (const invoer of permutaties(gemengd)) {
+  assert.equal(ontdubbelVerhalen(invoer).length, 3, "Ook een treffer uit elke herkenningsregel houdt een neutrale kaart los");
+}
+
+const nieuweOorzaak = [
+  kaart(["Storing bij ING legt de bankapp plat", "Klanten kunnen niet inloggen."], 0),
+  kaart(["ING-klanten kunnen niet inloggen door storing", "De bankapp is offline."], 1),
+  kaart(["ING-app offline door cyberincident", "Klanten kunnen hun rekening niet openen."], 2),
+];
+
 const lloyds = ["Duitsland", "Spanje", ""].map((land, n) => kaart([
   "Storing legt bankapp Lloyds plat", "Klanten kunnen niet inloggen.", {
     samenvatting: land ? `Klanten kunnen in ${land} niet inloggen.` : "Klanten kunnen niet inloggen.",
@@ -255,7 +334,17 @@ for (const dedup of [ontdubbelDag<Kaart>, (items: Kaart[]) => verifieerDag(items
       assert.equal(uit[0].gebeurtenisId, basis.gebeurtenisId, "Meer deelnemers veranderen de sleutel niet");
     }
   }
-  for (const tekst of [beperking, beperking.slice(0, -1)]) for (const invoer of permutaties([
+  const [zonderOorzaak] = await dedup(nieuweOorzaak.slice(0, 2));
+  assert.match(zonderOorzaak.gebeurtenisId || "", /\/uitval\//);
+  for (const rij of [nieuweOorzaak, [structuredClone(zonderOorzaak), nieuweOorzaak[2]]]) {
+    for (const invoer of permutaties(rij)) {
+      const uit = await dedup(invoer);
+      assert.equal(uit.length, 1);
+      assert.equal(uit[0].gebeurtenisId, zonderOorzaak.gebeurtenisId, "Een bron met een oorzaak verandert het ID niet");
+    }
+  }
+  for (const tekst of [beperking, beperking.slice(0, -1), "Overboeken kan pas na identificatie.",
+    "Identificatie is verplicht.", "Contant betalen is niet mogelijk.", "Er zijn tijdelijk geen overboekingen."]) for (const invoer of permutaties([
     beperkt[0], { ...beperkt[1], ai: tekst, samenvatting: tekst },
   ])) {
     const uit = await dedup(invoer);
@@ -271,6 +360,28 @@ for (const dedup of [ontdubbelDag<Kaart>, (items: Kaart[]) => verifieerDag(items
     assert.equal(uit[0].gebeurtenisLand, "nederland");
     assert.equal(herindeel(uit[0]).cat, "nl");
   }
+}
+
+// Een reguliere Pages-merge deelt een link met de al gebundelde Worker-kaart.
+const sr = await verifieerDag(nibc);
+assert.equal(sr.length, 1);
+const [workerKaart] = sr;
+const echteKlok = Date.now;
+try {
+  Date.now = () => t + 3600e3;
+  const routine = { ...nibc[1], bronnen: [nibc[1].bronnen[0]], ai: "Spaarders zien een foutmelding bij het openen van hun rekening." };
+  assert.equal(herindeel(routine).cat, "buitenland");
+  for (const [versie, ouder] of [[{}, false], [{ bijgewerkt: true, geverifieerd: true }, false], [{}, true]] as const) {
+    const s = { items: [routine], gegenereerd: new Date(t + 1800e3).toISOString() };
+    const h = { items: [{ ...workerKaart, ...versie }], gegenereerd: new Date(t + (ouder ? 900e3 : 3600e3)).toISOString() };
+    const { items } = merge(s, h);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].gebeurtenisId, workerKaart.gebeurtenisId);
+    assert.equal(items[0].gebeurtenisLand, "nederland");
+    assert.equal(herindeel(items[0]).cat, "nl");
+  }
+} finally {
+  Date.now = echteKlok;
 }
 
 const fouten: string[] = [];

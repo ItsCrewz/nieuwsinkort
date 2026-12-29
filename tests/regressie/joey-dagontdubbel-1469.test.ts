@@ -75,9 +75,9 @@ for (const volgorde of perm([a, b, brug])) {
   const out = ontdubbelDag(volgorde);
   assert.ok(!out.some((i) => i.bronnen.some((x) => x.href === a.bronnen[0].href) && i.bronnen.some((x) => x.href === b.bronnen[0].href)));
 }
-// Onderlinge veto's: een bron zonder straat mag niet twee verschillende branden verbinden.
+// Een bron zonder straat blijft los als twee verschillende branden passen.
 const brand = (straat: string) => kaart("Brand verwoest meerdere huizen in Assen", `De brand was aan de ${straat}.`);
-for (const volgorde of perm([brand("Kerkstraat"), a, brand("Dorpsstraat")])) assert.equal(ontdubbelDag(volgorde).length, 2);
+for (const volgorde of perm([brand("Kerkstraat"), a, brand("Dorpsstraat")])) assert.equal(ontdubbelDag(volgorde).length, 3);
 const eersteRun = ontdubbelDag([a, brand("Kerkstraat")]);
 assert.equal(ontdubbelDag([...JSON.parse(JSON.stringify(eersteRun)), brand("Dorpsstraat")]).length, 2, "Veto blijft over runs behouden");
 // Re-review #1558: opgeslagen straatveto blijft leidend in de verhaalpass.

@@ -136,7 +136,7 @@ function bedragEuroBotst(ca: string[], cb: string[]): boolean {
   return !va.some((a) => vb.some((b) => Math.abs(a - b) <= Math.max(a, b) * 0.1));
 }
 function contextBotst(ca: string[], cb: string[]): boolean {
-  for (const type of ["straat", "plaats", "land", "kust", "omvang", "resultaat", "vervolg", "afstand", "score", "deelnemers", "winnaar", "bedrag", "ton", "partij", "moment"]) {
+  for (const type of ["straat", "plaats", "land", "tijd", "kust", "omvang", "resultaat", "vervolg", "afstand", "score", "deelnemers", "winnaar", "bedrag", "ton", "partij", "moment"]) {
     const waarden = (xs: string[]) => xs.filter((s) => s.startsWith(`${type}:`));
     const va = waarden(ca), vb = waarden(cb);
     if (bots(va, vb) || ["land", "plaats", "straat"].includes(type) && va.some((v) => !vb.includes(v)) && vb.some((v) => !va.includes(v))) return true;
@@ -280,7 +280,7 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   })).values()];
   const feiten = dagDelen.map(gebeurtenisKenmerken).filter((k) => gebeurtenisId(k));
   const anker = feiten.sort((a, b) => b.organisaties.length - a.organisaties.length ||
-    Number(!!b.episode) - Number(!!a.episode) || gebeurtenisId(a)!.localeCompare(gebeurtenisId(b)!))[0];
+    gebeurtenisId(a)!.localeCompare(gebeurtenisId(b)!))[0];
   // Een opgeslagen bundel houdt zijn sleutel. Bij een nieuwe bundel telt de
   // gedeelde kern, met het volledigste bericht als er geen gedeelde bank is.
   const kern = anker?.organisaties.filter((o) => feiten.every((k) => k.organisaties.includes(o)));
@@ -293,7 +293,7 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   if (id) {
     samenvatting = herstelTekst(samenvatting || "") || volgorde.map((i) => herstelTekst(i.samenvatting || "")).find(Boolean) || samenvatting;
     ai = herstelTekst(ai || "") || volgorde.map((i) => herstelTekst(i.ai || "")).find(Boolean) || ai;
-    const beperkingen = /\b(?:alleen|uitsluitend|tenzij|mits|voorwaard\w*|beperk\w*|uitzonder\w*|nood\w*|\w*geld|gezondheid|wetgeving)\b/i;
+    const beperkingen = /\b(?:pas na|alleen|uitsluitend|tenzij|mits|verplicht|niet mogelijk|tijdelijk geen|voorwaard\w*|beperk\w*|uitzonder\w*|nood\w*|\w*geld|gezondheid|wetgeving)\b/i;
     const aanvullingen = volgorde.flatMap((i) => [i.kop, i.ai, i.samenvatting].flatMap((t) =>
       (t || "").split(/(?<=[.!?;])\s+/).filter((zin) => beperkingen.test(zin))));
     const zichtbaar = norm([hoofd.kop, herstelTekst(ai || ""), herstelTekst(samenvatting || "")].join(" "));
@@ -331,13 +331,10 @@ export function dagGroepen<T extends DagKaart>(items: T[], vergelijk: (a: T, b: 
     }
   }
   if (!paren.length) return groepen;
-  const feiten = uniekItems.map((i) => delen(i).map(gebeurtenisKenmerken));
+  const botst = dagFeitenVergelijker(uniekItems);
   // Een neutrale kaart met twee expliciet botsende aanknopingspunten blijft los.
   const dubbelzinnig = new Set(uniekItems.filter((_, i) => buren[i].some((x, n) => buren[i].slice(n + 1).some((y) =>
-    feiten[x].some((a) => feiten[y].some((b) => {
-      const veto = gebeurtenisVeto(a, b);
-      return veto === "plaats" || veto === "dienst" || veto === "tijd" && !!a.tijd && !!b.tijd;
-    }))))));
+    botst(uniekItems[x], uniekItems[y])))));
   for (const { a, b } of paren.sort((a, b) => b.score - a.score || rang(a.a, b.a) || rang(a.b, b.b))) {
     const ga = eigenaar.get(a)!, gb = eigenaar.get(b)!;
     if (dubbelzinnig.has(a) || dubbelzinnig.has(b) || ga === gb || !groepen[ga].every((x) => groepen[gb].every((y) => vergelijk(x, y) >= 0.9))) continue;
