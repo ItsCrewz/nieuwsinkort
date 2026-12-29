@@ -1,0 +1,1 @@
+- Zoeken op mobiel geeft geen ResizeObserver-fout meer: het weer in de header wordt pas in het volgende frame opnieuw gemeten.
