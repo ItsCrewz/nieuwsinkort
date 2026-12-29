@@ -67,7 +67,7 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
     return Number(!!primairVan(a.c[0].href)!.partij) - Number(!!primairVan(b.c[0].href)!.partij) || wb - wa || b.c[0].d - a.c[0].d;
   });
   // Gemengde clusters: het officiële artikel is nodig voor de regels van die bron (geen dagmaximum).
-  for (const k of c.todo) {
+  for (const k of c.clusters || c.todo) {
     const b = officieelLid(k);
     if (!b) continue;
     const l = normLink(b.href), poging = st.primairPoging?.[l];

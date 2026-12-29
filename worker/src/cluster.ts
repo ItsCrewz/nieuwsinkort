@@ -233,6 +233,7 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
   for (const k of out) if (k.c.length > 1 && k.c.some((c) => gedeeldeUrl(c.href))) {
     k.c.sort((a, b) => Number(gedeeldeUrl(a.href)) - Number(gedeeldeUrl(b.href)));
     k.key = normLink(k.c[0].href);
+    k.cat = k.c[0].cat;
   }
   const prioriteit = ["f1", "voetbal", "auto", "sport"];
   for (const k of out) k.cat = prioriteit.find((cat) => k.c.some((c) => c.cat === cat)) || k.cat;

@@ -3,6 +3,7 @@ import { aparteKaart, standpuntKaart, tweeGedeeld } from "./aparte-kaart";
 import { ams } from "./tijd";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
+import { eenPerUitgever } from "./uitgever";
 
 export type DagKaart = {
   kop?: string; ai?: string; samenvatting?: string; cat?: string; t?: number; tijd?: string;
@@ -232,7 +233,9 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   const feit = leden.filter((i) => !standpuntKaart(i));
   if (feit.length && feit.length < leden.length) {
     const kaart = voegDagSamen(feit, routineItems);
-    return { ...kaart, bronnen: [...(kaart.bronnen || []), ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)] };
+    const eigen = kaart.bronnen || [];
+    const extra = eenPerUitgever([...eigen, ...leden.filter(standpuntKaart).flatMap((i) => i.bronnen!)]).filter((b) => !eigen.includes(b));
+    return { ...kaart, bronnen: [...eigen, ...extra.slice(0, Math.max(0, 6 - eigen.length))] };
   }
   const aanvulling = leden.map((i) => (i as { aanvulling?: string[] }).aanvulling).find((a) => a?.length);
   const kwaliteit = (i: DagKaart) => (i.ruw ? 0 : 10000) + (i.samenvatting?.length || 0);

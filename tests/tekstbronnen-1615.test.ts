@@ -8,7 +8,8 @@ import { homeNoscript } from "../src/homehtml";
 import { buildSources, filterArtikelBronnen, sourceKey } from "../src/sources";
 import { bronLabel } from "../src/nieuws-hulp";
 import { metHoofdselectie } from "../src/dagdata";
-import { ontdubbelDag } from "../src/dagontdubbel";
+import { ontdubbelDag, voegDagSamen } from "../src/dagontdubbel";
+import { verificatieMerk } from "../worker/src/verificatie";
 import { ontdubbelVerhalen } from "../src/verhaaldubbel";
 import { parseFeed } from "../worker/src/parse";
 import { cluster, normLink } from "../worker/src/cluster";
@@ -271,6 +272,44 @@ await t("dagontdubbeling: standpunt levert alleen de bronlink, aanvulling blijft
   assert.equal(k.bronnen.length, 2);
   const [a] = ontdubbelDag([nws, { ...nws, aanvulling: ["Advies."], bronnen: [{ site: "AFM", href: afmBericht.href }] }] as any) as any[];
   assert.deepEqual(a.aanvulling, ["Advies."]);
+});
+
+await t("gemengd cluster: de rubriek van het nieuws geldt, ook als het officiële stuk ouder is", () => {
+  for (const cat of ["haarlem", "tech"]) {
+    const [k, ...rest] = cluster([{ ...afmBericht }, { ...nieuws, cat }]);
+    assert.equal(rest.length, 0);
+    assert.equal(k.cat, cat);
+  }
+});
+
+await t("Worker: een latere officiële bron die de regels niet haalt, valt weg; het nieuws blijft", async () => {
+  const url = "https://www.afm.nl/nl-nl/sector/actueel/2026/dec/waarschuwing-baran";
+  const afm = { ...afmBericht, href: url, t: "AFM waarschuwt: Baran Audit krijgt dwangsom" };
+  const bronTekst = { kop: "Toezichthouder straft accountantskantoor", ai: "Baran Audit krijgt een dwangsom van de toezichthouder.", samenvatting: "Het kantoor moet ernstige tekortkomingen in zijn werk herstellen.", punten: [] as string[] };
+  const draai = async (art: Record<string, string[]>) => {
+    const [k] = cluster([{ ...afm }, { ...nieuws }]);
+    assert.equal(k.c.length, 2);
+    const som: any = { ...bronTekst, at: nu, bronVersie: { rss: {}, art: {} } };
+    som.geverifieerd = verificatieMerk(som);
+    const c: any = { clusters: [k], U: "2026-12-29", env: { NIEUWS: { get: async () => null } }, now: nu, tel: {}, runner: {}, st: { sums: { x: som }, links: { [normLink(nieuws.href)]: "x" }, hashes: {}, llm: {}, art } };
+    await samenvattingen(c);
+    await items(c);
+    assert.equal(c.shown.length, 1);
+    assert.ok(c.sumOf(c.shown[0]));
+    return c.shown[0].c.map((x: any) => x.site);
+  };
+  assert.deepEqual(await draai({}), ["NOS"]);
+  assert.deepEqual(await draai({ [normLink(url)]: ["Maak geen geld over en doe aangifte."] }), ["NOS", "AFM"]);
+});
+
+await t("dagontdubbeling: standpuntlinks volgen één per uitgever en hooguit zes links", () => {
+  const basis = { kop: "AFM legt Baran Audit dwangsom op", ai: "De AFM legt Baran Audit een dwangsom op.", samenvatting: "Het kantoor moet tekortkomingen herstellen.", t: nu, cat: "nl" };
+  const partij = (site: string, nr: number) => ({ ...basis, bronnen: [{ site, href: "https://www.tweedekamer.nl/kamerstukken/detail?id=" + nr + "&partij=x" }] });
+  const nws = (aantal: number) => ({ ...basis, bronnen: Array.from({ length: aantal }, (_, i) => ({ site: "Bron " + i, href: "https://a.nl/" + i })) });
+  const dubbel: any = voegDagSamen([nws(1), partij("Standpunt van de SP", 1), partij("Standpunt van de SP", 2)] as any);
+  assert.equal(dubbel.bronnen.length, 2);
+  const vol: any = voegDagSamen([nws(5), partij("Standpunt van de SP", 1), partij("Standpunt van de VVD", 2)] as any);
+  assert.equal(vol.bronnen.length, 6);
 });
 
 await t("documenttekst: te grote download of uitpakking levert niets", async () => {

@@ -401,6 +401,7 @@ export async function samenvattingen(c: RunCtx) {
     c.controleUitval = new Set<string>();
     c.herzienClusters = new Set<string>();
     c.artikelGewijzigd = new Set<string>();
+    c.zonderOfficieel = new Set<Cluster>();
     const sumOf = (k: Cluster) => {
       const s = ruweSumOf(k);
       if (!s) return null;
@@ -434,7 +435,10 @@ export async function samenvattingen(c: RunCtx) {
         const off = officieelLid(k);
         if (!off || !schoon) return schoon;
         const vast = pasRegelsToe(schoon, off.href, gemengdeBron(c, k, off), st.art?.[normLink(off.href)] || [], off.t, true);
-        return vast && isGeverifieerd(vast) ? vast : null;
+        // Een extra officiële bron laat bestaand nieuws nooit verdwijnen; items() haalt de bron dan van de kaart (#1615).
+        if (vast && isGeverifieerd(vast)) { c.zonderOfficieel!.delete(k); return vast; }
+        c.zonderOfficieel!.add(k);
+        return schoon;
       }
       const eerste = k.c[0], l = normLink(eerste.href);
       if (!schoon || s.geenNieuws || s.feiten?.length !== 1 || s.feiten[0] !== l) return null;
@@ -701,6 +705,11 @@ export async function items(c: RunCtx) {
     for (const k of c.clusters) {
       if (!c.routineOvergenomen?.has(k.key) || shown.includes(k)) continue;
       shown.push(k);
+    }
+    for (const k of shown) {
+      if (!sumOf(k) || !c.zonderOfficieel?.has(k)) continue;
+      const off = officieelLid(k);
+      k.c = k.c.filter((b) => b !== off);
     }
     c.shown = shown;
 }

@@ -74,6 +74,7 @@ export interface RunCtx {
   controleUitval?: Set<string>;
   herzienClusters?: Set<string>;
   artikelGewijzigd?: Set<string>;
+  zonderOfficieel?: Set<Cluster>;
   herberekenTodo?: () => void;
   wachtendeCache?: (k: Cluster) => boolean;
   bronTekstVan?: (k: Cluster) => string;
