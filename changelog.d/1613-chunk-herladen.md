@@ -1,0 +1,1 @@
+- Ontbreekt een onderdeel na een update (mislukte chunk-load), dan herlaadt de pagina nu hooguit één keer per tabsessie vanzelf; daarna verschijnt de foutmelding met handmatig herstel (#1613).

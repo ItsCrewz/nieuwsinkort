@@ -9,6 +9,21 @@ export function lazyHerstel<C extends ComponentType<any>>(laad: () => Promise<{ 
   return Object.assign(Comp, { herstel: () => { L = lazy(laad); } });
 }
 
+// Ook "Unable to preload CSS": Vite gooit dat vóór de import als de CSS-dependency na een deploy weg is.
+const CHUNK_FOUT = /dynamically imported module|module script failed|Unable to preload CSS/i;
+
+// Eén keer per tabsessie (#1613). De guard wordt nooit gewist, anders kan een blijvend kapotte chunk eindeloos herladen.
+function magHerladen(fout: Error | null) {
+  if (fout?.name !== "ChunkLoadError" && !CHUNK_FOUT.test(fout?.message ?? "")) return false;
+  try {
+    const s = window.sessionStorage, k = "nik-herladen";
+    // Offline zou herladen de werkende app vervangen door de foutpagina van de browser.
+    if (navigator.onLine === false || s.getItem(k)) return false;
+    s.setItem(k, "1");
+    return s.getItem(k) === "1";
+  } catch { return false; }
+}
+
 export class Foutgrens extends Component<Props, { fout: boolean; poging: number }> {
   state = { fout: false, poging: 0 };
 
@@ -16,8 +31,9 @@ export class Foutgrens extends Component<Props, { fout: boolean; poging: number 
     return { fout: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(fout: Error) {
     console.error(this.props.code);
+    if (magHerladen(fout)) window.location.reload();
   }
 
   render() {
@@ -28,7 +44,7 @@ export class Foutgrens extends Component<Props, { fout: boolean; poging: number 
           Opnieuw proberen
         </button>
         {this.state.poging > 0 && this.props.herstel ? (
-          // Alleen op klik, route en query blijven behouden: geen automatische herlaadlus.
+          // Handmatig herstel; reload behoudt route en query.
           <button type="button" className="linkbtn" onClick={() => window.location.reload()}>
             Pagina herladen
           </button>
