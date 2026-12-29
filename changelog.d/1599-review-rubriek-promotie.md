@@ -2,4 +2,6 @@
 - Behoud toegeschreven oproepen en noodinformatie. Filter uitgeversaanbiedingen voor nieuwsbrieven, lezersclubs en toegang tot artikelen of journalistiek.
 - Laat een duidelijke buitenlandse plaats in de kop zwaarder wegen dan een terloopse Nederlandse vermelding in de samenvatting.
 - Behoud berichten over publieke nieuwsbrieven met noodinformatie en voorkom dat de helikopternaam Chinook als verwijzing naar China telt.
+- Laat bij buitenlands nieuws een Nederlandse vermelding in een latere achtergrondzin de rubriek niet bepalen.
+- Behoud oproepen voor apps en nieuwsbrieven van overheden en hulpdiensten, en zet politiezaken en getuigenoproepen niet bij Auto.
 - Combineer rubriekcorrecties en promotiefilter met de actuele publicatiecontrole en cacheversie van main; behoud de verwijdering van Dumpert.

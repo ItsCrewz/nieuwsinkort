@@ -33,7 +33,10 @@ const SHOWROOMNIEUWS = new RegExp(String.raw`\b(?:${AUTOMERK})\b[^.!?,;:]{0,60}\
 // Een instantie of beroep is op zichzelf geen bewijs van politieoptreden.
 const POLITIE = /\b(?:politie|agenten)\b/i;
 const POLITIE_VOERTUIG = new RegExp(String.raw`\b(?:(?:(?:dienst|politie)-?)?(?:auto(?:['’]s|s)?|wagens?|voertuig(?:en)?)|bussen?|motoren?|evs?|${AUTOMERK})\b`, "i");
-const VOERTUIGNIEUWS = /\b(?:test(?:en|te|ten|s)?|proef(?:rit\w*)?|koopt|kopen|aankoopt|aankopen|kocht(?:en)?|aangeschaft|aanschaf\w*|krijgt|krijgen|kreeg|kregen|bestel\w*|leas\w*|geleverd|gebruik(?:t|en|te|ten)?|rijdt|rijden|reed|reden)\b/i;
+// Misdrijf of politiezaak: met politie in dezelfde titel is het geen autonieuws; getuigenoproepen ook zonder.
+const POLITIEZAAK = /(?<![\p{L}])(?:getuigen|\p{L}*diefstal\p{L}*|dief|dieven|gestolen|inbraak|inbrekers?|overval\p{L}*|verdachten?|aanhouding\p{L}*|zoekt|zoeken|onderzoekt|onderzoeken|beschoten|schietpartij|mishandel\p{L}*|vernield|vernieling\p{L}*|drugs|fraude)(?![\p{L}])/iu;
+const GETUIGENOPROEP = /\bgetuigen\s+(?:gezocht|gevraagd)\b|\bzoekt\s+getuigen\b/i;
+const VOERTUIGNIEUWS =/\b(?:test(?:en|te|ten|s)?|proef(?:rit\w*)?|koopt|kopen|aankoopt|aankopen|kocht(?:en)?|aangeschaft|aanschaf\w*|krijgt|krijgen|kreeg|kregen|bestel\w*|leas\w*|geleverd|gebruik(?:t|en|te|ten)?|rijdt|rijden|reed|reden)\b/i;
 
 const WEGGEBRUIKER = String.raw`(?:fietser\w*|wielrenner\w*|voetganger\w*|wandelaar\w*|bromfietser\w*|scooterrijder\w*|motorrijder\w*|passanten?|kind(?:eren)?|man|vrouw|jongen|meisje|(?:politie)?agent(?:en)?)`;
 const BOTSINGSDOEL = String.raw`(?:${WEGGEBRUIKER}|auto(?:['’]s|s)?|vrachtwagen|tram|trein|boom|lantaarnpaal|etalage|gevel|woning|huis|schuur|afrastering)`;
@@ -175,7 +178,8 @@ export function sportCat({ cat, kop, hrefs, besch = "", regioContext, koppen }: 
   // Overige sport: sportpad (/sport/, /darts/, /wielrennen/ ...) of eenduidig sportwoord in titel/beschrijving; voetbal, F1 en auto gingen al voor.
   if ((cat !== "auto" || overigSport) && (sportpad || overigSport || pad(/\/(?:darts|schaatsen|wielrennen|wielersport|tennis|hockey|basketbal|volleybal|handbal|zwemmen|atletiek|judo|rugby|olympische-spelen)(?:\/|$)/) || sportWoord(kop) || sportWoord(besch))) return "sport";
   const titels = koppen ?? [kop];
-  if (titels.some((titel) => INCIDENT.test(zonderCrashtest(titel)))) {
+  const politiezaak = cat === "auto" && titels.some((titel) => GETUIGENOPROEP.test(titel) || (POLITIE.test(titel) && POLITIEZAAK.test(titel) && !isPolitieAutoproduct(titel)));
+  if (politiezaak || titels.some((titel) => INCIDENT.test(zonderCrashtest(titel)))) {
     // De bronrubriek zegt weinig als in de kop een concrete gebeurtenis staat.
     if (cat === "auto" && hrefs.some(geldigeBron) && !productveiligheidZonderIncident(kop, koppen)) {
       return incidentBuitenland({ kop, ai: regioContext?.ai, omschrijving: besch, samenvatting: regioContext?.samenvatting, bronnen: hrefs.map((href) => ({ href })) }) ? "buitenland" : "nl";

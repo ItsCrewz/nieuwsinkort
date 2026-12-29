@@ -132,6 +132,12 @@ function zonderHerkomst(t: string): string {
 // Een reactie op de gebeurtenis is geen aanwijzing voor de plaats ervan.
 const VOLGT_GEBEURTENIS = /\b(?:volgt|volgen|volgde|volgden|gevolgd|houdt|houden|hield|hielden)\b[^.!?]{0,40}\b(?:de (?:gesprekken|ontwikkelingen|situatie|zaak|gebeurtenissen)|het overleg)\b|\b(?:kennis\s*genomen|kennisgenomen|neemt kennis|nam kennis)\b|\b(?:reageert|reageerde|reageren|veroordeelt|veroordeelde|betreurt|betreurde)\b/iu;
 
+// Bij een buitenlands onderwerp is een latere zin achtergrond ("In Nederland gebeurde eerder ...", "het AEX-bedrijf Prosus"):
+// die telt alleen mee als zij een Nederlandse plaats als locatie noemt. De eerste zin telt altijd.
+function zonderAchtergrond(t: string): string {
+  return t.split(/(?<=[.!?])\s+/u).filter((zin, n) => n === 0 || nederlandsePlaats(zin.replace(/\bNederland\b/giu, " "))).join(" ");
+}
+
 export function isBuitenland(it: { kop?: string; ai?: string; omschrijving?: string; samenvatting?: string; bronnen?: BronIn[] }): boolean {
   const kop = it.kop || "";
   const tekst = [kop, it.ai || ""].join(" ");
@@ -149,7 +155,8 @@ export function isBuitenland(it: { kop?: string; ai?: string; omschrijving?: str
   const bronnen = it.bronnen || [];
   const s = bronnen.map(bronSignaal);
   const b = s.filter((x) => x === "buiten").length, n = s.filter((x) => x === "binnen").length;
-  const context = [oms, sam].join(" ");
+  const buitenOnderwerp = buitenGebeurtenis || BUITEN_WOORD.test(it.ai || "");
+  const context = (buitenOnderwerp ? [oms, sam].map(zonderAchtergrond) : [oms, sam]).join(" ");
   // Algemene bestuurswoorden (gemeente, burgemeester, provincie) zeggen op zichzelf niets over het land.
   const geheel = [kop, it.ai || "", it.omschrijving || "", it.samenvatting || ""].join(" ");
   const nlKopTekst = zonderBuitenlandseNaamgenoten(kopPlaats, geheel);
@@ -216,7 +223,8 @@ export function opgeslagenNederlandsOnderwerp(it: { kop?: unknown; ai?: unknown;
   const oms = typeof it.omschrijving === "string" ? it.omschrijving : "";
   const bronnen = Array.isArray(it.bronnen) ? it.bronnen.filter((b): b is { href?: unknown; fd?: unknown; buitenFeed?: unknown } => !!b && typeof b === "object") : [];
   const beschrijvingen = [oms, ...bronnen.map((b) => typeof b.fd === "string" ? b.fd : "")].filter(Boolean).join(" ");
-  const context = [ai, sam, beschrijvingen].filter(Boolean).join(" ");
+  const buitenOnderwerp = BUITEN_WOORD.test(kop) || BUITEN_WOORD.test(ai);
+  const context = [ai, ...(buitenOnderwerp ? [sam, beschrijvingen].map(zonderAchtergrond) : [sam, beschrijvingen])].filter(Boolean).join(" ");
 
   // Bestaande correctie op basis van de kop behouden.
   const kopGeheel = [kop, ai, sam].join(" ");

@@ -61,6 +61,8 @@ const PROMO_BESCHRIJVING = /^(?:speel|raad|los|puzzel|doe mee|win|word abonnee|d
 const SPEL_OF_ACTIE = /(?<![\p{L}])(?:\p{L}*(?:woordspel|puzzel|quiz|sudoku)\p{L}*|prijsvraag|winactie|proefabonnement)(?![\p{L}])/iu;
 const TOEGESCHREVEN_OPROEP = /(?:[,;:!?–—]|\s-)\s*[’'”"]?\s*(?:(?:zegt|zei|zeggen|aldus|adviseert|waarschuwt)\s+\p{L}|(?:roept|riep|roepen)\s+[^.!?;]{1,120}\bop\b)/iu;
 
+const UITGEVER = /(?<![\p{L}])(?:nu\.nl|nos|ad|rtl|telegraaf|nrc|volkskrant)(?![\p{L}])/iu;
+
 function normaal(t: unknown): string {
   if (typeof t !== "string") return "";
   return t.normalize("NFC").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim()
@@ -83,10 +85,10 @@ export function isPromotie(titel: unknown, link?: unknown, beschrijving?: unknow
   if (TOEGESCHREVEN_OPROEP.test(inhoud)) return false;
   // Alleen oproepen voor openbare (nood)informatie zijn geen promotie van een uitgever.
   // Winacties, spellen en eigen producten van de uitgever blijven onder de gewone filterregels vallen.
-  const informatieoproep = /^(?:(?:abonneer|abonneert)\s+(?:je|u|jullie)\s+(?:(?:nu|hier|gratis|vandaag)\s+)*op|(?:meld|schrijf)\s+(?:je|u)\s+(?:(?:nu|hier|gratis)\s+)*aan\s+voor)\s+(\p{L}+)/iu.exec(inhoud);
-  if (informatieoproep && !/^(?:onze|ons|deze|dit)$/iu.test(informatieoproep[1])) {
+  const informatieoproep = /^(?:(?:abonneer|abonneert)\s+(?:je|u|jullie)\s+(?:(?:nu|hier|gratis|vandaag)\s+)*op|(?:meld|schrijf)\s+(?:je|u)\s+(?:(?:nu|hier|gratis)\s+)*aan\s+voor|(?:download|installeer|ontdek|probeer)(?:\s+(?:nu|hier|gratis))*)\s+(\p{L}+)/iu.exec(inhoud);
+  if (informatieoproep && !/^(?:onze|ons|deze|dit)$/iu.test(informatieoproep[1]) && !UITGEVER.test(inhoud)) {
     if (/\b(?:nood(?:updates?|meldingen|melding|informatie|berichten|bericht|waarschuwingen)|alarmering\w*|alarmmeldingen|waarschuwing\w*|nl-alert|112|evacuatie\w*|overstroming\w*|ramp\w*)\b/iu.test(inhoud)) return false;
-    if (/\b(?:nieuwsbrief|app|kanaal|berichten|meldingen)\s+(?:van|via)\s+(?:(?:de|het|uw|je|jouw)\s+)?(?:gemeente|overheid|rijksoverheid|politie|brandweer|ggd|provincie|waterschap|veiligheidsregio|ministerie|knmi|rivm)\b/iu.test(inhoud)) return false;
+    if (/\b(?:nieuwsbrief|app|kanaal|berichten|meldingen)\s+(?:van|via)\s+(?:(?:de|het|uw|je|jouw)\s+)?(?:gemeente|overheid|rijksoverheid|politie|brandweer|ambulance(?:dienst)?|hulpdiensten|burgemeester|wethouder|rijkswaterstaat|ggd|provincie|waterschap|veiligheidsregio|ministerie|knmi|rivm)\b/iu.test(inhoud)) return false;
   }
   if (PROMO_KOP.some((re) => re.test(inhoud))) return true;
   const label = inhoud.match(DUBBELZINNIG_LABEL);
