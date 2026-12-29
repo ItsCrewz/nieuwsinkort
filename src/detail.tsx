@@ -66,22 +66,18 @@ export function MeerTekst({ item, bionic, meerBronnen, zichtbaar, bewaard }: { i
   }, [item, opgehaald, laden]);
   const lokaal = bewaard?.uitgebreid ?? null;
   const meer = filterMeer(corrigeerMeer(item, opgehaald ?? lokaal), meerBronnen);
-  if (lokaal && laden) return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meerBronnen={meerBronnen} meer={filterMeer(lokaal, meerBronnen)} fout={false} opnieuw={opnieuw} />;
+  if (lokaal && laden) return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meer={filterMeer(lokaal, meerBronnen)} fout={false} opnieuw={opnieuw} />;
   if (laden) return <div className="d-meer-laden" aria-busy="true" aria-label="Meer tekst laden"><span /><span /><span /></div>;
-  return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meerBronnen={meerBronnen} meer={meer} fout={fout && !lokaal} opnieuw={opnieuw} />;
+  return <MeerInhoud item={item} bionic={bionic} zichtbaar={zichtbaar} meer={meer} fout={fout && !lokaal} opnieuw={opnieuw} />;
 }
 
-function MeerInhoud({ item, bionic, zichtbaar, meerBronnen, meer, fout, opnieuw }: { item: Item; bionic: boolean; zichtbaar: string[]; meerBronnen?: Bron[]; meer: import("./types").Meer | null; fout: boolean; opnieuw: () => void }) {
+function MeerInhoud({ item, bionic, zichtbaar, meer, fout, opnieuw }: { item: Item; bionic: boolean; zichtbaar: string[]; meer: import("./types").Meer | null; fout: boolean; opnieuw: () => void }) {
   const sites = (item.bronnen ?? []).map((b) => b.site);
   const o = uitgebreidOntdubbeld(zonderBronvermelding(item), meer && { ...meer, uitleg: meer.uitleg?.map((p) => stripBronvermelding(p, sites)) });
   const uitleg = item.ruw ? o.uitgebreid.filter((p) => !zelfdeRuweTekst(p, item.kop)) : o.uitgebreid;
   const per = filterBronpunten(meer, item, [...zichtbaar, ...uitleg]);
   const perKop = bronpuntenKop(per);
-  // Zonder AI-uitleg: alleen de bronlinks; nooit letterlijke artikeltekst van de uitgever.
-  const heeftUitleg = o.uitleg && uitleg.length > 0;
-  const toegestaan = meerBronnen ? new Set(meerBronnen.map((b) => b.href)) : null;
-  const uit = heeftUitleg ? [] : (item.bronnen ?? []).filter((b) => b.href && !verzamelUrl(b.href) && veiligeUrl(b.href) && (!toegestaan || toegestaan.has(b.href)));
-  const uitNr = bronVolgnummers(uit);
+  // Zonder AI-uitleg: alleen de Bronnen-lijst; nooit letterlijke artikeltekst van de uitgever.
   return (
     <>
       {fout ? (
@@ -125,16 +121,6 @@ function MeerInhoud({ item, bionic, zichtbaar, meerBronnen, meer, fout, opnieuw 
           </div>
         </section>
       ) : null}
-      {uit.map((b, n) => (
-        <div className="d-sec d-meer" key={b.href + n} role="group" aria-label={uitNr[n] ? `Bron: ${b.site}, verwijzing ${uitNr[n]}` : `Bron: ${b.site}`}>
-          <a className="btn ghost d-more" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">
-            Lees het hele artikel bij {b.site}
-            <Icon name="ext" />
-            {uitNr[n] ? <span className="sr-only">, verwijzing {uitNr[n]}</span> : null}
-            <span className="sr-only"> (opent in nieuw tabblad)</span>
-          </a>
-        </div>
-      ))}
     </>
   );
 }
@@ -231,12 +217,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, zo
       </header>
       <ArtikelVideo item={item} filmpjes={filmpjes} />
       <BewaarKnop item={item} dag={dag} />
-      {item.alleenLink ? <section className="d-kort" aria-label="Lees bij de uitgever">
-        {(item.bronnen ?? []).filter((b) => veiligeUrl(b.href)).map((b, n) => <p key={b.href + n}>
-          <strong>{b.site}</strong>{" "}
-          <a className="btn ghost d-more" href={veiligeUrl(b.href)} target="_blank" rel="noopener noreferrer">Lees bij {b.site}<Icon name="ext" /><span className="sr-only"> (opent in nieuw tabblad)</span></a>
-        </p>)}
-      </section> : <>
+      {item.alleenLink ? null : <>
       {intro || punten.length ? <section className="d-kort" aria-label={punten.length ? "Belangrijkste punten" : "In het kort"}>
         <h2 className="d-h">In het kort</h2>
         {intro ? <p className="d-lead bn"><BionicText text={intro} on={bionic} /></p> : null}

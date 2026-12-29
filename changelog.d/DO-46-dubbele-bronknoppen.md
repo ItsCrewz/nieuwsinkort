@@ -1,0 +1,1 @@
+- Artikelpagina's tonen de links naar uitgevers alleen nog onder Bronnen, ook bij berichten zonder gecontroleerde samenvatting.

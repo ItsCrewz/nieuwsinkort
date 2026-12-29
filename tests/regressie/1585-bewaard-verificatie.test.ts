@@ -1,3 +1,4 @@
+import { veiligeUrl } from "../../src/url";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
@@ -25,7 +26,8 @@ for (const b of [lees(oud), werkBewaardBij([lees(oud)], data([]))[0]]) {
   assert.equal(bewaardSleutel(veilig), bewaardSleutel(b));
   assert.equal(wisselBewaard([b], veilig.item, dag).length, 0);
   const html = renderToStaticMarkup(createElement(DetailView, { item: b.item, bewaard: b, dag, bionic: false, onBack() {} }));
-  assert.ok(html.includes("Lees bij "));
+  assert.ok(html.split('id="artikel-bronnen"')[1]?.includes(`<a class="srcrow" href="${veiligeUrl(item.bronnen[0].href)}"`), "teruggevallen bericht houdt de bronlink onder Bronnen");
+  assert.doesNotMatch(html, /class="btn ghost d-more"/);
   assert.ok(!html.includes("Ongecontroleerde lokale uitleg."));
   assert.ok(!html.includes('aria-label="In het kort"'));
 }
@@ -42,7 +44,7 @@ for (const velden of [{ geverifieerd: true, alleenLink: false }, { geverifieerd:
     assert.equal(b.item.bijgewerkt, "13:42");
     const html = renderToStaticMarkup(createElement(DetailView, { item: b.item, bewaard: b, dag, bionic: false, onBack() {} }));
     assert.ok(html.includes("Bijgewerkt om 13:42"));
-    if (velden.alleenLink) assert.ok(html.includes("Lees bij "));
+    if (velden.alleenLink) { assert.ok(html.split('id="artikel-bronnen"')[1]?.includes(`<a class="srcrow" href="${veiligeUrl(item.bronnen[0].href)}"`), "teruggevallen bericht houdt de bronlink onder Bronnen"); assert.doesNotMatch(html, /class="btn ghost d-more"/); }
     else assert.equal(toonBewaard(b).item.ai, opgeslagen.item.ai);
   }
 }
