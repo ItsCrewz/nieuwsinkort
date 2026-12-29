@@ -396,6 +396,9 @@ html:has(.zoek-formulier) .redactie{max-width:calc(720px + 2*var(--page-pad));ma
 html:has(.zoek-formulier) .redactie-raster>*{grid-column:1/-1}
 html .topbar:has(.zoek-formulier){background:var(--p);backdrop-filter:none;transform:none}
 .topbar:has(.zoek-filters[open]){position:static}
+/* In een lage viewport moet de zoekbalk kunnen wegscrollen om ruimte te maken voor het resultaat. */
+@media (max-height:480px){.topbar:has(.zoek-formulier){position:static}}
+:is(#zoek-resultaten,#zoek-resultaten .verhaal-link){scroll-margin-top:calc(var(--zoek-balk-hoogte,0px) + var(--sp2))}
 @media (max-width:1020px){html:has(.zoek-formulier) :is(.zweef,.ctrls>:not(.zoek-container,.kop-bewaard-plek)){display:none}}
 .bar:has(.zoek-formulier){justify-content:flex-end;padding-top:var(--sp4)}.bar:has(.zoek-formulier) .brand{margin-right:auto}
 @media (min-width:1021px){.bar:has(.zoek-formulier) .kop-bewaard{margin-right:52px}}

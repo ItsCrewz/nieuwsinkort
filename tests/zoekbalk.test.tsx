@@ -130,7 +130,12 @@ try {
 // Echte focusbestemming (#1014): eerste kaartlink, nooit .nc-head; zonder kaart het gebied zelf.
 {
   const gefocust: string[] = [];
-  const el = (naam: string, kinderen: Record<string, unknown> = {}) => ({ focus: () => { gefocust.push(naam); }, querySelector: (s: string) => (kinderen[s] ?? null) as never });
+  const el = (naam: string, kinderen: Record<string, unknown> = {}) => ({
+    focus: () => { gefocust.push(naam); },
+    querySelector: (s: string) => (kinderen[s] ?? null) as never,
+    scrollIntoView: () => {},
+    style: { setProperty: () => {} },
+  });
   const link = el("link");
   const kaart = el("kaart", { "a[href]": link });
   focusResultaten({ getElementById: (id) => id === "zoek-resultaten" ? el("gebied", { ".nc": kaart, ".nc-head a[href]": el("weer") }) : null });

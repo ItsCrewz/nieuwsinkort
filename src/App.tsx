@@ -49,7 +49,6 @@ const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 const OverPagina = lazyHerstel(() => import("./over"));
 
-let openedInside = false;
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
 
@@ -196,17 +195,18 @@ export default function App() {
   };
 
   const kanZoeken = !isOver && !!data && !route.gedeeldeDag;
+  const filterBronnen = useCallback((item: Item) => filterArtikelBronnen(item, index, off), [index, off]);
   // Zoeken gaat over alles wat er is (#1629): het nieuws plus bewaarde berichten, los van rubriek en dagfilter. Uitgezette bronnen blijven uit.
   const corpus = useMemo(() => {
     if (!data) return [];
     const bekend = new Set(raw?.items.map((i) => artikelId(i) || itemKey(i)));
     const ouder = bewaardItems.flatMap((i) => {
       if (bekend.has(artikelId(i) || itemKey(i))) return [];
-      const actief = filterArtikelBronnen(i, index, off);
+      const actief = filterBronnen(i);
       return actief ? [actief] : [];
     });
     return [...data.items, ...ouder];
-  }, [data, raw, bewaardItems, index, off]);
+  }, [data, raw, bewaardItems, filterBronnen]);
   const bronSleutel = useCallback((it: Item, b: Bron) => itemBronSleutel(index, it, b), [index]);
   const bronKeuzes = useMemo(() => bronOpties(corpus, bronSleutel), [corpus, bronSleutel]);
   const bronLabelGekozen = bronKeuzes.find((o) => o.sleutel === zoekBron)?.label;
@@ -227,18 +227,18 @@ export default function App() {
   const open = useCallback((key: string) => {
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
     markeerFeed(key);
-    openedInside = true;
     window.location.hash = `#/bericht/${key}`;
-    if (zoekfilters !== undefined) history.replaceState({ zoekfilters }, "");
+    history.replaceState({ binnen: true, zoekfilters }, "");
   }, [bewaarZoekopdracht, zoekt]);
+  const naarZoekresultaten = () => {
+    const zoekfilters = bewaarZoekopdracht();
+    window.location.hash = "#/";
+    history.replaceState({ zoekfilters }, "");
+  };
   const openZoekroute = () => {
     focusZoekenNaRoute.current = true;
     if (route.bewaard && window.history.state?.zoekTerug) window.history.back();
-    else {
-      const zoekfilters = bewaarZoekopdracht();
-      window.location.hash = "#/";
-      history.replaceState({ zoekfilters }, "");
-    }
+    else naarZoekresultaten();
   };
   let zoekBasis = zoekt ? filterOpBron(zoekRubriek ? corpus.filter((i) => i.cat === zoekRubriek) : corpus, zoekBron, bronSleutel) : [];
   if (zoekt && zoekPeriode) zoekBasis = filterNieuws(zoekBasis, { ...STANDAARD, tijd: zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
@@ -357,8 +357,8 @@ export default function App() {
               onBack={(opties) => {
                 geveegd.current = !!opties?.geveegd;
                 if (geveegd.current) setTimeout(() => { geveegd.current = false; }, 1000);
-                if (openedInside || window.history.state?.binnen) window.history.back();
-                else if (zoekcontext) openZoekroute();
+                if (window.history.state?.binnen) window.history.back();
+                else if (zoekcontext) naarZoekresultaten();
                 else window.location.hash = "#/";
               }}
             />
@@ -407,7 +407,7 @@ export default function App() {
           {rubriekenBalk}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role={zoekt ? undefined : "tabpanel"} aria-labelledby={zoekt ? undefined : rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={route.bewaard && zoekcontext ? openZoekroute : undefined} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}

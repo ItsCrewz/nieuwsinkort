@@ -83,7 +83,7 @@ const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()])
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
-export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken }: { zoeken?: boolean; terugZoeken?: () => void; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken, filterBronnen }: { zoeken?: boolean; terugZoeken?: () => void; filterBronnen?: (item: Item) => Item | null; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [pagina, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
   const modus = zoeken ? "vandaag" : pagina;
@@ -157,9 +157,9 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const herstel = useRef<string | null>(null);
   const terugBewaard = (id: string | null) => {
     herstel.current = id ?? ""; setOpenBewaard(null);
-    if (directBewaard && zoeken) { setDirect(null); window.history.back(); return; }
     if (directBewaard) {
-      setDirect(null); setModus("bewaard");
+      if (window.history.state?.binnen) { window.history.back(); return; }
+      if (terugZoeken) { terugZoeken(); return; }
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/bewaard`);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
@@ -195,7 +195,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
         <h1 className="d-title">{bewaard.item.kop}</h1>
         <p role="status">{bewaard.status === "ingetrokken" ? "Dit bericht is ingetrokken en niet meer beschikbaar." : "De inhoud van dit eerder bewaarde bericht is niet meer beschikbaar."}</p>
         <BewaarKnop item={bewaard.item} dag={bewaard.dag} />
-      </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
+      </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} filterBronnen={filterBronnen} dag={bewaard.dag} bionic={bionic} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       {modus === "rubrieken" || voorpagina
         ? <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{titel}</h1>
         : <div className={modus === "vandaag" && (zoeken || zoekterm.trim()) ? "sr-only" : "leesrij"}><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{zoeken ? "Zoekresultaten" : titel}</h1>{modus === "bewaard" && terugZoeken ? <button className="textbtn leesknop" type="button" onClick={terugZoeken}><Icon name="back" />Terug naar zoeken</button> : startKnop}</div>}

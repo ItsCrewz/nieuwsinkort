@@ -24,11 +24,17 @@ const hintId = "zoek-hint";
 const uitsluitTip = "Tip: zet een minteken voor een woord om het uit te sluiten, bijv. verkiezing -amerika.";
 // Het feedgebied in App.tsx; de link "Ga naar resultaten" focust daarbinnen de eerste kaartlink.
 export const resultatenId = "zoek-resultaten";
-type FocusDoc = { getElementById(id: string): { focus(): void; querySelector(s: string): { focus(): void; querySelector(s: string): { focus(): void } | null } | null } | null };
+type FocusDoel = Pick<HTMLElement, "focus" | "scrollIntoView"> & { style: Pick<CSSStyleDeclaration, "setProperty"> };
+type FocusDoc = { getElementById(id: string): (FocusDoel & { querySelector(s: string): { querySelector(s: string): FocusDoel | null } | null }) | null };
 // Focus op de eerste link van de eerste kaart, zodat de weerlinks in .nc-head niet voor de resultaten komen; zonder gemounte kaart op het gebied zelf.
-export function focusResultaten(doc: FocusDoc) {
+export function focusResultaten(doc: FocusDoc, balk?: HTMLElement | null) {
   const gebied = doc.getElementById(resultatenId);
-  (gebied?.querySelector(".nc")?.querySelector("a[href]") ?? gebied)?.focus();
+  const doel = gebied?.querySelector(".nc")?.querySelector("a[href]") ?? gebied;
+  if (!doel) return;
+  const hoogte = balk && getComputedStyle(balk).position === "sticky" ? balk.offsetHeight : 0;
+  doel.style.setProperty("--zoek-balk-hoogte", `${hoogte}px`);
+  doel.focus({ preventScroll: true });
+  doel.scrollIntoView({ block: "start" });
 }
 
 type KaartEl = { querySelector(s: string): { focus(): void } | null; scrollIntoView?(o?: { block: "start" }): void };
@@ -144,7 +150,7 @@ export function ZoekFormulier({ filtert, id, query, onChange, sluit, invoer, sco
         <button type="button" className="zoek-sluit" onClick={sluit}>Sluiten</button>
         <span className="zoek-scope" role="status">{ingekort && query ? `Zoekopdracht ingekort tot ${MAX_ZOEKTEKENS} tekens` : ""}</span>
         {zoekt && <span className="zoek-scope zoek-telling">{resultaatTekst(aantal)}{modus === "of" ? " · één van de zoektermen (OF)" : ""}{heleWoorden ? " · hele woorden" : ""}</span>}
-        {aantal > 0 && zoekt && <a href={`#${resultatenId}`} className="zoek-wis-filters zoek-naar-resultaten" onClick={(e) => { e.preventDefault(); focusResultaten(document); }}>Ga naar resultaten ({aantal})</a>}
+        {aantal > 0 && zoekt && <a href={`#${resultatenId}`} className="zoek-wis-filters zoek-naar-resultaten" onClick={(e) => { e.preventDefault(); focusResultaten(document, e.currentTarget.closest<HTMLElement>(".topbar")); }}>Ga naar resultaten ({aantal})</a>}
         <details className="zoek-filters"><summary className="zoek-filters-knop">Filters</summary>
         {keuze("Rubriek", "Alle rubrieken", scope?.rubriek)}
         {keuze("Periode", "Alle dagen", scope?.periode)}

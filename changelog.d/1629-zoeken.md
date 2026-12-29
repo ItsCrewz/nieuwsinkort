@@ -3,3 +3,4 @@
 - Rustiger zoekscherm: een eigen weergave zonder pagina of onderste navigatie erachter, normale focusrand en een korte melding bij geen resultaten.
 - Zoeken vanuit Filmpjes en Bewaard toont dezelfde nieuwsresultaten. Het bewaaricoon opent tijdens het zoeken de bewaarlijst. Met ‘Terug naar zoeken’ ga je verder met je zoekopdracht. Uitgeschakelde bronnen verdwijnen ook bij oudere bewaarde zoekresultaten en zoeken vanaf een artikel opent het zoekscherm.
 - Navigeren vanaf Bewaard of een geopend zoekresultaat wist de actieve zoekopdracht en filters. Met de terugknop kun je de zoekopdracht hervatten.
+- Een rechtstreekse zoeklink naar een ouder bewaard bericht keert terug naar de zoekresultaten. Uitgeschakelde bronnen blijven ook in het geopende artikel verborgen. ‘Ga naar resultaten’ brengt het eerste resultaat onder de zoekbalk in beeld, ook bij weinig schermhoogte.

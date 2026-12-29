@@ -6,10 +6,10 @@ const fixture = JSON.parse(readFileSync("tests/regressie/fixtures/zoeken-1629.js
 const basis = JSON.parse(readFileSync("public/data.json", "utf8"));
 const items = fixture.items.map((i) => ({ ai: "", samenvatting: "", punten: [], ...i }));
 
-async function bereidZoekenVoor(page) {
+async function bereidZoekenVoor(page, nieuws = items) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.fulfill({ body: "" }));
   await page.clock.install({ time: Date.parse(fixture.gegenereerd) });
-  await page.route("**/data.json", (route) => route.fulfill({ json: { ...basis, gegenereerd: fixture.gegenereerd, items, filmpjes: [] } }));
+  await page.route("**/data.json", (route) => route.fulfill({ json: { ...basis, gegenereerd: fixture.gegenereerd, items: nieuws, filmpjes: [] } }));
 }
 
 const zoekveld = (page) => page.getByRole("searchbox", { name: "Zoek in het nieuws" });
@@ -59,6 +59,39 @@ test("#1629: ook een bewaard bericht van een eerdere dag is vindbaar en terug ko
   await page.locator(".detail .back").first().click();
   await expect(page.locator("#zoek-resultaten article.verhaal")).toHaveCount(8);
 });
+
+test("#1629: een rechtstreekse link naar een ouder zoekresultaat keert binnen de site terug", async ({ page }) => {
+  const oud = items.find((i) => /vuurwerk/i.test(i.kop));
+  const id = "abcd1234";
+  await bereidZoekenVoor(page, items.filter((i) => i !== oud));
+  await page.addInitScript((lijst) => localStorage.setItem("nieuwsinkort-bewaard-v3", lijst),
+    JSON.stringify([{ item: { ...oud, id, geverifieerd: true }, dag: "2026-12-22" }]));
+  await page.goto(`/?q=vuurwerk#/bericht/${id}`);
+  await expect(page.locator(".detail .d-title")).toHaveText(oud.kop);
+  await page.getByRole("button", { name: "Terug naar het nieuws" }).first().click();
+  await expect(page).toHaveURL(/\?q=vuurwerk#\/$/);
+  await expect(zoekveld(page)).toHaveValue("vuurwerk");
+  await expect(resultaten(page).getByRole("heading", { name: oud.kop })).toBeVisible();
+});
+
+for (const [width, height, thema] of [[390, 260, "light"], [390, 260, "dark"], [1440, 900, "light"], [1440, 900, "dark"]]) {
+  test(`#1629: ga naar resultaten houdt het eerste resultaat vrij op ${width}×${height} in ${thema}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await bereidZoekenVoor(page);
+    await page.addInitScript((kleur) => localStorage.setItem("nieuwsinkort-thema", kleur), thema);
+    await page.goto("/?q=vuurwerk#/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+    const eerste = resultaten(page).first().locator("a.verhaal-link");
+    await expect(eerste).toBeVisible();
+    await page.getByRole("link", { name: /^Ga naar resultaten/ }).click();
+    await expect(eerste).toBeFocused();
+    await expect.poll(() => eerste.evaluate((link) => {
+      const { top, bottom } = link.getBoundingClientRect();
+      const balk = document.querySelector(".topbar").getBoundingClientRect();
+      return top >= Math.max(0, balk.bottom) && bottom <= window.innerHeight;
+    })).toBe(true);
+  });
+}
 
 for (const breedte of [390, 1440]) {
   for (const thema of ["light", "dark"]) {
@@ -224,6 +257,14 @@ test("#1629: uitgezette bronnen verdwijnen uit oudere bewaarde zoekresultaten", 
       await expect(bronkeuze).toHaveValue("");
       await expect(kaart).not.toContainText("NOS");
       await expect(kaart).toContainText("NU.nl");
+      await kaart.locator("a.verhaal-link").click();
+      const detailBronnen = page.getByRole("region", { name: "Bronnen", exact: true });
+      await expect(detailBronnen).toContainText("NU.nl");
+      await expect(detailBronnen).not.toContainText("NOS");
+      await page.goBack();
+      await expect(kaart).toBeVisible();
+      const filters = page.locator(".zoek-filters");
+      if (await filters.getAttribute("open") === null) await page.locator(".zoek-filters-knop").click();
     }
   }
   await expect(kaart).toHaveCount(0);
