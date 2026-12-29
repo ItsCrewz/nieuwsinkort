@@ -16,6 +16,7 @@ import { laadStijlen } from "./stijlen";
 import { toonBewaard, bewaarId, bewaardSleutel, type BewaardBericht } from "./bewaard";
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { ams } from "./tijd";
+import { berichtHref, oudeBerichtIdUitHash } from "./berichtnavigatie";
 import { resultatenId } from "./zoekbalk";
 import { zoekFragment } from "./zoek";
 import { Suspense, lazy } from "react";
@@ -56,7 +57,7 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
   const fragment = rij && query.trim() ? zoekFragment(item, query, [item.kop], undefined, heleWoorden) : null;
   const ouder = rij && query && item.t && ams(item.t).iso !== dag ? ams(item.t).iso : "";
   return <article className={tekstHero ? `verhaal nc held-tekst${heroInhoud?.kort ? " held-kort" : ""}` : `verhaal nc ${hero ? "held" : "kaart"} ${rij ? "rij" : ""} ${compact ? "kort" : ""} ${herhaal ? "besproken-herhaal" : ""} ${beeld ? "" : "geenbeeld"}`} data-id={id}>
-    <a className="verhaal-link" href={`#/bericht/${id}`} onClick={click} onPointerDown={laadDetail} onFocus={() => { void laadDetail(); }}>
+    <a className="verhaal-link" href={bewaard ? `#/bericht/${id}` : berichtHref(id)} onClick={click} onPointerDown={laadDetail} onFocus={() => { void laadDetail(); }}>
       {beeld ? hero ? <Beelden urls={fotoUrls.slice(0, 1)} eager className="held-beeld" onLeeg={opLeeg} /> : <Thumb urls={fotos(item)} /> : null}
       <div className="verhaal-tekst">
         {rij ? <>
@@ -93,8 +94,8 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   useEffect(() => { feedModus.aan = modus === "feed"; return () => { feedModus.aan = false; }; }, [modus]);
   // Een directe hashlink (bijvoorbeeld in een nieuw tabblad) opent ook de lokale kopie als het bericht niet meer in de feed staat.
   const directeLink = () => {
-    if (typeof window === "undefined" || !window.location.hash.startsWith("#/bericht/")) return null;
-    try { return decodeURIComponent(window.location.hash.slice(10)); } catch { return null; }
+    if (typeof window === "undefined") return null;
+    return oudeBerichtIdUitHash(window.location.hash);
   };
   const [direct, setDirect] = useState<string | null>(directeLink);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);

@@ -42,6 +42,8 @@ async function draai(bestand, nr) {
         platform: "node",
         format: "esm",
         alias: { "cloudflare:workers": "./tests/worker-mock.ts" },
+        // Wasm-modules (#1611) kan esbuild niet bundelen; tests voeren de og-generator niet uit.
+        plugins: [{ name: "wasm-stub", setup(b) { b.onResolve({ filter: /\.wasm$/ }, (a) => ({ path: a.path, namespace: "wasm-stub" })); b.onLoad({ filter: /.*/, namespace: "wasm-stub" }, () => ({ contents: "export default {};", loader: "js" })); } }],
         outfile: bundel,
         logLevel: "warning",
       });

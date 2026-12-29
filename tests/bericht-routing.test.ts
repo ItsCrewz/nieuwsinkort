@@ -110,7 +110,7 @@ try {
   assert.ok(berichtHtml(sjabloon, item, dag).includes("max-image-preview:large"));
   // eigen logo als og:image, nooit de bronfoto; ongeldige t geeft geen crash
   const h = berichtHtml(sjabloon, { ...item, t: "geen-datum", beelden: ["https://bron.nl/foto.jpg"] } as any, dag);
-  assert.ok(h.includes('property="og:image" content="https://nieuwsinkort.nl/og-image.png"')); assert.ok(!h.includes("foto.jpg"));
+  assert.ok(h.includes(`property="og:image" content="https://nieuwsinkort.nl${artikelPad({ ...item, beelden: ["https://bron.nl/foto.jpg"] } as any, dag)}/og.png"`), "eigen og-kaart per bericht"); assert.ok(!h.includes("foto.jpg"));
   assert.ok(h.includes(`${dag}T00:00:00+01:00`));
   // headers
   r = await bezoek(maakEnv(dag, [item], { reads: 0 }), pad, wu);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ZoekTijd } from "./zoek-tijdvenster";
+import { isBerichtPad } from "./berichtnavigatie";
 import { leesZoekterm, schrijfZoekterm, type Zoekmodus } from "./zoek";
 
 type Zoekfilters = {
@@ -44,10 +45,10 @@ export function useAppZoeken() {
     window.history.replaceState({ ...window.history.state, zoekfilters }, "");
     return zoekfilters;
   }, [filters, schrijfZoekUrl, zoekterm]);
-  const volgZoekroute = useCallback((vorigeHash: string) => {
+  const volgZoekroute = useCallback((vorigeHash: string, vorigeBerichtpad = false) => {
     const terug = zoekgeschiedenis.current[window.history.state?.zoekfilters];
     if (terug) setFilters(terug);
-    else if (onderbreektZoeken(vorigeHash) && !onderbreektZoeken(window.location.hash)) {
+    else if ((onderbreektZoeken(vorigeHash) || vorigeBerichtpad) && !onderbreektZoeken(window.location.hash) && !isBerichtPad()) {
       wijzigZoekterm("");
       setFilters(standaard);
       setZoekBronGewist("");

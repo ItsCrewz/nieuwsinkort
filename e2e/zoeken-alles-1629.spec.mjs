@@ -204,7 +204,7 @@ for (const vanaf of ["Bewaard", "artikel"]) {
       } else {
         await resultaten(page).first().locator("a.verhaal-link").click();
         await expect(page.locator(".detail .d-title")).toBeVisible();
-        await expect(page).toHaveURL(/\?q=vuurwerk#\/bericht\//);
+        await expect(page).toHaveURL(/\/bericht\/\d{4}-\d{2}-\d{2}\/[a-z0-9]{8}-[^?]*\?q=vuurwerk$/);
       }
       await link(page).click();
       await expect(page).toHaveURL(new URL(`/${hash}`, page.url()).href);
@@ -220,7 +220,7 @@ for (const vanaf of ["Bewaard", "artikel"]) {
         await expect(page).toHaveURL(/\?q=vuurwerk#\/bewaard$/);
         await page.getByRole("button", { name: "Terug naar zoeken" }).click();
       } else {
-        await expect(page).toHaveURL(/\?q=vuurwerk#\/bericht\//);
+        await expect(page).toHaveURL(/\/bericht\/\d{4}-\d{2}-\d{2}\/[a-z0-9]{8}-[^?]*\?q=vuurwerk$/);
         await expect(page.locator(".detail .d-title")).toBeVisible();
         await page.goBack();
       }

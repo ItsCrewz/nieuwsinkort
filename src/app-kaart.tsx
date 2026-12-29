@@ -2,6 +2,7 @@ import { officieleKaart } from "./aparte-kaart";
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { Item } from "./types";
 import { artikelId } from "./artikelid";
+import { berichtHref } from "./berichtnavigatie";
 import { itemKey, bronLabel } from "./nieuws-hulp";
 import { fitCard } from "./kaart-passen";
 import { toonBekendmaking } from "./bekendmaking";
@@ -110,7 +111,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
         </span>
       </div>
       <h2 className="nc-title">
-        <a href={`#/bericht/${pad}`} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail}>
+        <a href={berichtHref(pad)} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail}>
           <ZoekTekst tekst={item.kop} query={zoekterm} heleWoorden={heleWoorden} />
         </a>
       </h2>
@@ -137,7 +138,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
       <div className="nc-act">
         <div className="nc-act-row">
         {meer ? (
-          <a className="btn" href={`#/bericht/${pad}`} aria-label={leesVerderNaam(item.kop)} onClick={click} onPointerDown={() => { void laadDetail(); void prefetchMeer(item); }} onMouseEnter={intentie} onFocus={intentie}>
+          <a className="btn" href={berichtHref(pad)} aria-label={leesVerderNaam(item.kop)} onClick={click} onPointerDown={() => { void laadDetail(); void prefetchMeer(item); }} onMouseEnter={intentie} onFocus={intentie}>
             Lees verder
           </a>
         ) : null}

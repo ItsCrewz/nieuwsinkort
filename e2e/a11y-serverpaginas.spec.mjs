@@ -13,7 +13,7 @@ test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined, 
 
 test.beforeAll(async () => {
   const bundel = async (bestand) => {
-    const { outputFiles } = await build({ entryPoints: [bestand], bundle: true, platform: "neutral", format: "esm", write: false, logLevel: "silent" });
+    const { outputFiles } = await build({ entryPoints: [bestand], bundle: true, platform: "browser", format: "esm", write: false, plugins: [{ name: "wasm-stub", setup(b) { b.onResolve({ filter: /\.wasm$/ }, (a) => ({ path: a.path, namespace: "wasm-stub" })); b.onLoad({ filter: /.*/, namespace: "wasm-stub" }, () => ({ contents: "export default {};", loader: "js" })); } }], logLevel: "silent" });
     return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
   };
   bericht = await bundel("functions/bericht/[[pad]].ts");
