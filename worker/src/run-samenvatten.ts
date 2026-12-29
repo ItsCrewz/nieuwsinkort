@@ -22,7 +22,7 @@ import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterSum } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
-import { artKern, INVOER_RUIM, kapZinnen, merkArt, nieuweTellers, telLeeg } from "./brontekst";
+import { artVersie, INVOER_RUIM, kapZinnen, merkArt, nieuweTellers, telLeeg } from "./brontekst";
 import { externeUrl } from "./url";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
@@ -148,8 +148,9 @@ function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
     const l = normLink(b.href), id = tekstHash(l);
     rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
     if (idx < 3 && !verzamelUrl(b.href)) {
-      const a = artikelTekstCache(c.st, l) ? artKern(b.href, c.st.art![l].filter((x) => typeof x === "string" && x.trim())).join(" ") : c.artVooraf?.get(l) || "";
-      if (a) art[id] = bronTekstKern(a);
+      const vooraf = c.artVooraf?.get(l);
+      if (artikelTekstCache(c.st, l)) art[id] = artVersie(b.href, c.st.art![l]);
+      else if (vooraf) art[id] = bronTekstKern(vooraf);
     }
   });
   return { rss, art };
@@ -362,11 +363,11 @@ export async function samenvattingen(c: RunCtx) {
     bereidRoutineVoor(c);
     // ---- samenvattingen: eerst per link, daarna per titel en rubriek
     // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
-    const bronTekstVan = (k: Cluster) => {
-      const l = normLink(k.c[0].href);
-      const art = st.art?.[l]?.join(" ") || c.artVooraf.get(l) || "";
-      return [k.c.slice(0, 4).map((b) => `${b.t || ""} ${b.s || ""}`).join(" "), art].filter(Boolean).join(" ");
-    };
+    // Alles wat de AI als invoer kan krijgen (#1604), anders keurt hergebruik een goede som af en volgt elke run een nieuwe aanroep.
+    const bronTekstVan = (k: Cluster) => k.c.slice(0, 4).flatMap((b) => {
+      const l = normLink(b.href);
+      return [b.t, b.s, b.lang, artikelTekstCache(st, l) || c.artVooraf.get(l)];
+    }).filter(Boolean).join(" ");
     c.bronTekstVan = bronTekstVan;
     const zuiver = (som: (Sum & { at: number }) | null | undefined, bron?: string) => som && !isWeigering(som) ? zuiverSom(som, bron) : null;
     st.somAfgekeurd ||= {};

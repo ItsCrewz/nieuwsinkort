@@ -5,8 +5,7 @@ import { normLink } from "../../src/linknorm";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { externeUrl } from "./url";
 import type { Job, Res } from "./ophalen";
-import { bronTekstKern } from "./verificatie";
-import { artKern, merkArt, verschuifVersie } from "./brontekst";
+import { artKern, artVersie, merkArt, verschuifVersie } from "./brontekst";
 
 /** Gecachete artikelen hooguit elke 30 minuten opnieuw lezen. */
 export const ART_VERVERS_MS = 30 * 60e3;
@@ -100,9 +99,8 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       const oudeCode = st.artVrij?.[l] === undefined && !primairVan(r.url);
       st.art![l] = al;
       merkArt(st, l, r);
-      const kern = (x: string[]) => bronTekstKern(artKern(r.url, x).join(" "));
-      if (oud && oudeCode && oudeAl.every((p) => al.includes(p))) verschuifVersie(st, l, oud, artKern(r.url, al).join(" "));
-      else if (oud && kern(oudeAl) !== kern(al)) {
+      if (oud && oudeCode && oudeAl.every((p) => al.includes(p))) verschuifVersie(st, l, artKern(r.url, oudeAl).join(" "), artKern(r.url, al).join(" "));
+      else if (oud && artVersie(r.url, oudeAl) !== artVersie(r.url, al)) {
         // Verouderde uitgebreide uitleg niet blijven tonen.
         for (const k of clusters) {
           if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {

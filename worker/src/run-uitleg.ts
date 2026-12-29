@@ -17,10 +17,10 @@ import { Job, Res, haalArtikelBatches } from "./ophalen";
 import type { MC } from "./run-ctx";
 import { runPlafonds } from "./runslot";
 import { hash } from "./state";
-import { bronTekstKern, tekstHash } from "./verificatie";
+import { tekstHash } from "./verificatie";
 import { artikelTekstCache, verversArtikels } from "./artikel-verversen";
 import { vindClusterSum } from "./clusterhash";
-import { begrensArtOpslag, merkArt, nieuweTellers, telLeeg } from "./brontekst";
+import { artVersie, begrensArtOpslag, merkArt, nieuweTellers, telLeeg } from "./brontekst";
 import { herstelTekst } from "../../src/afkap";
 import { externeUrl } from "./url";
 import { videoToegestaan } from "./videomoment";
@@ -137,8 +137,8 @@ export async function leesVerder(c: RunCtx) {
       if (!s?.bronVersie) continue;
       for (const b of k.c.slice(0, 3)) {
         if (verzamelUrl(b.href)) continue;
-        const l = normLink(b.href), id = tekstHash(l), a = artikelTekstCache(st, l);
-        if (a && !(id in s.bronVersie.art)) s.bronVersie.art[id] = bronTekstKern(a);
+        const l = normLink(b.href), id = tekstHash(l);
+        if (artikelTekstCache(st, l) && !(id in s.bronVersie.art)) s.bronVersie.art[id] = artVersie(b.href, st.art![l]);
       }
     }
     // Vervang onleesbare bronnen door latere bronnen, alleen voor berichten zonder gecachete uitleg.
@@ -269,6 +269,8 @@ export async function leesVerder(c: RunCtx) {
     const nuLinks = new Set(mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))));
     // Terugvalkaarten behouden hun brontekst voor een volgende controle.
     for (const i of items) if (i.alleenLink) for (const b of i.bronnen || []) nuLinks.add(normLink(b.href || ""));
+    // Nog niet samengevat (bijv. tijdelijke AI-fout): vooraf opgehaalde tekst niet elke run opnieuw ophalen (#1604).
+    for (const k of c.todo || []) nuLinks.add(normLink(k.c[0].href));
     const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] }) || alleenTekst(b.href)).map((b) => normLink(b.href)));
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l) && !openLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     for (const l of Object.keys(st.artVrij || {})) if (!(l in st.art)) delete st.artVrij![l];

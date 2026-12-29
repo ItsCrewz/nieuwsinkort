@@ -6,7 +6,7 @@ import type { Res } from "./ophalen";
 import type { State } from "./state";
 import { bronTekstKern, tekstHash } from "./verificatie";
 
-export const INVOER_RUIM = 3000;
+export const INVOER_RUIM = 2000;
 export const ART_OPSLAG_MAX = 1e6;
 
 /** Deel van de opgeslagen tekst dat telt als bronversie: de oude grens, zodat meer bewaren geen hersamenvatting geeft. */
@@ -15,6 +15,11 @@ export function artKern(href: string, al: string[]): string[] {
   const past = al.reduce((n, p) => n + p.length, 0) <= ART_KERN + (al.length === 1 ? 1 : 0);
   if (past || openBron(href) || primairVan(href) || al[al.length - 1]?.startsWith("[lijst ingekort")) return al;
   return begrensAlineas(al, ART_KERN);
+}
+
+/** Vingerafdruk van een opgeslagen artikeltekst; alle plekken die bronVersie.art zetten of vergelijken gebruiken deze. */
+export function artVersie(href: string, al: string[]): string {
+  return bronTekstKern(artKern(href, al.filter((x) => typeof x === "string" && x.trim())).join(" "));
 }
 
 /** 1 = volgens de pagina vrij te gebruiken, 0 = beperkt of onbekend; geen merk = tekst van vóór #1604. */
