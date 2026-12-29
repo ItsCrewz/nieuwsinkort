@@ -78,3 +78,18 @@ console.log("artikelvideo: ok");
   assert.ok(vindVideo(item("Trump meldt aanval op Cuba"), [film("Trump: ‘VS heeft Cuba aangevallen’")]), "gebeurtenisbegrip aanval");
   assert.ok(vindVideo(item("Verstappen wint Grand Prix van Monaco"), [film("Max Verstappen wint de Grand Prix in Monaco")]), "wint + grand + prix");
 }
+// Omgedraaide deelnemers zijn een ander verhaal, ook op dezelfde plaats
+{
+  assert.ok(vindVideo(item("Ajax verslaat Feyenoord in Rotterdam"), [film("Ajax verslaat Feyenoord in Rotterdam | NOS Sport")]));
+  assert.equal(vindVideo(item("Ajax verslaat Feyenoord in Rotterdam"), [film("Feyenoord verslaat Ajax in Rotterdam")]), null);
+  assert.equal(vindVideo(item("Rusland voert grote aanval op Oekraïne uit"), [film("Oekraïne voert grote aanval op Rusland uit")]), null);
+}
+// Strafzaken: geen naam in de videotitel die niet in de geanonimiseerde artikeltekst staat
+{
+  const om = { ...item("Celstraf geëist voor overval op juwelier in Haarlem", "Het OM eist celstraf tegen de verdachte van de overval op een juwelier in Haarlem."), bronnen: [{ site: "OM", href: "https://www.om.nl/actueel/x" }] };
+  assert.ok(vindVideo(om, [film("Celstraf geëist voor overval op juwelier in Haarlem")]), "gewone titel blijft werken");
+  for (const titel of ["Celstraf geëist voor overval Jansen op juwelier in Haarlem", "Jansen: celstraf geëist voor overval op juwelier in Haarlem", "Celstraf geëist voor overval op juwelier in Haarlem | Piet J."]) {
+    assert.equal(vindVideo(om, [film(titel)]), null, titel);
+    assert.equal(vindVideo({ ...om, bronnen: [] }, [film(titel)]), null, `zonder OM-bron: ${titel}`);
+  }
+}

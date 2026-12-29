@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { haalYoutube, ruimYoutube, youtubeDag, youtubeWektijd, YOUTUBE_DAGLIMIET, YOUTUBE_DATA, YOUTUBE_INTERVAL } from "../worker/src/youtube-api";
+import { haalYoutube, ruimYoutube, youtubeDag, youtubeWektijd, VIDEO_MARGE, YOUTUBE_DAGLIMIET, YOUTUBE_DATA, YOUTUBE_INTERVAL } from "../worker/src/youtube-api";
 import { verseYoutube, YOUTUBE_MAX_LEEFTIJD } from "../src/youtube-api";
 import { YT_NIEUWS } from "../worker/src/videos";
 import { slim, merge } from "../src/dagdata";
@@ -70,7 +70,7 @@ const cache = s.map.get(YOUTUBE_DATA);
 const verval = cache.videos[0].opgehaald + YOUTUBE_MAX_LEEFTIJD;
 assert.equal(verseYoutube(cache.videos, verval - 1).length, 1);
 assert.equal(verseYoutube(cache.videos, verval).length, 0, "exact na 30 dagen weg");
-assert.equal(await youtubeWektijd(s), Math.min(...Object.values(cache.kanalen).map((k: any) => k.at), cache.videos[0].opgehaald) + YOUTUBE_MAX_LEEFTIJD);
+assert.equal(await youtubeWektijd(s), Math.min(...Object.values(cache.kanalen).map((k: any) => k.at + YOUTUBE_MAX_LEEFTIJD), cache.videos[0].opgehaald + YOUTUBE_MAX_LEEFTIJD - VIDEO_MARGE));
 nu = verval; reset(); status = 403;
 assert.deepEqual(await haalYoutube(s, "uitsluitend-testwaarde", [A], netwerk, klok), [], "ook bij API-uitval geen vervallen video");
 assert.equal(s.map.get(YOUTUBE_DATA).videos.length, 0);
@@ -78,6 +78,11 @@ assert.equal(calls[0].pathname.endsWith("channels"), true, "playlist-ID na 30 da
 await ruimYoutube(s, nu + YOUTUBE_MAX_LEEFTIJD);
 assert.equal(s.map.has(YOUTUBE_DATA), false, "alarm kan alle verlopen metadata verwijderen");
 assert.deepEqual(verseYoutube([{ ...eerste[0], api: undefined }], eerste[0].opgehaald), [], "RSS zonder API-herkomst geweigerd");
+// Vaste klok: de uitkomst mag niet afhangen van het moment waarop de test draait.
+const echteNu = Date.now, vervallen = eerste[0].opgehaald + YOUTUBE_MAX_LEEFTIJD;
+Date.now = () => vervallen - 1;
+assert.equal(slim({ artikelVideos: eerste }).artikelVideos.length, 1);
+Date.now = () => vervallen;
 assert.deepEqual(slim({ artikelVideos: eerste }).artikelVideos, [], "server verwijdert oude API-data");
 assert.equal(youtubeDag(Date.parse("2026-12-29T07:59:59Z")), "2026-12-28");
 assert.equal(youtubeDag(Date.parse("2026-12-29T08:00:00Z")), "2026-12-29");
@@ -86,6 +91,8 @@ assert.equal(youtubeDag(Date.parse("2026-07-01T07:00:00Z")), "2026-07-01");
 const bronnen = JSON.parse(readFileSync("public/bronnen.json", "utf8"));
 const ids = new Set([...Object.values(YT_NIEUWS), ...[...JSON.stringify(bronnen).matchAll(/channel_id=([\w-]+)/g)].map((m) => m[1])]);
 assert.equal(ids.size, 37, "alle bestaande kanalen inclusief Politiek");
-const merged: any = merge({ items: [], filmpjes: [], gegenereerd: new Date().toISOString() }, { items: [], filmpjes: [], artikelVideos: eerste, gegenereerd: new Date().toISOString() });
+const gegenereerd = new Date(vervallen).toISOString();
+const merged: any = merge({ items: [], filmpjes: [], gegenereerd }, { items: [], filmpjes: [], artikelVideos: eerste, gegenereerd });
 assert.deepEqual(merged.artikelVideos, [], "merge neemt geen vervallen metadata over");
+Date.now = echteNu;
 console.log("YouTube API: quotum, cache, terugval, fouten en verval geslaagd");

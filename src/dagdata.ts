@@ -1,4 +1,4 @@
-import { verseYoutube } from "./youtube-api";
+import { verseYoutube, YOUTUBE_MAX_LEEFTIJD } from "./youtube-api";
 import { publiekePrimaireKaart } from "./primaire-bronnen";
 import { aparteKaart } from "./aparte-kaart";
 // Cloudflare Pages Function: /data.json = data.json van de routine (08:00, statisch in dist/)
@@ -59,7 +59,10 @@ const kopMet = (eind: number) => {
 /** `data-vooraf` (C1): tweede regel = ETag plus tot wanneer (ms) de al verwerkte body ongewijzigd uitgegeven mag worden: niet voorbij 10:00 (gisteren-video's), middernacht of een uur. Oude opslag zonder ` klaar=` blijft werken. */
 export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
   let eind = Math.min(cacheGrens(nu), nu + 3600e3);
-  try { eind = Math.min(eind, nu + videoCacheMs(JSON.parse(body), nu)); } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
+  try {
+    const data = JSON.parse(body); // ook niet voorbij het verval van de oudste artikelvideo: het snelle pad parset niet
+    eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
+  } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2 rubriek=3\n${body}`;
 }
 
@@ -264,8 +267,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
             // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
-            if (ruw.includes('"artikelVideos"') || ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw)) {
-              const parsed = JSON.parse(ruw), fix = metHoofdselectie(zonderOverzichten(corrigeerData(parsed)), nu);
+            if (ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw)) {
+              const parsed = JSON.parse(ruw), fix = zonderOverzichten(corrigeerData(parsed));
               if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
             }
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });

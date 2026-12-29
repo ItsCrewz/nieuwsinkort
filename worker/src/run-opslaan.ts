@@ -2,6 +2,7 @@ import type { RunCtx } from "./run-ctx";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 import { schrijfRun, uurFout } from "../../src/kv";
 import { ams } from "../../src/tijd";
+import { zonderOphaaltijd } from "../../src/youtube-api";
 import { datumNL } from "./basis";
 import { groqTokens, telOp, type LlmState, verschilStand } from "./llm";
 import { MEER_MIN_MS, bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, schrijfState, verwijderDumpertState, type KvStand, uurInhoudVandaag } from "./opslag";
@@ -55,18 +56,15 @@ export async function kvOpslaan(c: RunCtx) {
     const kvDag = await leesKvDag(c.runner.ctx.storage, U), pubInt = publiceerInterval(kvDag);
     const schrijfUur = moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
     // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
-    let voorafNieuw: { h: string; waarde: string; vervalt?: number } | null = null;
+    let voorafNieuw: { h: string; waarde: string } | null = null;
     if (stat) {
       try {
         const sv = await env.NIEUWS.get("sv-klaar", "json");
         const H: any = schrijfUur ? out : await env.NIEUWS.get("uur", "json");
         if (Array.isArray(H?.items)) H.items = H.items.filter((i: any) => !isWeigering(i));
         if (H) {
-          const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body), h = `${A.iso}|${await etag(await berekenBody(zonderGisteren(stat), zonderGisteren(H), sv, Date.now()))}`;
-          if (moetPubliceren(ks["data-vooraf"], h, now, pubInt)) {
-            const vs = JSON.parse(body).artikelVideos;
-            voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body), ...(vs?.length ? { vervalt: Math.floor(Math.min(...vs.map((v: any) => v.opgehaald + 30 * 86400e3)) / 1000) } : {}) };
-          }
+          const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body), h = `${A.iso}|${await etag(zonderOphaaltijd(await berekenBody(zonderGisteren(stat), zonderGisteren(H), sv, Date.now())))}`;
+          if (moetPubliceren(ks["data-vooraf"], h, now, pubInt)) voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body) };
         }
       } catch { console.error("data-vooraf berekenen mislukt"); }
     }
@@ -80,11 +78,7 @@ export async function kvOpslaan(c: RunCtx) {
     out.meta.kvWritesDag = kvDag + out.meta.kvWritesRun; out.meta.publiceerInterval = Number.isFinite(pubInt) ? Math.round(pubInt / 60e3) : "hartslag";
     let stateOpgeslagen = false;
     // tellende proxy: slaagt de put niet, dan komt de stand niet in `wijz` en probeert de volgende run het opnieuw
-    const kvPut = async (naam: string, v: string, h: string | undefined) => {
-      const vervalt = naam === "data-vooraf" ? voorafNieuw?.vervalt : naam === "uur" && c.artikelVideos?.length ? Math.floor(Math.min(...c.artikelVideos.map((v) => v.opgehaald + 30 * 86400e3)) / 1000) : undefined;
-      await env.NIEUWS.put(naam, v, vervalt ? { expiration: vervalt } : undefined);
-      wijz[naam] = { at: now, ...(h !== undefined ? { h } : {}) };
-    };
+    const kvPut = async (naam: string, v: string, h: string | undefined) => { await env.NIEUWS.put(naam, v); wijz[naam] = { at: now, ...(h !== undefined ? { h } : {}) }; };
     const uurGelukt = await schrijfRun({ put: async (k: string, v: string) => {
       if (k === "uur") { if (schrijfUur) await kvPut("uur", v, uurH); }
       else if (k === "meer") { if (schrijfMeer) await kvPut("meer", v, meerH); }

@@ -2,6 +2,7 @@
 import type { Item, Video } from "./types";
 import { youtubeId } from "./slug";
 import { veiligeUrl } from "./url";
+import { primairVan } from "./primaire-bronnen";
 
 // ---- Matching -------------------------------------------------------------------------------------------------
 
@@ -86,10 +87,40 @@ function inhoudPast(kop: string, titel: string): boolean {
   return b.size > 0 && (eigen(b, a).length === 0 || eigen(a, b).length === 0);
 }
 
+// Deelnemers in een andere volgorde draaien de gebeurtenis om ("Ajax verslaat Feyenoord"). Een plaats na in/bij/te/uit is geen deelnemer.
+function andereVolgorde(kop: string, titel: string): boolean {
+  const lees = (s: string) => {
+    const r = new Map<string, { hoofd: boolean; plaats: boolean }>();
+    for (const m of s.matchAll(/\p{L}[\p{L}'’]*/gu)) {
+      const v = stam(m[0]);
+      if (!r.has(v)) r.set(v, { hoofd: /^\p{Lu}/u.test(m[0]), plaats: /(?:^|\s)(?:in|bij|te|uit)\s+$/i.test(s.slice(0, m.index)) });
+    }
+    return r;
+  };
+  const a = lees(kop), b = lees(titel);
+  const deelt = (v: string) => {
+    const x = a.get(v), y = b.get(v);
+    return !!x && !!y && (x.hoofd || y.hoofd) && !x.plaats && !y.plaats && !GENERIEK.has(v) && (v === "amerika" || !BEGRIPPUNT.has(v));
+  };
+  return [...a.keys()].filter(deelt).join(" ") !== [...b.keys()].filter(deelt).join(" ");
+}
+
+type Artikel = Pick<Item, "kop" | "ai" | "t"> & Partial<Pick<Item, "samenvatting" | "punten" | "bronnen">>;
+// Strafzaken: de titel mag niets noemen dat niet in de (geanonimiseerde) artikeltekst staat, dus ook geen naam van een verdachte.
+const STRAFZAAK = /verdacht|veroordeel|beklaagd|celstraf|gevangenisstraf|werkstraf|taakstraf|\bge[eë]ist\b|\beist\b|openbaar ministerie|officier van justitie|rechtbank|gerechtshof|rechtszaak|aangehouden|aanhouding|gearresteerd|arrestatie|opgepakt|vervolg(?:t|d|ing)\b/i;
+function onthultNaam(item: Artikel, titel: string): boolean {
+  const tekst = [item.kop, item.ai, item.samenvatting, ...(item.punten || [])].filter(Boolean).join(" ");
+  const om = item.bronnen?.some((b) => primairVan(b?.href)?.id === "om");
+  if (!om && ![tekst, titel].some((s) => STRAFZAAK.test(s) || /\bOM\b/.test(s))) return false;
+  const bekend = tokens(tekst);
+  return [...tokens(titel)].some((w) => !bekend.has(w) && !INHOUD_STOP.has(w));
+}
+
 /** Score voor een video bij een artikel; 0 als de kandidaat niet streng genoeg past. De beschrijving van de video (ai) is aanvullend bewijs voor namen en begrippen (half gewicht). */
-export function videoScore(item: Pick<Item, "kop" | "ai" | "t">, v: Pick<Video, "titel" | "t"> & { ai?: string }): number {
+export function videoScore(item: Artikel,v: Pick<Video, "titel" | "t"> & { ai?: string }): number {
   if (typeof item.t !== "number" || typeof v.t !== "number" || Math.abs(item.t - v.t) > VENSTER) return 0;
   if (tegenstrijdig(item.kop, v.titel) || !inhoudPast(item.kop, v.titel)) return 0;
+  if (andereVolgorde(item.kop, v.titel) || onthultNaam(item, v.titel)) return 0;
   const art = woorden(`${item.kop}. ${item.ai || ""}`), kop = woorden(item.kop), vid = woorden(v.titel);
   // Dezelfde uitslag bij andere deelnemers is een ander verhaal; beschrijvingen mogen dit niet repareren.
   if (kop.namen.size && vid.namen.size && ![...kop.namen].some((w) => vid.namen.has(w))) return 0;

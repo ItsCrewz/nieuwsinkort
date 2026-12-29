@@ -1,6 +1,7 @@
 // Opslagbeleid van de uur-Worker (#452): KV (1.000 schrijfacties per dag) alleen bij wijziging, met een hartslag
 // van 50 minuten zodat een uurlijkse cron gedrag en inhoud houdt. State en caches staan primair in DO-opslag.
 // Pure logica (geen Cloudflare-imports), getest met nep-opslag in tests/kv-opslag.test.ts.
+import { zonderOphaaltijd } from "../../src/youtube-api";
 
 /** Hartslag: bij uurlijks draaien (±60 min tussen runs) is een schrijfactie altijd "aan de beurt"; 50, niet 60, vangt jitter op. */
 export const HARTSLAG_MS = 50 * 60e3;
@@ -101,7 +102,7 @@ export function uurInhoud(out: any): string {
   for (const [k, v] of Object.entries(bronstats || {})) { const { ok: _ok, laatsteFout: _lf, storing, ...r } = v as any; if (storing) delete r.fout; bs[k] = r; }
   let w = weer;
   if (weer && typeof weer === "object") { const { bijgewerkt: _b, nu: _n, vandaag: _v, ...r } = weer; w = r; }
-  return JSON.stringify({ ...rest, bronstats: bs, weer: w });
+  return zonderOphaaltijd(JSON.stringify({ ...rest, bronstats: bs, weer: w }));
 }
 
 /** Gisteren-terugval verandert de publicatiehash van vandaag niet. */

@@ -1,4 +1,4 @@
-// De Budget-DO serialiseert alle toegang: reserveren vóór netwerk-I/O, geen KV-teller.
+// De Budget-DO draait hooguit één ronde tegelijk: reserveren vóór netwerk-I/O, geen KV-teller.
 import { YOUTUBE_MAX_LEEFTIJD, verseYoutube, type ArtikelYoutube } from "../../src/youtube-api";
 import { UA } from "./ua";
 import { haal } from "./haal";
@@ -7,6 +7,8 @@ const apiFetch: typeof fetch = (input) => haal(String(input), { ua: UA, accept: 
 export const YOUTUBE_DAGLIMIET = 600;
 export const YOUTUBE_INTERVAL = 2 * 3600e3;
 const KANAAL_VERS = 29 * 86400e3;
+/** Video's gaan een dag vóór de bewaartermijn weg, zodat ook een oudere KV-kopie op tijd wordt opgeschoond. */
+export const VIDEO_MARGE = 86400e3;
 export const YOUTUBE_DATA = "youtube-api-data";
 const METER = "youtube-api-meter";
 interface Opslag { get<T>(key: string): Promise<T | undefined>; put(key: string, value: any): Promise<unknown>; delete(key: string): Promise<unknown> }
@@ -18,12 +20,23 @@ export async function ruimYoutube(opslag: Opslag, nu: number) {
   const d = await opslag.get<Data>(YOUTUBE_DATA);
   if (!d) return;
   d.kanalen = Object.fromEntries(Object.entries(d.kanalen).filter(([, k]) => nu - k.at < YOUTUBE_MAX_LEEFTIJD));
-  d.videos = verseYoutube(d.videos, nu);
+  d.videos = verseYoutube(d.videos, nu + VIDEO_MARGE);
   if (!Object.keys(d.kanalen).length && !d.videos.length && nu - d.poging >= YOUTUBE_INTERVAL) await opslag.delete(YOUTUBE_DATA);
   else await opslag.put(YOUTUBE_DATA, d);
 }
 
-/** Alleen aanroepen onder de mutex van Budget; maximaal 45 netwerkcalls per DO-aanroep. */
+interface VideoKv { get(key: string, type: "json"): Promise<any>; put(key: string, value: string): Promise<unknown>; delete(key: string): Promise<unknown> }
+/** Alleen als de uurrun weken stilstaat: verlopen metadata uit KV halen. Geen vervaltijd op de sleutels, want dan verdwijnen ook de artikelen. */
+export async function ruimKvYoutube(kv: VideoKv, nu: number) {
+  const uur = await kv.get("uur", "json");
+  if (!Array.isArray(uur?.artikelVideos)) return;
+  const vers = verseYoutube(uur.artikelVideos, nu + VIDEO_MARGE);
+  if (vers.length === uur.artikelVideos.length) return;
+  await kv.delete("data-vooraf"); // afgeleide kopie; zonder valt de Function terug op `uur`
+  await kv.put("uur", JSON.stringify({ ...uur, artikelVideos: vers }));
+}
+
+/** Hooguit één ronde tegelijk (Budget bewaakt dat, buiten zijn budgetmutex); maximaal 45 netwerkcalls per DO-aanroep. */
 export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, kanalen: string[], netwerk: typeof fetch = apiFetch, klok = Date.now): Promise<ArtikelYoutube[]> {
   const nu = klok();
   if (!sleutel) { await opslag.delete(YOUTUBE_DATA); return []; }
@@ -82,6 +95,6 @@ export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, k
 
 export async function youtubeWektijd(opslag: Opslag): Promise<number | null> {
   const d = await opslag.get<Data>(YOUTUBE_DATA);
-  const tijden = d ? [...Object.values(d.kanalen).map((k) => k.at), ...d.videos.map((v) => v.opgehaald)] : [];
-  return tijden.length ? Math.min(...tijden) + YOUTUBE_MAX_LEEFTIJD : null;
+  const tijden = d ? [...Object.values(d.kanalen).map((k) => k.at + YOUTUBE_MAX_LEEFTIJD), ...d.videos.map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD - VIDEO_MARGE)] : [];
+  return tijden.length ? Math.min(...tijden) : null;
 }

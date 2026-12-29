@@ -3,6 +3,8 @@ export const YOUTUBE_MAX_LEEFTIJD = 30 * 86400e3;
 export type ArtikelYoutube = {
   api: "youtube-v3"; titel: string; href: string; kanaal: string; t: number; opgehaald: number;
 };
+/** `opgehaald` verandert bij elke ophaalronde en mag alleen geen extra KV-publicatie veroorzaken. */
+export const zonderOphaaltijd = (json: string) => json.replace(/"opgehaald":\d+/g, "");
 export function verseYoutube(lijst: unknown, nu = Date.now()): ArtikelYoutube[] {
   return Array.isArray(lijst) ? lijst.filter((v): v is ArtikelYoutube => v?.api === "youtube-v3" &&
     typeof v.titel === "string" && !!v.titel && typeof v.kanaal === "string" &&
