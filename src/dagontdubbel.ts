@@ -76,7 +76,8 @@ function context(i: DagKaart): string[] {
   if (/storm|vlucht/.test(k)) voeg("kust", l.match(/\b(?:oostkust|westkust)\b/g) || []);
   if (/\b(?:gelukt|succes|geslaagd)\b/.test(k)) voeg("resultaat", ["goed"]);
   if (/\bmislukt\b|\bniet\b.*(?:reparatie|herst|gelukt)|(?:herst|repar).*\bniet\b/.test(k)) voeg("resultaat", ["mislukt"]);
-  if (/\b(?:geen|nooit)\b/.test(k)) voeg("ontkenning", ["ja"]);
+  // "Geen geld overmaken" of "geen toegang" is een gevolg, geen ontkenning van het nieuws.
+  if (/\b(?:geen|nooit)\b/.test(k.replace(/\bgeen (?:geld (?:meer )?(?:overmaken|opnemen|pinnen)|toegang)\b/g, ""))) voeg("ontkenning", ["ja"]);
   if (/\b(?:andere|aparte|tweede|nieuwe) (?:rechtszaak|zaak|procedure|brand|reparatie)\b/.test(k)) voeg("ander", [k]);
   if (/\b(?:serie|seizoen)\b/.test(k)) {
     const m = k.match(/\b(?:tweede|derde|vierde) seizoen\b|\bseizoen [2-9]\b/);
@@ -156,13 +157,22 @@ const SPAARGELD_GEBLOKKEERD = /\b(?:niet|geen)\b[^.!?;]{0,40}\b(?:bij|toegang (?
 const BANKUITVAL = /\b(?:storing\w*|offline(?! (?:betalen|bankieren|betaal\w*)))\b/i;
 const TOEGANG_GEBLOKKEERD = /\b(?:niet|onmogelijk|mislukt|uitgeschakeld|uitgezet|geblokkeerd|blokkeer\w*|onbereikbaar|offline)\b/i;
 // Vervolgverhalen: eigen kaart, ook als ze de storing en de banken noemen.
-const ANDER_BANKNIEUWS = /\b(?:gedupeerden|oproep|gezocht|jaarcijfers|uitkeringen?|uitbetal\w*|leefgeld\w*|pinnen)\b|(?<!Nederlandse )\bgemeenten?\b/i;
+const VERVOLGONDERWERP = /\b(?:gedupeerden|oproep|gezocht|jaarcijfers|uitkeringen?|uitbetal\w*|leefgeld\w*)\b/i;
+// Een gevolg (pinnen, een gemeente) is pas een eigen verhaal als de kop niet zelf de storing bij een bank meldt.
+const GEVOLG = /\bpinnen\b|(?<!Nederlandse )\bgemeenten?\b/i;
+const MELDT_STORING = /\b(?:storing\w*|cyber\w*|\w*aanval\w*|\w*incident\w*|hack\w*|uitval\w*|uitgevallen|offline|plat|klanten)\b/i;
+// Geld van een gemeente dat blijft liggen is wel een eigen verhaal.
+const GEMEENTEGELD = /^(?=.*(?<!Nederlandse )\bgemeenten?\b)(?=.*\b(?:betalen|betaling\w*)\b)/i;
+const isVervolg = (kop: string) => VERVOLGONDERWERP.test(kop) || GEMEENTEGELD.test(kop) ||
+  GEVOLG.test(kop) && !(MELDT_STORING.test(kop) && bankNamen(kop).size);
+// Een kop die zelf de actuele uitval meldt; nodig om twee berichten over één bank te koppelen.
+const UITVALKOP = /\b(?:storing|uitval|uitgevallen|offline|plat)\b|\b(?:niet|geen) (?:[\w-]+ ){0,2}(?:inloggen|betalen|pinnen|overmaken)\b/i;
 // Zo'n oproep binnen een al gebundelde storingskaart telt niet mee en blokkeert die kaart niet.
 const OPROEP = /\b(?:oproep|gedupeerden)\b/i;
 const ANDER_INCIDENT = /\b(?:apart\w*|ander\w*|tweede|volgend\w*) (?:\w+[ -])?(?:(?:cyber|beveiligings|veiligheids|security[ -]?)?incident|storing|cyberaanval)\w*\b|\b(?:weer|opnieuw) (?:offline|getroffen|onbereikbaar)\b|\b(?:opnieuw|na (?:het )?herstel)\b[^.!?;]{0,40}\b(?:niet inlog\w*|uitval\w*|uitgevall\w*|storing\w*|offline|(?:cyber|beveiligings|veiligheids)?incident)\b|\b(?:gepland onderhoud|stroomstoring)\b/i;
 const TERUGBLIK = /\b(?:terugblik|reconstructie)\b|\b(?:vorige?|afgelopen) (?:week|maand|jaar)\b|\b\d+ (?:dagen|weken|maanden|jaar) geleden\b/i;
 // Zijpaden (rechtszaak, geld, test, politiek) zijn geen storing; alleen een actueel signaal verbindt op banknamen.
-const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compensatie|\w*vergoeding\w*|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
+const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compensatie|versterk\w*|eis(?:t|en)|minder storingen|\w*vergoeding\w*|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
 const ACTUEEL = /\b(?:inlogproblemen|onbereikbaar|plat|stil|getroffen|treft|kampen|hinder)\b|\b(?:hebben|heeft|is er|zijn er|door)\b[^.!?;]{0,30}(?:(?:cyber|beveiligings|veiligheids|security)[ -]?incident|cyberaanval)/i;
 const AANVALSTYPE = /\b(ransomware|phishing|ddos|datalek)\w*\b/gi;
 const GELEKT = /\b(?:klant)?gegevens\b[^.!?;]{0,35}\b(?:gelekt|uitgelekt|op straat)\b/i;
@@ -170,6 +180,9 @@ const INCIDENTDATUM = /\b(?:(?:op|van|in) (\d{1,2}) |(?:in|van) )(januari|februa
 const MAANDEN = "januari februari maart april mei juni juli augustus september oktober november december".split(" ");
 const ACHTERGROND = /^(?:ook|eerder\w*)\b|\bna (?:eerdere )?incidenten\b|\bheeft .* klanten in\b/i;
 const OVERZICHT = /\blive(?:blog)?\b|;|\boverzicht\b/i;
+const ONTKEND = /\bgeen\b[^.!?;]{0,40}\b(?:ransomware|phishing|ddos|datalek)\w*/gi;
+// Waar een bank gevestigd is, zegt niet waar de storing speelt.
+const ZETEL = /\b(?:gevestigd|hoofdkantoor)\b[^,.!?;]*/gi;
 
 // Wie de eigenaar is, zegt niet waar het incident speelt.
 const EIGENDOM = /\b(?:(?:onderdeel|dochter\w*|eigendom) van|overgenomen door|behoort tot|valt onder|in \p{L}+ handen)\b[^,.!?;]*|[^,.!?;]*\b(?:moeder(?:bedrijf|concern|bank|maatschappij)?|eigenaar)\b[^,.!?;]*/giu;
@@ -198,8 +211,8 @@ const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i]
 function bankDeel(i: DagKaart) {
   const kop = i.kop || "";
   const t = [kop, i.ai, i.samenvatting].filter(Boolean).join(". ");
-  if (OVERZICHT.test(kop) || ANDER_BANKNIEUWS.test(kop)) return;
-  const types = [...t.matchAll(AANVALSTYPE)].map((m) => m[1].toLowerCase());
+  if (OVERZICHT.test(kop) || isVervolg(kop)) return;
+  const types = [...t.replace(ONTKEND, "").matchAll(AANVALSTYPE)].map((m) => m[1].toLowerCase());
   if (GELEKT.test(t)) types.push("datalek");
   const cyber = !!types.length || BANKINCIDENT.test(t);
   const zinnen = t.split(/[.!?;]+/);
@@ -211,7 +224,7 @@ function bankDeel(i: DagKaart) {
   const namen = bankNamen(t);
   const buitenland = (zin: string) => BUITEN_WOORD.test(zin.replace(EIGENDOM, "")) && !heeftNlAnker(zin);
   const buiten = buitenland(kop) || zinnen.some((zin) => buitenland(zin) && !ACHTERGROND.test(zin.trim()));
-  const plaatsen = [...t.matchAll(/\b(?:in|te) ((?:Den )?\p{Lu}[\p{L}-]+)/gu)].map((m) => m[1])
+  const plaatsen = [...t.replace(ZETEL, "").matchAll(/\b(?:in|te) ((?:Den )?\p{Lu}[\p{L}-]+)/gu)].map((m) => m[1])
     .filter((p) => BUITEN_WOORD.test(p) || heeftNlAnker(p) && !/^Nederland/i.test(p)).map(norm);
   const aantal = /\b(\d+|twee|drie|vier|vijf) (?:nederlandse banken|banken in nederland)\b/i.exec(t)?.[1];
   const incidentDag = t.match(/\b(?:incident|storing|aanval) van ((?:maan|dins|woens|donder|vrij|zater|zon)dag)\b/i)?.[1].toLowerCase();
@@ -225,7 +238,7 @@ function bankDeel(i: DagKaart) {
       .toISOString().slice(0, 10).split("-").map(Number).reverse() : [];
   // Een waarschuwing telt alleen als zijpad wanneer de kop zelf geen uitval meldt.
   const zijpad = ZIJPAD.test(kop) || /\bOM\b/.test(kop) || /\bwaarschuw/i.test(kop) && !isUitval(kop);
-  return { namen, cyber, uitval, actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik: TERUGBLIK.test(t) };
+  return { namen, cyber, uitval, uitvalkop: UITVALKOP.test(kop), actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik: TERUGBLIK.test(t) };
 }
 
 function bankProfiel(i: DagKaart, profielen: Map<DagKaart, ReturnType<typeof bankDeel>>) {
@@ -275,8 +288,11 @@ export function dagVergelijker(items: DagKaart[]) {
   const perDeelpaar = (a: DagKaart, b: DagKaart, toets: (x: DagKaart, y: DagKaart) => boolean) =>
     oorspronkelijkeDelen.get(a)!.some((x) => oorspronkelijkeDelen.get(b)!.some((y) => toets(x, y)));
   // Een vervolgverhaal (kop) over een getroffen bank gaat nooit op in de storingskaart, ook niet na AI.
-  const vervolgNaast = (a: DagKaart, b: DagKaart) => ANDER_BANKNIEUWS.test(b.kop || "") && !ANDER_BANKNIEUWS.test(a.kop || "") &&
-    oorspronkelijkeDelen.get(a)!.some((d) => { const p = bankDelen.get(d); return !!p && !p.zijpad && overlapt(p.namen, bankNamen(tekst(b))); });
+  const vervolgNaast = (a: DagKaart, b: DagKaart) => {
+    if (!isVervolg(b.kop || "") || isVervolg(a.kop || "")) return false;
+    const genoemd = bankNamen(tekst(b)), naamloos = !genoemd.size && /\bbank(?:en)?\b/i.test(tekst(b));
+    return oorspronkelijkeDelen.get(a)!.some((d) => { const p = bankDelen.get(d); return !!p && !p.zijpad && (naamloos || overlapt(p.namen, genoemd)); });
+  };
   const vervolgVeto = (a: DagKaart, b: DagKaart) => vervolgNaast(a, b) || vervolgNaast(b, a);
   const bankVeto = (a: DagKaart, b: DagKaart) => vervolgVeto(a, b) || perDeelpaar(a, b, bankBotst);
   const feitenPassen = (a: DagKaart, b: DagKaart) => !perDeelpaar(a, b, (x, y) => {
@@ -313,6 +329,10 @@ export function dagVergelijker(items: DagKaart[]) {
     const bankA = bankAnkers.get(a), bankB = bankAnkers.get(b);
     if (bankA && bankB && overlapt(bankA, bankB) &&
         (!strijdig.has(a) || !strijdig.get(a)!.has(b))) return 0.9;
+    // Dezelfde ene bank, en beide koppen melden de uitval: dat is dezelfde storing.
+    const eenBank = [...delenA, ...delenB].map((d) => bankDelen.get(d));
+    if (eenBank.every((p) => p && p.uitvalkop && p.uitval && !p.zijpad && p.namen.size === 1) &&
+        new Set(eenBank.flatMap((p) => [...p!.namen])).size === 1 && dag(a) && dag(a) === dag(b)) return 0.9;
     let score = 1;
     for (const x of delenA) for (const y of delenB) {
       const px = bankDelen.get(x), py = bankDelen.get(y);
@@ -455,8 +475,8 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   });
   const cat = bankincident && ["buitenland", "tech"].includes(hoofd.cat || "") && leden.some((i) => i.cat === "nl")
     ? "nl" : hoofd.cat;
-  // Een buitenlandwoord in een binnenlands bankincident is achtergrond en mag de kaart bij het laden niet verplaatsen.
-  const dagLand = bankincident && cat === "nl" && oorspronkelijkeDelen.some((i) => heeftNlAnker(tekst(i)) || BUITEN_WOORD.test(tekst(i))) ? "nl" : undefined;
+  // Buitenlandwoorden en -feeds zijn bij een binnenlands bankincident achtergrond; bij het laden niet verplaatsen.
+  const dagLand = bankincident && cat === "nl" ? "nl" : undefined;
   const samenvatting = routine?.samenvatting || beste.samenvatting;
   const punten = routine?.punten?.length ? routine.punten : hoofd.punten?.length ? hoofd.punten : volgorde.find((i) => i.punten?.length)?.punten;
   const beperking = bankincident && ![samenvatting, ...(punten || []).slice(0, 3)].some((s) => SPAARGELD_GEBLOKKEERD.test(s || ""))

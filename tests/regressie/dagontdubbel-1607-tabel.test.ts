@@ -1,0 +1,128 @@
+// Refs #1608: alle gevallen uit de reviews van #1627, in elke volgorde, in de frontend en via de Worker.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { herindeel } from "../../src/regio";
+import { ontdubbelDag, type DagKaart } from "../../src/dagontdubbel";
+import { verifieerDag } from "../../worker/src/dagverificatie";
+
+type Kaart = DagKaart & { id: string; cat: string; t: number; kop: string; bronnen: NonNullable<DagKaart["bronnen"]> };
+const t = Date.parse("2026-12-29T10:00:00Z");
+// Een derde element is de samenvatting; standaard is die gelijk aan de uitleg.
+type Bericht = [kop: string, ai: string, extra?: Partial<Kaart>];
+const kaart = ([kop, ai, extra]: Bericht, n: number): Kaart => ({
+  id: "k" + n, cat: "nl", t, kop, ai, samenvatting: ai,
+  bronnen: [{ site: "bron" + n, href: "https://voorbeeld.nl/" + n }], ...extra,
+});
+const vraag = async (_sys: string, user: string) => JSON.stringify({
+  paren: (JSON.parse(user).paren as string[]).map((id) => ({ id, zelfde: true })),
+});
+function permutaties<T>(items: T[]): T[][] {
+  return items.length < 2 ? [items] : items.flatMap((item, n) =>
+    permutaties(items.filter((_, m) => m !== n)).map((rest) => [item, ...rest]));
+}
+
+const fixture = (naam: string): { items: Kaart[] } => JSON.parse(readFileSync(`tests/regressie/fixtures/bankkaarten-${naam}.json`, "utf8"));
+const eerste = JSON.parse(readFileSync("tests/regressie/fixtures/bankkaarten-1607.json", "utf8")) as Record<string, Kaart[]>;
+const middag = fixture("1608-1215").items, halfTwaalf = fixture("1608-1130").items;
+const echt = (ids: string[], items: Kaart[]) => ids.map((id) => items.find((i) => i.id === id)!);
+const als = ([kop, ai, extra]: Bericht): Bericht => [kop, ai, extra];
+
+const nietBetalen = "Door een grote storing kunnen klanten van ING niet betalen of inloggen.";
+const beide = "Bij ING en Rabobank kunnen klanten niet inloggen.";
+const lopend: Bericht = ["Cyberincident legt inloggen plat bij ING en Rabobank", beide];
+const cyberKop = "Inloggen bij Ayvens en NIBC mislukt door cyberincident";
+const geenToegang = "Klanten van Ayvens en NIBC kunnen niet inloggen.";
+const drie = "BNG, NIBC en Ayvens hebben een cyberincident; klanten kunnen niet inloggen.";
+const plat = "Cyberincident legt digitaal bankieren plat";
+
+const positief: [string, Bericht[] | Kaart[]][] = [
+  ["p1 pinnen in de kop", [["Grote storing bij ING treft klanten in heel Nederland", nietBetalen], ["Grote storing bij ING: klanten kunnen niet pinnen", nietBetalen]]],
+  ["p2 pinnen na cyberaanval", [["Cyberaanval treft ING en Rabobank", beide], ["Klanten ING en Rabobank kunnen niet pinnen na cyberaanval", "Door een cyberaanval kunnen klanten van ING en Rabobank niet betalen."]]],
+  ["p3 inloggen", [["Storing bij ING treft klanten", "Door een storing kunnen klanten van ING niet inloggen."], ["ING-klanten kunnen niet inloggen door storing", "Klanten van ING kunnen door een storing niet inloggen."]]],
+  ["p3 betalen", [["Storing bij Rabobank treft klanten", "Door een storing kunnen klanten van Rabobank niet betalen."], ["Rabobank-klanten kunnen niet betalen door storing", "Klanten van Rabobank kunnen door een storing niet betalen."]]],
+  ["p3 overmaken", [["Storing bij ING treft klanten", "Door een storing kunnen klanten van ING geen geld overmaken."], ["ING-klanten kunnen geen geld overmaken door storing", "Klanten van ING kunnen door een storing geen geld overmaken."]]],
+  ["p3 pinnen zonder storingswoord", [["Storing bij ING treft klanten", nietBetalen], ["ING-klanten kunnen niet pinnen", nietBetalen]]],
+  ["p4 gemeente in de kop", [["Storing bij Rabobank legt internetbankieren plat", "Door een storing kunnen klanten van Rabobank niet inloggen."], ["Gemeente Utrecht: Rabobank-storing, inloggen lukt niet", "Door een storing kunnen klanten van Rabobank niet inloggen."]]],
+  ...["De Nederlandsche Bank", "De Europese Centrale Bank"].flatMap((toezicht): [string, Bericht[]][] => [
+    [`p5 ${toezicht}`, [["Storing bij ING legt bankapp plat", `Klanten van ING kunnen niet inloggen. ${toezicht} volgt de storing.`], ["Storing bij ING legt bankapp plat", "Klanten van ING en Rabobank kunnen niet inloggen."]]],
+    [`p5 ${toezicht}, drie banken`, [[cyberKop, `${geenToegang} ${toezicht} volgt het incident.`], [cyberKop, "Klanten van Ayvens, NIBC en BNG kunnen niet inloggen."]]],
+  ]),
+  ...["Ayvens is onderdeel van het Franse Société Générale.", "Ayvens is een dochter van de Franse bank Société Générale.", "Het Franse Société Générale is eigenaar van Ayvens."]
+    .map((zin): [string, Bericht[]] => [`p6 ${zin}`, [[cyberKop, geenToegang], [cyberKop, `${geenToegang} ${zin}`]]]),
+  ...["ING, ABN AMRO en Rabobank hebben geen problemen.", "ING, ABN AMRO en Rabobank zijn niet getroffen.", "Er zijn geen problemen bij ING en Rabobank."]
+    .map((zin): [string, Bericht[]] => [`p7 ${zin}`, [[cyberKop, drie], [cyberKop, `${geenToegang} ${zin}`]]]),
+  ["p8 een of twee banken", [[plat, beide], [plat, "Bij ING kunnen klanten niet inloggen."]]],
+  ["p8 nieuwe storing", [["Inloggen bij ING en Rabobank lukt niet door storing", "De klanten kunnen hun rekening niet openen."], ["Inloggen bij ING en Rabobank lukt niet door nieuwe storing", "De klanten kunnen hun rekening niet openen."]]],
+  ["p9 echte kaarten 10:45", echt(["47rnyg36", "4emnoqdw"], eerste["1045"])],
+  ["p9 echte kaarten 11:15", echt(["47rnyg36", "4emnoqdw"], eerste["1115"])],
+  ["p9 echte kaarten 11:30", halfTwaalf.filter((i) => ["47rnyg36", "9v7viuib", "0jkcp39h", "9wngs7m2", "alun5j1l"].includes(i.id))],
+  ["p9 echte kaarten 12:15", echt(["47rnyg36", "9v7viuib", "0jkcp39h", "9wngs7m2", "alun5j1l"], middag)],
+  ["spaarder: zetel van de bank is geen incidentplaats", [["Storing bij BNG en NIBC", "BNG is gevestigd in Den Haag. Klanten van BNG en NIBC kunnen niet inloggen."], ["Storing bij BNG en NIBC", "Gemeenten in Amsterdam merken dat klanten van BNG en NIBC niet kunnen inloggen."]]],
+  ["ontkend datalek is geen type", [["Ddos-aanval legt ING en Rabobank plat", "Door een ddos-aanval kunnen klanten niet inloggen."], ["Aanval legt ING en Rabobank plat", "Klanten kunnen niet inloggen. Er zijn geen aanwijzingen voor een datalek."]]],
+];
+
+const ander = (naam: string, b: Bericht, a: Bericht = lopend): [string, Bericht[]] => [naam, [a, b]];
+const metBanken: Bericht = [plat + " bij ING en Rabobank", beide];
+const fraude = (zin: string): Bericht => [metBanken[0], `${beide} ${zin}`];
+const hoofd = echt(["47rnyg36"], halfTwaalf)[0];
+const metHoofd = (naam: string, i: Kaart): [string, Kaart[]] => [naam, [hoofd, i]];
+const negatief: [string, Bericht[] | Kaart[]][] = [
+  ["n1 Amsterdam en Rotterdam", [["Cyberincident bij Amsterdamse vestigingen van ING en Rabobank", "Door ransomware zijn de rekeningen daar offline."], ["Phishingcampagne richt zich op ING en Rabobank in Rotterdam", "De banken signaleren cyberfraude bij hun klanten."]]],
+  ["n2 Spanje", [["Cyberincident bij ING en Rabobank legt bankieren stil", "Klanten kunnen in Nederland niet inloggen."], ["Cyberaanval op ING en Rabobank in Spanje", "De getroffen banken onderzoeken wat er is gebeurd.", { samenvatting: beide }]]],
+  ["n3 reconstructie", [["Reconstructie van cyberincident bij ING en Rabobank op 5 oktober", "De bankapps lagen uren plat."], ["Bankpassen en apps van ING en Rabobank vandaag offline", "Beide banken melden een veiligheidsincident."]]],
+  ["n3 vorig jaar", [["Terugblik op de storing van vorig jaar bij ING en Rabobank", beide], lopend]],
+  ["n4 phishing en datalek", [["Cybercriminelen misbruiken namen ING en Rabobank voor valse mails", "De banken waarschuwen voor een phishingcampagne."], ["Cyberincident maakt klantgegevens van ING en Rabobank openbaar", "Beide banken onderzoeken welke gegevens zijn gelekt."]]],
+  ["n4 ransomware en phishing", [fraude("Door ransomware zijn de apps offline."), fraude("Door phishing zijn de apps offline.")]],
+  ...([
+    ["Verdachte cyberaanval ING en Rabobank voor rechter", "De verdachte zou in 2024 een aanval op de banken hebben uitgevoerd."],
+    ["OM eist celstraf voor cyberaanval op ING en Rabobank", "Het Openbaar Ministerie eist een celstraf."],
+    ["ING en Rabobank investeren miljoenen in cyberbeveiliging", "De banken verhogen hun investeringen."],
+    ["DNB test ING en Rabobank op cyberaanvallen", "De toezichthouder test de weerbaarheid van de banken."],
+    ["ING en Rabobank waarschuwen voor toename cyberaanvallen", "De banken zien meer aanvallen."],
+    ["Kamervragen over cyberaanval op ING en Rabobank", "Kamerleden stellen vragen aan de minister."],
+    ["Cyberincident ING en Rabobank kostte vorig jaar miljoenen", "De banken maakten de kosten bekend."],
+    ["ING en Rabobank melden jaarcijfers na cyberincident", "De banken behaalden meer winst."],
+    ["Kamervragen over storing bij ING en Rabobank", "Kamerleden stellen vragen aan de minister."],
+    ["ING en Rabobank versterken hun cyberbeveiliging", "De banken nemen extra maatregelen."],
+  ] as Bericht[]).map((b) => ander(`n5 ${b[0]}`, als(b))),
+  ...([
+    ["ING en Rabobank introduceren offline betalen", "De banken lanceren een nieuwe functie in hun app."],
+    ["Consumentenbond eist compensatie van ING en Rabobank na storingen", "De bond wil een vergoeding voor gedupeerde klanten."],
+    ["AFM beboet ING en Rabobank om storingen", ""],
+    ["Minder storingen bij ING en Rabobank", "Het aantal storingen bij de banken daalde."],
+    ["DNB eist van ING en Rabobank betere aanpak van storingen", "De toezichthouder vraagt maatregelen."],
+  ] as Bericht[]).map((b) => ander(`n6 ${b[0]}`, als(b))),
+  ...["afbi8ofb", "1e1ox74j", "2vwiy0am", "dfnpeny5", "2dkohfmo"].flatMap((id): [string, Kaart[]][] => {
+    const i = [...halfTwaalf, ...middag, ...Object.values(eerste).flat()].find((k) => k.id === id);
+    return i ? [metHoofd(`n7 ${i.kop}`, i)] : [];
+  }),
+  ...([
+    ["Betalingen gemeente Haarlem vertraagd door storing BNG Bank", "De storing bij BNG Bank raakt de gemeente."],
+    ["Gemeenten kunnen niet betalen door storing bij BNG Bank", "Door de storing bij BNG Bank blijven betalingen liggen."],
+    ["Daklozen in Amsterdam kunnen niet meer pinnen", "Dit komt door een security incident bij BNG Bank."],
+  ] as Bericht[]).map((b) => ander(`n7 ${b[0]}`, als(b), ["Cyberincident legt inloggen plat bij BNG en NIBC", "Bij BNG en NIBC kunnen klanten niet inloggen."])),
+  ["n8 Duitse dochter", [[cyberKop, geenToegang], [cyberKop, "Klanten van de Duitse dochter van Ayvens en NIBC kunnen niet inloggen."]]],
+  ["n8 Duitsland", [["Cyberincident legt digitaal bankieren in Duitsland plat", "Klanten van Deutsche Bank kunnen niet inloggen."], lopend]],
+  ["n9 neutrale kaart als brug", [["ING en Rabobank waarschuwen voor phishing na storing", "Door phishing zijn de bankapps offline."], ["Klanten kunnen niet inloggen bij ING en Rabobank", "De bankapps van ING en Rabobank zijn offline door een storing."], ["ING en Rabobank onderzoeken ransomware na storing", "Door ransomware krijgen klanten geen toegang tot de bankapps."]]],
+];
+
+const fouten: string[] = [];
+for (const [soort, tabel] of [["samen", positief], ["apart", negatief]] as const) {
+  for (const [naam, rij] of tabel) {
+    const kaarten = rij.map((b, n) => Array.isArray(b) ? kaart(b, n) : b);
+    assert.ok(kaarten.every(Boolean), naam);
+    const verwacht = soort === "samen" ? 1 : kaarten.length;
+    const uitkomsten = new Set<string>();
+    for (const invoer of permutaties(kaarten)) {
+      // De grote echte groepen (120 volgordes) gaan alleen heen en terug door de Worker.
+      const worker = kaarten.length < 5 || invoer[0] === kaarten[0];
+      for (const [weg, uit] of [["frontend", ontdubbelDag(invoer)], ...(worker ? [["worker", await verifieerDag(invoer, { vraag })]] : [])] as [string, Kaart[]][]) {
+        if (uit.length !== verwacht) uitkomsten.add(`${weg}: ${uit.length} i.p.v. ${verwacht}`);
+        else if (soort === "samen" && herindeel(uit[0]).cat !== "nl") uitkomsten.add(`${weg}: niet in Nederland`);
+      }
+    }
+    if (uitkomsten.size) fouten.push(`${naam}: ${[...uitkomsten].join(", ")}`);
+  }
+}
+assert.deepEqual(fouten, []);
+console.log(`dagontdubbel-1607-tabel: ${positief.length} gevallen samen, ${negatief.length} apart`);
