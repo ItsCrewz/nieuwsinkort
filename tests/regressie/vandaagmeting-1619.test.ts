@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
+import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { merge, slim } from "../../src/dagdata";
 import type { Invoer } from "../../src/dagrapport";
 import { meetVandaag } from "../../src/vandaagmeting";
 import type { Item } from "../../src/types";
@@ -22,7 +24,7 @@ const gisteren = kaart("gister01", voor - 60e3);
 const drager = kaart("drager01", voor + 3600e3, ["andere-link", "bundel01?utm_source=meet"]);
 const gewijzigd = kaart("deellink", voor + 4000, ["a"]);
 const data = (items: Item[], gegenereerd = tijd, intrekkingen: string[] = []) => ({ datum: "zondag", filmpjes: [], gegenereerd, items, ingetrokken: intrekkingen });
-const respons = data([drager, gewijzigd, gisteren], tijd, ["intrek01"]);
+const respons = { ...data([drager, gewijzigd, gisteren], tijd, ["intrek01"]), routine_gegenereerd: null };
 const uur = data([vroeg, gebundeld, ingetrokken, afgewezen, deelverlies, gisteren]);
 const meting = meetVandaag("test", meettijd, respons, { uur: JSON.stringify(uur) }, [drager, gewijzigd, gisteren], [], new Map());
 assert.equal(meting.behoud, "niet gehaald");
@@ -51,7 +53,7 @@ const cache = meetVandaag("cache", meettijd, data([vroeg]), { "data-vooraf": voo
 assert.equal(cache.behoud, "onbekend");
 assert.equal(cache.respons.vergelijking.vergeleken, 1);
 assert.equal(cache.oudsteUiterlijkZes, "gehaald");
-const passend = meetVandaag("uur", meettijd, data([vroeg]), { uur: JSON.stringify(data([vroeg])) }, [vroeg], [], new Map());
+const passend = meetVandaag("uur", meettijd, { ...data([vroeg]), routine_gegenereerd: null }, { uur: JSON.stringify(data([vroeg])) }, [vroeg], [], new Map());
 assert.equal(passend.behoud, "gehaald");
 const laat = kaart("laat0001", Date.parse("2026-10-25T06:01:00+01:00"));
 const gat = meetVandaag("laat", meettijd, data([laat]), { uur: JSON.stringify(data([vroeg, laat])) }, [laat], [], new Map());
@@ -85,3 +87,96 @@ assert.ok("vandaag" in volgende);
 assert.equal(volgende.vandaag.sindsVorige, null);
 assert.deepEqual(volgende.vandaag.eerdereOpnamen, []);
 console.log("✓ Vandaagmeting verantwoordt bronlinks, verliezen, gisteren en ontbrekende invoer per vaste meettijd");
+
+test("publieke uurmerge vereist bewijs over de routine-invoer en accepteert een oudere export van dezelfde dag", () => {
+  const statisch = data([vroeg], eerste);
+  const uur = data([laat]);
+  const nu = Date.now;
+  const publiek = (() => {
+    Date.now = () => meettijd;
+    try { return slim(merge(statisch, uur)); } finally { Date.now = nu; }
+  })();
+  assert.equal(publiek.routine_gegenereerd, undefined);
+  assert.equal(publiek.uur.gegenereerd, tijd);
+  assert.deepEqual(new Set(publiek.items.map((k: Item) => k.id)), new Set([vroeg.id, laat.id]));
+  const meet = (exportData?: typeof statisch) => meetVandaag("merge", meettijd, publiek, {
+    uur: JSON.stringify(uur), statisch: exportData ? JSON.stringify(exportData) : null,
+  }, publiek.items, [], new Map());
+  assert.equal(meet().behoud, "onbekend");
+  assert.equal(meet(data([vroeg], "2026-10-24T09:00:00+02:00")).behoud, "onbekend");
+  assert.equal(meet(data([vroeg], "2026-10-25T13:00:00+01:00")).behoud, "onbekend");
+  assert.equal(meet(statisch).bronstatus.find((b) => b.bron === "statisch")?.status, "passend");
+  assert.equal(meet(statisch).geldigeInvoer, 2);
+  assert.equal(meet(statisch).behoud, "gehaald");
+});
+
+test("een behouden ID moet zijn bronlink op dezelfde kaart behouden", () => {
+  const andere = kaart("ander001", voor, ["b"]);
+  const m = meetVandaag("links", meettijd, data([gewijzigd, andere]), { uur: JSON.stringify(data([deelverlies])) }, [gewijzigd, andere], [], new Map());
+  assert.deepEqual(m.respons.vergelijking.verschillen.map(({ id, soort, ontbrekendeLinks }) => ({ id, soort, ontbrekendeLinks })), [
+    { id: deelverlies.id, soort: "onverklaard", ontbrekendeLinks: ["voorbeeld.test/b"] },
+  ]);
+  assert.equal(m.behoudWaargenomen, "niet gehaald");
+});
+
+test("een ontbrekende geldige kaart uit een eerdere KV- of statische export blijft meetellen", () => {
+  for (const bron of ["uur", "statisch"]) {
+    const historie: Parameters<typeof meetVandaag>[5] = [];
+    const m1 = meetVandaag("eerder", Date.parse(eerste), data([laat], eerste),
+      { [bron]: JSON.stringify(data([vroeg, laat], eerste)) }, [laat], historie, new Map());
+    assert.equal(m1.behoudWaargenomen, "niet gehaald");
+    const m2 = meetVandaag("later", meettijd, { ...data([laat]), routine_gegenereerd: null },
+      { uur: JSON.stringify(data([laat])) }, [laat], historie, new Map());
+    assert.equal(m2.behoud, "niet gehaald");
+    assert.deepEqual(m2.respons.vergelijking.verschillen.map(({ id, soort }) => [id, soort]), [[vroeg.id, "onverklaard"]]);
+  }
+});
+
+test("een ruwe opvolger verklaart het verlies van een eerder geldige gepubliceerde kaart niet", () => {
+  const historie: Parameters<typeof meetVandaag>[5] = [];
+  meetVandaag("eerder", Date.parse(eerste), data([vroeg], eerste), {}, [vroeg], historie, new Map());
+  const m = meetVandaag("later", meettijd, data([laat]), { uur: JSON.stringify(data([{ ...vroeg, ruw: true }, laat])) }, [laat], historie, new Map());
+  for (const vergelijking of [m.respons.vergelijking, m.vandaag.vergelijking, m.sindsVorige!.respons, m.sindsVorige!.vandaag]) {
+    assert.deepEqual(vergelijking.verschillen.map(({ id, soort }) => [id, soort]), [[vroeg.id, "onverklaard"]]);
+  }
+});
+
+test("een expliciete publicatietijd na de meettijd blijft buiten de uurtelling", () => {
+  const straks = kaart("straks01", meettijd + 3600e3);
+  const m = meetVandaag("tijd", meettijd, data([vroeg, straks]), { uur: JSON.stringify(data([vroeg, straks])) }, [vroeg, straks], [], new Map());
+  assert.equal(m.geldigeInvoer, 1);
+  assert.deepEqual(m.invoerNaMeetmoment, [straks.id]);
+  assert.deepEqual(m.respons.naMeetmoment, [straks.id]);
+  assert.deepEqual(m.vandaag.naMeetmoment, [straks.id]);
+  assert.equal(m.uren.at(-1)?.invoer, 0);
+  assert.equal(m.uren.at(-1)?.vandaag, 0);
+});
+
+test("generatietijden zonder offset zijn onleesbaar in UTC en Asia/Tokyo", () => {
+  const zonderOffset = "2026-10-25T05:00:00";
+  const metOffset = zonderOffset + "Z";
+  const opnameTijd = opname("zone", tijd);
+  const zoneRapport = (d: ReturnType<typeof data>, kv: Record<string, string>) =>
+    maakDagrapport({ versie: 1, opnamen: [opnameTijd] }, { zone: { ...invoerVan(d), kv } });
+  const vorigeZone = process.env.TZ;
+  try {
+    const resultaten = ["UTC", "Asia/Tokyo"].map((zone) => {
+      process.env.TZ = zone;
+      return [
+        zoneRapport(data([vroeg], zonderOffset), {}),
+        zoneRapport(data([vroeg], metOffset), { uur: JSON.stringify(data([vroeg], zonderOffset)) }),
+      ];
+    });
+    assert.deepEqual(resultaten[0], resultaten[1]);
+    const [ongeldigeRespons, ongeldigeKv] = resultaten[0].map((r) => r.opnamen[0]);
+    assert.equal(ongeldigeRespons.oordeel, "onbekend");
+    assert.match(ongeldigeRespons.redenen.join(", "), /respons onleesbaar/);
+    assert.ok("vandaag" in ongeldigeKv);
+    assert.equal(ongeldigeKv.kv.uur.status, "onleesbaar");
+    assert.equal(ongeldigeKv.vandaag.bronstatus[0].status, "onleesbaar");
+    assert.equal(ongeldigeKv.vandaag.behoud, "onbekend");
+  } finally {
+    if (vorigeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = vorigeZone;
+  }
+});

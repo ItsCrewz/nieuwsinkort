@@ -13,7 +13,7 @@ import type { Data, Item } from "./types";
 import { bronSleutel } from "./uitgever";
 import { valideer } from "./valideer";
 import { alleenVandaag, dataVerouderd } from "./vandaag";
-import { meetVandaag, vandaagRegels, type VandaagHistorie } from "./vandaagmeting";
+import { leesMeettijd, meetVandaag, vandaagRegels, type VandaagHistorie } from "./vandaagmeting";
 
 export type Opname = {
   naam: string; tijd: string; respons: string; commit?: string;
@@ -31,7 +31,6 @@ export type Browseropname = { responsSha256: string; tijd: string; hoe: string; 
 
 export const HOME_PLAATSEN = 15;
 const LABELS: Record<string, string> = { homeMobiel: `Home eerste ${HOME_PLAATSEN} mobiel`, homeDesktop: `Home eerste ${HOME_PLAATSEN} desktop`, homeVolledigMobiel: "Home volledig mobiel", homeVolledigDesktop: "Home volledig desktop" };
-const TIJDZONE_ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/;
 const KV_NAMEN = ["uur", "data-vooraf"] as const;
 type Kaartveld = "ruw" | "alleenLink" | "geverifieerd";
 const vergelijk = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -43,7 +42,7 @@ export function controleerManifest(m: unknown): Manifest {
   const namen = new Set<string>();
   for (const o of x.opnamen) {
     if (!o?.naam || namen.has(o.naam) || typeof o.respons !== "string" || !o.respons) throw new TypeError("Manifest: elke opname heeft een unieke naam en een responsbestand");
-    if (typeof o.tijd !== "string" || !TIJDZONE_ISO.test(o.tijd) || !Number.isFinite(Date.parse(o.tijd))) throw new TypeError(`Manifest: tijd met tijdzone verwacht bij ${o.naam}`);
+    if (!Number.isFinite(leesMeettijd(o.tijd))) throw new TypeError(`Manifest: tijd met tijdzone verwacht bij ${o.naam}`);
     namen.add(o.naam);
   }
   return x;
@@ -158,7 +157,7 @@ function leesJson(tekst: string | null): any {
 function leesKv(tekst: string | null, ids: Set<string>, generatie: string | undefined) {
   if (tekst === null) return { status: "ontbreekt" as const };
   const data = leesJson(tekst.startsWith("{") ? tekst : tekst.split("\n").slice(2).join("\n"));
-  if (!data || !Array.isArray(data.items)) return { status: "onleesbaar" as const };
+  if (!data || !Array.isArray(data.items) || !Number.isFinite(leesMeettijd(data.gegenereerd))) return { status: "onleesbaar" as const };
   const kv = new Set<string>(data.items.filter((i: any) => i && typeof i.kop === "string").map((i: any) => bewaarId({ ...i, bronnen: i.bronnen ?? [] })));
   return {
     status: "gelezen" as const, gegenereerd: data.gegenereerd ?? null, items: data.items.length, zelfdeGeneratie: data.gegenereerd === generatie,
@@ -193,12 +192,12 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, his
   if (dedup === null) ontbrekend.push("#1608-uitkomst");
   else if (!Array.isArray(dedup.opnamen?.[opname.naam]?.groepen)) ontbrekend.push("#1608-uitkomst (niet voor deze opname)");
   const data0 = leesJson(invoer.respons);
-  if (!data0 || !Array.isArray(data0.items) || typeof data0.gegenereerd !== "string" || !Number.isFinite(Date.parse(data0.gegenereerd))) {
+  const gen = leesMeettijd(data0?.gegenereerd);
+  if (!data0 || !Array.isArray(data0.items) || !Number.isFinite(gen)) {
     return { ...basis, oordeel: "onbekend", redenen: [data0 === undefined ? "respons ontbreekt" : "respons onleesbaar of zonder items en generatietijd"], ontbrekend };
   }
   return opTijd(nu, () => {
     const { data, aangevuld } = vulAan(data0);
-    const gen = Date.parse(data.gegenereerd);
     const kaarten = verwerk(data, nu);
     const client = schoon(valideer(data).data) as Data;
     const zichtbaar = client.items ?? [];
