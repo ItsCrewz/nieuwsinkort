@@ -1,6 +1,6 @@
 import { aparteKaart } from "../../src/aparte-kaart";
 import { dagWoorden, dagFeitenBotsen, dagFeitenVergelijker, dagGroepen, dagVergelijker, voegDagSamen, type DagKaart } from "../../src/dagontdubbel";
-import { ams } from "../../src/tijd";
+import { gebeurtenisDag } from "../../src/gebeurtenis";
 import { openKaart } from "../../src/open-kaart";
 import { chat, telAanroepFout, telOutputFout, type Usage } from "./ai";
 
@@ -10,14 +10,17 @@ const MAX_PAREN = 80, MAX_KAARTEN = 64;
 const sleutel = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
 
 /** Alleen grijs; automatische treffers en expliciete veto's kosten geen AI. */
-const mag = (a: DagKaart, b: DagKaart) => !openKaart(a) && !aparteKaart(a) && !openKaart(b) && !aparteKaart(b) && !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
-  ams(a.t).iso === ams(b.t).iso && !dagFeitenBotsen(a, b) && !/\blive(?:blog)?\b|;/i.test(`${a.kop} ${b.kop}`);
+const mag = (a: DagKaart, b: DagKaart) => {
+  const dag = gebeurtenisDag(a.t)?.iso;
+  return !!dag && dag === gebeurtenisDag(b.t)?.iso && !openKaart(a) && !aparteKaart(a) &&
+    !openKaart(b) && !aparteKaart(b) && !dagFeitenBotsen(a, b) && !/\blive(?:blog)?\b|;/i.test(`${a.kop} ${b.kop}`);
+};
 const tokens = (s: string) => new Set(dagWoorden(s));
 const gemeen = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w) && !/^\d+$/.test(w)).length;
 export function dagKandidaten(items: DagKaart[]): DagPaar[] {
   const vergelijk = dagVergelijker(items), paren = new Map<string, DagPaar>();
   const veto = dagFeitenVergelijker(items);
-  const dagen = items.map((i) => i.t && Number.isFinite(new Date(i.t).getTime()) ? ams(i.t).iso : "");
+  const dagen = items.map((i) => gebeurtenisDag(i.t)?.iso);
   const overzichten = items.map((i) => /\blive(?:blog)?\b|;/i.test(i.kop || ""));
   const magPaar = (a: number, b: number) => !openKaart(items[a]) && !aparteKaart(items[a]) && !openKaart(items[b]) && !aparteKaart(items[b]) && !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]);
   const koppen = items.map((i) => tokens(i.kop || ""));
@@ -92,7 +95,7 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   // Inhoud + publicatiedag: gewijzigde tekst krijgt nooit een oud oordeel.
   const kandidaten = dagKandidaten(items), sleutels = new Map<DagPaar, string>();
   await Promise.all(kandidaten.map(async (p) => {
-    const data = JSON.stringify([p.a, p.b].map((n) => JSON.stringify({ ...compact(items[n]), dag: ams(items[n].t!).iso })).sort());
+    const data = JSON.stringify([p.a, p.b].map((n) => JSON.stringify({ ...compact(items[n]), dag: gebeurtenisDag(items[n].t)?.iso })).sort());
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
     sleutels.set(p, [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join(""));
   }));

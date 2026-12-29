@@ -9,7 +9,7 @@ import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
 import { artikelId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
-import { ontdubbelDag } from "./dagontdubbel";
+import { behoudVoorwaarden, ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { veiligePublicatie, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
@@ -181,6 +181,7 @@ export function merge(S: any, H: any) {
         // Bij een gecontroleerde bronwijziging de hele nieuwe samenvatting overnemen.
         routine[n] = { ...i, ...aanvulling };
       } else routine[n] = samen;
+      if (gebeurtenisId) routine[n] = behoudVoorwaarden(routine[n], [bestaand, i]);
       sLinks[n] = gezien;
     }
     return false;

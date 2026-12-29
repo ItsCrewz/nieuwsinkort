@@ -3,7 +3,7 @@ import { openKaart } from "./open-kaart";
 import { aparteKaart } from "./aparte-kaart";
 import { normLink } from "./linknorm";
 import { goedBeeld } from "./beeld";
-import { gebeurtenisId, gebeurtenisKenmerken, gebeurtenisVeto, zelfdeGebeurtenis, type Gebeurtenis } from "./gebeurtenis";
+import { geldigeGebeurtenisTijd, gebeurtenisId, gebeurtenisKenmerken, gebeurtenisVeto, zelfdeGebeurtenis, type Gebeurtenis } from "./gebeurtenis";
 
 export type DagKaart = {
   kop?: string; ai?: string; samenvatting?: string; cat?: string; t?: number; tijd?: string;
@@ -154,11 +154,14 @@ function contextBotst(ca: string[], cb: string[]): boolean {
 type Profiel = { titelInhoud: boolean; dag: string; context: string[]; steun: Set<string>; kop: Set<string>; vol: Set<string>; namen: Set<string>; bigram: Set<string>; };
 function delen(i: DagKaart): DagKaart[] {
   const leden = i.dagDelen;
-  if (!leden?.length) return [i];
+  if (!leden?.length || !geldigeGebeurtenisTijd(i.t)) return [i];
   // Oude bundels kunnen al een vervolgbron bevatten. De zichtbare kop bepaalt
   // welke leden het incident identificeren. De bronlinks blijven behouden.
   if (!i.gebeurtenisId && leden.some((lid) => lid.kop === i.kop) && gebeurtenisKenmerken(i).type === "uitval") {
-    return leden.filter((lid) => gebeurtenisKenmerken(lid).type !== "vervolg");
+    return leden.filter((lid) => {
+      const { type } = gebeurtenisKenmerken(lid);
+      return type !== "herstel" && type !== "nasleep";
+    });
   }
   return leden;
 }
@@ -293,22 +296,38 @@ export function voegDagSamen<T extends DagKaart>(leden: T[], routineItems: Reado
   if (id) {
     samenvatting = herstelTekst(samenvatting || "") || volgorde.map((i) => herstelTekst(i.samenvatting || "")).find(Boolean) || samenvatting;
     ai = herstelTekst(ai || "") || volgorde.map((i) => herstelTekst(i.ai || "")).find(Boolean) || ai;
-    const beperkingen = /\b(?:pas na|alleen|uitsluitend|tenzij|mits|verplicht|niet mogelijk|tijdelijk geen|voorwaard\w*|beperk\w*|uitzonder\w*|nood\w*|\w*geld|gezondheid|wetgeving)\b/i;
-    const aanvullingen = volgorde.flatMap((i) => [i.kop, i.ai, i.samenvatting].flatMap((t) =>
-      (t || "").split(/(?<=[.!?;])\s+/).filter((zin) => beperkingen.test(zin))));
-    const zichtbaar = norm([hoofd.kop, herstelTekst(ai || ""), herstelTekst(samenvatting || "")].join(" "));
-    const nieuw = [...new Map(aanvullingen.map((zin) => [norm(zin), zin])).entries()]
-      .filter(([zin]) => !zichtbaar.includes(zin)).map(([, zin]) => zin);
-    const heleZinnen = nieuw.filter(eindigtNetjes);
-    if (heleZinnen.length) samenvatting = [samenvatting, ...heleZinnen].filter(Boolean).join(" ");
-    punten = [...new Set([...(punten || []), ...volgorde.flatMap((i) => i.punten || []),
-      ...nieuw.filter((zin) => !eindigtNetjes(zin)).map((zin) => puntKlaar(zin)).filter(Boolean)])];
+    ({ samenvatting, punten } = behoudVoorwaarden({ kop: hoofd.kop, ai, samenvatting, punten }, volgorde));
   }
   return { ...hoofd, dagDelen, ...(id ? { gebeurtenisId: id } : {}),
     ...(nederlands ? { cat: "nl", gebeurtenisLand: "nederland" as const } : {}), samenvatting, ai,
     ...(punten?.length ? { punten } : {}),
     ...(volgorde.some((i) => i.meer) ? { meer: routine?.meer || hoofd.meer || volgorde.find((i) => i.meer)!.meer } : {}), bronnen,
     ...(beeld ? { beeld } : {}), ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
+}
+
+/** Voeg publiceerbare voorwaarden uit andere versies toe aan de gekozen tekst. */
+export function behoudVoorwaarden<T extends DagKaart>(kaart: T, leden: DagKaart[]): T {
+  const beperkingen = /\b(?:pas na|alleen|uitsluitend|tenzij|mits|voordat|zodra|totdat|als|moet\w*|mag|mogen|verplicht|niet mogelijk|tijdelijk geen|voorwaard\w*|beperk\w*|uitzonder\w*|nood\w*|\w*geld|gezondheid|wetgeving)\b/i;
+  const zichtbaar = norm([kaart.kop, herstelTekst(kaart.ai || ""), herstelTekst(kaart.samenvatting || "")].join(" "));
+  const punten = new Set(kaart.punten || []);
+  const zinnen = [];
+  const gezien = new Set<string>();
+  for (const lid of leden) {
+    for (const punt of lid.punten || []) punten.add(punt);
+    for (const tekst of [lid.kop, lid.ai, lid.samenvatting]) for (const zin of (tekst || "").split(/(?<=[.!?;])\s+/)) {
+      if (!beperkingen.test(zin)) continue;
+      const sleutel = norm(zin);
+      if (gezien.has(sleutel) || zichtbaar.includes(sleutel)) continue;
+      gezien.add(sleutel);
+      if (eindigtNetjes(zin)) zinnen.push(zin);
+      else {
+        const punt = puntKlaar(zin);
+        if (punt) punten.add(punt);
+      }
+    }
+  }
+  return { ...kaart, ...(zinnen.length ? { samenvatting: [herstelTekst(kaart.samenvatting || ""), ...zinnen].filter(Boolean).join(" ") } : {}),
+    ...(punten.size ? { punten: [...punten] } : {}) };
 }
 
 const rang = (a: DagKaart, b: DagKaart) =>

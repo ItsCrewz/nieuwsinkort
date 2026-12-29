@@ -1,6 +1,7 @@
 // Refs #1608: alle gevallen uit de reviews van #1627, in elke volgorde, in de frontend en via de Worker.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gebeurtenisId, gebeurtenisKenmerken } from "../../src/gebeurtenis";
 import { merge } from "../../src/dagdata";
 import { ontdubbelVerhalen, zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { herindeel } from "../../src/regio";
@@ -27,6 +28,11 @@ function permutaties<T>(items: T[]): T[][] {
 const fixture = (naam: string): { items: Kaart[] } => JSON.parse(readFileSync(`tests/regressie/fixtures/bankkaarten-${naam}.json`, "utf8"));
 const eerste = JSON.parse(readFileSync("tests/regressie/fixtures/bankkaarten-1607.json", "utf8")) as Record<string, Kaart[]>;
 const middag = fixture("1608-1215").items, halfTwaalf = fixture("1608-1130").items;
+for (const opname of [...Object.values(eerste), halfTwaalf, middag]) {
+  for (const i of opname) for (const url of [i.beeld, ...(i.beelden || [])].filter(Boolean)) {
+    assert.ok(!url?.startsWith("https://images.ad.nl/"), "AD-foto’s met naamsvermelding hebben een neutrale URL");
+  }
+}
 assert.deepEqual(halfTwaalf.map((i) => i.id).sort(), [
   "0jkcp39h", "1e1ox74j", "2dkohfmo", "47rnyg36", "afbi8ofb", "alun5j1l", "dfnpeny5",
 ], "De fixture bevat precies de bank- en betaalkaarten uit de tabel");
@@ -300,6 +306,47 @@ const nieuweOorzaak = [
   kaart(["ING-app offline door cyberincident", "Klanten kunnen hun rekening niet openen."], 2),
 ];
 
+// Fixronde 3 voor #1631.
+const idVan = (i: DagKaart) => gebeurtenisId(gebeurtenisKenmerken(i));
+const uitvalKaart = kaart(uitval, 0);
+for (const [fase, bericht] of [
+  ["herstel", ["ING meldt dat klanten weer kunnen inloggen na storing", uitval[1]]],
+  ["herstel", [uitval[0], uitval[1], { samenvatting: "Klanten kunnen weer pinnen en betalen." }]],
+  ["nasleep", [uitval[0], uitval[1], { samenvatting: "De bank kondigt een onderzoek aan naar de oorzaak." }]],
+] satisfies [string, Bericht][]) {
+  const update = kaart(bericht, 1);
+  assert.equal(idVan(update)?.split("/")[3], fase);
+  negatief.push([fase + (bericht[2]?.samenvatting || bericht[0]), [uitvalKaart, update]]);
+}
+for (const tijdstip of [undefined, NaN, 0, Infinity, t - 86400e3]) {
+  const zonderDag = kaart([uitval[0], uitval[1], { t: tijdstip }], 1);
+  if (tijdstip !== t - 86400e3) assert.equal(idVan(zonderDag), undefined);
+  negatief.push([`Geen gedeelde publicatiedag: ${tijdstip}`, [uitvalKaart, zonderDag]]);
+}
+const storingDoor = (oorzaak: string): Bericht =>
+  [uitval[0], uitval[1], { samenvatting: `De app is offline door een ${oorzaak}.` }];
+for (const oorzaak of ["stroomstoring", "netwerkstoring", "telecomstoring"]) {
+  const a = kaart(storingDoor("softwarefout"), 0), b = kaart(storingDoor(oorzaak), 1);
+  assert.equal(idVan(a), idVan(uitvalKaart));
+  assert.equal(idVan(b), idVan(uitvalKaart));
+  negatief.push([`softwarefout versus ${oorzaak} in de samenvatting`, [a, b]]);
+  negatief.push([`oorzaakloos bericht tussen softwarefout en ${oorzaak}`, [a, b, kaart(uitval, 2)]]);
+  positief.push([`ontbrekende oorzaak naast ${oorzaak}`, [uitvalKaart, b]]);
+}
+const pinUitval: Bericht = ["ING-klanten kunnen niet pinnen", "Pinnen lukt niet door de storing."];
+const telecom: Bericht = [pinUitval[0], "Pinnen lukt niet door een telecomstoring."];
+assert.equal(idVan(kaart(telecom, 1)), idVan(kaart(pinUitval, 0)));
+positief.push(["Een telecomoorzaak verandert de dienst niet", [pinUitval, telecom]]);
+positief.push(
+  ["Herstel en onderzoek in achtergrondzinnen", [uitval, [uitval[0], uitval[1], {
+    samenvatting: "Eerder konden klanten weer inloggen. Vorige week kondigde de bank onderzoek aan.",
+  }]]],
+  ["Geen geld overmaken zonder storingswoord", [[uitval[0], "Klanten kunnen geen geld overmaken."],
+    ["Klanten van ING kunnen geen geld overmaken", "Overboeken lukt niet."]]],
+  ["Herstel nog uitgesteld", [uitval, [uitval[0], "De bank verwacht dat de storing morgen is opgelost."]]],
+  ["Onderzoek naar oplossing tijdens uitval", [uitval, [uitval[0], "De bank doet onderzoek naar een oplossing."]]],
+);
+
 const lloyds = ["Duitsland", "Spanje", ""].map((land, n) => kaart([
   "Storing legt bankapp Lloyds plat", "Klanten kunnen niet inloggen.", {
     samenvatting: land ? `Klanten kunnen in ${land} niet inloggen.` : "Klanten kunnen niet inloggen.",
@@ -379,6 +426,34 @@ try {
     assert.equal(items[0].gebeurtenisId, workerKaart.gebeurtenisId);
     assert.equal(items[0].gebeurtenisLand, "nederland");
     assert.equal(herindeel(items[0]).cat, "nl");
+  }
+  const voorwaarden = [
+    "Overboeken kan pas na identificatie.",
+    "Bij direct levensgevaar moet u 112 bellen.",
+    "Gebruik de medicatie alleen op advies van een arts.",
+    "De regeling geldt uitsluitend voor meerderjarigen.",
+  ];
+  for (const invoer of permutaties([
+    { ...uitvalKaart, kop: "Storing legt bankapp bij ING plat", geverifieerd: true },
+    { ...kaart(["ING-app offline door storing", voorwaarden.join(" ")], 1), geverifieerd: true },
+  ])) {
+    for (const [bundel] of [ontdubbelDag(invoer), await verifieerDag(invoer, { vraag })]) {
+      const routine = { ...uitvalKaart, kop: "ING-klanten zien een foutmelding", geverifieerd: true };
+      assert.equal(bundel.bronnen.length, 2);
+      assert.notEqual(routine.kop, bundel.kop);
+      for (const [basis, uur] of [[routine, bundel], [bundel, routine]]) {
+        const s = { items: [basis], gegenereerd: new Date(t + 1800e3).toISOString() };
+        const h = { items: [uur], gegenereerd: new Date(t + 3600e3).toISOString() };
+        for (const data of [merge(s, h), herstelDag(merge(s, h))]) {
+          assert.equal(data.items.length, 1);
+          const [zichtbaar] = data.items;
+          assert.equal(zichtbaar.gebeurtenisId, bundel.gebeurtenisId);
+          for (const zin of voorwaarden) {
+            assert.ok([zichtbaar.ai, zichtbaar.samenvatting, ...(zichtbaar.punten || [])].some((tekst) => tekst?.includes(zin)), zin);
+          }
+        }
+      }
+    }
   }
 } finally {
   Date.now = echteKlok;
