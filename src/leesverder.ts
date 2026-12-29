@@ -1,3 +1,4 @@
+import { aparteKaart } from "./aparte-kaart";
 import { rechtVoorHost } from "./bronrechten";
 import { openKaart, openUrl } from "./open-kaart";
 import type { Item } from "./types";
@@ -21,5 +22,5 @@ export function detailInhoud(item: Item) {
   };
 }
 
-export const fotos = (it: Item): string[] => openKaart(it) ? [] : (it.beelden?.length ? it.beelden : it.beeld ? [it.beeld] : []).filter((url) => rechtVoorHost(url, "beeld") && !openUrl(url));
+export const fotos = (it: Item): string[] => openKaart(it) || aparteKaart(it) ? [] : (it.beelden?.length ? it.beelden : it.beeld ? [it.beeld] : []).filter((url) => rechtVoorHost(url, "beeld") && !openUrl(url));
 export const bronnenTekst = (n: number) => `${n} ${n === 1 ? "bron" : "bronnen"}`;

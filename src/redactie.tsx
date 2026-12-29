@@ -1,3 +1,4 @@
+import { aparteUrl } from "./aparte-kaart";
 // Redactioneel overzicht; de bestaande kaartfeed blijft als leeskeuze beschikbaar.
 import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Data, Item, View } from "./types";
@@ -18,7 +19,7 @@ import { resultatenId } from "./zoekbalk";
 import { Suspense, lazy } from "react";
 
 function BronChips({ item }: { item: Item }) {
-  return <span className="bronchips">{item.bronnen.slice(0, 3).map((b, i) => <span className="bron" key={b.site + i}>{b.vermelding ? `${b.site} (${b.licentie}, bewerkt)` : b.site}</span>)}{item.bronnen.length > 3 && <span className="bron">+{item.bronnen.length - 3}</span>}</span>;
+  return <span className="bronchips">{item.bronnen.slice(0, 3).map((b, i) => <span className="bron" key={b.site + i}>{b.vermelding ? (aparteUrl(b.href) ? (b.licentie === "CC BY 4.0" ? b.site + " (CC BY 4.0, bewerkt)" : b.site) : `${b.site} (${b.licentie}, bewerkt)`) : b.site}</span>)}{item.bronnen.length > 3 && <span className="bron">+{item.bronnen.length - 3}</span>}</span>;
 }
 const datumTekst = (dag: string) => dag ? new Date(`${dag}T12:00:00Z`).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }) : "";
 

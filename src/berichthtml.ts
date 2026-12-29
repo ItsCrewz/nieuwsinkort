@@ -1,3 +1,4 @@
+import { licentieBron, aparteKaart } from "./primaire-bronnen";
 import { rechtVoorHost } from "./bronrechten";
 import { openLicentie } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
@@ -48,8 +49,8 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = !item.ruw && !item.alleenLink && item.cat !== "politiek";
   const tekst = indexeer ? item.ai || "" : "", desc = beschrijving(tekst || (indexeer ? item.samenvatting || item.punten?.join(". ") || title : "")) || "Het nieuws van vandaag in het kort."; // indexeerbaar: altijd uniek (kop als laatste terugval)
   const open = openKaart(item);
-  const beeld = open ? BASIS + "/og-image.png" : deelbeeld(item);
-  const bronnen: { site: string; href: string; vermelding?: string; licentie?: string; licentieUrl?: string }[] = (item.bronnen || []).filter((b) => veiligeUrl(b.href)).map((b) => openLicentie(b));
+  const beeld = open || aparteKaart(item) ? BASIS + "/og-image.png" : deelbeeld(item);
+  const bronnen: { site: string; href: string; vermelding?: string; licentie?: string; licentieUrl?: string }[] = (item.bronnen || []).filter((b) => veiligeUrl(b.href)).map((b) => licentieBron(openLicentie(b)));
   const tms = item.t ? new Date(item.t).getTime() : NaN, datum = Number.isFinite(tms) ? new Date(tms).toISOString() : `${dag}T00:00:00+01:00`; // ongeldige t mag de pagina niet breken
   // dateModified alleen bij een echte wijzigingstijd (niet vóór publicatie, hooguit 20 minuten vooruit); nooit afgeleid van de publicatietijd
   const gms = item.gewijzigd ? new Date(item.gewijzigd).getTime() : NaN, gewijzigd = Number.isFinite(gms) && Number.isFinite(tms) && gms >= tms && gms <= Date.now() + 20 * 60000 ? new Date(gms).toISOString() : "";
@@ -73,6 +74,6 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   h = zetMeta(h, "name", "twitter:title", title);
   h = zetMeta(h, "name", "twitter:description", desc);
   const bij = item.bijgewerkt ? `<p>Bijgewerkt om ${esc(item.bijgewerkt)}</p>` : "";
-  const body = `<article><h1>${esc(title)}</h1>${bij}${item.alleenLink ? bronnen.map((b) => `<p>${esc(b.site)} — <a href="${esc(b.href)}" rel="noopener nofollow">Lees bij ${esc(b.site)}</a></p>`).join("") : ""}${tekst ? `<p>${esc(tekst)}</p>` : ""}${indexeer && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${indexeer && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && open && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" rel="noopener nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" rel="license noopener">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in het kort</a></p></article>`;
+  const body = `<article><h1>${esc(title)}</h1>${bij}${item.alleenLink ? bronnen.map((b) => `<p>${esc(b.site)} — <a href="${esc(b.href)}" rel="noopener nofollow">Lees bij ${esc(b.site)}</a></p>`).join("") : ""}${tekst ? `<p>${esc(tekst)}</p>` : ""}${indexeer && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${indexeer && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || aparteKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" rel="noopener nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" rel="license noopener">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in het kort</a></p></article>`;
   return h.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
 }

@@ -1,4 +1,6 @@
 import { vulRoutineBronAan } from "./run-samenvatten";
+import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
+import { aparteKaart } from "../../src/aparte-kaart";
 import type { RunCtx } from "./run-ctx";
 import { openKaart } from "../../src/open-kaart";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -62,7 +64,7 @@ export async function leesVerder(c: RunCtx) {
     const artLinks = (m: MC) => artKandidaten(m).slice(0, 3);
     // nieuwste/meeste bronnen eerst; max 120 nieuwe artikelen per run (4 Fetcher-DO's x 30)
     const mOrde = [...mc].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t);
-    const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !(normLink(h) in st.art!)))].slice(0, 120);
+    const nodig = [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => !primairVan(h) && !(normLink(h) in st.art!)))].slice(0, 120);
     c.nodig = nodig;
     const artB: Job[][] = [];
     for (let i = 0; i < nodig.length; i += 30) artB.push(nodig.slice(i, i + 30).map((url) => ({ url, kind: "art" as const })));
@@ -96,7 +98,7 @@ export async function leesVerder(c: RunCtx) {
     // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
     const jinaRest = Math.max(0, Math.min(15, 20 - (c.jinaGebruikt || 0)));
-    const jLinks = jinaRest > 0 ? [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, jinaRest) : [];
+    const jLinks = jinaRest > 0 ? [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return !alleenTekst(h) && jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, jinaRest) : [];
     c.jLinks = jLinks;
     if (jLinks.length) {
       c.jinaGebruikt = (c.jinaGebruikt || 0) + jLinks.length;
@@ -205,7 +207,7 @@ export async function leesVerder(c: RunCtx) {
     const diepStart = usage.neurons;
     c.diepNieuw = 0;
     c.diepStop = "";
-    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && artVan(m).length);
+    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && artVan(m).length);
     const dGroepen: MC[][] = [];
     for (let i = 0; i < diepTodo.length; i += 2) dGroepen.push(diepTodo.slice(i, i + 2));
     const doDiep = async (g: MC[]) => {
@@ -247,7 +249,7 @@ export async function leesVerder(c: RunCtx) {
     const meer: Record<string, any> = {};
     c.meer = meer;
     for (const m of mc) {
-      const d = openKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
+      const d = openKaart(m) || aparteKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
       if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => {
         const opgeslagen = b.href ? m.bronnen.find((x) => x.href === b.href && x.site === b.site) : undefined;
@@ -261,7 +263,7 @@ export async function leesVerder(c: RunCtx) {
     const nuLinks = new Set(mc.flatMap((m) => m.bronnen.map((b) => normLink(b.href))));
     // Terugvalkaarten behouden hun brontekst voor een volgende controle.
     for (const i of items) if (i.alleenLink) for (const b of i.bronnen || []) nuLinks.add(normLink(b.href || ""));
-    const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] })).map((b) => normLink(b.href)));
+    const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] }) || alleenTekst(b.href)).map((b) => normLink(b.href)));
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l) && !openLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     if (st.artAt) for (const l of Object.keys(st.artAt)) if (!(l in st.art)) delete st.artAt[l];
     for (const k of Object.keys(st.diep)) if (!mGezien.has(k) && now - st.diep[k].at > 6 * 3600e3) delete st.diep[k];

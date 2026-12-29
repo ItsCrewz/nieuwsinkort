@@ -1,3 +1,4 @@
+import { aparteUrl } from "../../src/aparte-kaart";
 // Clusteren van nieuwskandidaten uit feeds: pure module (geen Worker-API's), getest in tests/cluster.test.ts.
 // Conservatief: liever twee losse berichten dan twee verschillende verhalen samen.
 import { normLink } from "../../src/linknorm";
@@ -73,7 +74,7 @@ const afstandBotst = (a?: number[], b?: number[]) => !!a?.length && !!b?.length 
 
 export { eenPerUitgever } from "../../src/uitgever";
 
-export type Cand = { cat: string; site: string; href: string; t: string; s: string; d: number; img?: string };
+export type Cand = { cat: string; site: string; href: string; t: string; s: string; d: number; img?: string; volledig?: string[]; feed?: string };
 /** tok/tokS: titeltokens resp. titel + begin van de beschrijving (alleen extra bewijs); nmT/nm: eigennamen (hoofdletter midden in de zin) in de titel resp. titel + beschrijving */
 export type Lid = { tok: Set<string>; tokS: Set<string>; nmT?: Set<string>; nm?: Set<string>; site?: string; afst?: number[] };
 /** tok/tokS hier zijn de unie van de leden (voor covered() in index.ts); vergelijken gebeurt per lid in `leden` */
@@ -188,6 +189,7 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     // verschillende races (500 m / 1.500 m) horen nooit in één cluster, ook niet via een live-blog over beide als brug (#443)
     const teams = wedstrijdTeams(c.t);
     const pas = (k: Cluster) => !k.c.some((x) => {
+      if (aparteUrl(c.href) || aparteUrl(x.href)) return true;
       const andere = wedstrijdTeams(x.t);
       if (teams.length === 2 && andere.length === 2 && !teams.every((t) => andere.includes(t))) return true;
       if ((teams.length === 2 || andere.length === 2) && /\b(?:transfer|trainer|ontslag)\b/i.test(`${c.t} ${x.t}`)) return true;

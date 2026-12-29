@@ -1,3 +1,4 @@
+import { licentieBron, aparteKaart } from "../src/primaire-bronnen";
 import { alsHead } from "../src/head";
 import { openLicentie } from "../src/open-bronnen";
 import { openKaart } from "../src/open-kaart";
@@ -11,15 +12,21 @@ import { ICOON_TAGS } from "../src/icoontags";
 interface Env { NIEUWS?: { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }; ASSETS: { fetch(req: Request | string): Promise<Response> } }
 interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
 type CacheMetDefault = CacheStorage & { default?: Cache };
-type Item = { id?: string; kop: string; ruw?: boolean; cat?: string; bronnen?: { href: string }[] };
+type Item = { id?: string; kop: string; ruw?: boolean; cat?: string; bronnen?: { site?: string; href: string }[] };
 const HDR = { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY", "Strict-Transport-Security": "max-age=604800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" };
 const RUBRIEKEN: [string, string][] = [["nl", "Nederland"], ["buitenland", "Buitenland"], ["haarlem", "Haarlem"], ["tech", "Tech"], ["sport", "Sport"], ["voetbal", "Voetbal"], ["f1", "Formule 1"], ["auto", "Auto"], ["showbizz", "Showbizz"]];
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+function bronVermelding(i: { bronnen?: { site?: string; href: string }[] }): string {
+  const b = i.bronnen?.[0];
+  if (!b || !aparteKaart(i)) return "";
+  const l = licentieBron({ site: b.site || "", href: b.href });
+  return " – " + esc(l.vermelding || "") + (l.licentieUrl ? ' <a href="' + esc(l.licentieUrl) + '" rel="license noopener">' + esc(l.licentie || "") + "</a>" : "");
+}
 export function vandaagHtml(items: Item[], dag: string): string {
   const lijst = items.filter((i) => i.kop && heeftArtikelId(i) && indexeerbaar(i));
   const delen = RUBRIEKEN.map(([cat, naam]) => {
     const rij = lijst.filter((i) => i.cat === cat);
-    return rij.length ? `<h2>${naam}</h2><ul>${rij.map((i) => `<li><a href="${esc(artikelPad(i, dag))}">${esc(i.kop)}</a>${openKaart(i) ? " – " + esc(openLicentie({ site: "", href: i.bronnen!.find((b) => openKaart({ bronnen: [b] }))!.href }).vermelding || "") : ""}</li>`).join("")}</ul>` : "";
+    return rij.length ? `<h2>${naam}</h2><ul>${rij.map((i) => `<li><a href="${esc(artikelPad(i, dag))}">${esc(i.kop)}</a>${aparteKaart(i) ? bronVermelding(i) : ""}${openKaart(i) ? " – " + esc(openLicentie({ site: "", href: i.bronnen!.find((b) => openKaart({ bronnen: [b] }))!.href }).vermelding || "") : ""}</li>`).join("")}</ul>` : "";
   }).join("");
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nieuws van vandaag – Nieuws in het kort</title><meta name="description" content="Alle nieuwsberichten van vandaag in het kort, per rubriek."><link rel="canonical" href="https://nieuwsinkort.nl/vandaag">${ICOON_TAGS}<style>body{font:1.1rem system-ui;max-width:45rem;margin:3rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Nieuws van vandaag</h1>${delen || "<p>Er zijn nog geen berichten voor vandaag.</p>"}<p><a href="/">Naar Nieuws in het kort</a></p></main></body></html>`;
 }

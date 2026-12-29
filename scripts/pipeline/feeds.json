@@ -92,12 +92,6 @@
  },
  {
   "cat": "nl",
-  "naam": "KNMI",
-  "url": "https://cdn.knmi.nl/knmi/xml/rss/rss_KNMIberichten.xml",
-  "werkt": false
- },
- {
-  "cat": "nl",
   "naam": "NRC",
   "url": "https://www.nrc.nl/rss/",
   "werkt": true
@@ -175,12 +169,6 @@
   "naam": "Trouw",
   "url": "https://www.trouw.nl/voorpagina/rss.xml",
   "werkt": true
- },
- {
-  "cat": "nl",
-  "naam": "Rijksoverheid",
-  "url": "https://www.rijksoverheid.nl/actueel/nieuws/rss",
-  "werkt": false
  },
  {
   "cat": "haarlem",
@@ -303,12 +291,6 @@
   "werkt": true
  },
  {
-  "cat": "nl",
-  "naam": "Rijksoverheid",
-  "url": "https://feeds.rijksoverheid.nl/nieuws.rss",
-  "werkt": false
- },
- {
   "cat": "haarlem",
   "naam": "NH RSS2",
   "url": "https://www.nhnieuws.nl/rss.xml",
@@ -318,12 +300,6 @@
   "cat": "haarlem",
   "naam": "NH feed",
   "url": "https://nhnieuws.nl/feed",
-  "werkt": false
- },
- {
-  "cat": "nl",
-  "naam": "KNMI warnings",
-  "url": "https://www.knmi.nl/nederland-nu/weer/waarschuwingen/rss.xml",
   "werkt": false
  },
  {
@@ -708,51 +684,6 @@
   "werkt": false,
   "soort": "app",
   "notitie": "Lokale zoekacties/vermissingen niet publiek als RSS/API. Alleen app of browser; X @Burgernet is niet officieel."
- },
- {
-  "cat": "haarlem",
-  "naam": "Politie RSS Haarlem",
-  "url": "https://rss.politie.nl/rss/ab/gemeenten/noord-holland/haarlem.xml",
-  "werkt": true,
-  "soort": "rss",
-  "notitie": "403 met browser-UA, 200 met bot-UA (28-10)",
-  "ua": "bot"
- },
- {
-  "cat": "haarlem",
-  "naam": "Politie RSS Heemstede",
-  "url": "https://rss.politie.nl/rss/ab/gemeenten/noord-holland/heemstede.xml",
-  "werkt": true,
-  "soort": "rss",
-  "notitie": "403 met browser-UA, 200 met bot-UA (28-10)",
-  "ua": "bot"
- },
- {
-  "cat": "haarlem",
-  "naam": "Politie RSS Bloemendaal",
-  "url": "https://rss.politie.nl/rss/ab/gemeenten/noord-holland/bloemendaal.xml",
-  "werkt": true,
-  "soort": "rss",
-  "notitie": "403 met browser-UA, 200 met bot-UA (28-10)",
-  "ua": "bot"
- },
- {
-  "cat": "haarlem",
-  "naam": "Politie RSS Zandvoort",
-  "url": "https://rss.politie.nl/rss/ab/gemeenten/noord-holland/zandvoort.xml",
-  "werkt": true,
-  "soort": "rss",
-  "notitie": "403 met browser-UA, 200 met bot-UA (28-10)",
-  "ua": "bot"
- },
- {
-  "cat": "haarlem",
-  "naam": "Politie RSS Velsen",
-  "url": "https://rss.politie.nl/rss/ab/gemeenten/noord-holland/velsen.xml",
-  "werkt": true,
-  "soort": "rss",
-  "notitie": "403 met browser-UA, 200 met bot-UA (28-10)",
-  "ua": "bot"
  },
  {
   "cat": "haarlem",
@@ -1153,6 +1084,118 @@
   "dagMax": 2,
   "licentie": "CC0 1.0",
   "voorwaarden": "https://www.rekenkamer.nl/service/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "KNMI",
+  "url": "https://cdn.knmi.nl/knmi/xml/rss/rss_KNMInieuwsberichten.xml",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 3,
+  "licentie": "CC0",
+  "voorwaarden": "https://www.knmi.nl/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "Rijksoverheid",
+  "url": "https://www.rijksoverheid.nl/api/rss?query=%7B%22filters%22%3A%5B%7B%22field%22%3A%22content_type%22%2C%22values%22%3A%5B%22pro%3AnewsDocument%22%5D%2C%22type%22%3A%22all%22%7D%5D%2C%22resultSearchTerm%22%3A%22%22%2C%22pageTitle%22%3A%22Nieuws%22%7D",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 5,
+  "licentie": "CC0 1.0",
+  "voorwaarden": "https://www.rijksoverheid.nl/service/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "haarlem",
+  "naam": "Gemeente Haarlem",
+  "url": "https://haarlem.nl/feed/rss/nieuws",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 4,
+  "licentie": "CC0",
+  "voorwaarden": "https://haarlem.nl/over-deze-website",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "CBS",
+  "url": "https://www.cbs.nl/nl-nl/rss-feeds/alle-nieuwsberichten",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 3,
+  "licentie": "CC BY 4.0",
+  "voorwaarden": "https://www.cbs.nl/nl-nl/over-ons/website/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "Openbaar Ministerie",
+  "url": "https://www.om.nl/api/rss?query=%7B%22filters%22%3A%5B%7B%22field%22%3A%22content_type%22%2C%22values%22%3A%5B%22pro%3AnewsDocument%22%5D%2C%22type%22%3A%22all%22%7D%5D%2C%22resultSearchTerm%22%3A%22%22%2C%22pageTitle%22%3A%22Nieuws%22%7D",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 3,
+  "licentie": "CC0 1.0",
+  "voorwaarden": "https://www.om.nl/service/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "NVWA",
+  "url": "https://www.nvwa.nl/api/rss?query=%7B%22filters%22%3A%5B%7B%22field%22%3A%22content_type%22%2C%22values%22%3A%5B%22pro%3AnewsDocument%22%5D%2C%22type%22%3A%22all%22%7D%5D%2C%22resultSearchTerm%22%3A%22%22%2C%22pageTitle%22%3A%22Nieuws%22%7D",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 4,
+  "licentie": "CC0",
+  "voorwaarden": "https://www.nvwa.nl/service/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "Inspectie Gezondheidszorg en Jeugd",
+  "url": "https://www.igj.nl/api/rss?query=%7B%22filters%22%3A%5B%7B%22field%22%3A%22content_type%22%2C%22values%22%3A%5B%22pro%3AnewsDocument%22%5D%2C%22type%22%3A%22all%22%7D%5D%2C%22resultSearchTerm%22%3A%22%22%2C%22pageTitle%22%3A%22Nieuws%22%7D",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 3,
+  "licentie": "CC0",
+  "voorwaarden": "https://www.igj.nl/service/copyright",
+  "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
+ },
+ {
+  "cat": "nl",
+  "naam": "Inspectie Leefomgeving en Transport",
+  "url": "https://www.ilent.nl/api/rss?query=%7B%22filters%22%3A%5B%7B%22field%22%3A%22content_type%22%2C%22values%22%3A%5B%22pro%3AnewsDocument%22%5D%2C%22type%22%3A%22all%22%7D%5D%2C%22resultSearchTerm%22%3A%22%22%2C%22pageTitle%22%3A%22Nieuws%22%7D",
+  "werkt": true,
+  "soort": "rss",
+  "ua": "bot",
+  "primair": true,
+  "alleenTekst": true,
+  "dagMax": 3,
+  "licentie": "CC0 1.0",
+  "voorwaarden": "https://www.ilent.nl/service/copyright",
   "notitie": "Primaire bron, goedgekeurd door Joey op 28-12-2026. Alleen tekst, geen foto’s; altijd bronvermelding."
  }
 ]

@@ -1,10 +1,14 @@
 import { openBron } from "../../src/open-bronnen";
 import { openArtikelUrl, openNieuwswaardig, pasOpenToe } from "./open-regels";
 import { haalOpenArtikelen, ontdubbelOpen, openBinnenDagmaximum, registreerOpenDag } from "./open-run";
+import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
+import { aparteKaart } from "../../src/aparte-kaart";
+import { anonimiseer, heeftNieuwswaarde, pasRegelsToe, regelVoor, zonderSchuld } from "./primair-regels";
+import { bronVanCluster, dagLijst, haalPrimaireArtikelen, namenVanCluster, registreerDag } from "./primair-run";
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
-import { magPubliceren } from "../../src/publicatie";
+import { magPubliceren, verwijderdeBron } from "../../src/publicatie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
 import { invoerBijKop, verzamelUrl } from "../../src/puntenrelevantie";
 import { ams } from "../../src/tijd";
@@ -52,10 +56,18 @@ export async function kandidaten(c: RunCtx) {
             cands.push({ cat: f.g, site: f.s.naam, href: l, t: e.t, s: e.s, d: e.d! });
             continue;
           }
+          if (primairVan(u)) {
+            // Alleen artikelen op het eigen domein van de goedgekeurde bron.
+            if (primairVan(e.l)?.id !== primairVan(u)!.id) continue;
+            if (!heeftNieuwswaarde(e.t, [e.s, ...(e.volledig || [])].join(" "))) continue;
+          }
+          // Oude caches mogen de verwijderde bron niet opnieuw publiceren.
+          if (verwijderdeBron(u) || verwijderdeBron(e.l)) continue;
           if (/buitenland/i.test(u)) buitenL.add(k);
           if (seenL.has(k)) continue;
           seenL.add(k);
-          cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img });
+          if (alleenTekst(e.l)) cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, ...(e.volledig ? { volledig: e.volledig } : {}), feed: u });
+          else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img });
         }
       }
     }
@@ -79,6 +91,8 @@ export async function routine(c: RunCtx) {
         return ["cmVkZGl0LmNvbQ==", "cmVkZC5pdA=="].some((d) => { const domein = atob(d); return host === domein || host.endsWith(`.${domein}`); });
       } catch { return false; } // bron zonder geldige href: niet uitsluiten
     }) && magPubliceren(i) && i.geverifieerd === true && !i.alleenLink) : [];
+    // Oude statische kaarten van deze bronnen niet gebruiken: de Worker past de actuele bronregels toe.
+    for (let i = statItems.length - 1; i >= 0; i--) if (aparteKaart(statItems[i])) statItems.splice(i, 1);
     c.statItems = statItems;
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;
@@ -86,7 +100,7 @@ export async function routine(c: RunCtx) {
     }
     const statLinks = new Set(statItems.flatMap((i: any) => (i.bronnen || []).map((b: any) => normLink(b.href || ""))));
     const statTok = statItems.map((i: any) => toks(`${i.kop} ${i.ai}`));
-    const covered = (k: Cluster) => k.c.some((c) => statLinks.has(normLink(c.href))) || statTok.some((t) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; });
+    const covered = (k: Cluster) => !alleenTekst(k.c[0]?.href) && (k.c.some((c) => statLinks.has(normLink(c.href))) || statTok.some((t) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; }));
     const nCovered = c.clusters.filter(covered).length;
     c.nCovered = nCovered;
     // Routineartikelen blijven onder toezicht: bronwijzigingen moeten opnieuw worden samengevat.
@@ -296,11 +310,12 @@ async function nieuweArtikels(c: RunCtx) {
     if (l in st.art) st.art[l] = Array.isArray(al) ? al.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
   }
   await haalOpenArtikelen(c);
+  await haalPrimaireArtikelen(c);
   // Clusters die Jina-tekst nodig hebben: korte of lege RSS-tekst, Jina-host, nog niet geprobeerd
   const teHalen = c.todo
     .filter((k) => {
       const url = k.c[0].href, s = k.c[0].s || "";
-      if (openBron(url)) return false;
+      if ((openBron(url) || alleenTekst(url))) return false;
       if (s.length >= 150) return false;
       const l = normLink(url);
       if (l in st.art! && st.art![l].join(" ").length >= 300) return false;
@@ -365,6 +380,14 @@ export async function samenvattingen(c: RunCtx) {
     };
     c.opgegeven = opgegeven;
     const ruweSumOf = (k: Cluster) => {
+      const eerste = k.c[0];
+      if (eerste && alleenTekst(eerste.href)) {
+        const id = st.links[normLink(eerste.href)];
+        const s = id ? st.sums[id] : undefined;
+        if (!s) return null;
+        if (!s.bronVersie) return null;
+        return s;
+      }
       for (const c of k.c) { const id = st.links[normLink(c.href)]; if (id && st.sums[id]) return st.sums[id]; }
       return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);
     };
@@ -386,6 +409,20 @@ export async function samenvattingen(c: RunCtx) {
       }
       vulBronAan(s.bronVersie, versie);
       const schoon = zuiver(s, bt);
+      if (k.c[0] && alleenTekst(k.c[0].href)) {
+        const eerste = k.c[0], p = primairVan(eerste.href);
+        if (!schoon || s.geenNieuws || !p) return null;
+        const artikel = st.art?.[normLink(eerste.href)] || [];
+        const vast = pasRegelsToe(schoon, eerste.href, bronVanCluster(c, k), artikel, eerste.t);
+        // De tekst mag na verificatie niet meer veranderen.
+        if (!vast || !isGeverifieerd(vast)) return null;
+        const lijst = dagLijst(c, p.id), l = normLink(eerste.href);
+        if (!lijst.includes(l)) {
+          if (lijst.length >= p.dagMax) return null;
+          lijst.push(l);
+        }
+        return vast;
+      }
       if (!openBron(k.c[0]?.href)) return schoon;
       const eerste = k.c[0], l = normLink(eerste.href);
       if (!schoon || s.geenNieuws || s.feiten?.length !== 1 || s.feiten[0] !== l) return null;
@@ -396,7 +433,7 @@ export async function samenvattingen(c: RunCtx) {
     };
     c.sumOf = sumOf;
     // Afgekeurde gecachete som die deze run niet opnieuw gemaakt wordt: niet verdwijnen maar extractief tonen
-    const slechtGecachet = (k: Cluster) => !openBron(k.c[0]?.href) && !sumOf(k) && !!ruweSumOf(k);
+    const slechtGecachet = (k: Cluster) => !openBron(k.c[0]?.href) && !alleenTekst(k.c[0]?.href) && !sumOf(k) && !!ruweSumOf(k);
     c.slechtGecachet = slechtGecachet;
     // Keten-stand = Worker-stand + wat /samenvatting vandaag al via Groq gebruikte (KV groq-chat:<UTC-dag>), zodat de dagslimiet per model over beide telt.
     const groqChatKey = `groq-chat:${U}`;
@@ -411,7 +448,7 @@ export async function samenvattingen(c: RunCtx) {
     c.runner.llmBewaar = async () => { await c.runner.bewaarLlmDo(tel, ketenVoor, ketenStand, c.llmKlaar); };
     // Alleen-politiek (losse partijposts) nooit door de AI: die tonen we zoals de partij ze schrijft.
     const geweigerd = new Set(c.clusters.filter((k) => {
-      if (openBron(k.c[0]?.href)) {
+      if (openBron(k.c[0]?.href) || alleenTekst(k.c[0]?.href)) {
         const id = st.links[normLink(k.c[0].href)], s = id ? st.sums[id] : undefined;
         return !!s && (!!s.geenNieuws || isWeigering(s));
       }
@@ -527,6 +564,17 @@ export async function budget(c: RunCtx) {
         return { id, cat: k.cat, bronnen: [open.naam], titels: [b.t], tekst: tekst.slice(0, open.id === "cbg" ? 8000 : 3500), url: b.href, artikel };
       }
       const cs = k.c.slice(0, 4);
+      if (alleenTekst(cs[0].href)) {
+        const b = cs[0];
+        const artikel = st.art?.[normLink(b.href)] || [];
+        const namen = namenVanCluster(c, k);
+        const r = regelVoor(b.href);
+        const straf = r !== undefined && r.id === "om";
+        const fix = (t: string) => straf ? zonderSchuld(anonimiseer(t, namen)) : t;
+        const volledig = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
+        const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
+        return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
+      }
       const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
       // Verrijking met artikeltekst (Jina) als de RSS-beschrijving te kort is (#2512)
       const jinaT = c.artVooraf.get(normLink(k.c[0].href)) || "";
@@ -588,7 +636,7 @@ export async function budget(c: RunCtx) {
           }
           const s = res.get(i + 1);
           if (!s) return;
-          if (isWeigering(s)) geweigerd.add(k.key); // bewaren als blokkade, zodat volgende runs geen nieuwe AI-aanroep doen
+          if (isWeigering(s) || s.geenNieuws) geweigerd.add(k.key); // bewaren als blokkade, zodat volgende runs geen nieuwe AI-aanroep doen
           const id = k.key;
           const bt = c.bronTekstVan ? c.bronTekstVan(k) : `${invoer[i].titels.join(" ")} ${invoer[i].tekst}`;
           const herzien = !!c.herzienClusters?.has(k.key);
@@ -604,6 +652,11 @@ export async function budget(c: RunCtx) {
             st.sums[id].feiten = [normLink(k.c[0].href)];
             st.links[normLink(k.c[0].href)] = id;
             if (!s.geenNieuws && !isWeigering(s)) registreerOpenDag(c, k);
+            return;
+          }
+          if (alleenTekst(k.c[0]?.href)) {
+            for (const b of k.c) st.links[normLink(b.href)] = id;
+            if (!s.geenNieuws && !isWeigering(s)) registreerDag(c, k);
             return;
           }
           for (const c of k.c) st.links[normLink(c.href)] = id;

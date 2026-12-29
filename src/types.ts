@@ -7,7 +7,7 @@ export type Item = {
   ai: string;
   samenvatting: string;
   punten: string[];
-  /** Letterlijke belangrijke details van de bron, zoals geneesmiddelwaarschuwingen van het CBG. */
+  /** Verplichte letterlijke details: veiligheidswaarschuwingen (NVWA/IGJ) en geneesmiddelwaarschuwingen (CBG). */
   aanvulling?: string[];
   tijd: string;
   /** De samenvatting heeft de verplichte AI-feitencontrole doorstaan. */
