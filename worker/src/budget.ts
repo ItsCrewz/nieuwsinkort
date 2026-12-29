@@ -45,25 +45,31 @@ export class Budget extends DurableObject<BudgetEnv> {
     put: (k: string, v: unknown) => this.ctx.storage.put(k, v),
     delete: (k: string) => this.ctx.storage.delete(k),
   };
-  private ytRonde: Promise<void> | null = null;
+  private ytRonde: Promise<ArtikelYoutube[]> | null = null;
   private async planYoutube(): Promise<void> {
     const tijd = await youtubeWektijd(this.ytOpslag);
     if (tijd !== null) await this.ctx.storage.setAlarm(tijd);
   }
-  /** Antwoordt direct met de bewaarde lijst; verversen loopt op de achtergrond, dus de uurrun wacht niet. */
+  /** Wacht op de ronde, zodat dezelfde uurrun nieuwe video's publiceert; de budgetmutex blijft vrij. */
   private async youtube(b: any): Promise<Response> {
     if (!Array.isArray(b.kanalen) || b.kanalen.length > 40 || b.kanalen.some((id: unknown) => typeof id !== "string")) return new Response("ongeldig", { status: 400 });
     const sleutel = this.env.YOUTUBE_API_KEY;
     if (!sleutel) return Response.json(await haalYoutube(this.ytOpslag, sleutel, b.kanalen));
-    // Eerst een opruimalarm zetten, ook als het proces tijdens netwerk-I/O stopt.
-    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + YOUTUBE_MAX_LEEFTIJD);
-    const d = await this.ytOpslag.get<{ videos: ArtikelYoutube[] }>(YOUTUBE_DATA);
-    if (!this.ytRonde) {
-      this.ytRonde = haalYoutube(this.ytOpslag, sleutel, b.kanalen).then(() => this.planYoutube())
-        .catch(() => console.error("budget: YouTube-ronde mislukt")).finally(() => { this.ytRonde = null; });
-      this.ctx.waitUntil?.(this.ytRonde);
+    // Geen await tussen controle en toewijzing: gelijktijdige aanroepen delen dezelfde ronde.
+    this.ytRonde ??= this.ytHaal(sleutel, b.kanalen).finally(() => { this.ytRonde = null; });
+    return Response.json(await this.ytRonde);
+  }
+  private async ytHaal(sleutel: string, kanalen: string[]): Promise<ArtikelYoutube[]> {
+    try {
+      // Eerst een opruimalarm zetten, ook als het proces tijdens netwerk-I/O stopt.
+      if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + YOUTUBE_MAX_LEEFTIJD);
+      const videos = await haalYoutube(this.ytOpslag, sleutel, kanalen);
+      await this.planYoutube();
+      return videos;
+    } catch {
+      console.error("budget: YouTube-ronde mislukt");
+      return verseYoutube((await this.ytOpslag.get<{ videos: ArtikelYoutube[] }>(YOUTUBE_DATA))?.videos);
     }
-    return Response.json(verseYoutube(d?.videos));
   }
   async alarm(): Promise<void> {
     await this.ytRonde;

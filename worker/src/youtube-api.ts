@@ -13,7 +13,9 @@ export const YOUTUBE_DATA = "youtube-api-data";
 const METER = "youtube-api-meter";
 interface Opslag { get<T>(key: string): Promise<T | undefined>; put(key: string, value: any): Promise<unknown>; delete(key: string): Promise<unknown> }
 type Meter = { dag: string; units: number; stop?: boolean };
-type Data = { poging: number; kanalen: Record<string, { playlist: string; at: number }>; videos: ArtikelYoutube[] };
+const PARALLEL = 6; // Workers: hooguit zes open verbindingen
+const RONDE_MAX = 30000; // de uurrun wacht op de ronde
+type Data = { poging: number; bezig?: boolean; kanalen: Record<string, { playlist: string; at: number }>; videos: ArtikelYoutube[] };
 export const youtubeDag = (nu: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nu));
 
 export async function ruimYoutube(opslag: Opslag, nu: number) {
@@ -36,7 +38,8 @@ export async function ruimKvYoutube(kv: VideoKv, nu: number) {
   await kv.put("uur", JSON.stringify({ ...uur, artikelVideos: vers }));
 }
 
-/** Hooguit één ronde tegelijk (Budget bewaakt dat, buiten zijn budgetmutex); maximaal 45 netwerkcalls per DO-aanroep. */
+/** Hooguit één ronde tegelijk (Budget bewaakt dat, buiten zijn budgetmutex); maximaal 45 netwerkcalls per DO-aanroep.
+ *  `bezig` bij de start betekent dus dat de vorige ronde is afgebroken: die hoeft niet twee uur te wachten. */
 export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, kanalen: string[], netwerk: typeof fetch = apiFetch, klok = Date.now): Promise<ArtikelYoutube[]> {
   const nu = klok();
   if (!sleutel) { await opslag.delete(YOUTUBE_DATA); return []; }
@@ -44,23 +47,36 @@ export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, k
   const ids = [...new Set(kanalen.filter((id) => /^UC[\w-]{22}$/.test(id)))].slice(0, 40);
   const d = await opslag.get<Data>(YOUTUBE_DATA) || { poging: 0, kanalen: {}, videos: [] };
   const vers = () => verseYoutube(d.videos, klok());
-  if (nu - d.poging < YOUTUBE_INTERVAL) return vers();
+  if (!d.bezig && nu - d.poging < YOUTUBE_INTERVAL) return vers();
   d.poging = nu;
+  d.bezig = true;
   await opslag.put(YOUTUBE_DATA, d); // ook een mislukte ronde wacht twee uur
+  // Tellerwijzigingen lopen achter elkaar, anders overschrijven parallelle calls elkaars unit of stop.
+  let rij: Promise<unknown> = Promise.resolve();
+  const meter = (wijzig: (m: Meter) => void) => {
+    const r = rij.then(async () => {
+      const dag = youtubeDag(klok());
+      let m = await opslag.get<Meter>(METER);
+      if (!m || m.dag !== dag) m = { dag, units: 0 };
+      wijzig(m);
+      await opslag.put(METER, m);
+    });
+    rij = r.catch(() => {}); // de fout zelf gaat via `r` naar de aanroeper
+    return r;
+  };
   const api = async (pad: string, params: Record<string, string>) => {
-    const dag = youtubeDag(klok());
-    let m = await opslag.get<Meter>(METER);
-    if (!m || m.dag !== dag) m = { dag, units: 0 };
-    if (m.stop || m.units >= YOUTUBE_DAGLIMIET) throw new Error("stop");
-    m.units++;
-    await opslag.put(METER, m); // mislukte en afgebroken calls kosten eveneens één unit
+    if (klok() - nu > RONDE_MAX) throw new Error("stop");
+    await meter((m) => {
+      if (m.stop || m.units >= YOUTUBE_DAGLIMIET) throw new Error("stop");
+      m.units++; // mislukte en afgebroken calls kosten eveneens één unit
+    });
     const u = new URL(`https://www.googleapis.com/youtube/v3/${pad}`);
     u.search = new URLSearchParams({ ...params, key: sleutel }).toString();
     const r = await netwerk(u, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(10000), redirect: "error" });
     // Geen foutobjecten, URLs of responsebodies loggen: die kunnen de sleutel bevatten.
     const b: any = await r.json().catch(() => null);
     const quota = b?.error?.errors?.some((e: any) => /quota|dailyLimit/i.test(e?.reason || ""));
-    if (r.status === 403 || quota) { m.stop = true; await opslag.put(METER, m); }
+    if (r.status === 403 || quota) await meter((m) => { m.stop = true; });
     if (!r.ok || b?.error || !Array.isArray(b?.items)) throw new Error("stop");
     return b.items as any[];
   };
@@ -75,10 +91,14 @@ export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, k
       await opslag.put(YOUTUBE_DATA, d);
     }
     const videoIds = new Set<string>();
-    for (const id of ids) {
-      if (!d.kanalen[id]) continue;
-      const lijst = await api("playlistItems", { part: "contentDetails", playlistId: d.kanalen[id].playlist, maxResults: "5", fields: "items(contentDetails/videoId)" });
-      for (const v of lijst.slice(0, 5)) if (/^[\w-]{11}$/.test(v.contentDetails?.videoId)) videoIds.add(v.contentDetails.videoId);
+    const playlists = ids.flatMap((id) => d.kanalen[id] ? [d.kanalen[id].playlist] : []);
+    // De eerste alleen: bij een quotumfout blijft het bij één call.
+    for (let i = 0, n = 1; i < playlists.length; i += n, n = PARALLEL) {
+      const uit = await Promise.allSettled(playlists.slice(i, i + n).map((playlistId) => api("playlistItems", { part: "contentDetails", playlistId, maxResults: "5", fields: "items(contentDetails/videoId)" })));
+      for (const r of uit) {
+        if (r.status === "rejected") throw r.reason;
+        for (const v of r.value.slice(0, 5)) if (/^[\w-]{11}$/.test(v.contentDetails?.videoId)) videoIds.add(v.contentDetails.videoId);
+      }
     }
     const videos: ArtikelYoutube[] = [], alleIds = [...videoIds];
     for (let i = 0; i < alleIds.length; i += 50) {
@@ -90,6 +110,8 @@ export async function haalYoutube(opslag: Opslag, sleutel: string | undefined, k
     d.videos = verseYoutube(videos, klok());
     await opslag.put(YOUTUBE_DATA, d); // vervangt ook verwijderde/private/geblokkeerde video's
   } catch { /* tijdelijk geen nieuwe data; alleen nog niet vervallen metadata teruggeven */ }
+  d.bezig = false;
+  await opslag.put(YOUTUBE_DATA, d);
   return vers();
 }
 

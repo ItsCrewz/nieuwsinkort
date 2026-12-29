@@ -29,7 +29,6 @@ try {
   globalThis.fetch = async () => { calls++; await Promise.resolve(); return Response.json({ items: [] }); };
   const antwoorden = await Promise.all(Array.from({ length: 20 }, () => b.fetch(req())));
   assert.ok(antwoorden.every((r) => r.ok));
-  await (b as any).ytRonde;
   assert.equal(calls, 1, "parallelle aanroepen overschrijden het dagbudget niet");
   assert.equal(data.get("youtube-api-meter").units, YOUTUBE_DAGLIMIET);
   assert.notEqual(alarm, null, "opruimen gepland vóór API-I/O");
@@ -37,19 +36,32 @@ try {
   data.set(YOUTUBE_DATA, { poging: 0, kanalen: { [kanaal]: { playlist: "UUtest", at: vervallen } }, videos: [] });
   await b.alarm();
   assert.equal(data.has(YOUTUBE_DATA), false, "alarm verwijdert verlopen metadata zonder uurrun");
-  // Een trage ronde houdt budgetverzoeken en de uurrun niet op.
-  let los!: () => void;
+  // Dezelfde aanroep levert de nieuwe video's; een trage ronde houdt budgetverzoeken niet op.
+  let los!: () => void, gestart!: () => void;
   const poort = new Promise<void>((ok) => { los = ok; });
-  globalThis.fetch = async () => { await poort; return Response.json({ items: [] }); };
+  const begonnen = new Promise<void>((ok) => { gestart = ok; });
+  let rondes = 0;
+  globalThis.fetch = async (input: any) => {
+    const pad = new URL(String(input)).pathname.split("/").at(-1);
+    if (pad === "channels") { rondes++; gestart(); await poort; return Response.json({ items: [{ id: kanaal, contentDetails: { relatedPlaylists: { uploads: "UUtest" } } }] }); }
+    if (pad === "playlistItems") return Response.json({ items: [{ contentDetails: { videoId: "IWIHfyXCL7o" } }] });
+    return Response.json({ items: [{ id: "IWIHfyXCL7o", snippet: { title: "Nieuw", channelTitle: "NOS", channelId: kanaal, publishedAt: new Date().toISOString() }, status: { embeddable: true, madeForKids: false, privacyStatus: "public" } }] });
+  };
   data.delete("youtube-api-meter");
-  const bewaard = { api: "youtube-v3", titel: "Test", kanaal: "NOS", href: "https://www.youtube.com/watch?v=IWIHfyXCL7o", t: Date.now(), opgehaald: Date.now() };
-  data.set(YOUTUBE_DATA, { poging: 0, kanalen: {}, videos: [bewaard] });
-  assert.deepEqual(await (await b.fetch(req())).json(), [bewaard], "direct antwoord uit de cache");
+  data.delete(YOUTUBE_DATA);
+  const beide = [b.fetch(req()), b.fetch(req())];
+  await begonnen;
   const stand = await b.fetch(new Request("https://budget/stand", { method: "POST", body: JSON.stringify({ datum: "2026-12-29" }) }));
   assert.ok(stand.ok, "budget blijft bereikbaar tijdens de ronde");
-  assert.ok((b as any).ytRonde, "ronde loopt nog");
   los();
-  await (b as any).ytRonde;
+  for (const r of await Promise.all(beide)) assert.deepEqual((await r.json() as any[]).map((v) => v.titel), ["Nieuw"], "zelfde aanroep publiceert");
+  assert.equal(rondes, 1, "één vlucht per ronde");
+  assert.equal(data.get("youtube-api-meter").units, 3);
+  // Afgebroken ronde: niet twee uur wachten.
+  data.set(YOUTUBE_DATA, { ...data.get(YOUTUBE_DATA), bezig: true, videos: [] });
+  assert.equal((await (await b.fetch(req())).json() as any[]).length, 1);
+  assert.equal(data.get(YOUTUBE_DATA).bezig, false);
+  const bewaard = data.get(YOUTUBE_DATA).videos[0];
   // Uurrun weken stil: metadata weg uit KV, artikelen blijven.
   kvMag = true;
   const oud = { ...bewaard, opgehaald: Date.now() - YOUTUBE_MAX_LEEFTIJD + 3600e3 };

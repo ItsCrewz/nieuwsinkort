@@ -72,19 +72,67 @@ function tegenstrijdig(kop: string, titel: string): boolean {
 }
 
 // Voor de inhoudscontrole blijven korte werkwoorden en ontkenningen behouden.
-const INHOUD_STOP = new Set("de het een van voor met bij naar over door als dat dit deze die ook maar nog wel meer zijn wordt worden heeft hebben waar volgens onder tussen vanwege tijdens nadat voordat omdat alle zich hun hij zij haar in op te en om tot uit aan is was er eerste nieuwe beelden video correspondent verslaggever burgemeester minister premier president nieuws rtl nos zegt meldt vertelt".split(" "));
-function inhoudPast(kop: string, titel: string): boolean {
-  const inhoud = (s: string) => new Set([...tokens(s)].filter((w) => !INHOUD_STOP.has(w)).map(stam));
-  const a = inhoud(kop);
-  // Een kanaalsuffix is geen onderdeel van de gebeurtenis; een tweede vraag is een apart onderwerp.
+const INHOUD_STOP = new Set("de het een van voor met bij naar over door als dat dit deze die ook maar nog wel meer zijn wordt worden heeft hebben waar volgens onder tussen vanwege tijdens nadat voordat omdat alle zich hun hij zij haar in op te en om tot uit aan is was er eerste nieuwe beelden video correspondent verslaggever burgemeester minister premier president nieuws rtl nos zegt meldt vertelt vaker".split(" "));
+// Vraag- en hulpwoorden tellen niet als bewijs dat twee koppen over hetzelfde gaan.
+const LEEG = new Set("wat wil waarom hoe wie kan kunnen moet gaat".split(" "));
+// Een videokop mag "problemen" zeggen waar de artikelkop de verstoring concreet noemt, niet andersom.
+const STORING = /^(?:problemen|probleem|storing|storingen)$/;
+const VERSTOORD = /^(?:offline|uitval|cyberincident|cyberincidenten|problemen|probleem|storing|storingen)$/;
+const LAND = /^(?:nederland|belgi|duits|frans|brits|amerika|spaans|italiaans|chines|russisch)/;
+const zinvorm = (s: string) => s.replace(/['’]s(?!\p{L})/gu, "")
+  .replace(/\b(?:maakt|maken) zich zorgen\b/gi, "bezorgd")
+  // alleen bij een vergadering is "houdt" inhoudsloos
+  .replace(/\bhoud(?:t|en)\s+(?=(?:een\s+)?(?:spoedzitting|spoedvergadering|zitting|vergadering|persconferentie)\b)/gi, "");
+/** Woordvorm voor vergelijking: enkelvoud/meervoud, "gebruikt/gebruiken" en enkele vaste synoniemen. */
+function vorm(w: string): string {
+  if (/^nederland(?:s|se)?$/.test(w)) return "nederland";
+  if (/^ortho(?:dontist|dontisten)?$/.test(w)) return "orthodontist";
+  if (/^(?:bezorgd|zorgen)$/.test(w)) return "zorg";
+  const v = stam(w);
+  if (v !== w) return v;
+  if (v.length >= 5 && v.endsWith("en")) return v.slice(0, -2);
+  if (v.length >= 6 && /[st]$/.test(v)) return v.slice(0, -1);
+  return v;
+}
+const inhoud = (s: string) => [...zinvorm(s).matchAll(/\p{L}+/gu)].map((m) => vouw(m[0])).filter((w) => !INHOUD_STOP.has(w));
+const ontkent = (w: string[]) => w.some((x) => /^(?:niet|geen|nooit|zonder)$/.test(x));
+/** De videokop zonder kanaalsuffix, tweede vraag en (niet ontkennend) afsluitend citaat. */
+function hoofdtitel(titel: string): string {
   const hoofd = titel.split(/\s+[|]\s+|\s+en\s+(?=wie\b)/i)[0];
-  const b = inhoud(hoofd);
-  const ontkenning = (s: Set<string>) => [...s].some((w) => /^(?:niet|geen|nooit|zonder)$/.test(w));
-  if (ontkenning(a) !== ontkenning(b)) return false;
-  const eigen = (x: Set<string>, y: Set<string>) => [...x].filter((w) => !y.has(w));
+  const zonder = hoofd.replace(/:\s*['‘"“].*['’"”]\s*$/, "");
+  return ontkent(inhoud(hoofd.slice(zonder.length))) ? hoofd : zonder;
+}
+/** `gedekt` > 0: de videokop beweert niets dat niet in de artikelkop staat, met dezelfde volgorde. */
+function inhoudPast(item: Artikel, titel: string): { past: boolean; gedekt: number } {
+  const kopRuw = inhoud(item.kop), titelRuw = inhoud(hoofdtitel(titel));
+  const nee = { past: false, gedekt: 0 };
+  if (ontkent(kopRuw) !== ontkent(titelRuw)) return nee;
+  const a = kopRuw.map(vorm), verstoord = kopRuw.some((w) => VERSTOORD.test(w));
+  const b = titelRuw.map((w) => verstoord && STORING.test(w) ? "storing" : vorm(w));
+  const kop = new Set(verstoord ? [...a, "storing"] : a), video = new Set(b);
+  if (!video.size) return nee;
+  // Alleen een land mag uit de rest van het artikel komen, en niet als de kop zelf een land noemt.
+  const tekst = new Set(inhoud([item.ai, item.samenvatting, ...(item.punten || [])].filter(Boolean).join(" ")).map(vorm));
+  const kopLand = a.some((w) => LAND.test(w));
+  const extra = [...video].filter((w) => !kop.has(w) && !(LAND.test(w) && tekst.has(w) && !kopLand));
   // Containment is veilig bij een kortere titel. Bij twee verschillende claims wijzen
   // eigen inhoudswoorden aan beide kanten op onzekerheid, ook bij zeer hoge overlap.
-  return b.size > 0 && (eigen(b, a).length === 0 || eigen(a, b).length === 0);
+  if (extra.length) return { past: a.every((w) => video.has(w)), gedekt: 0 };
+  const gelijk = video.size >= 4 && kop.size === video.size && [...video].every((w) => kop.has(w));
+  const delen = [...video].filter((w) => kop.has(w) && !LEEG.has(w));
+  // Alleen dezelfde persoon en plaats is geen gebeurtenis: minstens twee gedeelde woorden zijn geen naam.
+  const namen = new Set([...woorden(item.kop).namen, ...woorden(titel).namen].map(vorm));
+  const zaak = delen.filter((w) => !namen.has(w)).length;
+  // Volgorde bewaakt de rolverdeling ("man bijt hond"); in een lijdende zin verhuist alleen het deelwoord naar achteren.
+  const lijdend = /\bword(?:t|en)\b/i.test(titel);
+  let vanaf = 0;
+  const opVolgorde = b.every((w, i) => {
+    if (!kop.has(w) || w === "storing" || (lijdend && i === b.length - 1)) return true;
+    const j = a.indexOf(w, vanaf);
+    vanaf = j + 1;
+    return j >= 0;
+  });
+  return { past: true, gedekt: opVolgorde && (gelijk || (delen.length >= 3 && zaak >= 2)) ? delen.length : 0 };
 }
 
 // Deelnemers in een andere volgorde draaien de gebeurtenis om ("Ajax verslaat Feyenoord"). Een plaats na in/bij/te/uit is geen deelnemer.
@@ -100,7 +148,7 @@ function andereVolgorde(kop: string, titel: string): boolean {
   const a = lees(kop), b = lees(titel);
   const deelt = (v: string) => {
     const x = a.get(v), y = b.get(v);
-    return !!x && !!y && (x.hoofd || y.hoofd) && !x.plaats && !y.plaats && !GENERIEK.has(v) && (v === "amerika" || !BEGRIPPUNT.has(v));
+    return !!x && !!y && (x.hoofd || y.hoofd) && !x.plaats && !y.plaats && !GENERIEK.has(v) && !STORING.test(v) && v !== "problem" && (v === "amerika" || !BEGRIPPUNT.has(v));
   };
   return [...a.keys()].filter(deelt).join(" ") !== [...b.keys()].filter(deelt).join(" ");
 }
@@ -119,7 +167,8 @@ function onthultNaam(item: Artikel, titel: string): boolean {
 /** Score voor een video bij een artikel; 0 als de kandidaat niet streng genoeg past. De beschrijving van de video (ai) is aanvullend bewijs voor namen en begrippen (half gewicht). */
 export function videoScore(item: Artikel,v: Pick<Video, "titel" | "t"> & { ai?: string }): number {
   if (typeof item.t !== "number" || typeof v.t !== "number" || Math.abs(item.t - v.t) > VENSTER) return 0;
-  if (tegenstrijdig(item.kop, v.titel) || !inhoudPast(item.kop, v.titel)) return 0;
+  const inh = inhoudPast(item, v.titel);
+  if (!inh.past || tegenstrijdig(item.kop, v.titel)) return 0;
   if (andereVolgorde(item.kop, v.titel) || onthultNaam(item, v.titel)) return 0;
   const art = woorden(`${item.kop}. ${item.ai || ""}`), kop = woorden(item.kop), vid = woorden(v.titel);
   // Dezelfde uitslag bij andere deelnemers is een ander verhaal; beschrijvingen mogen dit niet repareren.
@@ -153,6 +202,7 @@ export function videoScore(item: Artikel,v: Pick<Video, "titel" | "t"> & { ai?: 
   }
   const kopOverlap = [...kop.alle].filter((w) => vid.alle.has(w)).length;
   const bijnaGelijk = kopOverlap >= 4 && kopOverlap / Math.max(kop.alle.size, vid.alle.size) >= 0.85;
+  if (inh.gedekt) return Math.max(punten, MIN_PUNTEN + inh.gedekt);
   // dezelfde gebeurtenis: vrijwel dezelfde inhoudelijke kop, een gedeeld gebeurtenisbegrip in kop en titel, of minstens twee gedeelde gewone woorden in kop en titel
   return inTitel && gedeeld >= 2 && inKop && (bijnaGelijk || gebeurtenis || handeling >= 2) && punten >= MIN_PUNTEN ? punten : 0;
 }
