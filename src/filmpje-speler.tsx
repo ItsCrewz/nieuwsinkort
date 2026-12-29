@@ -10,6 +10,7 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const speler = playerFor(v);
+  const [ytFout, setYtFout] = useState(false);
   const yt = speler?.kind === "youtube" ? youtubeId(speler.src) : null;
   useLayoutEffect(() => {
     const dialoog = ref.current;
@@ -32,7 +33,7 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener }: {
       <button type="button" className="textbtn" onClick={onClose}>Sluiten</button>
     </header>
     {!speler ? <BronTerugval v={v} /> : gestart ? yt ? (
-      <><YouTubeSpeler id={yt} titel={v.titel} automatisch /><YouTubePrivacy geladen /></>
+      <><YouTubeSpeler id={yt} titel={v.titel} automatisch onFout={() => setYtFout(true)} />{!ytFout && <YouTubePrivacy geladen />}</>
     ) : <NativeFilmpje v={v} src={speler.src} hls={speler.kind === "hls"} /> : (
       <>
         {yt && <YouTubePrivacy />}

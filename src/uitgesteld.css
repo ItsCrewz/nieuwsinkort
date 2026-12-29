@@ -498,4 +498,5 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .filmpje-dialoog a { text-decoration: underline; }
 .filmpje-dialoog video { display: block; width: 100%; max-height: 65dvh; background: #000; }
 
-.f-fail a { text-decoration: underline; }
+.f-fail:has(.youtube-terugval) { background: rgb(0 0 0 / 88%); color: #fff; }
+.f-fail a.f-btn { color: #111; text-decoration: none; }

@@ -32,18 +32,15 @@ type SlideProps = {
   onClose: () => void;
   onAutoplayBlocked: () => void;
   onYtBlok: (i: number) => void;
-  onYtFout: (i: number, code: unknown) => void;
   onYtSpeelt: () => void;
 };
-export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount, preload, paused, want, getikt, nativeBlocked, ytBlocked, onTap, onClose, onAutoplayBlocked, onYtBlok, onYtFout, onYtSpeelt }: SlideProps) {
+export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount, preload, paused, want, getikt, nativeBlocked, ytBlocked, onTap, onClose, onAutoplayBlocked, onYtBlok, onYtSpeelt }: SlideProps) {
   const p = playerFor(v);
   const ytId = p?.kind === "youtube" ? youtubeId(p.src) : null;
   const [ytGeblokkeerd, zetYtGeblokkeerd] = useState(false);
   const ytFout = useCallback((code: unknown) => {
-    if (!ytSpelerFout(code)) return;
-    if (active) zetYtGeblokkeerd(true);
-    else onYtFout(i, code);
-  }, [active, i, onYtFout]);
+    if (ytSpelerFout(code)) zetYtGeblokkeerd(true);
+  }, []);
   const [failed, setFailed] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
   const barEl = useRef<HTMLSpanElement>(null);
@@ -123,7 +120,7 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
             ) : null}
           </button>
         ) : ytGeblokkeerd && ytId ? (
-          <div className="f-fail"><YouTubeTerugval id={ytId} /></div>
+          <div className="f-fail"><YouTubeTerugval id={ytId} feed /></div>
         ) : !playable ? (
           <div className="f-fail">
             <p>{!p ? "Dit filmpje speelt hier niet af." : v.bron === "Instagram" ? "Afspelen lukt niet: de Instagram-link is verlopen of geblokkeerd." : "Afspelen lukt even niet: de bron gaf geen beeld."}</p>

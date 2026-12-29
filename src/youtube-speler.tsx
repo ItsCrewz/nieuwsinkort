@@ -3,21 +3,21 @@ import { veiligeUrl } from "./url";
 import { YT_ORIGIN, ytBericht, ytSpelerFout, ytLuister, ytOpdracht } from "./ytstart";
 
 export function YouTubePrivacy({ geladen = false }: { geladen?: boolean }) {
-  return <p>{geladen ? "De YouTube-speler maakt verbinding" : "Na je klik maakt de YouTube-speler verbinding"} met Google en worden gegevens zoals je IP-adres en de paginaverwijzing gedeeld. {geladen ? "Bij afspelen gelden de" : "Je gaat akkoord met de"} <a href={veiligeUrl("https://www.youtube.com/t/terms")} target="_blank" rel="noopener noreferrer">YouTube-voorwaarden</a>. Lees het <a href={veiligeUrl("https://policies.google.com/privacy")} target="_blank" rel="noopener noreferrer">privacybeleid van Google</a>.</p>;
+  return <p>{geladen ? "Deze YouTube-speler maakt verbinding met Google. Daarbij worden" : "Na je klik maakt de YouTube-speler verbinding met Google en worden"} gegevens zoals je IP-adres en de paginaverwijzing gedeeld. {geladen ? "Bij afspelen gelden de" : "Je gaat akkoord met de"} <a href={veiligeUrl("https://www.youtube.com/t/terms")} target="_blank" rel="noopener noreferrer">YouTube-voorwaarden</a>. Lees het <a href={veiligeUrl("https://policies.google.com/privacy")} target="_blank" rel="noopener noreferrer">privacybeleid van Google</a>.</p>;
 }
 
-export function YouTubeTerugval({ id, focus = false }: { id: string; focus?: boolean }) {
+export function YouTubeTerugval({ id, focus = false, feed = false }: { id: string; focus?: boolean; feed?: boolean }) {
   const link = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     if (focus) link.current?.focus();
   }, [focus]);
-  return <div>
+  return <div className="youtube-terugval">
     <p role="status">Dit filmpje kan hier niet worden afgespeeld. Soms staat YouTube alleen afspelen op zijn eigen site toe, bijvoorbeeld bij een leeftijdsgrens.</p>
-    <a ref={link} href={veiligeUrl(`https://www.youtube.com/watch?v=${id}`)} target="_blank" rel="noopener noreferrer">Bekijk op YouTube</a>
+    <a ref={link} className={feed ? "f-btn" : undefined} href={veiligeUrl(`https://www.youtube.com/watch?v=${id}`)} target="_blank" rel="noopener noreferrer">Bekijk op YouTube</a>
   </div>;
 }
 
-export function YouTubeSpeler({ id, titel, automatisch = false }: { id: string; titel: string; automatisch?: boolean }) {
+export function YouTubeSpeler({ id, titel, automatisch = false, onFout }: { id: string; titel: string; automatisch?: boolean; onFout?: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [fout, setFout] = useState(false);
   const [src] = useState(() => {
@@ -37,7 +37,7 @@ export function YouTubeSpeler({ id, titel, automatisch = false }: { id: string; 
       if (d?.event === "onReady") {
         stop();
         ytOpdracht(frame.current?.contentWindow, "addEventListener", ["onError"]);
-      } else if (d?.event === "onError" && ytSpelerFout(d.info)) setFout(true);
+      } else if (d?.event === "onError" && ytSpelerFout(d.info)) { setFout(true); onFout?.(); }
     };
     window.addEventListener("message", bijBericht);
     frame.current?.focus({ preventScroll: true });

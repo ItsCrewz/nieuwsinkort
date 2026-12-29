@@ -5,7 +5,7 @@
 // - Voortgangsbalk via de Web Animations API op transform: loopt op de compositor, geen JS per frame.
 import type { SwipeMeting } from "./swipemeting";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import type { Video } from "./types";
 import { Icon } from "./icons";
 import { vergrendelScroll } from "./scrollslot";
@@ -26,7 +26,7 @@ import { debug as DEBUG } from "./debug";
 import { DebugOverlay } from "./debug-overlay";
 
 import { soundOn, saveSound, geluidTik, onthoudGeluidTik, volgGeluid } from "./geluid";
-import { ytVerwijderBesluit, geluidVoorSlide } from "./ytstart";
+import { geluidVoorSlide } from "./ytstart";
 import { useSwipeStart, type GeluidStand, type SwipePoging } from "./feed-swipe";
 import { useFeedGebaren } from "./feed-gebaren";
 import { useFeedZicht } from "./feed-zicht";
@@ -61,9 +61,8 @@ export function Feed({
     const k = gs.findIndex((g) => g.list.some((v) => videoSlug(v) === start));
     return k < 0 ? 0 : k;
   });
-  const [verwijderd, setVerwijderd] = useState<ReadonlySet<string>>(() => new Set());
   const bronItems = gs ? (gs[gi]?.list ?? gs[0].list) : list;
-  const items = useMemo(() => bronItems.filter((v) => !verwijderd.has(videoSlug(v))), [bronItems, verwijderd]);
+  const items = bronItems;
   const [first] = useState(() => startIndex(items, start));
   const [active, setActive] = useState(first);
   useEffect(() => { setActive((i) => Math.min(i, Math.max(0, items.length - 1))); }, [items.length]);
@@ -140,25 +139,6 @@ export function Feed({
     s.scrollTo({ top: n * s.clientHeight, behavior: scrollGedrag() });
   }, [items.length, startDirect]);
 
-  const ytFout = useCallback((i: number, code: unknown) => {
-    const besluit = ytVerwijderBesluit(code, i, activeRef.current, items.length, richting.current);
-    if (!besluit.verwijder) return;
-    const s = scroller.current;
-    const oudActief = activeRef.current;
-    const top = s?.scrollTop ?? 0;
-    const hoogte = s?.clientHeight ?? 0;
-    // Bewaar ook een gedeeltelijke swipe wanneer een vooraf geladen video verdwijnt.
-    const nieuwTop = i === oudActief && !aanraking.current
-      ? besluit.actief * hoogte
-      : top - (i * hoogte < top ? Math.min(hoogte, top - i * hoogte) : 0);
-    swipeStart.current = null;
-    activeRef.current = besluit.actief;
-    flushSync(() => {
-      setVerwijderd((oud) => new Set([...oud, videoSlug(items[i])]));
-      setActive(besluit.actief);
-    });
-    if (s) s.scrollTop = nieuwTop;
-  }, [items]);
   const ytSpeelt = useCallback(() => {}, []);
 
   // Start op de gekozen video, vóór de eerste paint.
@@ -318,7 +298,6 @@ export function Feed({
               onClose={close}
               onAutoplayBlocked={onBlocked}
               onYtBlok={ytBlokAan}
-              onYtFout={ytFout}
               onYtSpeelt={ytSpeelt}
             />
           ))}

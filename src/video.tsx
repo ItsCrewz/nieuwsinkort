@@ -162,9 +162,11 @@ export function VideoGrid({
   const opgeslagen = useRef(leesFeed());
   if (!video) opgeslagen.current = null;
   const feedVideos = list;
-  const start = video ? touch ? herstelFeed(opgeslagen.current, cat, video, feedVideos).slug : video : null;
-  const film = (start ? vindSlug(feedVideos, start) : null) ?? (!touch ? gedeeldeFilm : null);
-  const toonFeed = !!(touch && film && gestart);
+  // Een gedeelde video buiten het actieve filter opent zelf, nooit een ander filmpje.
+  const buitenFilter = !!(video && gedeeldeFilm && !vindSlug(feedVideos, video));
+  const start = video ? buitenFilter ? videoSlug(gedeeldeFilm!) : touch ? herstelFeed(opgeslagen.current, cat, video, feedVideos).slug : video : null;
+  const film = buitenFilter ? gedeeldeFilm! : start ? vindSlug(feedVideos, start) : null;
+  const toonFeed = !!(touch && film && gestart && !buitenFilter);
   useEffect(() => {
     if (!toonFeed) return;
     const onReady = (e: MessageEvent) => {

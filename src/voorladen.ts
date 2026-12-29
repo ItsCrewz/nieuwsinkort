@@ -43,12 +43,10 @@ export function planVoorladen(filmpjes: Video[], apple: boolean, h: Hulp, video 
   const sp = eerste.map((v) => h.playerFor(v)).filter((s): s is NonNullable<Speler> => !!s);
   const hlsAll = uniek(sp.filter((s) => s.kind === "hls").map((s) => s.src));
   const mp4 = sp.find((s) => s.kind === "mp4" && httpsUrl(s.src))?.src ?? null;
-  const yt = sp.some((s) => s.kind === "youtube");
   const hlsViaJs = !apple && hlsAll.length > 0;
   const hls = hlsViaJs ? hlsAll.slice(0, HLS_MAX).map(h.viaProxy) : [];
   const hosts = [
     mp4 ? origin(mp4) : "",
-    yt ? "https://www.youtube-nocookie.com" : "",
     apple ? hlsAll.slice(0, 1).map(origin)[0] ?? "" : "", // Safari haalt HLS rechtstreeks
   ].filter(Boolean);
   return { thumbs, preconnect: uniek(hosts), hlsChunk: hlsViaJs, hls, mp4 };

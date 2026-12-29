@@ -42,10 +42,10 @@ t("ontdubbelen en ongeldige thumbs", () => {
   assert.deepEqual(p.thumbs, ["https://img.example/zelfde.jpg"]);
   assert.deepEqual(p.hls, ["https://media.example/v/a/index.m3u8", "https://media.example/v/c/index.m3u8"]);
 });
-t("youtube: alleen preconnect; mp4 buiten de eerste drie telt niet", () => {
+t("youtube: geen preconnect vóór een klik; mp4 buiten de eerste drie telt niet", () => {
   const yt = vid("y", "https://www.youtube-nocookie.com/embed/abcdefghijk");
   const p = planVoorladen([yt, ...flm(1).map((v) => ({ ...v, embed: "x" })), vid("z", "x"), ...flm(2)], false, h);
-  assert.deepEqual(p.preconnect, ["https://www.youtube-nocookie.com"]);
+  assert.deepEqual(p.preconnect, []);
   assert.equal(p.mp4, null);
 });
 t("Video-thumbs blijven bij voorladen", () => {
