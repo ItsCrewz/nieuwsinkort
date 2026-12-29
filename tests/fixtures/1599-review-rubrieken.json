@@ -32,7 +32,9 @@
     "Word vriend van Oekraïne, roept Zelensky op",
     "Abonneer je op de nieuwsbrief van de gemeente, roept burgemeester op",
     "Abonneer je op de nieuwsbrief van de gemeente voor noodupdates",
-    "Meld je aan voor de nieuwsbrief voor noodmeldingen"
+    "Meld je aan voor de nieuwsbrief voor noodmeldingen",
+    "Abonneer je op de nieuwsbrief van de gemeente voor updates over deze overstroming",
+    "Meld je aan voor de nieuwsbrief van het waterschap over deze overstroming"
   ],
   "promotie": [
     "Word abonnee van onze krant",
@@ -44,9 +46,20 @@
     "Word vandaag lid en lees onbeperkt alle edities",
     "Win een noodpakket",
     "Win een gratis pakket na de overstroming",
-    "Abonneer je op onze nieuwsbrief voor noodupdates"
+    "Abonneer je op onze nieuwsbrief voor noodupdates",
+    "Meld je aan voor onze nieuwsbrief met noodupdates"
   ],
   "regio": [
+    {
+      "kop": "Chinook maakt voorzorgslanding na technisch probleem",
+      "samenvatting": "De bemanning kon de vlucht later hervatten.",
+      "cat": "nl"
+    },
+    {
+      "kop": "Chinese autoriteiten sluiten luchthaven na noodlanding",
+      "samenvatting": "De bemanning kon de vlucht later hervatten.",
+      "cat": "buitenland"
+    },
     {
       "kop": "Duitse ministers overleggen in Berlijn over grenscontroles",
       "samenvatting": "Het kabinet in Nederland volgt de gesprekken.",

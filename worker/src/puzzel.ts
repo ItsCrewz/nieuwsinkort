@@ -83,9 +83,8 @@ export function isPromotie(titel: unknown, link?: unknown, beschrijving?: unknow
   if (TOEGESCHREVEN_OPROEP.test(inhoud)) return false;
   // Alleen oproepen voor openbare (nood)informatie zijn geen promotie van een uitgever.
   // Winacties, spellen en eigen producten van de uitgever blijven onder de gewone filterregels vallen.
-  const informatieoproep = /^(?:abonneer|abonneert|meld|schrijf)\s+(?:je|u|jullie)\b/iu.test(inhoud);
-  const eigenProduct = /(?<![\p{L}])(?:onze|ons|deze|dit)(?![\p{L}])/iu.test(inhoud);
-  if (informatieoproep && !eigenProduct) {
+  const informatieoproep = /^(?:(?:abonneer|abonneert)\s+(?:je|u|jullie)\s+(?:(?:nu|hier|gratis|vandaag)\s+)*op|(?:meld|schrijf)\s+(?:je|u)\s+(?:(?:nu|hier|gratis)\s+)*aan\s+voor)\s+(\p{L}+)/iu.exec(inhoud);
+  if (informatieoproep && !/^(?:onze|ons|deze|dit)$/iu.test(informatieoproep[1])) {
     if (/\b(?:nood(?:updates?|meldingen|melding|informatie|berichten|bericht|waarschuwingen)|alarmering\w*|alarmmeldingen|waarschuwing\w*|nl-alert|112|evacuatie\w*|overstroming\w*|ramp\w*)\b/iu.test(inhoud)) return false;
     if (/\b(?:nieuwsbrief|app|kanaal|berichten|meldingen)\s+(?:van|via)\s+(?:(?:de|het|uw|je|jouw)\s+)?(?:gemeente|overheid|rijksoverheid|politie|brandweer|ggd|provincie|waterschap|veiligheidsregio|ministerie|knmi|rivm)\b/iu.test(inhoud)) return false;
   }
