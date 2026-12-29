@@ -275,8 +275,8 @@ export async function summarizeMetVerificatie(
         "Afkeuringsredenen per id: " + JSON.stringify(Object.fromEntries(redenen)) + "\n"
       : "") +
     `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
-    JSON.stringify(lijst.map((i) => ({ id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : {}) }))) +
-    (lijst.some((i) => openBron(i.url)) ? "\nVolg per bericht de extra regels in het veld regels; geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
+    JSON.stringify(lijst.map((i) => { const r = i.url ? regelVoor(i.url) : undefined; return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : r ? { regels: promptRegels(r) } : {}) }; })) +
+    (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
 
   const small = /llama-3\.2-[13]b/.test(model);
   const tokens = (n: number) => (small ? 150 : 180) * n + 80;
@@ -303,7 +303,7 @@ export async function summarizeMetVerificatie(
     const bron = items.find((i) => i.id === id);
     if (!bron) continue;
     if (s.geenNieuws) { goed.set(id, s); continue; }
-    const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : s;
+    const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? pasRegelsToe(s, bron.url, bron.origineel || bron.titels.join(" ") + " " + bron.tekst, bron.artikel || [], bron.titels[0] || "") : s;
     const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
     if (c.ok) kandidaten1.push({ id, bron, som: c.som });
     else herpogingRedenen.set(id, c.reden);
@@ -343,7 +343,7 @@ export async function summarizeMetVerificatie(
         const bron = opnieuw.find((i) => i.id === id);
         if (!bron) continue;
         if (s.geenNieuws) { goed.set(id, s); continue; }
-        const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : s;
+        const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? pasRegelsToe(s, bron.url, bron.origineel || bron.titels.join(" ") + " " + bron.tekst, bron.artikel || [], bron.titels[0] || "") : s;
         const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
         if (c.ok) kandidaten2.push({ id, bron, som: c.som });
       }
