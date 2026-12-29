@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import React, { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
-import { scopeTekst, verborgenTekst } from "../src/zoek";
-import { readFileSync } from "node:fs";
-import { Zoekbalk, ZoekActief, ZoekFormulier, ZoekLeeg, focusResultaten } from "../src/zoekbalk";
+import { scopeTekst } from "../src/zoek";
+import { Zoekbalk, ZoekFormulier, ZoekLeeg, focusResultaten } from "../src/zoekbalk";
 
 const leeg = renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWis: () => {} }));
 assert.match(leeg, /Niets gevonden voor “niets”/);
@@ -30,24 +29,27 @@ for (const aantal of [0, 1, 2]) {
   assert.ok(balk.includes(`<form id="${verwijzing}"`));
   assert.ok(balk.includes(`aria-live="polite"></span>`));
 }
-// Zoekscope (#613): zichtbaar, gekoppeld aan het veld, en filters wissen vanuit de zoekinterface.
+// Zoekscope (#613, #1629): gekoppeld aan het veld; zelfgekozen filters staan als wisbare chips in het formulier.
 {
-  let gewist = 0;
-  const scope = { tekst: scopeTekst({ rubriek: "Home", zonderPolitiek: true, tijd: "Vandaag", bronnenUit: 3 }), verborgen: 2, wisFilters: () => { gewist++; } };
-  assert.equal(scope.tekst, "Zoekt in Home (zonder Politiek) · Vandaag · 3 bronnen uit");
-  const balk = renderToStaticMarkup(createElement(Zoekbalk, { query: "tekst", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope }));
-  assert.match(balk, /aria-describedby="zoek-scope"/);
-  assert.match(balk, /id="zoek-scope"[\s\S]*Tip: zet een minteken voor een woord om het uit te sluiten/);
-  assert.match(balk, /id="zoek-scope"[^>]*><span>Zoekt in Home \(zonder Politiek\) · Vandaag · 3 bronnen uit · 2 treffers verborgen door filters<\/span><button[^>]*>Wis filters<\/button>/);
-  const zonder = renderToStaticMarkup(createElement(Zoekbalk, { query: "", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope: { tekst: scope.tekst, verborgen: 0 } }));
-  assert.doesNotMatch(zonder, /Wis filters|verborgen/);
-  const leegMet = renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWis: () => {}, verborgen: 1, onWisFilters: scope.wisFilters }));
-  assert.match(leegMet, /Niets gevonden voor “niets” · 1 treffer verborgen door filters/);
+  const gewist: string[] = [];
+  const keuze = (naam: string, waarde: string) => ({ naam, waarde, opties: [[waarde, naam]], onKies: (w: string) => { gewist.push(`${naam}:${w}`); } });
+  const balk = (query: string, scope: any) => renderToStaticMarkup(createElement(Zoekbalk, { query, onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope }));
+  const alles = balk("tekst", { tekst: "Zoekt in alle rubrieken en beschikbare berichten", wis: () => {}, rubriek: { waarde: "", opties: [["nl", "Nederland"]], onKies: () => {} } });
+  assert.match(alles, /aria-describedby="zoek-scope"/);
+  assert.match(alles, /<span id="zoek-scope" class="sr-only">Zoekt in alle rubrieken/);
+  assert.match(alles, /<option value="" selected="">Alle rubrieken<\/option>/);
+  assert.match(alles, /Tip: zet een minteken voor een woord om het uit te sluiten/);
+  assert.doesNotMatch(alles, /zoek-chip|Wis filters/);
+  const gefilterd = balk("tekst", { tekst: "Gefilterd op Nederland, Vandaag", wis: () => {}, rubriek: keuze("Nederland", "nl"), periode: keuze("Vandaag", "vandaag") });
+  assert.match(gefilterd, /aria-label="Wis filter Nederland">Nederland/);
+  assert.match(gefilterd, /aria-label="Wis filter Vandaag">Vandaag/);
+  // Zonder wisfunctie (filmpjes) blijft de scope zichtbaar.
+  assert.match(balk("tekst", { tekst: scopeTekst({ rubriek: "Filmpjes", tijd: "Alles", bronnenUit: 0 }) }), /<span id="zoek-scope" class="zoek-scope">Zoekt in Filmpjes · Alles/);
+  assert.match(balk("!!!", { tekst: "Zoekt in alles", wis: () => {} }), /class="zoek-formulier leeg"/);
+  const leegMet = renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWis: () => {}, onWisFilters: () => {} }));
+  assert.match(leegMet, /Niets gevonden voor “niets”[\s\S]*Controleer de spelling of probeer een ander woord/);
   assert.match(leegMet, /Wis filters en zoek opnieuw/);
-  assert.doesNotMatch(renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWis: () => {} })), /verborgen|Wis filters/);
-  assert.equal(verborgenTekst(1), "1 treffer verborgen door filters");
-  assert.equal(scopeTekst({ rubriek: "Sport", zonderPolitiek: false, tijd: "Alles", bronnenUit: 0 }), "Zoekt in Sport · Alles");
-  assert.equal(gewist, 0);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ZoekLeeg, { query: "niets", onWis: () => {} })), /Wis filters/);
 }
 const geslotenBalk = renderToStaticMarkup(createElement(Zoekbalk, { query: "", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>() }));
 assert.match(geslotenBalk, /aria-expanded="false"/);
@@ -128,7 +130,12 @@ try {
 // Echte focusbestemming (#1014): eerste kaartlink, nooit .nc-head; zonder kaart het gebied zelf.
 {
   const gefocust: string[] = [];
-  const el = (naam: string, kinderen: Record<string, unknown> = {}) => ({ focus: () => { gefocust.push(naam); }, querySelector: (s: string) => (kinderen[s] ?? null) as never });
+  const el = (naam: string, kinderen: Record<string, unknown> = {}) => ({
+    focus: () => { gefocust.push(naam); },
+    querySelector: (s: string) => (kinderen[s] ?? null) as never,
+    scrollIntoView: () => {},
+    style: { setProperty: () => {} },
+  });
   const link = el("link");
   const kaart = el("kaart", { "a[href]": link });
   focusResultaten({ getElementById: (id) => id === "zoek-resultaten" ? el("gebied", { ".nc": kaart, ".nc-head a[href]": el("weer") }) : null });
@@ -145,43 +152,17 @@ try {
   assert.match(html(true), /<option value="koppen" selected="">Alleen koppen<\/option>/);
 }
 console.log("zoekbalk: tests geslaagd");
-// Actieve zoekopdracht in de filmpjesweergave (#1317).
-{
-  const { ZoekActief } = await import("../src/zoekbalk");
-  const actief = renderToStaticMarkup(createElement(ZoekActief, { query: "wolf", onWis: () => {} }));
-  assert.match(actief, /Filmpjes gefilterd op “wolf”/);
-  assert.match(actief, /<button type="button" class="textbtn">Wis zoekopdracht<\/button>/);
-  for (const q of ["", "  ", "!!!"]) assert.equal(renderToStaticMarkup(createElement(ZoekActief, { query: q, onWis: () => {} })), "");
-  let gewist = 0;
-  const el = ZoekActief({ query: "wolf", onWis: () => { gewist++; } }) as any;
-  el.props.children[1].props.onClick();
-  assert.equal(gewist, 1);
-}
-// #1317: op touch bedekt de feed het overzicht; de melding staat dan in de feed zelf (Filmpjes én Dumpert).
-{
-  const feed = readFileSync("src/feed.tsx", "utf8");
-  const video = readFileSync("src/video.tsx", "utf8");
-  const app = readFileSync("src/App.tsx", "utf8");
-  assert.match(feed, /\{zoek\}\s*<\/div>\s*<\/div>\s*<div className="feed-nav"/);
-  assert.match(video, /<Feed[^>]*\n(?:[^\n]*\n)*?\s*zoek=\{zoek\}/);
-  assert.match(app, /zoek=\{<ZoekActief query=\{zoekterm\} onWis=\{\(\) => wijzigZoekterm\(""\)\} klasse="feed-zoek" \/>\}/);
-  const html = renderToStaticMarkup(createElement(ZoekActief, { query: "tekst", onWis: () => {}, klasse: "feed-zoek" }));
-  assert.match(html, /class="feed-zoek"[^>]*role="status"[\s\S]*Wis zoekopdracht/);
-  assert.equal(renderToStaticMarkup(createElement(ZoekActief, { query: " ", onWis: () => {}, klasse: "feed-zoek" })), "");
-}
-
 // Bronkeuze (#1364): lijst, wisknop, melding bij uitgezette bron en lege uitkomst.
 {
   const bron = { opties: [{ sleutel: "nl|nos", label: "NOS", aantal: 3 }], gekozen: "nl|nos", label: "NOS", onKies: () => {} };
-  const balk = renderToStaticMarkup(createElement(Zoekbalk, { query: "x", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope: { tekst: "Zoekt in Home", verborgen: 0, bron } }));
+  const balk = renderToStaticMarkup(createElement(Zoekbalk, { query: "x", onChange: () => {}, aantal: 0, invoer: createRef<HTMLInputElement>(), scope: { tekst: "Zoekt in Home", bron } }));
   assert.match(balk, /<option value="">Alle bronnen<\/option><option value="nl\|nos" selected="">NOS \(3\)<\/option>/);
-  assert.match(balk, /Wis bronkeuze/);
-  const uit = renderToStaticMarkup(createElement(Zoekbalk, { query: "x", onChange: () => {}, aantal: 2, invoer: createRef<HTMLInputElement>(), scope: { tekst: "Zoekt in Home", verborgen: 0, bron: { ...bron, gekozen: "", label: undefined, gewist: "NOS" } } }));
+  assert.match(balk, /aria-label="Wis filter Bron: NOS"/);
+  const uit = renderToStaticMarkup(createElement(Zoekbalk, { query: "x", onChange: () => {}, aantal: 2, invoer: createRef<HTMLInputElement>(), scope: { tekst: "Zoekt in Home", bron: { ...bron, gekozen: "", label: undefined, gewist: "NOS" } } }));
   assert.match(uit, /Bron NOS is uitgezet; er wordt nu in alle bronnen gezocht/);
-  assert.doesNotMatch(uit, /Wis bronkeuze/);
-  const leegBron = renderToStaticMarkup(createElement(ZoekLeeg, { query: "x", bron: "NOS", onWisBron: () => {}, onWis: () => {} }));
+  assert.doesNotMatch(uit, /Wis filter/);
+  const leegBron = renderToStaticMarkup(createElement(ZoekLeeg, { query: "x", bron: "NOS", onWis: () => {} }));
   assert.match(leegBron, /Niets gevonden voor “x” in bron NOS/);
-  assert.match(leegBron, /Wis bronkeuze en zoek opnieuw/);
   assert.doesNotMatch(renderToStaticMarkup(createElement(ZoekLeeg, { query: "x", onWis: () => {} })), /in bron/);
 }
 
@@ -191,5 +172,5 @@ console.log("zoekbalk: tests geslaagd");
   assert.match(balk(false), /<label[^>]*><input type="checkbox"\/> Alleen hele woorden<\/label>/);
   assert.match(balk(true), /<input type="checkbox" checked=""\/> Alleen hele woorden/);
   assert.doesNotMatch(balk(false), /hele woorden<\/span>|· hele woorden/);
-  assert.match(balk(true), /2 resultaten · alle zoektermen · hele woorden/);
+  assert.match(balk(true), /2 resultaten · hele woorden/);
 }

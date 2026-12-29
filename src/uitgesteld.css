@@ -254,8 +254,6 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 .vseg + .chips{margin-top:12px}
 .vthumb.tall{aspect-ratio:4/5}
 .feed-topcol{flex-wrap:wrap}
-.feed-zoek{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:0.8125rem;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
-.feed-zoek .textbtn{color:#fff;text-decoration:underline}
 .f-tabs{flex-basis:100%;display:flex;justify-content:center;gap:6px;margin-top:2px}
 .f-tab{position:relative;display:inline-flex;align-items:baseline;gap:5px;height:34px;padding:0 12px;border:0;background:none;color:rgba(255,255,255,.6);font-size:0.9375rem;font-weight:600;letter-spacing:-.005em;cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent}
 .f-tab span{font-size:0.71875rem;font-weight:500;opacity:.7}
@@ -337,14 +335,9 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 /* Zoekformulier (rest): resultaten- en filterstijlen; formulier zelf staat in index.css. */
 /* Footer-merk en print: onder de vouw / alleen bij afdrukken. */
 @media print{.zweef,.bewaar,.leesknop{display:none}}
-.zoek-leeg{padding:24px;text-align:center;overflow-wrap:anywhere}
-.zoek-wis{display:block;margin:auto;color:var(--a)}
-.zoek-wis-filters{min-height:44px;padding:0 8px;color:var(--a);border-radius:8px}
-.zoek-wis-filters:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .zoek-nav{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .zoek-nav [aria-disabled="true"]{opacity:.55}
 .zoek-naar-resultaten{display:inline-flex;align-items:center;text-decoration:underline}
-.zoek-wis-filters:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 /* "Meer"-menu: opent pas na een klik. */
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:180px;max-width:calc(100vw - 32px);padding:6px;border-radius:14px;background:var(--pp);box-shadow:var(--ps);display:flex;flex-direction:column;transform-origin:100% 0}
 .menu-item{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:9px;font-size:0.9375rem;font-weight:500;color:var(--ink)}
@@ -395,14 +388,25 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 .d-bronnen{scroll-margin-top:calc(var(--hh) + var(--sp4))}
 
 /* ---------- Fase 6/7 (#2612): zoeken, bewaard, leesinstellingen, meldingen en micro-interacties ---------- */
-/* Zoekpaneel: zelfde kolom als de kopbalk, één invoerveld, 44px-doelen en eigen scroll als het hoger wordt dan het scherm. */
-.zoek-formulier{padding:var(--sp3) 0 var(--sp4);gap:var(--sp1) var(--sp3);align-items:center;position:static;max-height:min(45dvh,calc(100dvh - var(--hh) - var(--sp5)));overflow-y:auto;overscroll-behavior:contain;box-shadow:0 20px 32px -24px rgba(15,23,42,.4)}
+/* Zoekweergave (#1629): de pagina zelf is het zoekscherm, met alleen de balk en de resultaten; niets schemert door of ligt onder het toetsenbord. */
+.zoek-formulier{width:100%;max-width:720px;margin:0 auto;padding:var(--sp3) 0;gap:var(--sp1) var(--sp3);align-items:center;position:static;animation:zoek-in var(--dur-3) ease}
+@keyframes zoek-in{from{opacity:0}}
+html:has(.zoek-formulier) :is(.nf-tabs,.fbar,.filternote,.redactie-melding,.foot),html:has(.zoek-formulier.leeg) main{display:none!important}
+html:has(.zoek-formulier) .redactie{max-width:calc(720px + 2*var(--page-pad));margin-inline:auto;padding-bottom:env(safe-area-inset-bottom);animation:zoek-in var(--dur-3) ease}
+html:has(.zoek-formulier) .redactie-raster>*{grid-column:1/-1}
+html .topbar:has(.zoek-formulier){background:var(--p);backdrop-filter:none;transform:none}
+.topbar:has(.zoek-filters[open]){position:static}
+/* In een lage viewport moet de zoekbalk kunnen wegscrollen om ruimte te maken voor het resultaat. */
+@media (max-height:480px){.topbar:has(.zoek-formulier){position:static}}
+:is(#zoek-resultaten,#zoek-resultaten .verhaal-link){scroll-margin-top:calc(var(--zoek-balk-hoogte,0px) + var(--sp2))}
+@media (max-width:1020px){html:has(.zoek-formulier) :is(.zweef,.ctrls>:not(.zoek-container,.kop-bewaard-plek)){display:none}}
+.bar:has(.zoek-formulier){justify-content:flex-end;padding-top:var(--sp4)}.bar:has(.zoek-formulier) .brand{margin-right:auto}
+@media (min-width:1021px){.bar:has(.zoek-formulier) .kop-bewaard{margin-right:52px}}
+.zoek-scope.zoek-telling{flex:0 0 auto}
 .zoek-filters{flex:1 0 100%}.zoek-filters-knop{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp2);font-size:.875rem;font-weight:500;cursor:pointer}
-html:has(.zoek-formulier) .app-feed:has(.redactie) .nf-tabs{position:static}
-@media (max-height:760px){.topbar:has(.zoek-formulier){position:static}} /* lage schermen: het paneel scrolt met de pagina mee i.p.v. de helft van het scherm vast te houden */
 .ctrls:has(.zoek-formulier){display:contents}.bar:has(.zoek-formulier){flex-wrap:wrap;height:auto;min-height:var(--hh)}.zoek-container:has(.zoek-formulier){flex:1 0 100%;order:9}
 .zoek-invoer{min-height:48px;padding:0 var(--sp4);border:1px solid var(--top);border-radius:var(--rad2);background:var(--card);transition:border-color var(--dur-2) var(--ease-standaard)}
-.zoek-invoer:focus-visible{border-color:var(--a);outline-offset:1px}
+.zoek-filters:not([open]){flex:0 0 auto;margin-left:auto}
 .zoek-sluit{font-size:.9375rem;font-weight:500;color:var(--ink)}
 .zoek-scope{line-height:1.45}
 .zoek-scope input[type="checkbox"]{width:20px;height:20px;margin:0;accent-color:var(--a);flex:none}
@@ -417,12 +421,15 @@ fieldset.zoek-scope .zoek-wis-filters{justify-self:start;padding:0}
 fieldset.zoek-scope > span{grid-column:1/-1}
 @media (min-width:700px){fieldset.zoek-scope{grid-template-columns:repeat(2,minmax(0,240px)) auto}fieldset.zoek-scope .zoek-wis-filters{align-self:end}}
 :root{--a-tekst:color-mix(in srgb,var(--a) 85%,var(--ink))}
-.zoek-wis-filters{font-size:.875rem;font-weight:500;color:var(--a-tekst)}
-.zoek-wis,.empty .textbtn{color:var(--a-tekst)}
+.zoek-wis-filters{min-height:44px;padding:0 var(--sp2);border-radius:var(--rad1);font-size:.875rem;font-weight:500;color:var(--i2);text-decoration:underline}
+.zoek-chip{min-height:44px;padding:0 var(--sp3);border:1px solid var(--top);border-radius:var(--rad2);font-size:.875rem;color:var(--ink)}
+.empty .textbtn{color:var(--a-tekst)}
 @media (hover:hover){.zoek-wis-filters:hover,.zoek-wis:hover,.zoek-sluit:hover{background:var(--h)}.zoek-invoer:hover:not(:focus-visible){border-color:var(--i2)}}
 /* Geen resultaat en lege staten: rustig, gecentreerd, met één duidelijke vervolgstap. */
-.zoek-leeg{display:flex;flex-direction:column;align-items:center;gap:var(--sp2);padding:var(--sp6) var(--sp4);font-size:var(--t-tekst);line-height:1.5;color:var(--muted)}
-.zoek-wis{font-weight:500;min-height:44px;padding:0 var(--sp4)}
+.zoek-leeg{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:var(--sp1);padding:var(--sp4);text-align:center;overflow-wrap:anywhere;line-height:1.5;color:var(--i2)}
+.zoek-leeg strong{color:var(--ink)}
+.redactie mark,.nc mark{background:color-mix(in srgb,#eab308 32%,transparent);color:inherit;border-radius:2px}
+.zoek-wis{min-height:44px;padding:0 var(--sp4);font-weight:500;color:var(--ink);text-decoration:underline}
 .empty{gap:var(--sp2);padding:var(--sp6) var(--sp4);max-width:34ch;margin-inline:auto}
 .empty .ic{width:32px;height:32px;stroke-width:1.25;color:var(--i2)}
 .empty strong{font-size:var(--t-kop);font-weight:600;color:var(--ink);letter-spacing:-.02em}

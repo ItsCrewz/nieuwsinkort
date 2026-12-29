@@ -59,7 +59,7 @@ for (const breedte of [390, 1440]) {
     await frames(page, 5);
     await invoer.fill("");
     await frames(page, 5);
-    await knop.click();
+    await page.getByRole("button", { name: "Sluiten", exact: true }).click();
     await expect(page.locator("header .wx-plaats")).toHaveJSProperty("hidden", breedte === 390);
     await frames(page, 5);
     expect(fouten).toEqual([]);

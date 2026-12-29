@@ -1,5 +1,5 @@
 import { Foutgrens, lazyHerstel } from "./foutgrens";
-import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import OnderNavigatie from "./ondernavigatie";
 import type { Soort, Video } from "./types";
 import { BionicText } from "./ui";
@@ -135,7 +135,6 @@ export function VideoGrid({
   video,
   onOpen,
   onCloseFeed,
-  zoek,
 }: {
   list: Video[];
   cat: "filmpjes";
@@ -145,7 +144,6 @@ export function VideoGrid({
   video: string | null;
   onOpen: (slug: string) => void;
   onCloseFeed: () => void;
-  zoek?: ReactNode;
 }) {
   const touch = useTouch();
   useEffect(() => {
@@ -287,7 +285,6 @@ export function VideoGrid({
             start={start}
             startGepauzeerd={startGepauzeerd}
             onClose={onCloseFeed}
-            zoek={zoek}
             groups={groups}
             onGroup={(g) => {
               setBron("alle");

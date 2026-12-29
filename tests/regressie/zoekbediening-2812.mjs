@@ -15,17 +15,9 @@ export async function testZoekbediening(page, mobiel) {
   await expect(page.locator(".zoek-terug")).toHaveCount(0);
   await invoer.blur();
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  if (mobiel) {
-    await expect(page.getByRole("button", { name: "Terug naar zoekveld" })).toBeVisible();
-    await page.getByRole("button", { name: "Terug naar zoekveld" }).click();
-    await expect(invoer).toBeFocused();
-    await expect.poll(async () => (await invoer.boundingBox()).y).toBeGreaterThanOrEqual(0);
-    await expect(page.locator(".zoek-terug")).toHaveCount(0);
-  } else {
-    // De desktopkop blijft sticky staan: het veld verdwijnt daar niet bij scrollen.
-    await expect(invoer).toBeInViewport();
-    await expect(page.locator(".zoek-terug")).toHaveCount(0);
-  }
+  // #1629: de zoekbalk blijft staan bij scrollen (ook mobiel), dus geen zwevende terugknop nodig.
+  await expect(invoer).toBeInViewport();
+  await expect(page.locator(".zoek-terug")).toHaveCount(0);
   await invoer.press("ControlOrMeta+A");
   await invoer.press("Backspace");
   await expect(invoer).toHaveValue("");
