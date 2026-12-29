@@ -4,9 +4,17 @@ Werkinstructies voor Claude Code in deze repo (nieuwsinkort). Overzicht: [README
 
 ## Harde regels
 
-- **Nooit deployen zonder uitdrukkelijke goedkeuring van Joey.** Dus niet: `./deploy.sh`, `npm run deploy`, `wrangler deploy`, `wrangler pages deploy`, `wrangler secret ...`, `wrangler triggers ...`, ook niet met `DEPLOY_WORKER=1`. Goedkeuring voor één deploy geldt niet voor de volgende.
+- **Mergen en deployen mag zelfstandig zodra alle merge-poorten groen zijn.** Dit geldt ook voor `./deploy.sh`, `npm run deploy`, `wrangler deploy`, `wrangler pages deploy` en `wrangler triggers`, en voor `DEPLOY_WORKER=1`:
+  1. verplichte CI `Controles (Linux)` is groen op de laatste commit;
+  2. acceptatiecriteria zijn aantoonbaar gehaald en visuele wijzigingen zijn in de browser getest op mobiel en desktop, licht en donker;
+  3. een aparte sessie heeft onafhankelijk gereviewd en alle blokkerende bevindingen zijn opgelost;
+  4. er zijn geen conflicten en branch protection wordt nageleefd;
+  5. de wijziging blijft binnen het performancebudget; verhoog dat budget niet.
+
+  Eén PR tegelijk, via squash-merge. Doe na elke deploy een live check: `version.json`, plus artikelen en foto's op 390 en 1440 px. Mislukt die, maak dan een revert-PR.
+  Joey's akkoord blijft nodig voor kosten, accounts en secrets (waaronder `wrangler secret ...`), het verwijderen van productiedata en het toevoegen of verwijderen van nieuwsbronnen.
 - **Geen secrets committen**: `.env`, `.dev.vars`, tokens, API-keys, `RUN_KEY`-waarde, cookies. Variabelenamen mogen in docs, waarden niet. Controleer `git diff` op secrets voor je commit.
-- **Werk op een branch en maak een PR.** Nooit pushen naar `main`. Niet mergen: dat doet Joey.
+- **Werk op een branch en maak een PR.** Nooit pushen naar `main`; merge alleen volgens de bovenstaande merge-poorten.
 - Draai de **volledige testsuite (`npm test`) één keer aan het eind**, niet na elke stap.
 - **Respecteer het Workers AI-neuronbudget** (`BUDGET`=9000, `CAP`=40, zie hieronder) bij elke wijziging aan AI-aanroepen. Gratis limiet is 10.000 neuronen per dag, gedeeld door de uur-Worker en `functions/samenvatting.ts`.
 - **Changelog per PR als fragment**: werk `changelog.d/<issue>-<slug>.md` bij (opsommingspunt(en)) en bewerk `CHANGELOG.md` niet zelf; de coördinator draait `npm run changelog` (`scripts/changelog.mjs`, test `tests/changelog.test.ts`) vóór een release, niet in `deploy.sh`.
@@ -115,7 +123,7 @@ KV-writes zijn de krapste gratis limiet (1.000/dag), dus (#452): `uur`, `data-vo
 
 Deploy-integriteit: `deploy.sh` weigert een vuile werkboom en een na de build van HEAD
  afwijkende `public/bronnen.json`, tenzij bewust `ALLOW_DIRTY=1` is ingesteld.
-Dit vervangt nooit de vereiste deploygoedkeuring. Pages krijgt de commit-hash mee.
+Dit vervangt nooit de merge-poorten of het vereiste akkoord van Joey. Pages krijgt de commit-hash mee.
 `npm run build` schrijft `dist/version.json` met `commit`, `datum` en `bronnenSha256`;
 ook bij `SKIP_BUILD=1` vernieuwt het deployscript deze metadata.
 De bronnenlijst gebruikt standaard `scripts/pipeline/feeds.json` en `filmpjes.py` uit

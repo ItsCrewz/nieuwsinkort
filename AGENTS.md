@@ -4,9 +4,17 @@ Regels voor Codex en andere agents in deze repo (nieuwsinkort, Nederlandstalige 
 
 ## Regels
 
-1. **Nooit deployen zonder uitdrukkelijke goedkeuring van Joey.** Niet draaien: `./deploy.sh`, `npm run deploy`, `wrangler deploy`, `wrangler pages deploy`, `wrangler secret`, `wrangler triggers`. Eenmalige goedkeuring geldt niet voor latere deploys.
+1. **Mergen en deployen mag zelfstandig zodra alle merge-poorten groen zijn.** Dit geldt ook voor `./deploy.sh`, `npm run deploy`, `wrangler deploy`, `wrangler pages deploy` en `wrangler triggers`:
+   1. verplichte CI `Controles (Linux)` is groen op de laatste commit;
+   2. acceptatiecriteria zijn aantoonbaar gehaald en visuele wijzigingen zijn in de browser getest op mobiel en desktop, licht en donker;
+   3. een aparte sessie heeft onafhankelijk gereviewd en alle blokkerende bevindingen zijn opgelost;
+   4. er zijn geen conflicten en branch protection wordt nageleefd;
+   5. de wijziging blijft binnen het performancebudget; verhoog dat budget niet.
+
+   Eén PR tegelijk, via squash-merge. Doe na elke deploy een live check: `version.json`, plus artikelen en foto's op 390 en 1440 px. Mislukt die, maak dan een revert-PR.
+   Joey's akkoord blijft nodig voor kosten, accounts en secrets (waaronder `wrangler secret`), het verwijderen van productiedata en het toevoegen of verwijderen van nieuwsbronnen.
 2. **Geen secrets committen**: `.env`, `.dev.vars`, tokens, API-keys, de waarde van `RUN_KEY`, cookies. Variabelenamen in docs zijn prima.
-3. **Werk op een branch + PR.** Nooit pushen naar `main`, niets mergen zonder Joey.
+3. **Werk op een branch + PR.** Nooit pushen naar `main`; merge alleen volgens regel 1.
 4. **Draai `npm test` één keer aan het eind**, niet per stap.
 5. **Neuronbudget Workers AI respecteren**: `BUDGET`=9000/dag (gratis limiet 10.000), `CAP`=40 per run. Tiers: <70% hoofdmodel, 70–90% klein model (max 15), 90–100% alleen NL/Haarlem (max 8), daarna geen nieuwe selectie; tijdens een run kan Groq bij een bereikt Cloudflare-budget geselecteerde groepen overnemen. Zonder samenvatting volgt onder meer bij budgetuitputting extractieve tekst (`ruw: true`). Cache AI-uitkomsten in KV, geen AI-aanroepen in lussen of tests.
 6. **Changelog als fragment**: schrijf `changelog.d/<issue>-<slug>.md` en bewerk `CHANGELOG.md` niet zelf; de coördinator voegt samen met `npm run changelog` (zie `changelog.d/README.md`).
@@ -59,7 +67,7 @@ KV-writes zijn de krapste gratis limiet (1.000/dag), dus (#452): `uur`, `data-vo
 
 Deploy-integriteit: `deploy.sh` weigert een vuile werkboom en een na de build van HEAD
  afwijkende `public/bronnen.json`, tenzij bewust `ALLOW_DIRTY=1` is ingesteld.
-Dit vervangt nooit de vereiste deploygoedkeuring. Pages krijgt de commit-hash mee.
+Dit vervangt nooit de merge-poorten of het vereiste akkoord van Joey. Pages krijgt de commit-hash mee.
 `npm run build` schrijft `dist/version.json` met `commit`, `datum` en `bronnenSha256`;
 ook bij `SKIP_BUILD=1` vernieuwt het deployscript deze metadata.
 De bronnenlijst gebruikt standaard `scripts/pipeline/feeds.json` en `filmpjes.py` uit
