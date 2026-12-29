@@ -73,5 +73,61 @@ try {
   await act(async () => klik(c3.children[0].children[1]));
   assert.equal(c3.children[0].textContent, "artikel");
   await act(async () => root4.unmount());
+
+  // Automatisch herladen na een mislukte chunk (#1613).
+  const opslag = new Map<string, string>();
+  const sessie = { getItem: (k: string) => opslag.get(k) ?? null, setItem: (k: string, v: string) => { opslag.set(k, v); } };
+  const locatie = { href: "https://voorbeeld.test/?q=wolf#/rubrieken", reload: () => { herladen++; } };
+  g.window.location = locatie;
+  const stuk = async (...fouten: Error[]) => {
+    const c = new NodeMock("div", doc);
+    const r = createRoot(c as unknown as Element);
+    await act(async () => r.render(createElement("div", null, ...fouten.map((fout, i) =>
+      createElement(Foutgrens, { key: i, code: "CLIENT_CHUNK", children: createElement(() => { throw fout; }) })))));
+    for (const grens of c.children[0].children) assert.equal(grens.children[1].textContent, "Opnieuw proberen");
+    await act(async () => r.unmount());
+  };
+  const chrome = new TypeError("Failed to fetch dynamically imported module: https://voorbeeld.test/assets/detail-x.js");
+  const chunkFouten = [
+    chrome,
+    new TypeError("error loading dynamically imported module: https://voorbeeld.test/assets/detail-x.js"),
+    new TypeError("Importing a module script failed."),
+    new Error("Unable to preload CSS for /assets/index-x.css"),
+    Object.assign(new Error("Loading chunk 1 failed."), { name: "ChunkLoadError" }),
+  ];
+  for (const fout of chunkFouten) {
+    opslag.clear(); herladen = 0; g.window.sessionStorage = sessie;
+    await stuk(fout);
+    assert.equal(herladen, 1, fout.message);
+    await stuk(fout);
+    assert.equal(herladen, 1, "tweede poging herlaadt niet");
+  }
+  assert.equal(locatie.href, "https://voorbeeld.test/?q=wolf#/rubrieken");
+
+  opslag.clear(); herladen = 0;
+  await stuk(chrome, chrome, chrome);
+  assert.equal(herladen, 1, "meerdere gelijktijdige fouten");
+
+  opslag.clear(); herladen = 0;
+  await stuk(new Error("test"), new TypeError("Failed to fetch"));
+  assert.equal(herladen, 0, "andere fouten");
+  assert.equal(opslag.size, 0);
+
+  const geblokkeerd = () => { throw new Error("SecurityError"); };
+  for (const kapot of [undefined, { getItem: geblokkeerd, setItem: geblokkeerd }, { getItem: () => null, setItem: geblokkeerd }, { getItem: () => null, setItem: () => {} }]) {
+    g.window.sessionStorage = kapot;
+    await stuk(chrome);
+    assert.equal(herladen, 0, "zonder werkende sessionStorage");
+  }
+  Object.defineProperty(g.window, "sessionStorage", { configurable: true, get: geblokkeerd });
+  await stuk(chrome);
+  assert.equal(herladen, 0, "sessionStorage-getter gooit");
+  Object.defineProperty(g.window, "sessionStorage", { configurable: true, writable: true, value: sessie });
+
+  Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: false });
+  await stuk(chrome);
+  assert.equal(herladen, 0, "offline");
+  assert.equal(opslag.size, 0);
+  delete (globalThis.navigator as any).onLine;
   await act(async () => root.unmount());
 } finally { console.error = oud; }
