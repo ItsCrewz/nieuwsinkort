@@ -1,0 +1,1 @@
+- CodeRabbit ingesteld als onafhankelijke PR-reviewer (gratis open-source plan): Nederlandstalige, rustige reviews op elke nieuwe commit van PR's naar `main`, met de harde projectregels als reviewinstructies (#1645).

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit is de onafhankelijke PR-reviewer (#1645), op het gratis open-source plan.
+# Blokkerende bevindingen (Critical/Major) zijn opgelost vóór merge.
+language: nl-NL
+
+reviews:
+  profile: quiet
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    # 0 = nooit pauzeren (standaard stopt de review na 5 gereviewde pushes).
+    auto_pause_after_reviewed_commits: 0
+    drafts: false
+    # Leeg = alleen PR's naar de standaardbranch (main).
+    base_branches: []
+  # Geen acties die code schrijven of een betaald plan vragen.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Harde regels van dit project. Meld elke overtreding als Major, en als Critical wanneer het de beveiliging raakt. Zulke bevindingen blokkeren de merge.
+
+        1. Performancebudget: de grenzen in scripts/performance-budget.json en de controle in scripts/performance-budget.mjs mogen nooit worden verhoogd, versoepeld of omzeild (ook niet via CI, buildstappen of uitzonderingen elders).
+
+        2. Content Security Policy: nooit 'unsafe-eval'. De SHA-256-hashes in public/_headers blijven exact gelijk aan de inline scripts (inclusief witruimte), bijvoorbeeld in index.html.
+
+        3. Lettertype: het font blijft Inter, zelf gehost in public/fonts/. Geen Google Fonts of andere externe fontbronnen.
+
+        4. Nieuwsbronnen: geen bron toevoegen of verwijderen zonder expliciet akkoord van Joey, zichtbaar in de PR of het gekoppelde issue. Let op scripts/pipeline/feeds.json, scripts/pipeline/filmpjes.py, public/bronnen.json en bronnen die in code staan.
+
+        5. Samenvattingen: bij nood, gezondheid, geld en wetgeving blijven alle voorwaarden behouden (data, doelgroepen, uitzonderingen). Dit geldt ook voor prompts, inkorting en nabewerking.
+
+        6. noindex en SEO:
+        - previews houden X-Robots-Tag: noindex;
+        - src/indexeerbaar.ts bepaalt de indexering voor berichtpagina's en sitemaps: ruwe berichten, alleen-links, politiek en officiële kaarten krijgen noindex;
+        - canonical wijst naar https://nieuwsinkort.nl;
+        - de nieuws-sitemap heeft geen lastmod (zie docs/seo.md).
+
+        7. Ontwerp: Home is de standaard. Hergebruik bestaande gedeelde componenten, houd het rustig en minimalistisch, en laat het werken in licht en donker, op mobiel en desktop.
