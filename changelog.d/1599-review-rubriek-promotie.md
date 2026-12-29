@@ -1,0 +1,4 @@
+- Deel ook opgeslagen crashtests, introducties en nieuws over nieuwe politievoertuigen in bij Auto. Gebruik concrete signalen van een verkeersincident of politieoptreden om eerder opgeslagen Auto-nieuws te corrigeren.
+- Behoud toegeschreven oproepen en noodinformatie. Filter uitgeversaanbiedingen voor nieuwsbrieven, lezersclubs en toegang tot artikelen of journalistiek.
+- Laat een duidelijke buitenlandse plaats in de kop zwaarder wegen dan een terloopse Nederlandse vermelding in de samenvatting.
+- Combineer rubriekcorrecties en promotiefilter met de actuele publicatiecontrole en cacheversie van main; behoud de verwijdering van Dumpert.

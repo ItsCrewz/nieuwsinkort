@@ -1,0 +1,2 @@
+- Rubrieken worden bepaald op het onderwerp: buitenlands nieuws komt onder Buitenland, ook uit een Nederlandse politiek- of binnenlandsectie; politie- en verkeersincidenten komen niet meer onder Auto.
+- Promotie van uitgevers, zoals dagelijkse woordspellen, puzzels, prijsvragen en abonnementsacties, wordt uit het nieuws gefilterd.

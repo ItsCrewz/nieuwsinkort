@@ -1,0 +1,76 @@
+{
+  "auto": [
+    "Nieuwe Volvo krijgt vijf sterren na botsing in crashtest",
+    "Politie test nieuwe elektrische auto's",
+    "Politie neemt nieuwe elektrische auto’s in gebruik",
+    "Politie nam hybride auto's in gebruik",
+    "Volvo botst tijdens crashtest tegen een muur",
+    "Politie rijdt voortaan in elektrische BMW’s",
+    "Nieuwe Volvo rijdt de showroom binnen",
+    "Elektrische Volvo rijdt aan boord van veerboot",
+    "Elektrische Volvo rijdt tegen betaling een proefrit"
+  ],
+  "incidenten": [
+    "Auto belandt in sloot in Doetinchem",
+    "Politie test elektrische auto, fietser raakt gewond bij botsing",
+    "Politie neemt na achtervolging een auto in beslag",
+    "Politie test bestuurders van auto's op alcohol",
+    "Elektrische auto rijdt fietser aan in Doetinchem",
+    "Tesla reed voetganger aan in Haarlem",
+    "Nieuwe Volvo raakt fietser in Utrecht",
+    "Elektrische auto belandt in het water in Leiden",
+    "Volvo vliegt in brand in Doetinchem",
+    "Elektrische Volvo rijdt tegen een boom in Utrecht",
+    "Auto rijdt winkel binnen en ramt vitrines in Haarlem",
+    "Politie houdt bestuurder van elektrische BMW aan"
+  ],
+  "nieuws": [
+    "Word lid van de NAVO, zegt president tegen Oekraïne",
+    "Word lid van deze vakbond, roept vakbondsleider op",
+    "Word lid van onze vereniging, zegt voorzitter tegen buurtbewoners",
+    "Abonneer je op noodmeldingen, zegt burgemeester na overstroming",
+    "Word vriend van Oekraïne, roept Zelensky op",
+    "Abonneer je op de nieuwsbrief van de gemeente, roept burgemeester op",
+    "Abonneer je op de nieuwsbrief van de gemeente voor noodupdates",
+    "Meld je aan voor de nieuwsbrief voor noodmeldingen"
+  ],
+  "promotie": [
+    "Word abonnee van onze krant",
+    "Abonneer je op onze nieuwsbrief",
+    "Word lid van onze lezersclub",
+    "Speel onze dagelijkse puzzel",
+    "Word lid en krijg toegang tot al onze artikelen",
+    "Word lid en krijg toegang tot onze journalistiek",
+    "Word vandaag lid en lees onbeperkt alle edities",
+    "Win een noodpakket",
+    "Win een gratis pakket na de overstroming",
+    "Abonneer je op onze nieuwsbrief voor noodupdates"
+  ],
+  "regio": [
+    {
+      "kop": "Duitse ministers overleggen in Berlijn over grenscontroles",
+      "samenvatting": "Het kabinet in Nederland volgt de gesprekken.",
+      "cat": "buitenland"
+    },
+    {
+      "kop": "Duitse ministers overleggen in Berlijn over grenscontroles",
+      "samenvatting": "De gemeenteraad in Rotterdam volgt de ontwikkelingen.",
+      "cat": "buitenland"
+    },
+    {
+      "kop": "Duitse ministers overleggen in Den Haag over grenscontroles",
+      "samenvatting": "De regering in Duitsland volgt de gesprekken.",
+      "cat": "nl"
+    },
+    {
+      "kop": "Gemeente opent laadpaal in Doetinchem",
+      "samenvatting": "De gemeente breidt de bestaande voorzieningen uit.",
+      "cat": "nl"
+    },
+    {
+      "kop": "Duitse ministers overleggen in Berlijn over grenscontroles",
+      "samenvatting": "Het Nederlandse kabinet in Den Haag heeft kennisgenomen van het overleg.",
+      "cat": "buitenland"
+    }
+  ]
+}

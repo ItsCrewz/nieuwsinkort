@@ -3,6 +3,7 @@
 // Sluit onsamengevatte kaarten (ruw: true, ontbrekende of lege samenvatting/ai), weigeringen, meta-zinnen en ai ≈ kop uit.
 import { bevatMetaZin, bijnaGelijk } from "../worker/src/somcheck";
 import { isWeigering } from "../worker/src/weigering";
+import { isPromotieItem } from "../worker/src/puzzel";
 
 export type PubItem = {
   kop?: string;
@@ -26,6 +27,7 @@ export function verwijderdeBronNaam(naam: unknown, href?: unknown): boolean {
 export function magPubliceren(item: PubItem | null | undefined): boolean {
   if (!item || typeof item !== "object") return false;
   if (item.ruw) return false;
+  if (isPromotieItem(item)) return false;
   if (Array.isArray(item.bronnen) && item.bronnen.length) {
     const b = item.bronnen[0];
     if (b && verwijderdeBronNaam(b.site, b.href)) return false;
