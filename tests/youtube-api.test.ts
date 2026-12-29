@@ -95,4 +95,35 @@ const gegenereerd = new Date(vervallen).toISOString();
 const merged: any = merge({ items: [], filmpjes: [], gegenereerd }, { items: [], filmpjes: [], artikelVideos: eerste, gegenereerd });
 assert.deepEqual(merged.artikelVideos, [], "merge neemt geen vervallen metadata over");
 Date.now = echteNu;
+
+// Eén verdwenen uploadlijst (404) raakt alleen dat kanaal.
+const meldingen: unknown[][] = [], echteError = console.error, echteFetch = globalThis.fetch;
+console.error = (...a: unknown[]) => { meldingen.push(a); };
+let weg = ["UU" + B.slice(2)];
+const half = (async (input: any) => {
+  const u = new URL(String(input));
+  return weg.includes(u.searchParams.get("playlistId") || "") ? Response.json({ error: { errors: [{ reason: "playlistNotFound" }] } }, { status: 404 }) : netwerk(input);
+}) as typeof fetch;
+nu += 86400e3; reset();
+const s404 = opslag();
+assert.equal((await haalYoutube(s404, "uitsluitend-testwaarde", [B, A], half, klok)).length, 1, "overige kanalen worden gepubliceerd");
+assert.equal(s404.map.get("youtube-api-meter").stop, undefined);
+assert.deepEqual(meldingen, [["artikelvideo: kanaal overgeslagen"]], "vaste melding zonder URL, sleutel of foutobject");
+weg = ["UU" + A.slice(2), "UU" + B.slice(2)];
+nu += YOUTUBE_INTERVAL;
+assert.equal((await haalYoutube(s404, "uitsluitend-testwaarde", [A, B], half, klok)).length, 1, "alles mislukt: eerdere data blijft");
+
+// Standaardpad zonder netwerk-mock: Workers accepteert alleen "follow" of "manual".
+let omleiding = false;
+globalThis.fetch = (async (input: any, init?: RequestInit) => {
+  if (init?.redirect !== "manual") throw new TypeError("Invalid redirect value");
+  return omleiding ? Response.json({ items: [] }, { status: 302 }) : netwerk(input);
+}) as typeof fetch;
+nu += YOUTUBE_INTERVAL; reset();
+const sStandaard = opslag();
+assert.equal((await haalYoutube(sStandaard, "uitsluitend-testwaarde", [A], undefined, klok)).length, 1, "standaardpad haalt video's op");
+omleiding = true; nu += YOUTUBE_INTERVAL; reset();
+assert.equal((await haalYoutube(sStandaard, "uitsluitend-testwaarde", [A], undefined, klok)).length, 1, "3xx geweigerd, eerdere data blijft");
+globalThis.fetch = echteFetch;
+console.error = echteError;
 console.log("YouTube API: quotum, cache, terugval, fouten en verval geslaagd");

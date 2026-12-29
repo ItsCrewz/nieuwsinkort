@@ -146,6 +146,10 @@ function andereVolgorde(kop: string, titel: string): boolean {
     return r;
   };
   const a = lees(kop), b = lees(titel);
+  // "uit X" in de ene kop en "op X" in de andere: herkomst en doelwit zijn omgedraaid.
+  const na = (s: string, voor: string) => [...s.matchAll(new RegExp(`(?<!\\p{L})(?:${voor})\\s+(\\p{Lu}[\\p{L}'’]*)`, "giu"))].map((m) => stam(m[1]!)).filter((v) => !GENERIEK.has(v));
+  const omgekeerd = (x: string, y: string) => { const doel = new Set(na(y, "op|tegen")); return na(x, "uit|vanuit").some((v) => doel.has(v)); };
+  if (omgekeerd(kop, titel) || omgekeerd(titel, kop)) return true;
   const deelt = (v: string) => {
     const x = a.get(v), y = b.get(v);
     return !!x && !!y && (x.hoofd || y.hoofd) && !x.plaats && !y.plaats && !GENERIEK.has(v) && !STORING.test(v) && v !== "problem" && (v === "amerika" || !BEGRIPPUNT.has(v));
@@ -155,7 +159,7 @@ function andereVolgorde(kop: string, titel: string): boolean {
 
 type Artikel = Pick<Item, "kop" | "ai" | "t"> & Partial<Pick<Item, "samenvatting" | "punten" | "bronnen">>;
 // Strafzaken: de titel mag niets noemen dat niet in de (geanonimiseerde) artikeltekst staat, dus ook geen naam van een verdachte.
-const STRAFZAAK = /verdacht|veroordeel|beklaagd|celstraf|gevangenisstraf|werkstraf|taakstraf|\bge[eë]ist\b|\beist\b|openbaar ministerie|officier van justitie|rechtbank|gerechtshof|rechtszaak|aangehouden|aanhouding|gearresteerd|arrestatie|opgepakt|vervolg(?:t|d|ing)\b/i;
+const STRAFZAAK = /verdacht|veroordeel|beklaagd|celstraf|gevangenisstraf|werkstraf|taakstraf|\bge[eë]ist\b|\beist\b|openbaar ministerie|officier van justitie|\bcel\b|\btbs\b|vrijgesproken|vrijspraak|rechtbank|gerechtshof|rechtszaak|aangehouden|aanhouding|gearresteerd|arrestatie|opgepakt|vervolg(?:t|d|ing)\b/i;
 function onthultNaam(item: Artikel, titel: string): boolean {
   const tekst = [item.kop, item.ai, item.samenvatting, ...(item.punten || [])].filter(Boolean).join(" ");
   const om = item.bronnen?.some((b) => primairVan(b?.href)?.id === "om");

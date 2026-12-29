@@ -83,6 +83,12 @@ console.log("artikelvideo: ok");
   assert.ok(vindVideo(item("Ajax verslaat Feyenoord in Rotterdam"), [film("Ajax verslaat Feyenoord in Rotterdam | NOS Sport")]));
   assert.equal(vindVideo(item("Ajax verslaat Feyenoord in Rotterdam"), [film("Feyenoord verslaat Ajax in Rotterdam")]), null);
   assert.equal(vindVideo(item("Rusland voert grote aanval op Oekraïne uit"), [film("Oekraïne voert grote aanval op Rusland uit")]), null);
+  assert.equal(vindVideo(item("Nachtelijke aanval uit Rusland op Oekraïne"), [film("Nachtelijke aanval uit Oekraïne op Rusland")]), null);
+  assert.ok(vindVideo(item("Nachtelijke aanval uit Rusland op Oekraïne"), [film("Nachtelijke aanval uit Rusland op Oekraïne")]));
+  for (const kop of ["Vier jaar cel voor overval op juwelier in Haarlem", "Tbs voor overval op juwelier in Haarlem", "Vrijgesproken van overval op juwelier in Haarlem"]) {
+    assert.ok(vindVideo(item(kop), [film(kop)]), kop);
+    assert.equal(vindVideo(item(kop), [film(`${kop} | Piet J.`)]), null, `${kop}: naam`);
+  }
 }
 // Strafzaken: geen naam in de videotitel die niet in de geanonimiseerde artikeltekst staat
 {
