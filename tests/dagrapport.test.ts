@@ -1,6 +1,7 @@
 // Dagrapport (#1616): draait het script op fixtures en op afgeleide randgevallen; geen netwerk.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -106,6 +107,30 @@ try {
     schrijf("dedup.json", { versie: "test-1", opnamen: { a: { groepen: [["4emnoqdw", "47rnyg36"]] } } });
     const pad = schrijf("m1608.json", { versie: 1, dedup1608: "dedup.json", opnamen: [{ naam: "a", tijd, respons: "respons.json" }] });
     assert.equal(rapport(pad).opnamen[0].oppervlakken.dagfeed.dedup1608.overbodig, 1);
+  });
+
+  t("ontbrekende #1608-sleutel, browserafwijking en KV-verschil staan in het oordeel en de tekst", () => {
+    schrijf("respons.json", basis);
+    schrijf("dedup.json", { versie: "test-1", opnamen: {} });
+    schrijf("uur.json", { ...basis, gegenereerd: "2026-12-29T16:00:00Z", items: basis.items.slice(1) });
+    const browser = JSON.parse(readFileSync(`${F}/browser-2912-1745.json`, "utf8"));
+    browser.responsSha256 = createHash("sha256").update(readFileSync(join(tmp, "respons.json"))).digest("hex");
+    browser.mobiel = browser.mobiel.slice(1);
+    schrijf("browser.json", browser);
+    const pad = schrijf("m.json", { versie: 1, dedup1608: "dedup.json", opnamen: [{ naam: "a", tijd, respons: "respons.json", commit: "abc", kv: { uur: "uur.json", "data-vooraf": "uur.json" }, browseropname: "browser.json" }] });
+    const o = rapport(pad).opnamen[0];
+    assert.deepEqual(o.ontbrekend, ["#1608-uitkomst (niet voor deze opname)"]);
+    assert.equal(o.oordeel, "gemeten met ontbrekende invoer en browserafwijkingen");
+    assert.match(draai(pad), /KV uur: \d+ items, andere generatie .*alleen respons: \w/);
+  });
+
+  t("uitkering telt ondanks herstel van een andere bank", () => {
+    const kaart = (id: string, kop: string): MeetKaart => ({ id, kop, t: Date.parse(tijd) });
+    const eerste = kaart("a", "Gemeenten betalen uitkeringen later door probleem bij BNG Bank");
+    const groepen = (kop: string) => feitGroepen([eerste, kaart("b", kop)]).length;
+    assert.equal(groepen("Geen uitkeringen door beveiligingsincident bij BNG Bank, NIBC weer in de lucht"), 1);
+    assert.equal(groepen("Uitkeringen niet meer vertraagd: BNG Bank weer online"), 0);
+    assert.equal(groepen("BNG Bank: uitkeringen die niet aankwamen worden weer betaald, NIBC weer online"), 0);
   });
 
   t("ongeldig manifest wordt geweigerd", () => {

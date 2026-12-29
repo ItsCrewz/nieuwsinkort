@@ -162,6 +162,7 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
   const ontbrekend: string[] = [];
   if (!opname.commit) ontbrekend.push("versie (commit)");
   if (dedup === null) ontbrekend.push("#1608-uitkomst");
+  else if (!Array.isArray(dedup.opnamen?.[opname.naam]?.groepen)) ontbrekend.push("#1608-uitkomst (niet voor deze opname)");
   const data0 = leesJson(invoer.respons);
   if (!data0 || !Array.isArray(data0.items) || typeof data0.gegenereerd !== "string" || !Number.isFinite(Date.parse(data0.gegenereerd))) {
     return { ...basis, oordeel: "onbekend", redenen: [data0 === undefined ? "respons ontbreekt" : "respons onleesbaar of zonder items en generatietijd"], ontbrekend };
@@ -199,10 +200,14 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
     for (const v of opname.onbekendeVelden ?? []) ontbrekend.push(`veld ${v}`);
     const browser = vergelijkBrowser(invoer.browseropname, invoer.sha256, nu, home);
     if (browser.status !== "vergeleken") ontbrekend.push("browseropname");
+    const kanttekeningen = [
+      ...(ontbrekend.length ? ["ontbrekende invoer"] : []),
+      ...(browser.status === "vergeleken" && browser.mobiel.afwijkingen.length + browser.desktop.afwijkingen.length ? ["browserafwijkingen"] : []),
+    ];
 
     return {
       ...basis,
-      oordeel: redenen.length ? "onbekend" : ontbrekend.length ? "gemeten met ontbrekende invoer" : "gemeten",
+      oordeel: redenen.length ? "onbekend" : kanttekeningen.length ? `gemeten met ${kanttekeningen.join(" en ")}` : "gemeten",
       redenen, ontbrekend,
       generatie: { gegenereerd: data.gegenereerd, amsterdam: amsterdam(gen), ouderdomMinuten: Math.round((nu - gen) / 60e3), model: data.uur?.model ?? "onbekend", aiStand: data.uur?.ai ?? "onbekend" },
       aangevuld,
@@ -275,6 +280,9 @@ export function rapportTekst(r: Dagrapport): string {
     if (o.browser.status === "vergeleken") {
       for (const naam of ["mobiel", "desktop"] as const) uit.push(`Browseropname ${naam}: ${o.browser[naam].vergeleken} plaatsen, ${o.browser[naam].afwijkingen.length} afwijkingen${o.browser[naam].afwijkingen.map((a) => ` [${a.plaats}: model ${a.model}, browser ${a.browser}]`).join("")}`);
     } else uit.push(`Browseropname: ${o.browser.status}`);
+    for (const [naam, kv] of Object.entries(o.kv)) {
+      uit.push(kv.status !== "gelezen" ? `KV ${naam}: ${kv.status}` : `KV ${naam}: ${kv.items} items, ${kv.zelfdeGeneratie ? "zelfde" : "andere"} generatie (${kv.gegenereerd ?? "onbekend"}); alleen KV: ${lijst(kv.alleenKv)}; alleen respons: ${lijst(kv.alleenRespons)}`);
+    }
   }
   return uit.join("\n") + "\n";
 }

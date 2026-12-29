@@ -1,5 +1,5 @@
 {
- "responsSha256": "0716eab6f8c31920d3904725a6f7749101570fa60a8d39f6c259a882b35b1ac2",
+ "responsSha256": "b6af29320b3b3ea46656b8ec72ae800aa94e82b53efa50dfcbdacdc6c0c38877",
  "tijd": "2026-12-29T11:30:13+01:00",
  "hoe": "scripts/dagrapport-browseropname.mjs: lokale Vite-build in Chrome, lege browseropslag, vaste klok, extern verkeer geblokkeerd; zichtbare [data-id] bij 390x844 en 1440x900",
  "mobiel": [

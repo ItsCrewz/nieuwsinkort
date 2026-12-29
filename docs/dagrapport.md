@@ -38,6 +38,7 @@ Bewaar volgens #1469 per dag een opname om 12.00 en 21.00 uur. De fixtures hebbe
 
 - **Home**: de echte `Redactie`-component, server-gerenderd, met standaardfilters en lege browseropslag (eerste bezoek). Twee metingen, mobiel en desktop apart: "Home eerste 15" en "Home volledig (N kaarten)" (alle zichtbare kaarten; hiermee meet je de omvang van #1608). Smal (≤1020 px) verbergt "Meest besproken", breed de herhaling daarvan in de lijst. Een terugkerende bezoeker kan "Sinds je laatste bezoek" zien; dat meet dit niet.
 - **Dagfeed**: kaarten die de huidige client van vandaag toont. Elke invoerkaart krijgt één status: dagfeed, niet vandaag, afgewezen, verborgen (afgebroken tekst) of dubbele id.
+- Oordeel: ontbrekende invoer (ook een #1608-bestand zonder deze opname) en afwijkingen van de browseropname staan erin vermeld.
 - Elke uitkomst heeft teller, noemer en onbekend. Een lege noemer of ontbrekende invoer is nooit geslaagd.
 
 ## Browseropname

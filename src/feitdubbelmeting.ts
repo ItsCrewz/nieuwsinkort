@@ -42,6 +42,9 @@ function anderDag(kop: string, dag: string) {
   return iso !== dag;
 }
 
+// Herstel van een andere bank dan BNG zegt niets over de uitkeringen.
+const ANDERE_BANK_HERSTELD = /\b(?:ABN[ -]AMRO|Ayvens|ING|NIBC|Rabobank|SNS|Triodos|ASN|Lloyds) (?:is )?weer (?:in de lucht|online|bereikbaar)\b/g;
+
 /** `null` = geen bankbericht (dan telt de titelregel); `false` = wel een bankbericht maar geen lopende uitval. */
 function kenmerk(k: MeetKaart): Kenmerk | false | null {
   const uitleg = [k.ai || "", k.samenvatting || "", ...(k.punten || [])];
@@ -53,7 +56,7 @@ function kenmerk(k: MeetKaart): Kenmerk | false | null {
   if (/uitkering|leefgeld/i.test(voorop)) {
     // Een opsomming van meerdere gemeenten is landelijk nieuws; één plaats is plaatselijk.
     const lokaal = /\b[Gg]emeente [A-Z]/.test(voorop) || uniek(voorop.match(STEDEN) || []).length === 1;
-    const vertraagd = /later|vertra|niet|geen/i.test(voorop) && !/\bweer\b|hersteld|opgelost|daklozen/i.test(voorop);
+    const vertraagd = /later|vertra|niet|geen/i.test(voorop) && !/\bweer\b|hersteld|opgelost|daklozen/i.test(voorop.replace(ANDERE_BANK_HERSTELD, ""));
     return !lokaal && vertraagd && /BNG|Bank Nederlandse Gemeenten|\bbanken\b/.test(voorop) ? { dag, soort: "uitkering", banken: ["bng"], drie: false, dims: [] } : false;
   }
   const kopBank = banken([k.kop]);

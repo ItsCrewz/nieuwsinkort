@@ -48,7 +48,7 @@ try {
   };
   writeFileSync(uit, JSON.stringify({
     responsSha256: createHash("sha256").update(ruw).digest("hex"), tijd,
-    hoe: `scripts/dagrapport-browseropname.mjs: lokale Vite-build in ${browser.version().split(".")[0] ? "Chrome" : "Chromium"}, lege browseropslag, vaste klok, extern verkeer geblokkeerd; zichtbare [data-id] bij 390x844 en 1440x900`,
+    hoe: `scripts/dagrapport-browseropname.mjs: lokale Vite-build in Chromium-browser ${browser.version()}, lege browseropslag, vaste klok, extern verkeer geblokkeerd; zichtbare [data-id] bij 390x844 en 1440x900`,
     mobiel: await meet(390, 844), desktop: await meet(1440, 900),
   }, null, 1) + "\n");
 } finally {
