@@ -1,0 +1,1 @@
+- Offline dagrapport over dagfeed, hoofdselectie, Home en rubriek Nederland, met een meet-only telling van dubbele nieuwsfeiten (#1616). De site verandert niet.

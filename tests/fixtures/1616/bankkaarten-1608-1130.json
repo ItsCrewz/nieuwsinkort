@@ -1,0 +1,219 @@
+{
+  "items": [
+    {
+      "id": "47rnyg36",
+      "cat": "buitenland",
+      "kop": "Drie banken hebben problemen door cyberactiviteit",
+      "ai": "Ayvens Bank en NIBC hebben te maken met verhoogde cyberactiviteit. Ook in België is er verhoogde cyberactiviteit.",
+      "samenvatting": "Klanten van Ayvens Bank en NIBC kunnen niet inloggen. Ook het openen van nieuwe spaarrekeningen lukt niet. BNG Bank heeft een beveiligingsincident waardoor gemeenten geen uitkeringen kunnen betalen.",
+      "punten": [
+        "ING, ABN AMRO en Rabobank hebben geen problemen",
+        "NIBC doet onderzoek naar een oplossing"
+      ],
+      "tijd": "11:06",
+      "geverifieerd": true,
+      "bronnen": [
+        {
+          "site": "NOS",
+          "href": "https://nos.nl/l/2645693"
+        },
+        {
+          "site": "Security.nl",
+          "href": "https://www.security.nl/posting/967750/Ayvens+Bank+laat+klanten+wegens+%27verhoogde+cyberactiviteit%27+niet+inloggen?channel=rss"
+        },
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/economie/artikel/5673013/liveblog-cyberproblemen-banken-ayvens-bng-nibc-kapot"
+        },
+        {
+          "site": "de Volkskrant",
+          "href": "https://www.volkskrant.nl/buitenland/live-ook-nibc-haalt-systemen-offline-om-verhoogde-cyberactiviteit~bf4d80f7/"
+        },
+        {
+          "site": "Security.nl",
+          "href": "https://www.security.nl/posting/967751/Klanten+NIBC+kunnen+door+storing+niet+bij+bank+inloggen+-+update?channel=rss"
+        },
+        {
+          "site": "NU.nl",
+          "href": "https://www.nu.nl/economie/6421216/inloggen-bij-meerdere-banken-niet-mogelijk-door-cyberincidenten.html"
+        },
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/tech/onrust-bij-banken-door-cyberincident-we-kunnen-geen-betalingen-uitvoeren-zoals-uitkeringen~ab552c1b/"
+        }
+      ],
+      "t": 1798538792000,
+      "uur": true,
+      "dagDelen": [
+        {
+          "kop": "Drie banken hebben problemen door cyberactiviteit",
+          "ai": "Ayvens Bank en NIBC hebben te maken met verhoogde cyberactiviteit. Ook in België is er verhoogde cyberactiviteit.",
+          "samenvatting": "Klanten van Ayvens Bank en NIBC kunnen niet inloggen. Ook het openen van nieuwe spaarrekeningen lukt niet. BNG Bank heeft een beveiligingsincident waardoor gemeenten geen uitkeringen kunnen betalen.",
+          "t": 1798538792000
+        },
+        {
+          "kop": "Drie banken hebben problemen door cyberactiviteit",
+          "ai": "Ayvens Bank en NIBC hebben te maken met verhoogde cyberactiviteit. Ook in België is er verhoogde cyberactiviteit.",
+          "samenvatting": "Klanten van Ayvens Bank en NIBC kunnen niet inloggen. Ook het openen van nieuwe spaarrekeningen lukt niet. BNG Bank heeft een beveiligingsincident waardoor gemeenten geen uitkeringen kunnen betalen.",
+          "t": 1798535940000
+        },
+        {
+          "kop": "Klanten van NIBC kunnen niet inloggen bij de bank",
+          "ai": "Door een storing kunnen klanten van NIBC niet inloggen. Ook een spaarrekening openen is niet mogelijk.",
+          "samenvatting": "Er is een storing bij de bank NIBC. Klanten kunnen op dit moment niet inloggen. Ook het openen van een spaarrekening lukt niet.",
+          "t": 1798532940000
+        },
+        {
+          "kop": "Inloggen bij diverse banken mislukt door cyberincidenten",
+          "ai": "Klanten van BNG Bank, NIBC en Ayvens Bank kunnen niet inloggen. BNG Bank verwacht dat de problemen dinsdag nog niet zijn opgelost.",
+          "samenvatting": "Er zijn storingen bij verschillende banken door cyberincidenten. NIBC en Ayvens Bank hebben de inlogmogelijkheden uit voorzorg uitgeschakeld door een verhoogde cyberdreiging.",
+          "t": 1798531685000
+        },
+        {
+          "kop": "Inloggen bij diverse banken blijft op dinsdagochtend onmogelijk",
+          "ai": "Op dinsdagochtend kunnen klanten bij verschillende banken niet inloggen. Dit zorgt voor problemen bij betalingen en uitkeringen.",
+          "samenvatting": "Ayvens Bank blokkeert inloggen uit voorzorg voor de veiligheid. BNG Bank meldt een securityincident. Ook bij NIBC lukt het inloggen niet.",
+          "t": 1798527960000
+        }
+      ],
+      "feitContext": [
+        "resultaat:mislukt"
+      ],
+      "beelden": [
+        "https://images.cdn.nos.nl/6/B/a/T/z/B/wetS7ig183g5EjaWbxFU6BeJjYQc9P1G3hXRc6Q/8x15x3840x2160-1024x576.webp",
+        "https://www.security.nl/images/twitter_posting_image.png",
+        "https://redactie.rtl.nl/sites/default/files/content/images/2026/12/29/ANP-579712251.jpg?itok=CVNHR_-z&width=1024&height=576&impolicy=semi_dynamic",
+        "https://image.volkskrant.nl/276901932/feature-crop/320/320/nederlandse-beleggers-profiteren-van-sterk-beursjaar",
+        "https://images.nu.nl/m/ksmx3yvajqho_wd1280.jpg",
+        "https://voorbeeld.nl/beeld/3.jpg"
+      ]
+    },
+    {
+      "id": "1e1ox74j",
+      "cat": "nl",
+      "kop": "Daklozen in Amsterdam kunnen niet meer pinnen",
+      "ai": "Honderden daklozen en illegalen in Amsterdam kunnen hun betaalpassen niet gebruiken. BNG Bank stopte de dienstverlening.",
+      "samenvatting": "BNG Bank meldt een beveiligingsincident als reden voor de stopzetting. Ook andere gemeenten melden problemen met uitkeringen.",
+      "punten": [],
+      "tijd": "10:25",
+      "geverifieerd": true,
+      "bijgewerkt": "11:00",
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/honderden-daklozen-en-illegalen-in-amsterdam-kunnen-niet-meer-pinnen-na-beveiligingsincident-bij-bng-bank/166832246.html"
+        }
+      ],
+      "t": 1798536300000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/1htju8-daklozen-den-haag/alternates/BASE_SIXTEEN_NINE/daklozen%20Den%20Haag"
+      ]
+    },
+    {
+      "id": "alun5j1l",
+      "cat": "tech",
+      "kop": "Klanten van Ayvens en NIBC kunnen niet bij spaargeld",
+      "ai": "Klanten van Ayvens Bank en NIBC hebben sinds maandag technische problemen. Ook BNG Bank heeft last van problemen.",
+      "samenvatting": "Bij Ayvens Bank, NIBC en BNG Bank zijn er technische problemen. Klanten van de eerste twee banken kunnen niet bij hun spaargeld. Ook nieuwe rekeningen openen lukt niet.",
+      "punten": [],
+      "tijd": "09:56",
+      "geverifieerd": true,
+      "bronnen": [
+        {
+          "site": "Tweakers",
+          "href": "https://tweakers.net/nieuws/255984/klanten-ayvens-en-nibc-kunnen-niet-bij-spaargeld-door-cyberactiviteit.html"
+        }
+      ],
+      "t": 1798534599000,
+      "uur": true
+    },
+    {
+      "id": "afbi8ofb",
+      "cat": "nl",
+      "kop": "Gedupeerden van Ayvens, NIBC of BNG Bank gezocht",
+      "ai": "Mensen die problemen hebben bij Ayvens, NIBC of BNG Bank worden gezocht. Het lukt hen niet om in te loggen.",
+      "samenvatting": "De Telegraaf zoekt mensen die problemen hebben bij Ayvens, NIBC of BNG Bank. Het lukt deze mensen niet om in te loggen. Zij kunnen ook niet bij hun geld komen.",
+      "punten": [],
+      "tijd": "09:51",
+      "geverifieerd": true,
+      "bronnen": [
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/nieuws/ben-jij-gedupeerd-door-de-storingen-bij-ayvens-nibc-of-bng-bank/166831665.html"
+        }
+      ],
+      "t": 1798534316000,
+      "uur": true,
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/o9o1ji-oproep-telegraaf.jpg/alternates/BASE_SIXTEEN_NINE/OPROEP%20-%20TELEGRAAF.jpg"
+      ]
+    },
+    {
+      "id": "2dkohfmo",
+      "cat": "tech",
+      "kop": "Gemeenten kunnen door BNG-incident geen uitkeringen uitbetalen",
+      "ai": "Bank Nederlandse Gemeenten (BNG) heeft systemen tijdelijk buiten gebruik gesteld, waardoor uitkeringen niet kunnen worden betaald. Herstel wordt niet verwacht vóór 29 december.",
+      "samenvatting": "Door een security-incident bij BNG kunnen verschillende gemeenten geen uitkeringen en leefgeld uitbetalen. De bank weet nog niet wanneer de dienstverlening hersteld is.",
+      "punten": [
+        "Inwoners met financiële problemen worden opgeroepen de gemeente te bellen"
+      ],
+      "tijd": "09:13",
+      "geverifieerd": true,
+      "bijgewerkt": "10:45",
+      "bronnen": [
+        {
+          "site": "Security.nl",
+          "href": "https://www.security.nl/posting/967747/Gemeenten+kunnen+door+security-incident+bij+BNG+geen+uitkeringen+uitbetalen?channel=rss"
+        }
+      ],
+      "t": 1798532016000,
+      "uur": true
+    },
+    {
+      "id": "0jkcp39h",
+      "cat": "nl",
+      "kop": "Ayvens Bank zet inloggen uit voor veiligheid",
+      "ai": "Ayvens Bank heeft het inloggen voor klanten onmogelijk gemaakt op maandagavond.",
+      "samenvatting": "Klanten van Ayvens Bank kunnen niet inloggen. De bank deed dit uit voorzorg. Dit moet voorkomen dat onbevoegden toegang krijgen tot systemen en spaarrekeningen.",
+      "punten": [],
+      "tijd": "07:24",
+      "geverifieerd": true,
+      "bronnen": [
+        {
+          "site": "AD",
+          "href": "https://www.ad.nl/economie/ayvens-bank-heeft-inloggen-uitgezet-om-veiligheidsredenen~a9243fc0/"
+        },
+        {
+          "site": "Telegraaf",
+          "href": "https://www.telegraaf.nl/financieel/ayvens-bank-heeft-inloggen-uitgezet-om-veiligheidsredenen/166828770.html"
+        }
+      ],
+      "t": 1798525489000,
+      "uur": true,
+      "meer": "ad.nl/economie/ayvens-bank-heeft-inloggen-uitgezet-om-veiligheidsredenen~a9243fc0",
+      "beelden": [
+        "https://prod-img.telegraaf.nl/public/incoming/u2alv4-file893r2tc74co1kvib7umi/alternates/BASE_SIXTEEN_NINE/file893r2tc74co1kvib7umi"
+      ]
+    },
+    {
+      "id": "dfnpeny5",
+      "cat": "nl",
+      "tijd": "07:03",
+      "bronnen": [
+        {
+          "site": "RTL Nieuws",
+          "href": "https://www.rtl.nl/nieuws/binnenland/artikel/5672984/ayvens-bank-inloggen-uitgezet-veiligheidsredenen"
+        }
+      ],
+      "t": 1798524238000,
+      "uur": true,
+      "kop": "Gemeenten later met uitbetalen uitkering door beveiligingsprobleem bij banken",
+      "ai": "Lees bij RTL Nieuws",
+      "samenvatting": "",
+      "punten": [],
+      "alleenLink": true
+    }
+  ],
+  "gegenereerd": "2026-12-29T10:30:13.652Z"
+}

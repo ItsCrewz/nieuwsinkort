@@ -1,0 +1,288 @@
+// Offline dagrapport (#1616): dagfeed, API-hoofdselectie, standaard-Home en rubriek Nederland per opgeslagen meetmoment.
+// Alleen voor scripts/dagrapport.mjs en de tests; niet door de site geïmporteerd. Geen netwerk, rekenmoment = meettijd uit het manifest.
+import { renderToStaticMarkup } from "react-dom/server";
+import Redactie from "./redactie";
+import { bewaarId } from "./bewaard";
+import { meetDubbels } from "./dubbelmeting";
+import { feitGroepen, type FeitGroep } from "./feitdubbelmeting";
+import { STANDAARD, filterNieuws } from "./filters";
+import { schoon } from "./schoon";
+import { ams } from "./tijd";
+import type { Data, Item } from "./types";
+import { bronSleutel } from "./uitgever";
+import { valideer } from "./valideer";
+import { alleenVandaag, dataVerouderd } from "./vandaag";
+
+export type Opname = {
+  naam: string; tijd: string; respons: string; commit?: string;
+  /** Velden die niet in de opname zitten; hun uitkomst is onbekend in plaats van nul. */
+  onbekendeVelden?: Kaartveld[];
+  kv?: { uur?: string | null; "data-vooraf"?: string | null };
+  browseropname?: string | null;
+};
+export type Manifest = { versie: 1; dedup1608?: string | null; opnamen: Opname[] };
+/** Bestandsinhoud per opname; `null` = niet opgegeven of niet gevonden. */
+export type Invoer = { respons: string | null; sha256: string | null; kv: Record<string, string | null>; browseropname: string | null };
+export type Dedup1608 = { versie: string; opnamen: Record<string, { groepen: string[][] }> };
+export type Browseropname = { responsSha256: string; tijd: string; hoe: string; mobiel: string[]; desktop: string[] };
+
+export const HOME_PLAATSEN = 15;
+const LABELS: Record<string, string> = { homeMobiel: `Home eerste ${HOME_PLAATSEN} mobiel`, homeDesktop: `Home eerste ${HOME_PLAATSEN} desktop`, homeVolledigMobiel: "Home volledig mobiel", homeVolledigDesktop: "Home volledig desktop" };
+const TIJDZONE_ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/;
+const KV_NAMEN = ["uur", "data-vooraf"] as const;
+type Kaartveld = "ruw" | "alleenLink" | "geverifieerd";
+const vergelijk = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const amsterdam = (t: number) => { const a = ams(t); return `${a.iso} ${String(a.h).padStart(2, "0")}:${String(a.min).padStart(2, "0")} Europe/Amsterdam`; };
+
+export function controleerManifest(m: unknown): Manifest {
+  const x = m as Manifest;
+  if (!x || x.versie !== 1 || !Array.isArray(x.opnamen) || !x.opnamen.length) throw new TypeError("Manifest: versie 1 en minstens één opname verwacht");
+  const namen = new Set<string>();
+  for (const o of x.opnamen) {
+    if (!o?.naam || namen.has(o.naam) || typeof o.respons !== "string" || !o.respons) throw new TypeError("Manifest: elke opname heeft een unieke naam en een responsbestand");
+    if (typeof o.tijd !== "string" || !TIJDZONE_ISO.test(o.tijd) || !Number.isFinite(Date.parse(o.tijd))) throw new TypeError(`Manifest: tijd met tijdzone verwacht bij ${o.naam}`);
+    namen.add(o.naam);
+  }
+  return x;
+}
+
+/** De gedeelde filters lezen de klok; tijdens de meting is dat het meetmoment. */
+function opTijd<T>(nu: number, f: () => T): T {
+  const echt = Date.now;
+  Date.now = () => nu;
+  try { return f(); } finally { Date.now = echt; }
+}
+
+/** De client eist deze velden; een ingekorte opname krijgt lege waarden, met telling in het rapport. */
+function vulAan(data: any) {
+  const aangevuld: Record<string, number> = {};
+  const zet = (o: any, k: string, v: unknown, naam: string) => { if (o[k] !== undefined) return o; aangevuld[naam] = (aangevuld[naam] || 0) + 1; return { ...o, [k]: v }; };
+  let d = zet(zet(data, "datum", "", "datum"), "filmpjes", [], "filmpjes");
+  d = { ...d, items: d.items.map((i: any) => (i && typeof i === "object" ? ["punten", "ai", "samenvatting", "tijd"].reduce((k, veld) => zet(k, veld, veld === "punten" ? [] : "", veld), i) : i)) };
+  return { data: d, aangevuld };
+}
+
+type Kaartstatus = "dagfeed" | "niet-vandaag" | "afgewezen" | "verborgen" | "dubbele-id";
+
+/** Elke kaart uit de respons krijgt precies één status, langs dezelfde stappen als de client. */
+function verwerk(data: any, nu: number) {
+  const leeg = { ...data, filmpjes: [] };
+  const gezien = new Set<string>();
+  return (data.items as any[]).map((ruwItem) => {
+    const geldig = valideer({ ...leeg, items: [ruwItem] }).data.items;
+    const item: Item | undefined = geldig.length ? (schoon({ ...leeg, items: geldig }) as Data).items[0] : undefined;
+    const id = bewaarId((item ?? { kop: String(ruwItem?.kop ?? ""), bronnen: [], ...(ruwItem?.id ? { id: ruwItem.id } : {}) }) as Item);
+    let status: Kaartstatus = !geldig.length ? "afgewezen" : !item ? "verborgen" : "dagfeed";
+    if (item && !alleenVandaag({ ...leeg, items: [item] }, nu).items.length) status = "niet-vandaag";
+    if (status === "dagfeed") { if (gezien.has(id)) status = "dubbele-id"; else gezien.add(id); }
+    return { id, kop: String(ruwItem?.kop ?? ""), status, item };
+  });
+}
+
+/** Zichtbare kaart-ID's van de echte Home-component, in volgorde; smal verbergt "Meest besproken", breed de herhaling in de lijst. */
+export function homeVolgorde(data: Data, items: Item[]) {
+  const html = renderToStaticMarkup(<Redactie items={items} data={data} view="alles" bionic={false} onOpen={() => {}} empty={null} footer={null} zoekterm="">{null}</Redactie>);
+  const kaarten = (deel: string) => [...deel.matchAll(/<article class="([^"]*)" data-id="([^"]*)"/g)].map((m) => ({ klasse: m[1], id: m[2].replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/&quot;/g, '"') }));
+  const zonderBesproken = html.replace(/<section class="besproken"[\s\S]*?<\/section>/, "");
+  return {
+    mobiel: [...new Set(kaarten(zonderBesproken).map((k) => k.id))],
+    desktop: [...new Set(kaarten(html).filter((k) => !k.klasse.includes("besproken-herhaal")).map((k) => k.id))],
+  };
+}
+
+function meetOppervlak(items: Item[], opname: Opname, nu: number, groepen: FeitGroep[], dedup: Dedup1608 | null) {
+  const uniek = [...new Map(items.map((i) => [bewaarId(i), i])).values()];
+  const n = uniek.length, ids = new Set(uniek.map(bewaarId));
+  const tijden = uniek.map((i) => i.t).filter((t): t is number => typeof t === "number" && Number.isFinite(t)).sort((a, b) => a - b);
+  const sites = uniek.map((i) => new Set((i.bronnen ?? []).map((b) => bronSleutel(b.site)).filter(Boolean)));
+  const uitgevers = new Map<string, number>();
+  for (const s of sites) for (const naam of s) uitgevers.set(naam, (uitgevers.get(naam) || 0) + 1);
+  const deel = (teller: number, noemer: number, onbekend: number) => ({ teller: noemer ? teller : null, noemer, onbekend });
+  const veld = (k: Kaartveld) => opname.onbekendeVelden?.includes(k) ? { teller: null, noemer: n, onbekend: n } : deel(uniek.filter((i) => i[k] === true).length, n, 0);
+  const woorden = uniek.reduce((s, i) => s + `${i.kop} ${i.ai} ${i.samenvatting}`.trim().split(/\s+/u).filter(Boolean).length, 0);
+  const raak = (g: string[][]) => {
+    const binnen = g.map((groep) => [...new Set(groep)].filter((id) => ids.has(id))).filter((groep) => groep.length > 1);
+    return { groepen: binnen, overbodig: binnen.reduce((s, x) => s + x.length - 1, 0) };
+  };
+  const feiten = raak(groepen.map((g) => g.ids));
+  const oud = meetDubbels(uniek, nu);
+  const extern = dedup?.opnamen?.[opname.naam]?.groepen;
+  return {
+    kaarten: n,
+    spanne: { oudste: tijden.length ? amsterdam(tijden[0]) : null, nieuwste: tijden.length ? amsterdam(tijden.at(-1)!) : null, uren: tijden.length > 1 ? Math.round((tijden.at(-1)! - tijden[0]) / 36e4) / 10 : null, zonderTijd: n - tijden.length },
+    eenBron: deel(sites.filter((s) => s.size === 1).length, n, sites.filter((s) => !s.size).length),
+    uitgevers: [...uitgevers].sort((a, b) => b[1] - a[1] || vergelijk(a[0], b[0])),
+    ruw: veld("ruw"), alleenLink: veld("alleenLink"), geverifieerd: veld("geverifieerd"),
+    woorden, leestijdMinuten: Math.round(woorden / 23) / 10,
+    dubbeleFeiten: n ? { groepen: feiten.groepen, overbodig: feiten.overbodig, noemer: n } : null,
+    oudeTellerIndicatie: n ? { groepen: oud.groepen, overbodig: oud.overbodig, noemer: oud.totaal } : null,
+    dedup1608: extern && n ? { versie: dedup!.versie, ...raak(extern) } : "niet beschikbaar",
+  };
+}
+
+function leesJson(tekst: string | null): any {
+  if (tekst === null) return undefined;
+  try { return JSON.parse(tekst); } catch { return null; }
+}
+
+/** `data-vooraf` heeft twee kopregels (tijd en ETag) voor de JSON. */
+function leesKv(tekst: string | null, ids: Set<string>, generatie: string | undefined) {
+  if (tekst === null) return { status: "ontbreekt" as const };
+  const data = leesJson(tekst.startsWith("{") ? tekst : tekst.split("\n").slice(2).join("\n"));
+  if (!data || !Array.isArray(data.items)) return { status: "onleesbaar" as const };
+  const kv = new Set<string>(data.items.filter((i: any) => i && typeof i.kop === "string").map((i: any) => bewaarId({ ...i, bronnen: i.bronnen ?? [] })));
+  return {
+    status: "gelezen" as const, gegenereerd: data.gegenereerd ?? null, items: data.items.length, zelfdeGeneratie: data.gegenereerd === generatie,
+    alleenKv: [...kv].filter((id) => !ids.has(id)).sort(), alleenRespons: [...ids].filter((id) => !kv.has(id)).sort(),
+  };
+}
+
+function verschil(api: string[], home: string[]) {
+  const a = new Set(api), h = new Set(home);
+  const gedeeld = api.filter((id) => h.has(id));
+  return { alleenApi: api.filter((id) => !h.has(id)), alleenHome: home.filter((id) => !a.has(id)), gedeeld: gedeeld.length, zelfdeVolgorde: api.length === home.length && api.every((id, n) => home[n] === id) };
+}
+
+function vergelijkBrowser(tekst: string | null, sha: string | null, nu: number, model: { mobiel: string[]; desktop: string[] }) {
+  const b = leesJson(tekst) as Browseropname | null | undefined;
+  if (b === undefined) return { status: "ontbreekt" as const };
+  if (!b || !Array.isArray(b.mobiel) || !Array.isArray(b.desktop)) return { status: "onleesbaar" as const };
+  if (b.responsSha256 !== sha || Date.parse(b.tijd) !== nu) return { status: "niet vergelijkbaar (andere invoer of tijd)" as const };
+  const per = (naam: "mobiel" | "desktop") => {
+    const gezien = b[naam], verwacht = model[naam];
+    const afwijkingen = Array.from({ length: Math.max(gezien.length, verwacht.length) }, (_, n) => ({ plaats: n + 1, model: verwacht[n] ?? null, browser: gezien[n] ?? null })).filter((x) => x.model !== x.browser);
+    return { vergeleken: Math.max(gezien.length, verwacht.length), afwijkingen };
+  };
+  return { status: "vergeleken" as const, hoe: b.hoe, mobiel: per("mobiel"), desktop: per("desktop") };
+}
+
+function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
+  const nu = Date.parse(opname.tijd);
+  const basis = { naam: opname.naam, tijd: amsterdam(nu), tijdUtc: new Date(nu).toISOString(), commit: opname.commit ?? "onbekend", responsSha256: invoer.sha256 };
+  const ontbrekend: string[] = [];
+  if (!opname.commit) ontbrekend.push("versie (commit)");
+  if (dedup === null) ontbrekend.push("#1608-uitkomst");
+  else if (!Array.isArray(dedup.opnamen?.[opname.naam]?.groepen)) ontbrekend.push("#1608-uitkomst (niet voor deze opname)");
+  const data0 = leesJson(invoer.respons);
+  if (!data0 || !Array.isArray(data0.items) || typeof data0.gegenereerd !== "string" || !Number.isFinite(Date.parse(data0.gegenereerd))) {
+    return { ...basis, oordeel: "onbekend", redenen: [data0 === undefined ? "respons ontbreekt" : "respons onleesbaar of zonder items en generatietijd"], ontbrekend };
+  }
+  return opTijd(nu, () => {
+    const { data, aangevuld } = vulAan(data0);
+    const gen = Date.parse(data.gegenereerd);
+    const kaarten = verwerk(data, nu);
+    const client = schoon(valideer(data).data) as Data;
+    const zichtbaar = client.items ?? [];
+    const dagfeed = kaarten.filter((k) => k.status === "dagfeed").map((k) => k.item!);
+    const heeftSelectie = Array.isArray(data.hoofdselectie?.items);
+    const api: Item[] = heeftSelectie ? data.hoofdselectie.items.filter((i: any) => i && typeof i.kop === "string").map((i: any) => ({ ai: "", samenvatting: "", bronnen: [], ...i })) : [];
+    const homeFilter = filterNieuws(zichtbaar, STANDAARD, 0, data.gegenereerd, true);
+    const home = homeVolgorde(client, homeFilter.items);
+    const opId = new Map(zichtbaar.map((i) => [bewaarId(i), i]));
+    const kaartenVan = (ids: string[]) => ids.map((id) => opId.get(id)!).filter(Boolean);
+    const nederland = filterNieuws(zichtbaar.filter((i) => i.cat === "nl"), STANDAARD, 0, data.gegenereerd, false).items;
+    const groepen = feitGroepen([...dagfeed, ...api, ...zichtbaar].map((i) => ({ ...i, id: bewaarId(i) })));
+    const meet = (items: Item[]) => meetOppervlak(items, opname, nu, groepen, dedup);
+    const oppervlakken = { dagfeed: meet(dagfeed), api: heeftSelectie ? meet(api) : null, homeMobiel: meet(kaartenVan(home.mobiel.slice(0, HOME_PLAATSEN))), homeDesktop: meet(kaartenVan(home.desktop.slice(0, HOME_PLAATSEN))), homeVolledigMobiel: meet(kaartenVan(home.mobiel)), homeVolledigDesktop: meet(kaartenVan(home.desktop)), nederland: meet(nederland) };
+    const apiIds = api.map(bewaarId);
+    const lidVan = { dagfeed: dagfeed.map(bewaarId), api: apiIds, homeMobiel: home.mobiel.slice(0, HOME_PLAATSEN), homeDesktop: home.desktop.slice(0, HOME_PLAATSEN), homeVolledigMobiel: home.mobiel, homeVolledigDesktop: home.desktop, nederland: nederland.map(bewaarId) };
+    const statussen: Record<Kaartstatus, number> = { dagfeed: 0, "niet-vandaag": 0, afgewezen: 0, verborgen: 0, "dubbele-id": 0 };
+    for (const k of kaarten) statussen[k.status]++;
+
+    const redenen: string[] = [];
+    if (dataVerouderd(data, nu)) redenen.push("verouderde respons");
+    if (gen > nu + 20 * 60e3) redenen.push("respons is na de meettijd gegenereerd");
+    if (!dagfeed.length) redenen.push("lege dagfeed");
+    if (!heeftSelectie) redenen.push("respons zonder hoofdselectie");
+    else if (!api.length) redenen.push("lege selectie");
+    const kv = Object.fromEntries(KV_NAMEN.map((naam) => [naam, leesKv(invoer.kv[naam] ?? null, new Set(data.items.filter(Boolean).map((i: any) => bewaarId({ ...i, bronnen: i.bronnen ?? [] }))), data.gegenereerd)]));
+    for (const naam of KV_NAMEN) if (kv[naam].status !== "gelezen") ontbrekend.push(`KV ${naam} (${kv[naam].status})`);
+    for (const v of opname.onbekendeVelden ?? []) ontbrekend.push(`veld ${v}`);
+    const browser = vergelijkBrowser(invoer.browseropname, invoer.sha256, nu, home);
+    if (browser.status !== "vergeleken") ontbrekend.push("browseropname");
+    const kanttekeningen = [
+      ...(ontbrekend.length ? ["ontbrekende invoer"] : []),
+      ...(browser.status === "vergeleken" && browser.mobiel.afwijkingen.length + browser.desktop.afwijkingen.length ? ["browserafwijkingen"] : []),
+    ];
+
+    return {
+      ...basis,
+      oordeel: redenen.length ? "onbekend" : kanttekeningen.length ? `gemeten met ${kanttekeningen.join(" en ")}` : "gemeten",
+      redenen, ontbrekend,
+      generatie: { gegenereerd: data.gegenereerd, amsterdam: amsterdam(gen), ouderdomMinuten: Math.round((nu - gen) / 60e3), model: data.uur?.model ?? "onbekend", aiStand: data.uur?.ai ?? "onbekend" },
+      aangevuld,
+      homeTijdfilter: homeFilter.tijd,
+      verantwoording: { invoer: data.items.length, verantwoord: Object.values(statussen).reduce((a, b) => a + b, 0), statussen, apiNietInDagfeed: apiIds.filter((id) => !lidVan.dagfeed.includes(id)) },
+      bronmix: oppervlakken.dagfeed.uitgevers,
+      selectie: heeftSelectie ? { omvang: api.length, woorden: data.hoofdselectie.woorden ?? null, tekort: data.hoofdselectie.tekort ?? null, leestijdMinuten: typeof data.hoofdselectie.leestijd === "number" ? Math.round(data.hoofdselectie.leestijd * 10) / 10 : null } : null,
+      oppervlakken,
+      apiTegenHome: heeftSelectie ? { mobiel: verschil(apiIds, lidVan.homeMobiel), desktop: verschil(apiIds, lidVan.homeDesktop) } : null,
+      home: { mobiel: lidVan.homeMobiel, desktop: lidVan.homeDesktop },
+      homeVolledig: home,
+      browser,
+      dubbelgroepen: groepen,
+      kv,
+      kaarten: kaarten.map((k) => ({ id: k.id, kop: k.kop, status: k.status, in: (Object.keys(lidVan) as (keyof typeof lidVan)[]).filter((o) => k.status === "dagfeed" && lidVan[o].includes(k.id)) })),
+    };
+  });
+}
+
+export function maakDagrapport(manifest: unknown, invoer: Record<string, Invoer>, dedup: Dedup1608 | null = null) {
+  const m = controleerManifest(manifest);
+  const gezien = new Map<number, string>();
+  const overgeslagen: { naam: string; reden: string }[] = [];
+  const opnamen = [...m.opnamen].sort((a, b) => Date.parse(a.tijd) - Date.parse(b.tijd)).filter((o) => {
+    const t = Date.parse(o.tijd), eerder = gezien.get(t);
+    if (eerder !== undefined) overgeslagen.push({ naam: o.naam, reden: `dubbel meettijdstip (zelfde als ${eerder}); telt niet mee` });
+    else gezien.set(t, o.naam);
+    return eerder === undefined;
+  });
+  return {
+    dedup1608: dedup ? dedup.versie : "niet beschikbaar",
+    overgeslagen,
+    opnamen: opnamen.map((o) => meetOpname(o, invoer[o.naam], dedup)),
+  };
+}
+
+export type Dagrapport = ReturnType<typeof maakDagrapport>;
+
+export function rapportTekst(r: Dagrapport): string {
+  const uit: string[] = ["Dagrapport (offline meting; geen gevalideerde percentages)", `#1608-uitkomst: ${r.dedup1608}`];
+  for (const o of r.overgeslagen) uit.push(`Overgeslagen: ${o.naam}: ${o.reden}`);
+  const q = (x: { teller: number | null; noemer: number; onbekend: number }) => `${x.teller ?? "onbekend"}/${x.noemer}${x.onbekend ? ` (onbekend ${x.onbekend})` : ""}`;
+  const lijst = (x: string[]) => x.join(", ") || "-";
+  for (const o of r.opnamen) {
+    uit.push("", `== ${o.naam}: ${o.tijd} (${o.tijdUtc}), commit ${o.commit}`, `Oordeel: ${o.oordeel}${o.redenen.length ? ` (${o.redenen.join("; ")})` : ""}`, `Ontbrekende invoer: ${lijst(o.ontbrekend)}`);
+    if (!("oppervlakken" in o)) continue;
+    const s = o.verantwoording.statussen;
+    uit.push(
+      `Generatie: ${o.generatie.amsterdam}, ${o.generatie.ouderdomMinuten} min oud, model ${o.generatie.model}, AI ${o.generatie.aiStand}`,
+      `Aangevulde velden: ${lijst(Object.entries(o.aangevuld).map(([k, v]) => `${k} ${v}x`))}`,
+      `Verantwoord: ${o.verantwoording.verantwoord}/${o.verantwoording.invoer} (dagfeed ${s.dagfeed}, niet vandaag ${s["niet-vandaag"]}, afgewezen ${s.afgewezen}, verborgen ${s.verborgen}, dubbele id ${s["dubbele-id"]})`,
+      o.selectie ? `API-selectie: ${o.selectie.omvang} kaarten, ${o.selectie.woorden ?? "onbekend"} woorden, ${o.selectie.leestijdMinuten ?? "onbekend"} min, tekort ${o.selectie.tekort ?? "onbekend"}` : "API-selectie: onbekend",
+      `Home: tijdfilter "${o.homeTijdfilter}" (eerste bezoek), eerste ${HOME_PLAATSEN} en alle zichtbare kaarten`,
+    );
+    for (const [naam, m] of Object.entries(o.oppervlakken)) {
+      const label = m && naam.startsWith("homeVolledig") ? `${LABELS[naam]} (${m.kaarten} kaarten)` : LABELS[naam] ?? naam;
+      if (!m) { uit.push(`[${label}] onbekend`); continue; }
+      uit.push(
+        `[${label}] ${m.kaarten} kaarten; spanne ${m.spanne.uren ?? "onbekend"} u (${m.spanne.oudste ?? "?"} t/m ${m.spanne.nieuwste ?? "?"}); ${m.woorden} woorden, ${m.leestijdMinuten} min`,
+        `  één bron ${q(m.eenBron)}; ruw ${q(m.ruw)}; alleen link ${q(m.alleenLink)}; geverifieerd ${q(m.geverifieerd)}`,
+        `  dubbele feiten (automatisch, beperkt): ${m.dubbeleFeiten ? `${m.dubbeleFeiten.groepen.length} groepen, ${m.dubbeleFeiten.overbodig} overbodig van ${m.dubbeleFeiten.noemer}` : "onbekend"}; oude teller (indicatie): ${m.oudeTellerIndicatie ? `${m.oudeTellerIndicatie.overbodig} overbodig` : "onbekend"}; #1608: ${typeof m.dedup1608 === "string" ? m.dedup1608 : `${m.dedup1608.overbodig} overbodig`}`,
+        `  uitgevers: ${lijst(m.uitgevers.slice(0, 8).map(([u, n]) => `${u} ${n}`))}${m.uitgevers.length > 8 ? ` (+${m.uitgevers.length - 8})` : ""}`,
+      );
+    }
+    for (const g of o.dubbelgroepen) {
+      uit.push(`Dubbelgroep (${g.soort}), overbodig ${g.ids.length - 1}:`);
+      g.ids.forEach((id, n) => uit.push(`  ${id}  ${g.koppen[n]}  [${lijst(o.kaarten.find((k) => k.id === id)?.in ?? [])}]`));
+    }
+    if (o.apiTegenHome) for (const [naam, v] of Object.entries(o.apiTegenHome)) uit.push(`API tegen Home ${naam}: gedeeld ${v.gedeeld}, zelfde volgorde ${v.zelfdeVolgorde ? "ja" : "nee"}; alleen API: ${lijst(v.alleenApi)}; alleen Home: ${lijst(v.alleenHome)}`);
+    if (o.browser.status === "vergeleken") {
+      for (const naam of ["mobiel", "desktop"] as const) uit.push(`Browseropname ${naam}: ${o.browser[naam].vergeleken} plaatsen, ${o.browser[naam].afwijkingen.length} afwijkingen${o.browser[naam].afwijkingen.map((a) => ` [${a.plaats}: model ${a.model}, browser ${a.browser}]`).join("")}`);
+    } else uit.push(`Browseropname: ${o.browser.status}`);
+    for (const [naam, kv] of Object.entries(o.kv)) {
+      uit.push(kv.status !== "gelezen" ? `KV ${naam}: ${kv.status}` : `KV ${naam}: ${kv.items} items, ${kv.zelfdeGeneratie ? "zelfde" : "andere"} generatie (${kv.gegenereerd ?? "onbekend"}); alleen KV: ${lijst(kv.alleenKv)}; alleen respons: ${lijst(kv.alleenRespons)}`);
+    }
+  }
+  return uit.join("\n") + "\n";
+}

@@ -1,0 +1,20 @@
+{
+  "versie": 1,
+  "dedup1608": null,
+  "opnamen": [
+    {
+      "naam": "2912-1130",
+      "tijd": "2026-12-29T11:30:13+01:00",
+      "respons": "respons-2912-1130.json",
+      "kv": { "uur": null, "data-vooraf": null },
+      "browseropname": "browser-2912-1130.json"
+    },
+    {
+      "naam": "2912-1745",
+      "tijd": "2026-12-29T17:45:13+01:00",
+      "respons": "respons-2912-1745.json",
+      "kv": { "uur": null, "data-vooraf": null },
+      "browseropname": "browser-2912-1745.json"
+    }
+  ]
+}

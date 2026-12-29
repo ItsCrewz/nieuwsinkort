@@ -16,14 +16,19 @@ function zelfde(a: Item, b: Item): boolean {
   return zelfdeVerhaal({ kop: a.kop, tijd: a.t ?? 0 }, { kop: b.kop, tijd: b.t ?? 0 });
 }
 
-function tel(items: Item[]) {
+/** Groepen (twee of meer) volgens de strenge titelregel. */
+export function meetDubbelGroepen<T extends Item>(items: T[]): T[][] {
   const ouder = items.map((_, i) => i);
   const wortel = (i: number): number => (ouder[i] === i ? i : (ouder[i] = wortel(ouder[i])));
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (zelfde(items[i], items[j])) ouder[wortel(j)] = wortel(i);
-  const groepen = new Map<number, number>();
-  items.forEach((_, i) => groepen.set(wortel(i), (groepen.get(wortel(i)) || 0) + 1));
-  const dubbel = [...groepen.values()].filter((n) => n > 1);
-  const overbodig = dubbel.reduce((s, n) => s + n - 1, 0);
+  const groepen = new Map<number, T[]>();
+  items.forEach((item, i) => { const w = wortel(i); groepen.set(w, [...(groepen.get(w) || []), item]); });
+  return [...groepen.values()].filter((g) => g.length > 1);
+}
+
+function tel(items: Item[]) {
+  const dubbel = meetDubbelGroepen(items);
+  const overbodig = dubbel.reduce((s, g) => s + g.length - 1, 0);
   return { totaal: items.length, groepen: dubbel.length, overbodig, aandeel: items.length ? overbodig / items.length : null };
 }
 
