@@ -13,6 +13,7 @@ import type { Data, Item } from "./types";
 import { bronSleutel } from "./uitgever";
 import { valideer } from "./valideer";
 import { alleenVandaag, dataVerouderd } from "./vandaag";
+import { meetVandaag, vandaagRegels, type VandaagHistorie } from "./vandaagmeting";
 
 export type Opname = {
   naam: string; tijd: string; respons: string; commit?: string;
@@ -20,10 +21,11 @@ export type Opname = {
   onbekendeVelden?: Kaartveld[];
   kv?: { uur?: string | null; "data-vooraf"?: string | null };
   browseropname?: string | null;
+  statisch?: string | null;
 };
 export type Manifest = { versie: 1; dedup1608?: string | null; opnamen: Opname[] };
 /** Bestandsinhoud per opname; `null` = niet opgegeven of niet gevonden. */
-export type Invoer = { respons: string | null; sha256: string | null; kv: Record<string, string | null>; browseropname: string | null };
+export type Invoer = { respons: string | null; sha256: string | null; kv: Record<string, string | null>; browseropname: string | null; statisch?: string | null };
 export type Dedup1608 = { versie: string; opnamen: Record<string, { groepen: string[][] }> };
 export type Browseropname = { responsSha256: string; tijd: string; hoe: string; mobiel: string[]; desktop: string[] };
 
@@ -178,12 +180,12 @@ function vergelijkBrowser(tekst: string | null, sha: string | null, nu: number, 
   const per = (naam: "mobiel" | "desktop") => {
     const gezien = b[naam], verwacht = model[naam];
     const afwijkingen = Array.from({ length: Math.max(gezien.length, verwacht.length) }, (_, n) => ({ plaats: n + 1, model: verwacht[n] ?? null, browser: gezien[n] ?? null })).filter((x) => x.model !== x.browser);
-    return { vergeleken: Math.max(gezien.length, verwacht.length), afwijkingen };
+    return { vergeleken: Math.max(gezien.length, verwacht.length), gezien: gezien.length, afwijkingen };
   };
   return { status: "vergeleken" as const, hoe: b.hoe, mobiel: per("mobiel"), desktop: per("desktop") };
 }
 
-function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
+function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, historie: VandaagHistorie) {
   const nu = Date.parse(opname.tijd);
   const basis = { naam: opname.naam, tijd: amsterdam(nu), tijdUtc: new Date(nu).toISOString(), commit: opname.commit ?? "onbekend", responsSha256: invoer.sha256 };
   const ontbrekend: string[] = [];
@@ -232,12 +234,20 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
       ...(browser.status === "vergeleken" && browser.mobiel.afwijkingen.length + browser.desktop.afwijkingen.length ? ["browserafwijkingen"] : []),
     ];
 
+    const volledigVandaag = filterNieuws(zichtbaar, { ...STANDAARD, tijd: "vandaag" }, 0, data.gegenereerd, true).items;
+    const clientRedenen = new Map(kaarten.filter((k) => k.status === "verborgen").map((k) => [k.id, "client verbergt afgebroken tekst"]));
+    const vandaag = meetVandaag(opname.naam, nu, data0, { ...invoer.kv, statisch: invoer.statisch ?? null }, volledigVandaag, historie, clientRedenen);
+    const render = {
+      homeFilter: homeFilter.tijd, kandidaten: new Set(homeFilter.items.map(bewaarId)).size,
+      model: { mobiel: home.mobiel.length, desktop: home.desktop.length },
+      browser: browser.status === "vergeleken" ? { mobiel: browser.mobiel.gezien, desktop: browser.desktop.gezien } : null,
+    };
     const dagPaar = kaarten.flatMap((k, n) => (k.status === "dagfeed" ? [{ raw: data.items[n], item: k.item! }] : []));
     const samenvoeging = samenvoegSectie(dagPaar, oppervlakken.dagfeed.dubbeleFeiten?.groepen ?? [], { mobiel: lidVan.homeMobiel, desktop: lidVan.homeDesktop }, new Map(kaarten.map((k) => [k.id, k.kop])), !redenen.length);
 
     return {
       ...basis,
-      samenvoeging,
+      samenvoeging, vandaag, render,
       oordeel: redenen.length ? "onbekend" : kanttekeningen.length ? `gemeten met ${kanttekeningen.join(" en ")}` : "gemeten",
       redenen, ontbrekend,
       generatie: { gegenereerd: data.gegenereerd, amsterdam: amsterdam(gen), ouderdomMinuten: Math.round((nu - gen) / 60e3), model: data.uur?.model ?? "onbekend", aiStand: data.uur?.ai ?? "onbekend" },
@@ -268,10 +278,11 @@ export function maakDagrapport(manifest: unknown, invoer: Record<string, Invoer>
     else gezien.set(t, o.naam);
     return eerder === undefined;
   });
+  const historie: VandaagHistorie = [];
   return {
     dedup1608: dedup ? dedup.versie : "niet beschikbaar",
     overgeslagen,
-    opnamen: opnamen.map((o) => meetOpname(o, invoer[o.naam], dedup)),
+    opnamen: opnamen.map((o) => meetOpname(o, invoer[o.naam], dedup, historie)),
   };
 }
 
@@ -284,7 +295,13 @@ export function rapportTekst(r: Dagrapport): string {
   const lijst = (x: string[]) => x.join(", ") || "-";
   for (const o of r.opnamen) {
     uit.push("", `== ${o.naam}: ${o.tijd} (${o.tijdUtc}), commit ${o.commit}`, `Oordeel: ${o.oordeel}${o.redenen.length ? ` (${o.redenen.join("; ")})` : ""}`, `Ontbrekende invoer: ${lijst(o.ontbrekend)}`);
-    if (!("oppervlakken" in o)) { uit.push("Controle op samenvoegingen (#1618): onbekend (geen bruikbare respons)"); continue; }
+    if (!("oppervlakken" in o)) {
+      uit.push("Controle op samenvoegingen (#1618): onbekend (geen bruikbare respons)", "Controle Vandaag (#1619): onbekend (geen bruikbare respons)");
+      continue;
+    }
+    uit.push(...vandaagRegels(o.vandaag));
+    const weergave = (x: typeof o.render.model | null) => x ? `${x.mobiel}/${x.desktop}` : "onbekend";
+    uit.push(`Render apart (Home ${o.render.homeFilter}): ${o.render.kandidaten} kandidaten; model mobiel/desktop ${weergave(o.render.model)}; browser ${weergave(o.render.browser)}`);
     const s = o.verantwoording.statussen;
     uit.push(
       `Generatie: ${o.generatie.amsterdam}, ${o.generatie.ouderdomMinuten} min oud, model ${o.generatie.model}, AI ${o.generatie.aiStand}`,

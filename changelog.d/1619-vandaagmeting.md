@@ -1,0 +1,1 @@
+- Het offline dagrapport vergelijkt geldige invoer vanaf Amsterdamse middernacht met de volledige respons en Vandaag, verklaart verschillen per kaart en toont de dekking per uur.

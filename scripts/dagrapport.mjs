@@ -25,6 +25,7 @@ try {
       sha256: respons === null ? null : createHash("sha256").update(respons).digest("hex"),
       kv: { uur: lees(o.kv?.uur), "data-vooraf": lees(o.kv?.["data-vooraf"]) },
       browseropname: lees(o.browseropname),
+      statisch: lees(o.statisch),
     }];
   }));
   const dedup = lees(manifest.dedup1608);

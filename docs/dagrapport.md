@@ -63,3 +63,21 @@ Bouwt de site lokaal, serveert de opname op 127.0.0.1, blokkeert ander verkeer e
 - De regels zijn op de bankstoring van 29 december afgesteld; op latere dagen kunnen ze te veel of te weinig tellen.
 
 De oude teller (`scripts/meet-dubbels.mjs`) staat in het rapport als **indicatie**.
+
+## Vandaag vanaf middernacht (#1619)
+
+De extra sectie vergelijkt de volledige publieke `items` met de volledige lijst na het expliciete tijdfilter ‘Vandaag’ en de normale clientvalidatie en opschoning. De standaardweergave van Home kan kort na middernacht op ‘Alles’ staan. De renderregel vermeldt daarom afzonderlijk het actieve Home-filter, het aantal kandidaten en de zichtbare aantallen in het model en de bijpassende browseropname. Ook de eerste 15 uit het dagrapport blijven een aparte meting.
+
+- Leg dezelfde generatie vast als de respons. `uur` en `data-vooraf` staan onder `kv`. Voeg eventueel op opnameniveau `"statisch": "statische-invoer.json"` toe voor de werkelijk gebruikte statische asset. De meting koppelt de generatie aan die van de respons, de geregistreerde uurgeneratie of de routinegeneratie. Een latere, oudere of onleesbare export blijft zichtbaar bij de bronstatus.
+- De bekende invoer omvat de passende exports en eerder geziene kaarten van dezelfde Amsterdamse dag. Elke invoer-ID telt eenmaal, met de oudste waargenomen tijd en de unie van de bronlinks. Het rapport toont daarnaast de vergelijking met de vorige bruikbare respons van die dag. Bij ontbrekend `uur` of een ontbrekende gebruikte routine-asset blijft volledig behoud onbekend. `data-vooraf` is al verwerkt. Historische responsen geven alleen bewijs over kaarten die toen zijn gezien.
+- De meting gebruikt de artikel-ID en genormaliseerde bronlinks van de clusterleden. Bij een verdwenen ID is bundeling aangetoond als één andere kaart alle bronlinks behoudt. Een behouden ID met een ontbrekende bronlink telt eveneens als onverklaard, tenzij de gedocumenteerde bronregel die link uitsluit. Voor intrekking moet er een expliciete markering zijn. Voor uitsluiting moet de bronkaart een bestaande publicatieregel raken of moet de client aantoonbaar de kaart uit de huidige respons verwijderen. Overzichtsvelden vallen buiten `items`. JSON vermeldt de reden, de gevonden dragers, de ontbrekende links en de uitvoer zonder bekende tegenhanger.
+- Uurregels tellen vanaf 00.00 Amsterdam tot de meettijd. Op de dag van de wintertijd zijn er twee regels voor 02.00 met verschillende UTC-tijden. Voor kaarten met alleen `tijd` geldt de generatiedag als referentie. Onbekende tijden en kaarten na het meetmoment staan apart in JSON. Zolang vroege invoer ontbreekt, blijft de tijdsdekking onbekend. Het doel voor de oudste kaart is uiterlijk 06.00 bij vastgelegde vroege invoer, beoordeeld op opnamen in de minuut van 12.00 en 21.00. De oudste kaart geeft enkel het begin van de gemeten spanne aan.
+
+| Opname | Volledige respons / Vandaag | Oudste Vandaag | Browser mobiel / desktop | Vergelijking |
+| --- | ---: | --- | ---: | --- |
+| 4 december 09.23 | 182 / 163 | 00.01 | 28 / 28 | 19 kaarten door clientopschoning verborgen. Invoer vóór selectie onbekend. |
+| 29 december 11.30 | 197 / 197 | 00.01 | 28 / 28 | Invoer vóór selectie onbekend. |
+| 29 december 17.45 | 171 / 171 | 00.30 | 28 / 28 | Tegen 11.30 twee bundelingen, 84 onverklaarde verdwenen ID’s en zes onverklaarde bronlinkverliezen bij behouden ID’s. In die eerdere opname zijn 39 vroege kaarten gezien. |
+| 30 december 00.22, openbaar | 163 / 0 | onbekend | onbekend | De respons bevat 163 kaarten van 29 december. Het expliciete Vandaag-filter geeft nul kaarten. Home koos in het model ‘Alles’. |
+
+De metingen bevatten geen passende KV-invoer van vóór selectie of opnamen om 12.00 en 21.00. Voor de openbare opname is ook de statische asset onderzocht. Die is van 28 oktober 2026. De reeks toont de waargenomen verliezen en laat de oorzaak van de onverklaarde verschillen open.
