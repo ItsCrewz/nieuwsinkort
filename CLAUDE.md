@@ -97,7 +97,7 @@ Gebruik `worker/src/url.ts` voor og/artikel-fetches en controleer feedlinks vó�
 `BUDGET`=9000 neuronen/dag, `CAP`=40 nieuwe samenvattingen per run. Tiers in `worker/src/index.ts`:
 
 - < 70%: hoofdmodel (`MODEL`, gemma-4-26b), max 40 per run
-- 70–90%: klein model (`SMALL_MODEL`, llama-3.2-1b), max 15 per run
+- 70–90%: klein model (`SMALL_MODEL`, granite-4.0-h-micro), max 15 per run
 - 90–100%: alleen NL en Haarlem, max 8
 - ≥ 100%: geen AI, feedtekst met `ruw: true`
 

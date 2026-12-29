@@ -9,6 +9,7 @@ const TERUGVAL: [number, number] = [10000, 30000];
 // Bevroren: Function op main kende alleen deze drie modellen; al het andere viel terug op [10000, 30000].
 const FUNCTION_MAIN: Record<string, [number, number]> = {
   "@cf/google/gemma-4-26b-a4b-it": [9091, 27273],
+  "@cf/ibm-granite/granite-4.0-h-micro": [1542, 10158],
   "@cf/meta/llama-3.2-1b-instruct": [2457, 18252],
   "@cf/meta/llama-3.2-3b-instruct": [4625, 30475],
 };

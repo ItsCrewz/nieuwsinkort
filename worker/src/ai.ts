@@ -8,7 +8,7 @@ import { stripBronvermelding } from "../../src/bronvermelding";
 import { heleTekst, kapOpZin, puntKlaar } from "../../src/afkap";
 
 import { llmTimeoutMs, metRetry } from "../../src/llm-aanroep";
-import { RATES } from "../../src/modellen";
+import { RATES, MODELLEN_TERUGVAL, isKleinModel, isModelWeg } from "../../src/modellen";
 
 import { llmCode, logLlmFout } from "./llmfout";
 import { groq, mistral, keten, ruimteVoor, type LlmState, type Verzoek, type Wacht } from "./llm";
@@ -97,7 +97,19 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
       try { txt = await cf(model); } catch (e) {
         cloudflareFout = e instanceof Error ? e.message : String(e);
         if (u.llm && isDagQuota(cloudflareFout)) { u.llm.cloudflare = false; u.llm.cloudflareFout = cloudflareFout; }
-        if (!isDagQuota(cloudflareFout) && u.kleinModel && u.kleinModel !== model && u.magKlein?.()) {
+        if (!isDagQuota(cloudflareFout) && isModelWeg(e)) {
+          // Afgeschaft of onbekend model (#1642): duidelijk loggen en doorgaan met het volgende Workers AI-model.
+          console.error(`llm: model afgeschaft of onbekend model=${model}; terugval naar volgend model`);
+          for (const volgend of MODELLEN_TERUGVAL) {
+            if (volgend === model) continue;
+            if (u.magKlein && !u.magKlein()) continue; // budget op of tier zonder klein model: geen extra Workers AI-poging
+            try { return await cf(volgend); } catch (volgendFout) {
+              cloudflareFout = volgendFout instanceof Error ? volgendFout.message : String(volgendFout);
+              if (isModelWeg(volgendFout)) console.error(`llm: model afgeschaft of onbekend model=${volgend}; terugval naar volgend model`);
+              if (u.llm && isDagQuota(cloudflareFout)) { u.llm.cloudflare = false; u.llm.cloudflareFout = cloudflareFout; break; }
+            }
+          }
+        } else if (!isDagQuota(cloudflareFout) && u.kleinModel && u.kleinModel !== model && u.magKlein?.()) {
           try { return await cf(u.kleinModel); } catch (kleinFout) {
             cloudflareFout = kleinFout instanceof Error ? kleinFout.message : String(kleinFout);
             if (u.llm && isDagQuota(cloudflareFout)) { u.llm.cloudflare = false; u.llm.cloudflareFout = cloudflareFout; }
@@ -237,7 +249,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
       return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : r ? { regels: promptRegels(r) } : {}) };
     })) + (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; die gaan voor de algemene instructies. Geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
   // kleine modellen: geen JSON-modus (niet overal ondersteund), wel JSON vragen en eruit vissen
-  const small = /llama-3\.2-[13]b/.test(model);
+  const small = isKleinModel(model);
   // Minder uitvoer per bericht, met vaste ruimte voor de JSON-structuur.
   const tokens = (n: number) => (small ? 150 : 180) * n + 80;
   const res = await jsonStap(ai, model, sys, prompt(items), tokens(items.length), u, !small, (txt) => leesSommen(txt, items));
@@ -284,7 +296,7 @@ export async function summarizeMetVerificatie(
     JSON.stringify(lijst.map((i) => { const r = i.url ? regelVoor(i.url) : undefined; return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : r ? { regels: promptRegels(r) } : {}) }; })) +
     (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
 
-  const small = /llama-3\.2-[13]b/.test(model);
+  const small = isKleinModel(model);
   const tokens = (n: number) => (small ? 150 : 180) * n + 80;
   const goed = new Map<number, Sum>();
   const herpogingRedenen = new Map<number, string>();

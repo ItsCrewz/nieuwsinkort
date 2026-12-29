@@ -43,7 +43,7 @@ Alleen `env.AI.run` telt; vijf onderdelen praten er rechtstreeks of via `chat()`
 
 | Plek | Model | Meting | Opmerkingen |
 |---|---|---|---|
-| `worker/src/ai.ts` `chat()` (via `summarize`, `inHetKort`, `simpelWeer`, `verdiep`; aangeroepen vanuit `worker/src/index.ts`) | gemma-4-26b of llama-3.2-1b | `usage` → `state` + `meta` | succes én fout geteld sinds #79 |
+| `worker/src/ai.ts` `chat()` (via `summarize`, `inHetKort`, `simpelWeer`, `verdiep`; aangeroepen vanuit `worker/src/index.ts`) | gemma-4-26b of granite-4.0-h-micro | `usage` → `state` + `meta` | succes én fout geteld sinds #79 |
 | `functions/samenvatting.ts` `chat()` (video-punten) | idem | `u` → `vid-neurons:<UTC-dag>` via DO | succes én fout geteld sinds #79 |
 | `functions/samenvatting.ts` Whisper (`whisper-large-v3-turbo`) | Whisper | duur × 46,64 neuronen/min; vooraf gereserveerd, achteraf verrekend | geen `usage` in de respons; duur uit `transcription_info`, anders schatting (`geschat`) |
 | `worker/src/vooraf.ts` | geen eigen AI | roept `/samenvatting` met `pre:true` aan; neuronen komen uit het antwoord (`neuronen`) en dit is alleen een lokale rem per alarm | telt dus via de Function, niet dubbel |
@@ -123,3 +123,9 @@ Bij een cron van elke 5 minuten (`runInterval` = 5, #451) mag de AI niet elke ru
 - **Meting vóór/na (#285)**: bewust overgeslagen. Echte AI-aanroepen zijn hier verboden en een mock-simulatie van neuronenverbruik bij timeouts zou alleen de eigen aannames bevestigen. Het gedrag is vastgelegd in `tests/llm-aanroep.test.ts` (retry wel/niet bij ruimte, meting van de timeoutpoging). De dagelijkse Cloudflare-teller blijft de eindwaarheid (`NEURON_FACTOR`).
 
 Externe chatverzoeken krijgen naast de abortsignal ook een harde timeout rond de volledige aanbieder-aanroep, inclusief uitlezen van het antwoord. Een transport dat de abort negeert kan zo de keten niet laten hangen; de gereserveerde externe tokens blijven conservatief geteld.
+
+## Afgeschaft of onbekend model (#1642)
+
+Sinds #1642 is het spaarmodel `@cf/ibm-granite/granite-4.0-h-micro` (1542 neuronen per 1M invoertokens, 10158 per 1M uitvoertokens). Het vorige spaarmodel `@cf/meta/llama-3.2-1b-instruct` (2457 / 18252) is door Cloudflare afgeschaft en gaf sindsdien bij elke aanroep een fout, waardoor er boven 70% budget geen nieuwe samenvattingen meer kwamen zodra de externe terugval (Groq/Mistral) op was.
+
+Faalt een Workers AI-model omdat het afgeschaft (HTTP 410 of foutcode 5028) of onbekend is, dan logt `chat()` in `worker/src/ai.ts` de regel `llm: model afgeschaft of onbekend model=<model>; terugval naar volgend model` en probeert het de modellen uit `MODELLEN_TERUGVAL` (`src/modellen.ts`): eerst het spaarmodel, dan het hoofdmodel, zonder het mislukte model zelf. Dat gebeurt alleen als het budget nog ruimte geeft (`magKlein`). Daarna volgt de gewone externe keten. Andere fouten houden de bestaande terugval.
