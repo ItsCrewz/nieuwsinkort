@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { leesState, schrijfState, splitState } from "../worker/src/opslag";
+import { bewaarLlmVerschil } from "../worker/src/llm";
 
 const m = new Map<string, unknown>();
 const opslag = {
@@ -31,3 +32,10 @@ const opnieuw = (await leesState(opslag))!;
 assert.equal(await schrijfState(opslag, opnieuw.st, opnieuw.json), 0);
 assert.deepEqual(opnieuw.st, verwacht);
 console.log("✓ oude Dumpert-tijdstempel verwijderd; overige state behouden");
+
+let kvWaarde = JSON.stringify(oud);
+assert.equal(await bewaarLlmVerschil({
+  get: async () => JSON.parse(kvWaarde),
+  put: async (_k: string, v: string) => { kvWaarde = v; },
+}, {}, {}), true);
+assert.deepEqual(JSON.parse(kvWaarde), { ...verwacht, llm: {} });

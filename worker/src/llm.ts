@@ -2,6 +2,7 @@
 // Volgorde (#874): hoofdmodel → klein model (kiest index.ts per tier) → externe aanbieder (alleen met sleutel; `externe()` in ai.ts) → extractief (feedtekst, `ruw: true`).
 import { llmCode, logLlmFout, LLM_TIMEOUT_MS } from "./llmfout";
 import { UA } from "./ua";
+import { verwijderDumpertState } from "./opslag";
 import { llmFetch, metRetry, type Timer } from "../../src/llm-aanroep";
 export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number };
 export type LlmState = Record<string, Teller>;
@@ -119,6 +120,7 @@ export async function bewaarLlmVerschil(kv: { get(k: string, t: "json"): Promise
     const vers = await kv.get("state", "json");
     if (!vers) return false;
     telOp(vers.llm ||= {}, verschilStand(voor, na));
+    verwijderDumpertState(vers);
     await kv.put("state", JSON.stringify(vers));
     return true;
   } catch (x) { console.error("KV-schrijffout state (llm)", x); return false; }
