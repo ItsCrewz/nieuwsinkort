@@ -97,10 +97,7 @@ test.describe("iPhone-emulatie", () => {
     await expect(page.locator(".topbar")).toBeVisible();
   });
 
-  // Bekende app-bug: een geldig ogend maar onbekend artikel-id toont erachter een leeg overzicht ("Geen berichten met deze filters") in plaats van de nieuwslijst.
-  // Zodra de app dit herstelt, slaagt de test en geeft test.fail een fout: verwijder dan de test.fail-regel.
   test("onbekend artikel-id toont nieuwsinhoud op de achtergrond", async ({ page }) => {
-    test.fail(true, "bekende app-bug: onbekend artikel-id toont leeg overzicht, geen nieuwsinhoud");
     await serveer(page);
     await page.goto("/#/bericht/onbekend");
     await expect(page.locator(".topbar")).toBeVisible();

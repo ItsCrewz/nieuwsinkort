@@ -26,8 +26,7 @@ test("suggesties volgen de zoekscope en zijn met het toetsenbord te kiezen", asy
   await expect(page.locator("article.verhaal h2").filter({ hasText: "Verkiezingen in Nederland" }).first()).toBeVisible();
 
   await invoer.fill("verkiezingen frankrjik");
-  await expect(groep).toHaveCount(0);
-  await page.getByRole("button", { name: "Zoek in alle rubrieken en beschikbare berichten" }).click();
+  // #1629: ook vanuit Nederland komt de suggestie direct uit alle rubrieken.
   const verborgen = groep.getByRole("button", { name: "verkiezingen Frankrijk" });
   await expect(verborgen).toBeVisible();
   await verborgen.focus();

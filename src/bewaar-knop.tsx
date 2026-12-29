@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { toonMelding } from "./melding";
 import { Icon } from "./icons";
 import type { Data, Item, Meer } from "./types";
-import { BEWAARD_SLEUTEL, bewaarId, bewaardSleutel, leesBewaard, onleesbareBewaarde, schoonUitgebreid, werkBewaardBij, wisselBewaard, type BewaardBericht } from "./bewaard";
+import { BEWAARD_SLEUTEL, bewaarId, bewaardSleutel, leesBewaard, onleesbareBewaarde, schoonUitgebreid, werkBewaardBij, wisselBewaard, toonBewaard, type BewaardBericht } from "./bewaard";
 import { prefetchMeer } from "./meer";
 import { corrigeerMeer } from "./correcties";
 
@@ -155,10 +155,12 @@ export function BewaarKnop({ item, dag }: { item: Item; dag: string }) {
   return <button type="button" className={`bewaar${pop ? " pop" : ""}`} aria-pressed={aan} aria-label={`${aan ? "Verwijder bewaard bericht" : "Bewaar bericht"}: ${item.kop}`} onClick={klik} onAnimationEnd={() => setPop(false)}><Icon name="bookmark" /></button>;
 }
 
-export function KopBewaard({ data, live }: { data?: Data | null; live?: boolean }) {
+export function KopBewaard({ data, live, onLijst }: { data?: Data | null; live?: boolean; onLijst?: (items: Item[]) => void }) {
   useEffect(() => { if (data) synchroniseerBewaard(data, !!live); }, [data, live]);
   const lijst = useSyncExternalStore(volg, snapshot, () => leeg);
   const [doel, setDoel] = useState<Element | null>(null);
+  // Zoeken doorzoekt ook leesbare bewaarde berichten van eerdere dagen (#1629).
+  useEffect(() => { onLijst?.(lijst.filter((b) => b.status !== "ingetrokken" && !b.ontbreekt).map((b) => { const { item } = toonBewaard(b); return { ...item, t: item.t ?? (Date.parse(`${b.dag}T12:00:00Z`) || undefined) }; })); }, [lijst, onLijst]);
   const gebruikLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
   gebruikLayout(() => {
     const ctrls = document.querySelector(".topbar .ctrls");

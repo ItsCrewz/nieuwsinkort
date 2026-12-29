@@ -16,6 +16,7 @@ import { toonBewaard, bewaarId, bewaardSleutel, type BewaardBericht } from "./be
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { ams } from "./tijd";
 import { resultatenId } from "./zoekbalk";
+import { zoekFragment } from "./zoek";
 import { Suspense, lazy } from "react";
 
 function BronChips({ item }: { item: Item }) {
@@ -50,6 +51,9 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
   const beeld = !verborgen && fotoUrls.length > 0 && !beeldWeg;
   const tekstHero = !!hero && !beeld && !verborgen;
   const heroInhoud = tekstHero ? heroTekstInhoud(item) : null;
+  // Zoekresultaat (rij): toon waar de treffer staat als die niet in de kop zit, en de datum van een ouder bericht.
+  const fragment = rij && query.trim() ? zoekFragment(item, query, [item.kop], undefined, heleWoorden) : null;
+  const ouder = rij && query && item.t && ams(item.t).iso !== dag ? ams(item.t).iso : "";
   return <article className={tekstHero ? `verhaal nc held-tekst${heroInhoud?.kort ? " held-kort" : ""}` : `verhaal nc ${hero ? "held" : "kaart"} ${rij ? "rij" : ""} ${compact ? "kort" : ""} ${herhaal ? "besproken-herhaal" : ""} ${beeld ? "" : "geenbeeld"}`} data-id={id}>
     <a className="verhaal-link" href={`#/bericht/${id}`} onClick={click} onPointerDown={laadDetail} onFocus={() => { void laadDetail(); }}>
       {beeld ? hero ? <Beelden urls={fotoUrls.slice(0, 1)} eager className="held-beeld" onLeeg={opLeeg} /> : <Thumb urls={fotos(item)} /> : null}
@@ -57,7 +61,8 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
         {rij ? <>
           {(gemengd || item.ruw) && <div className="verhaal-meta">{gemengd && <span className="rij-rubriek">{CAT_LABEL[item.cat] ?? item.cat}</span>}{item.ruw && <span>nog niet samengevat</span>}</div>}
           <h2 className="kop"><ZoekTekst tekst={item.kop} query={query} heleWoorden={heleWoorden} /></h2>
-          <div className="rij-onder"><BronChips item={item} />{item.tijd && <time>{item.tijd}</time>}</div>
+          {fragment && <p className="nc-zoek"><span className="nc-zoek-l">Gevonden in {fragment.label.toLowerCase()}: </span>{fragment.delen.map((d, k) => d.markeer ? <mark key={k}>{d.tekst}</mark> : d.tekst)}</p>}
+          <div className="rij-onder"><BronChips item={item} />{item.tijd && <time>{ouder ? `${datumTekst(ouder)}, ` : ""}{item.tijd}</time>}</div>
         </> : <>
           <div className="verhaal-meta">{!bewaard?.ontbreekt && <span>{CAT_LABEL[item.cat] ?? item.cat}</span>}{bewaard?.dag && <time dateTime={bewaard.dag}>{datumTekst(bewaard.dag)}</time>}{item.tijd && <time>{item.tijd}</time>}{item.ruw && <span>nog niet samengevat</span>}</div>
           <h2 className="kop"><ZoekTekst tekst={item.kop} query={query} heleWoorden={heleWoorden} /></h2>
@@ -78,7 +83,7 @@ const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()])
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
-export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false }: { live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false }: { zoeken?: boolean; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [modus, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
   const feedVanuit = useRef<"vandaag" | "bewaard">("vandaag");
@@ -92,7 +97,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const [direct, setDirect] = useState<string | null>(directeLink);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
   // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
-  const sleutel = `${view}|${zoekterm}`;
+  const sleutel = `${view}|${zoekterm}|${zoeken}`;
   const [limiet, zetLimiet] = useState(() => (lijstGeheugen.sleutel === sleutel ? lijstGeheugen.limiet : LIMIET));
   const setLimiet = (n: number) => { lijstGeheugen.sleutel = sleutel; lijstGeheugen.limiet = n; zetLimiet(n); };
   const vorige = useRef(sleutel);
@@ -117,7 +122,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   useEffect(() => {
     if (vorige.current === sleutel) return;
     vorige.current = sleutel;
-    if (!opBewaard() || zoekterm.trim()) {
+    if (!opBewaard() || zoekterm.trim() || zoeken) {
       if (opBewaard()) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
       setModus("vandaag");
     } else setModus("bewaard");
@@ -125,7 +130,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   }, [sleutel]); // niet bij het (her)monteren
   // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
-  useEffect(() => { if (zoekterm.trim() && modus === "rubrieken") { window.location.hash = "#/"; setModus("vandaag"); } }, [zoekterm]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((zoekterm.trim() || zoeken) && modus === "rubrieken") { window.location.hash = "#/"; setModus("vandaag"); } }, [zoekterm, zoeken]); // eslint-disable-line react-hooks/exhaustive-deps
   const kies = (m: typeof modus) => {
     setDirect(null);
     if (m === "feed") feedVanuit.current = modus === "bewaard" ? "bewaard" : "vandaag";
@@ -148,6 +153,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const herstel = useRef<string | null>(null);
   const terugBewaard = (id: string | null) => {
     herstel.current = id ?? ""; setOpenBewaard(null);
+    if (directBewaard && zoeken) { setDirect(null); window.history.back(); return; }
     if (directBewaard) {
       setDirect(null); setModus("bewaard");
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/bewaard`);
@@ -168,8 +174,8 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     kies(m);
   };
   const titel = modus === "bewaard" ? "Bewaard voor later" : modus === "rubrieken" ? "Jouw rubrieken" : view === "alles" ? "Vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL];
-  const startKnop = <button className="textbtn leesknop" type="button" onClick={() => kies("feed")}><Icon name="layers" />Eén voor één lezen</button>;
-  const voorpagina = modus === "vandaag" && !zoekterm.trim() && !!lead;
+  const startKnop = !zoeken && <button className="textbtn leesknop" type="button" onClick={() => kies("feed")}><Icon name="layers" />Eén voor één lezen</button>;
+  const voorpagina = modus === "vandaag" && !zoeken && !zoekterm.trim() && !!lead;
   const feedTitel = feedVanuit.current === "bewaard" ? "Bewaard voor later" : zoekterm.trim() ? "Zoekresultaten" : view === "alles" ? "Verder vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL];
   return <>
     {modus === "feed" && !(direct && bewaard) ? <div className="redactie-feed"><div className="redactie-terug"><h1 className="kop" ref={kop} tabIndex={-1}>{feedTitel}</h1><button type="button" className="textbtn leesknop" onClick={() => kies(feedVanuit.current)}><Icon name="grid" />Terug naar overzicht</button></div>{feedVanuit.current === "bewaard" && isValidElement<Record<string, unknown>>(children) ? cloneElement(children, {
@@ -188,7 +194,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       {modus === "rubrieken" || voorpagina
         ? <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{titel}</h1>
-        : <div className="leesrij"><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{modus === "vandaag" && zoekterm.trim() ? "Zoekresultaten" : titel}</h1>{startKnop}</div>}
+        : <div className={modus === "vandaag" && (zoeken || zoekterm.trim()) ? "sr-only" : "leesrij"}><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{modus === "vandaag" && zoekterm.trim() ? "Zoekresultaten" : titel}</h1>{startKnop}</div>}
       {modus === "bewaard" && <p className="bewaard-info">Je bewaarde berichten staan alleen in deze browser. Wis je je browsergegevens, dan verdwijnen ze.</p>}
       {note && <p className="redactie-melding" role="status">{note}</p>}
       {modus === "rubrieken" ? <Suspense fallback={<p className="redactie-laden" role="status">Rubrieken laden…</p>}><Rubrieken data={data} view={view} onKies={() => kies("vandaag")} /></Suspense> : <>
@@ -197,7 +203,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
         <div className="leesrij leesrij-sectie"><h2 className="kop sectiekop">Verder vandaag</h2>{startKnop}</div>
         <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij gemengd={view === "alles"} herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
         {rest.length > limiet + MEDIUM && <button className="btn redactie-meer" type="button" onClick={() => setLimiet(limiet + 24)}>Meer berichten tonen</button>}
-      </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{modus === "bewaard" && lijst.length ? lijst.map((b) => <Verhaal key={bewaardSleutel(b)} item={b.item} bionic={bionic} dag={b.dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} bewaard={b} />) : lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} />) : modus === "bewaard" ? <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong><p>Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Naar het nieuws van vandaag</button></div> : empty}</div>}
+      </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{modus === "bewaard" && lijst.length ? lijst.map((b) => <Verhaal key={bewaardSleutel(b)} item={b.item} bionic={bionic} dag={b.dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} bewaard={b} />) : lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} rij={zoeken} gemengd={zoeken} />) : modus === "bewaard" ? <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong><p>Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Naar het nieuws van vandaag</button></div> : empty}</div>}
       </>}
       </>}
       {footer}

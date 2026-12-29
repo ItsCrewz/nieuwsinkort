@@ -1,16 +1,6 @@
 import { CAT_LABEL } from "./tabs";
 import type { Bron, Item, Video } from "./types";
 
-export type Zoekselectie = { term: string; rubriek: string; filters: object; bronnen: object };
-
-export function zelfdeZoekselectie(a: Zoekselectie | null, b: Zoekselectie): boolean {
-  return !!a && a.term === b.term && a.rubriek === b.rubriek && a.filters === b.filters && a.bronnen === b.bronnen;
-}
-
-export function zoekBereik(alles: boolean, alleActieveItems: Item[], gefilterdeItems: Item[]): Item[] {
-  return alles ? alleActieveItems : gefilterdeItems;
-}
-
 // Letters die NFD niet ontleedt: beperkte transliteratie zodat "Soren" ook "Søren" vindt (#735).
 const LETTERVARIANT: Record<string, string> = { "ø": "o", "ł": "l", "æ": "ae", "œ": "oe", "đ": "d", "ß": "ss" };
 
@@ -282,6 +272,12 @@ export function rangschikKoptreffers(items: Item[], query: string, modus: Zoekmo
   return voor.length && rest.length ? [...voor, ...rest] : items;
 }
 
+// Relevantie, dan recentheid (#1629): alle termen in de kop, dan een deel in de kop, dan de rest; binnen elke groep nieuwste eerst.
+export function rangschikZoek(items: Item[], query: string, modus: Zoekmodus = "alle", heleWoorden = false): Item[] {
+  const recent = [...items].sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
+  return rangschikKoptreffers(rangschikKoptreffers(recent, query, "of", heleWoorden), query, modus, heleWoorden);
+}
+
 export function resultaatTekst(aantal: number): string {
   return `${aantal} ${aantal === 1 ? "resultaat" : "resultaten"}`;
 }
@@ -308,10 +304,6 @@ export function bronOpties(items: Item[], sleutel: BronSleutel): BronOptie[] {
 export function filterOpBron(items: Item[], keuze: string, sleutel: BronSleutel): Item[] {
   return keuze ? items.filter((item) => (item.bronnen ?? []).some((b) => sleutel(item, b) === keuze)) : items;
 }
-export function verborgenTekst(aantal: number): string {
-  return `${aantal} ${aantal === 1 ? "treffer" : "treffers"} verborgen door filters`;
-}
-
 // Bewaar de oorspronkelijke tekstposities bij accentongevoelig vergelijken.
 export function markeerDelen(tekst: string, query: string, heleWoorden = false): { tekst: string; markeer: boolean }[] {
   const plus = splitsUitsluiting(begrensZoekterm(query)).plus;

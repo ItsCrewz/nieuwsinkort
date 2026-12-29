@@ -59,7 +59,7 @@ test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page
   await invoer.fill(`!${woord}!`);
   await expect(page.locator(ARTIKEL).first()).toBeVisible();
   await invoer.fill("");
-  await expect(page.locator(ARTIKEL).first()).toBeVisible();
+  await expect(page.locator(ARTIKEL).first()).toBeHidden(); // #1629: leeg zoekscherm, niets van de pagina eronder
   expect(await invoer.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   await invoer.fill("onvindbarezoekterm506");
   await expect(page.locator("[aria-live=polite]").filter({ hasText: "0 resultaten" })).toBeAttached();
@@ -80,12 +80,13 @@ test("zoeken op een smal scherm zonder extra verzoeken of opslag", async ({ page
   await page.getByRole("button", { name: "Wis zoekopdracht" }).click();
   await expect(invoer).toHaveValue("");
   await expect(invoer).toBeFocused();
-  await expect(page.locator(ARTIKEL).first()).toBeVisible();
+  await expect(page.locator(ARTIKEL).first()).toBeHidden();
   await expect(page.locator(".zoek-status")).toBeEmpty();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await invoer.press("Escape");
   await expect(invoer).toBeHidden();
   await expect(knop).toBeFocused();
+  await expect(page.locator(ARTIKEL).first()).toBeVisible();
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(opslag);
   expect(verzoeken).toEqual([]);
 });
@@ -242,7 +243,6 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("#/");
-  const smal = (page.viewportSize()?.width ?? 1280) <= 1020;
   const knop = zoekKnop(page);
   const terug = page.getByRole("button", { name: "Terug naar zoekveld" });
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
@@ -254,20 +254,21 @@ test("terug naar zoekveld behoudt de zoekterm en de zoekknop sluit", async ({ pa
   await expect(terug).toHaveCount(0); // veld is nog zichtbaar
   await invoer.blur();
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  // Met open filters scrolt het formulier mee (dan is de knop nodig).
   await expect(terug).toBeVisible();
   await terug.click();
   await expect(invoer).toBeFocused();
   await expect(invoer).toHaveValue("a");
   await expect(page.getByLabel("Vind één van de zoektermen (OF)")).toBeChecked();
-  await knop.click();
+  // #1629: op mobiel dekt het zoekscherm de onderste navigatie af; sluiten gaat met "Sluiten".
+  await page.getByRole("button", { name: "Sluiten", exact: true }).click();
   await expect(invoer).toBeHidden();
-  if (!smal) await expect(knop).toHaveAttribute("aria-expanded", "false"); // de onderste navigatie heeft geen aria-expanded
   await knop.click();
   await expect(invoer).toHaveValue("");
 });
 
 // ---- Overgenomen uit zoekfocus-761, zoekfocus-769 en zoekmeldingen-711 ----
-for (const verdwenen of [false, true]) test(`zoekresultaat behoudt focus bij terugkeer (verdwenen: ${verdwenen})`, async ({ page }) => {
+for (const verdwenen of [false, true]) test(`zoekresultaat behoudt focus bij terugkeer (andere rubriek: ${verdwenen})`, async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
   await page.goto("#/");
   const eerste = page.locator(ARTIKEL).first();
@@ -287,10 +288,8 @@ for (const verdwenen of [false, true]) test(`zoekresultaat behoudt focus bij ter
   if (verdwenen) await page.evaluate(() => { location.hash = "#/tech"; });
   else await page.getByRole("button", { name: "Terug naar het nieuws" }).press("Enter");
   await expect(invoer).toHaveValue(titel);
-  if (verdwenen) {
-    await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
-    await expect(knop).toBeFocused();
-  } else await expect(page.locator(`${ARTIKEL}[href="${href}"]`)).toBeFocused();
+  // #1629: zoeken is niet aan de rubriek gebonden, dus ook na een andere rubriek staat het resultaat er nog.
+  await expect(page.locator(`${ARTIKEL}[href="${href}"]`)).toBeFocused();
   await invoer.focus();
   await invoer.press("Escape");
   await expect(knop).toBeFocused();
@@ -330,7 +329,7 @@ test("wissen van een zoekopdracht herstelt de focus en de resultaten", async ({ 
   await expect(invoer).toBeFocused();
   await expect(invoer).toHaveValue("");
   if ((page.viewportSize()?.width ?? 1280) > 1020) await expect(knop).toHaveAttribute("aria-expanded", "true"); // de onderste navigatie heeft geen aria-expanded
-  await expect(resultaat).toBeVisible();
+  await expect(resultaat).toBeHidden(); // #1629: leeg zoekscherm
   await page.keyboard.type("onvindbarezoekterm769");
   await expect(wis).toBeVisible();
   await invoer.press("Escape");
@@ -338,6 +337,7 @@ test("wissen van een zoekopdracht herstelt de focus en de resultaten", async ({ 
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Sluiten" }).click();
   await expect(knop).toBeFocused();
+  await expect(resultaat).toBeVisible();
 });
 
 test("zoekmeldingen volgen alleen de laatste zoekterm", async ({ page }) => {
