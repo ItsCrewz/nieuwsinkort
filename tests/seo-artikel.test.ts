@@ -32,7 +32,7 @@ assert.ok(zonder.includes("https://nieuwsinkort.nl/og-image.png"), "terugval op 
 
 const xml = sitemap([item, { ...ander, ruw: true }, { ...ander, cat: "politiek" }], dag, "2026-11-04T10:00:00.000Z");
 assert.ok(xml.includes(`<loc>https://nieuwsinkort.nl${artikelPad(item, dag)}</loc><lastmod>2026-11-04T10:00:00.000Z</lastmod>`));
-assert.equal((xml.match(/<url>/g) || []).length, 4, "3 vaste pagina's + 1 indexeerbaar artikel");
+assert.equal((xml.match(/<url>/g) || []).length, 5, "4 vaste pagina's + 1 indexeerbaar artikel");
 const dubbel = sitemap([{ ...item, id: "aaaaaaaa" }, { ...ander, id: "aaaaaaaa" }, { ...ander, id: "bbbbbbbb", kop: "Uniek" }], dag, "2026-11-04T10:00:00.000Z");
 assert.ok(!dubbel.includes("aaaaaaaa") && dubbel.includes("bbbbbbbb"), "dubbele id's niet in sitemap");
 const env = (gegenereerd: string) => ({ ASSETS: { fetch: async () => Response.json({}) }, NIEUWS: { get: async () => `${dag}\ntag\n${JSON.stringify({ gegenereerd, items: [item] })}` } });

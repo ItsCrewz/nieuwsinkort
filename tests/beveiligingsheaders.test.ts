@@ -26,7 +26,7 @@ t("CSP staat alleen het exacte thema-script en de benodigde mediabronnen toe", (
     "default-src": "'self'", "style-src": "'self' 'unsafe-inline'",
     "font-src": "'self'", "img-src": "'self' https: data:",
     "media-src": "'self' https: blob:", "connect-src": "'self' https: https://cloudflareinsights.com",
-    "frame-src": "https://www.youtube-nocookie.com", "worker-src": "'self' blob:",
+    "frame-src": "https://www.youtube-nocookie.com https://docs.google.com", "worker-src": "'self' blob:",
     "object-src": "'none'", "base-uri": "'self'", "form-action": "'none'", "frame-ancestors": "'none'",
   })) assert.equal(regels.get(k), v, k);
   assert.match(headers, /X-Frame-Options: DENY/);

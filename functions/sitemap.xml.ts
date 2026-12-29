@@ -10,11 +10,12 @@ interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void
 type CacheMetDefault = CacheStorage & { default?: Cache };
 const HDR = { "Content-Type": "application/xml; charset=utf-8", "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=604800" };
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-const OVER_LASTMOD = "2026-11-04"; // /over is statisch: bij een inhoudelijke wijziging deze datum bijwerken
+const OVER_LASTMOD = "2026-12-29"; // /over is statisch: bij een inhoudelijke wijziging deze datum bijwerken
+const CONTACT_LASTMOD = "2026-12-29"; // idem voor /contact
 type Item = { id?: string; kop: string; ruw?: boolean; cat?: string; t?: number | string; bronnen?: { href: string }[] };
 const url = (pad: string, lastmod?: string) => `<url><loc>https://nieuwsinkort.nl${esc(pad)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
 export function sitemap(items: Item[], dag: string, gegenereerd: string): string {
-  const regels = [url("/", gegenereerd), url("/vandaag", gegenereerd), url("/over", OVER_LASTMOD)];
+  const regels = [url("/", gegenereerd), url("/vandaag", gegenereerd), url("/over", OVER_LASTMOD), url("/contact", CONTACT_LASTMOD)];
   const tel = new Map<string, number>();
   for (const i of items) tel.set(artikelId(i), (tel.get(artikelId(i)) || 0) + 1);
   for (const i of items) {

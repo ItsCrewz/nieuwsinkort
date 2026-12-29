@@ -48,6 +48,7 @@ const SourcesSheet = lazyHerstel(() => import("./sheet").then((m) => ({ default:
 const VideoGrid = lazyHerstel(() => import("./video").then((m) => ({ default: m.VideoGrid })));
 const FilterBlad = lazyHerstel(() => import("./filters-blad").then((m) => ({ default: m.FilterBlad })));
 const OverPagina = lazyHerstel(() => import("./over"));
+const ContactPagina = lazyHerstel(() => import("./contact"));
 
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
@@ -57,10 +58,13 @@ const tijdLabel = (ms: number) => new Date(ms).toLocaleDateString("nl-NL", { tim
   ? new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })
   : new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 
-const isOverPad = () => typeof window !== "undefined" && (/^\/over(?:\.html|\/)?$/i.test(window.location.pathname) || window.location.hash === "#/over");
+// /over en /contact: losse tekstpagina's op een eigen pad.
+const statischePagina = () => typeof window === "undefined" ? undefined
+  : window.location.hash === "#/over" ? "over" : /^\/(over|contact)(?:\.html|\/)?$/i.exec(window.location.pathname)?.[1].toLowerCase();
 
 export default function App() {
-  const isOver = isOverPad();
+  const pagina = statischePagina();
+  const isStatisch = !!pagina;
   const { data: raw, error, offlineTijd, reload } = useData();
   zetMeerVersie(raw); // useData behoudt dezelfde referentie zolang de inhoud gelijk is (#1252)
   const laatstVerversd = useRef(0);
@@ -73,18 +77,18 @@ export default function App() {
   const { catalogStatus, catalogOpnieuw, off, setMany, reset, groups, index, filtered, data } = useAppBronnen(raw);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
-  const selectedItem = !isOver && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
+  const selectedItem = !isStatisch && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
   useLayoutEffect(() => {
-    document.title = isOver
-      ? "Over Nieuws in het kort"
+    document.title = pagina
+      ? pagina === "contact" ? "Contact · Nieuws in het kort" : "Over Nieuws in het kort"
       : selectedItem
         ? `${selectedItem.kop} – Nieuws in het kort`
         : route.rubrieken
           ? "Rubrieken · Nieuws in het kort"
           : viewTitel(route.view);
-  }, [isOver, route.view, route.rubrieken, selectedItem]);
+  }, [pagina, route.view, route.rubrieken, selectedItem]);
   useRubriekAnimatie(route);
   const [bionic, setBionic] = useState(() => leesFocusKeuze(browserStorage(), browserSessieStorage())); // lazy: geen flits van aan naar uit
   const [sheet, setSheet] = useState(false);
@@ -148,11 +152,11 @@ export default function App() {
     }
   }, [route.selected, route.view]);
   useLayoutEffect(() => {
-    if (focusZoekenNaRoute.current && !route.selected && !route.bewaard && !isOver) {
+    if (focusZoekenNaRoute.current && !route.selected && !route.bewaard && !isStatisch) {
       focusZoekenNaRoute.current = false;
       zoekInvoer.current?.focus();
     }
-  }, [route.selected, route.bewaard, isOver]);
+  }, [route.selected, route.bewaard, isStatisch]);
 
 
   useEffect(() => {
@@ -186,7 +190,7 @@ export default function App() {
   }, []);
   const goHome = () => {
     document.querySelector<HTMLButtonElement>(".zoek-sluit")?.click();
-    if (isOver) { window.location.href = "/#/"; return; }
+    if (isStatisch) { window.location.href = "/#/"; return; }
     if (window.location.hash && window.location.hash !== "#/" && window.location.hash !== "#") window.location.hash = "#/";
     else {
       window.dispatchEvent(new Event("nf-top"));
@@ -194,7 +198,7 @@ export default function App() {
     }
   };
 
-  const kanZoeken = !isOver && !!data && !route.gedeeldeDag;
+  const kanZoeken = !isStatisch && !!data && !route.gedeeldeDag;
   const filterBronnen = useCallback((item: Item) => filterArtikelBronnen(item, index, off), [index, off]);
   // Zoeken gaat over alles wat er is (#1629): het nieuws plus bewaarde berichten, los van rubriek en dagfilter. Uitgezette bronnen blijven uit.
   const corpus = useMemo(() => {
@@ -284,8 +288,8 @@ export default function App() {
             query={zoekterm}
             openZoekroute={route.selected || route.bewaard ? openZoekroute : undefined}
             onChange={(term) => {
-              if (term && isOver) {
-                // Ook /over wordt een gewone approute, zodat het zoekveld zijn focus behoudt.
+              if (term && isStatisch) {
+                // Ook /over en /contact worden een gewone approute, zodat het zoekveld zijn focus behoudt.
                 focusZoekenNaRoute.current = true;
                 window.history.pushState(null, "", `/${window.location.search}#/`);
                 window.dispatchEvent(new Event("hashchange"));
@@ -299,7 +303,7 @@ export default function App() {
           />
         )}
       />
-      <Suspense fallback={null}><KopBewaard data={raw} live={!error} onLijst={setBewaardItems} onOpen={isOver ? undefined : (e) => {
+      <Suspense fallback={null}><KopBewaard data={raw} live={!error} onLijst={setBewaardItems} onOpen={isStatisch ? undefined : (e) => {
         if (!zoekt) return;
         const zoekfilters = bewaarZoekopdracht();
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
@@ -316,13 +320,14 @@ export default function App() {
     </>
   );
 
-  if (isOver) {
+  if (pagina) {
+    const Pagina = pagina === "contact" ? ContactPagina : OverPagina;
     return (
       <Frame top={top}>
-        <PaginaIn key="over">
-          <Foutgrens code="CLIENT_OVER" herstel={OverPagina.herstel}>
+        <PaginaIn key={pagina}>
+          <Foutgrens code={pagina === "contact" ? "CLIENT_CONTACT" : "CLIENT_OVER"} herstel={Pagina.herstel}>
             <Suspense fallback={null}>
-              <OverPagina />
+              <Pagina />
             </Suspense>
           </Foutgrens>
           <Footer />
