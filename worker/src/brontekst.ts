@@ -22,14 +22,22 @@ export function artVersie(href: string, al: string[]): string {
   return bronTekstKern(artKern(href, al.filter((x) => typeof x === "string" && x.trim())).join(" "));
 }
 
-/** 1 = volgens de pagina vrij te gebruiken, 0 = beperkt of onbekend; geen merk = tekst van vóór #1604. */
-export function merkArt(st: State, l: string, r: Res): void {
-  (st.artVrij ||= {})[l] = r.vrij === true ? 1 : 0;
+/** -1 = beperking vastgesteld, 0 = onbekend, 1 = rechtstreeks als vrij gecontroleerd. */
+export function trekArtVrijIn(st: State, l: string, r: Res): boolean {
+  if (r.vrij !== false && !r.geblokkeerd && !(r.status === 403 && st.artVrij?.[l] === 1)) return false;
+  (st.artVrij ||= {})[l] = -1;
+  (st.art ||= {})[l] = [];
+  if (st.artJ) delete st.artJ[l];
+  return true;
 }
 
-/** Een oude cache-tekst die alleen langer geworden is, is geen bronwijziging: schuif de bestaande vingerafdrukken mee. */
-export function verschuifVersie(st: State, l: string, oud: string, nieuw: string): void {
-  const id = tekstHash(l), van = bronTekstKern(oud), naar = bronTekstKern(nieuw);
+export function merkArt(st: State, l: string, r: Res, jina = false): void {
+  if (!jina || st.artVrij?.[l] !== -1) (st.artVrij ||= {})[l] = !jina && r.ok && r.vrij === true ? 1 : 0;
+}
+
+/** De oude extractie levert nog dezelfde tekst op: schuif de bestaande vingerafdrukken mee. */
+export function verschuifVersie(st: State, l: string, van: string, naar: string): void {
+  const id = tekstHash(l);
   for (const v of [...Object.values(st.sums || {}).map((s) => s.bronVersie), ...Object.values(st.routineBron || {}).map((r) => r.bronVersie), ...Object.values(st.somAfgekeurdBron || {})]) {
     if (v?.art[id] === van) v.art[id] = naar;
   }

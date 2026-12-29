@@ -20,7 +20,7 @@ import { hash } from "./state";
 import { tekstHash } from "./verificatie";
 import { artikelTekstCache, verversArtikels } from "./artikel-verversen";
 import { vindClusterSum } from "./clusterhash";
-import { artVersie, begrensArtOpslag, merkArt, nieuweTellers, telLeeg } from "./brontekst";
+import { artVersie, begrensArtOpslag, merkArt, nieuweTellers, telLeeg, trekArtVrijIn } from "./brontekst";
 import { herstelTekst } from "../../src/afkap";
 import { externeUrl } from "./url";
 import { videoToegestaan } from "./videomoment";
@@ -89,20 +89,21 @@ export async function leesVerder(c: RunCtx) {
       for (const r of artRs) {
         if (!r) continue;
         const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-        st.art[normLink(r.url)] = al;
-        (st.artAt ||= {})[normLink(r.url)] = now;
-        merkArt(st, normLink(r.url), r);
+        const l = normLink(r.url);
+        const beperkt = trekArtVrijIn(st, l, r);
+        if (!beperkt) { st.art[l] = al; merkArt(st, l, r); }
+        (st.artAt ||= {})[l] = now;
         telLeeg(tellers, r);
-        if (al.join(" ").length >= 300) c.artOk++;
+        if (!beperkt && al.join(" ").length >= 300) c.artOk++;
         else { mis.push(r.url); const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[h] = r.ok ? "geen tekst (betaalmuur?)" : r.err || `HTTP ${r.status}`; }
       }
       c.artFout += artRs.length - c.artOk;
     } catch (e: any) { artErr._run = String(e?.message || e).slice(0, 80); }
-    // tweede poging via r.jina.ai voor links zonder tekst (geweigerd/betaalmuur), elk maar één keer;
+    // Tweede poging via r.jina.ai voor links zonder tekst en zonder vastgesteld voorbehoud, elk maar één keer.
     // max 15 per run (gratis limiet 20/min), nieuwste/meeste bronnen eerst
     st.artJ ||= {};
     const jinaRest = Math.max(0, Math.min(15, 20 - (c.jinaGebruikt || 0)));
-    const jLinks = jinaRest > 0 ? [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return !alleenTekst(h) && jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, jinaRest) : [];
+    const jLinks = jinaRest > 0 ? [...new Set(mOrde.flatMap((m) => artLinks(m).map((b) => b.href)).filter((h) => { const l = normLink(h); return st.artVrij?.[l] !== -1 && !alleenTekst(h) && jinaHostToegestaan(h) && l in st.art! && st.art![l].join(" ").length < 300 && !st.artJ![l]; }))].slice(0, jinaRest) : [];
     c.jLinks = jLinks;
     if (jLinks.length) {
       c.jinaGebruikt = (c.jinaGebruikt || 0) + jLinks.length;
@@ -116,10 +117,11 @@ export async function leesVerder(c: RunCtx) {
         for (const r of rj) {
           if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
           const l = normLink(r.url);
+          if (st.artVrij?.[l] === -1) continue;
           st.artJ[l] = 1;
           (st.artAt ||= {})[l] = now;
           const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-          if (al.join(" ").length >= 300) { st.art[l] = al; merkArt(st, l, r); c.artJina++; }
+          if (al.join(" ").length >= 300) { st.art[l] = al; merkArt(st, l, r, true); c.artJina++; }
           else { const h = hp(r.url).split("/")[0].replace(/^www\./, ""); artErr[`jina:${h}`] = r.ok ? "geen tekst" : r.err || `HTTP ${r.status}`; }
         }
       } catch (e: any) { artErr._jina = String(e?.message || e).slice(0, 80); }
@@ -189,10 +191,12 @@ export async function leesVerder(c: RunCtx) {
         for (const r of rs) {
           if (!r || !extraGezien.has(normLink(r.url))) continue;
           const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-          st.art[normLink(r.url)] = al;
-          merkArt(st, normLink(r.url), r);
+          const l = normLink(r.url);
+          const beperkt = trekArtVrijIn(st, l, r);
+          if (!beperkt) { st.art[l] = al; merkArt(st, l, r); }
+          (st.artAt ||= {})[l] = now;
           telLeeg(tellers, r);
-          if (al.join(" ").length >= 300) c.artOk++;
+          if (!beperkt && al.join(" ").length >= 300) c.artOk++;
           else {
             c.artFout++;
             const h = hp(r.url).split("/")[0].replace(/^www\./, "");

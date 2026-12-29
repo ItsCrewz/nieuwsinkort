@@ -55,7 +55,7 @@ export interface RunCtx {
   buitenL: Set<string>;
   clusters: Cluster[];
   statItems: any[];
-  routineClusters?: { k: Cluster; items: any[]; zonderFeed?: boolean }[];
+  routineClusters?: { k: Cluster; items: any[] }[];
   routineOvergenomen?: Map<string, any[]>;
   kortGeverifieerd?: string;
   nCovered: number;

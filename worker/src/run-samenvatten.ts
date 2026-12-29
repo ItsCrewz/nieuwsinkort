@@ -22,7 +22,8 @@ import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterSum } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
-import { artVersie, INVOER_RUIM, kapZinnen, merkArt, nieuweTellers, telLeeg } from "./brontekst";
+import { LANG_MAX } from "./parse";
+import { artVersie, INVOER_RUIM, kapZinnen, merkArt, nieuweTellers, telLeeg, trekArtVrijIn } from "./brontekst";
 import { externeUrl } from "./url";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
@@ -131,9 +132,10 @@ export async function routine(c: RunCtx) {
       const cs: Cand[] = bronnen.slice(0, 4).map((b: any) => ({
         cat: i.cat, site: b.site || "", href: b.href,
         t: typeof b.ft === "string" ? b.ft : "", s: typeof b.fd === "string" ? b.fd : "", d,
+        lang: c.st?.feedLang?.[normLink(b.href)], uitPublicatie: true,
       }));
       const k: Cluster = { key: normLink(cs[0].href), cat: i.cat, c: cs, tok: new Set(), tokS: new Set(), leden: [] };
-      c.routineClusters.push({ k, items: [i], zonderFeed: true });
+      c.routineClusters.push({ k, items: [i] });
     }
     c.clusters = c.clusters.filter((k) => !covered(k));
 }
@@ -143,22 +145,27 @@ export async function routine(c: RunCtx) {
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
-  const rss: Record<string, string> = {}, art: Record<string, string> = {};
+  const rss: Record<string, string> = {}, art: Record<string, string> = {}, lang: Record<string, string> = {};
   k.c.slice(0, 4).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
-    rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
+    // Gepubliceerde ft/fd zijn afgekort en vormen geen nieuwe feedversie.
+    if (!b.uitPublicatie) {
+      rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
+      if (b.lang) lang[id] = bronTekstKern(b.lang);
+    }
     if (idx < 3 && !verzamelUrl(b.href)) {
       const vooraf = c.artVooraf?.get(l);
       if (artikelTekstCache(c.st, l)) art[id] = artVersie(b.href, c.st.art![l]);
       else if (vooraf) art[id] = bronTekstKern(vooraf);
     }
   });
-  return { rss, art };
+  return { rss, art, ...(Object.keys(lang).length ? { lang } : {}) };
 }
 
 function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art: string[] } {
   return {
-    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h),
+    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h)
+      || Object.entries(nieuw.lang || {}).some(([id, h]) => oud.lang?.[id] !== undefined && oud.lang[id] !== h),
     art: Object.entries(nieuw.art).filter(([id, h]) => id in oud.art && oud.art[id] !== h).map(([id]) => id),
   };
 }
@@ -167,20 +174,15 @@ function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art:
 function vulBronAan(oud: BronVersie, nieuw: BronVersie): void {
   for (const [id, h] of Object.entries(nieuw.rss)) if (!(id in oud.rss)) oud.rss[id] = h;
   for (const [id, h] of Object.entries(nieuw.art)) if (!(id in oud.art)) oud.art[id] = h;
+  if (nieuw.lang) for (const [id, h] of Object.entries(nieuw.lang)) (oud.lang ||= {})[id] ??= h;
 }
 
 function routineSleutel(c: RunCtx, i: any): string {
   return tekstHash(JSON.stringify([c.stat?.gegenereerd || c.A?.iso, i.kop, i.ai, i.samenvatting, (i.bronnen || []).map((b: any) => normLink(b?.href || ""))]));
 }
 
-function routineVersie(c: RunCtx, r: NonNullable<RunCtx["routineClusters"]>[number]): BronVersie {
-  const v = bronVersieVan(c, r.k);
-  if (r.zonderFeed) v.rss = {};
-  return v;
-}
-
 function kloonVersie(v: BronVersie): BronVersie {
-  return { rss: { ...v.rss }, art: { ...v.art } };
+  return { rss: { ...v.rss }, art: { ...v.art }, ...(v.lang ? { lang: { ...v.lang } } : {}) };
 }
 
 /** Leg de eerste bekende bronversie van elk routineartikel vast. */
@@ -231,7 +233,7 @@ function neemGewijzigdeRoutineOver(c: RunCtx) {
     if (!groep.length) continue;
     let gekozen: (typeof groep)[number] | undefined;
     for (const rc of groep) {
-      const v = vergelijkBron(r.bronVersie, routineVersie(c, rc));
+      const v = vergelijkBron(r.bronVersie, bronVersieVan(c, rc.k));
       if (v.rss || v.art.length) {
         if (!r.gewijzigd) {
           const k = rc.k;
@@ -281,7 +283,7 @@ export function vulRoutineBronAan(c: RunCtx) {
   const st = c.st;
   if (!st?.routineBron || !c.routineClusters) return;
   for (const rc of c.routineClusters) {
-    const huidig = routineVersie(c, rc);
+    const huidig = bronVersieVan(c, rc.k);
     for (const i of rc.items) {
       const r = st.routineBron[routineSleutel(c, i)];
       if (r && !r.gewijzigd) vulBronAan(r.bronVersie, huidig);
@@ -326,7 +328,7 @@ async function nieuweArtikels(c: RunCtx) {
       if (s.length >= 150) return false;
       const l = normLink(url);
       if (l in st.art! && st.art![l].join(" ").length >= 300) return false;
-      return jinaHostToegestaan(url) && !st.artJ![l];
+      return st.artVrij?.[l] !== -1 && jinaHostToegestaan(url) && !st.artJ![l];
     })
     .slice(0, 20);
   // Vul artVooraf vanuit bestaande cache (vorige runs)
@@ -348,10 +350,11 @@ async function nieuweArtikels(c: RunCtx) {
     for (const r of rj) {
       if (!r || typeof r !== "object" || typeof r.url !== "string" || (r.json != null && !Array.isArray(r.json))) continue;
       const l = normLink(r.url);
+      if (st.artVrij?.[l] === -1) continue;
       st.artJ![l] = 1;
       (st.artAt ||= {})[l] = c.now;
       const al: string[] = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
-      if (al.join(" ").length >= 300) { st.art![l] = al; merkArt(st, l, r); artVooraf.set(l, kortBronTekstAf(al, 1500)); }
+      if (al.join(" ").length >= 300) { st.art![l] = al; merkArt(st, l, r, true); artVooraf.set(l, kortBronTekstAf(al, 1500)); }
     }
   } catch (e: any) { console.error("vooraf-artikels: Jina-fetch mislukt:", String(e?.message || e).slice(0, 80)); }
   finally { clearTimeout(timer); }
@@ -740,8 +743,11 @@ async function haalVoorAI(c: RunCtx, pick: Cluster[]) {
     const al = Array.isArray(r.json) ? r.json.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
     st.art[l] = al;
     (st.artAt ||= {})[l] = now;
-    merkArt(st, l, r);
-    if (al.join(" ").length >= 300) tellers.voorafTekst++;
+    if (trekArtVrijIn(st, l, r)) c.artVooraf.delete(l);
+    else {
+      merkArt(st, l, r);
+      if (al.join(" ").length >= 300) tellers.voorafTekst++;
+    }
     telLeeg(tellers, r);
   }
 }
@@ -758,4 +764,29 @@ export async function items(c: RunCtx) {
       shown.push(k);
     }
     c.shown = shown;
+    bewaarFeedLang(c, shown);
+}
+
+/** Alleen actieve kaarten, met ruimte voor UTF-8 en JSON onder de DO-limiet. */
+function bewaarFeedLang(c: RunCtx, shown: Cluster[]) {
+  const tekst: Record<string, string> = {};
+  const gezien = new Set<string>();
+  const encoder = new TextEncoder();
+  let bytes = 2;
+  for (const k of [...shown, ...(c.routineClusters || []).map((r) => r.k)]) {
+    for (const b of k.c.slice(0, 4)) {
+      const l = normLink(b.href);
+      if (gezien.has(l)) continue;
+      gezien.add(l);
+      if (!b.lang) continue;
+      const lang = b.lang.slice(0, LANG_MAX);
+      bytes += encoder.encode(JSON.stringify(l) + ":" + JSON.stringify(lang)).length + 1;
+      if (bytes > 1e6) {
+        c.st.feedLang = tekst;
+        return;
+      }
+      tekst[l] = lang;
+    }
+  }
+  if (Object.keys(tekst).length || c.st.feedLang) c.st.feedLang = tekst;
 }

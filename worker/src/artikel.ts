@@ -82,6 +82,7 @@ function artikelBij(body: string): (i: number) => number {
  *  `ruim` (#1604): ook over grote gaten binnen hetzelfde <article> en overlange JSON-LD-alinea's; uit voor pagina's met een beperking. */
 export function artikelTekst(html: string, maxLen = ART_MAX, ruim = true): string[] {
   let ps = ldBody(html);
+  let overbrugd = false;
   if (ps.join(" ").length < 300) {
     // Zonder JSON-LD: de langste aaneengesloten reeks zinnige <p>'s (gat tussen twee alinea's < 4000 tekens HTML).
     // Zo vallen zijbalken, teasers en "lees ook"-blokken buiten de tekst.
@@ -91,7 +92,10 @@ export function artikelTekst(html: string, maxLen = ART_MAX, ruim = true): strin
     for (const m of body.matchAll(/<p[\s>][\s\S]*?<\/p>/gi)) {
       const p = clean(m[0]);
       if (!zinnig(p)) continue;
-      if (end >= 0 && m.index! - end > 4000 && !(artikel(m.index!) && artikel(m.index!) === artikel(end - 1))) { cur = []; curN = 0; }
+      if (end >= 0 && m.index! - end > 4000) {
+        if (artikel(m.index!) && artikel(m.index!) === artikel(end - 1)) overbrugd = true;
+        else { cur = []; curN = 0; }
+      }
       cur.push(p); curN += p.length; end = m.index! + m[0].length;
       if (curN > bestN) { best = [...cur]; bestN = curN; }
     }
@@ -99,7 +103,16 @@ export function artikelTekst(html: string, maxLen = ART_MAX, ruim = true): strin
     // Alleen als er verder niets bruikbaars is, zodat bestaande uitkomsten niet verschuiven.
     if (ruim && ps.join(" ").length < 300) { const ld = ldBody(html, true); if (ld.join(" ").length > ps.join(" ").length) ps = ld; }
   }
-  return begrensAlineas(ps, maxLen);
+  const begrensd = begrensAlineas(ps, maxLen);
+  if (!overbrugd || maxLen <= ART_KERN || begrensd.length === ps.length) return begrensd;
+  // Een lange aanloop mag het blok waarop bestaande samenvattingen rusten niet verdringen.
+  const kern = artikelTekst(html, ART_KERN, false);
+  if (kern.every((p) => begrensd.includes(p))) return begrensd;
+  let begin = ps.indexOf(kern[0]);
+  if (begin < 0 || !kern.every((p) => ps.includes(p))) return kern;
+  let ruimte = maxLen - kern.reduce((n, p) => n + p.length, 0);
+  while (begin > 0 && ps[begin - 1].length <= ruimte) ruimte -= ps[--begin].length;
+  return begrensAlineas(ps.slice(begin), maxLen);
 }
 
 const LIJST_ITEM_RE = /^\d+\.\s+\S/;

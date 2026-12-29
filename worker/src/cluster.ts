@@ -74,7 +74,7 @@ const afstandBotst = (a?: number[], b?: number[]) => !!a?.length && !!b?.length 
 
 export { eenPerUitgever } from "../../src/uitgever";
 
-export type Cand = { cat: string; site: string; href: string; t: string; s: string; d: number; img?: string; volledig?: string[]; feed?: string; lang?: string };
+export type Cand = { cat: string; site: string; href: string; t: string; s: string; d: number; img?: string; volledig?: string[]; feed?: string; lang?: string; uitPublicatie?: true };
 /** tok/tokS: titeltokens resp. titel + begin van de beschrijving (alleen extra bewijs); nmT/nm: eigennamen (hoofdletter midden in de zin) in de titel resp. titel + beschrijving */
 export type Lid = { tok: Set<string>; tokS: Set<string>; nmT?: Set<string>; nm?: Set<string>; site?: string; afst?: number[] };
 /** tok/tokS hier zijn de unie van de leden (voor covered() in index.ts); vergelijken gebeurt per lid in `leden` */

@@ -5,7 +5,7 @@ import { normLink } from "../../src/linknorm";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { externeUrl } from "./url";
 import type { Job, Res } from "./ophalen";
-import { artKern, artVersie, merkArt, verschuifVersie } from "./brontekst";
+import { artVersie, merkArt, trekArtVrijIn, verschuifVersie } from "./brontekst";
 
 /** Gecachete artikelen hooguit elke 30 minuten opnieuw lezen. */
 export const ART_VERVERS_MS = 30 * 60e3;
@@ -53,9 +53,12 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   // Laat ruimte voor nieuwe artikelen in de leesVerder-fase (Jina: 20 per minuut).
   const jinaMax = Math.max(0, Math.min(8, 16 - (c.jinaGebruikt || 0)));
   for (const [l, url] of volgorde) {
-    if (st.artJ[l] && jinaHostToegestaan(url)) {
+    if (st.artJ[l] && st.artVrij?.[l] !== 1 && st.artVrij?.[l] !== -1 && jinaHostToegestaan(url)) {
       if (jina.length < jinaMax) jina.push({ url, kind: "artj" });
-    } else if (direct.length < MAX_DIRECT) direct.push({ url, kind: "art" });
+    } else if (direct.length < MAX_DIRECT) {
+      const oud = st.artVrij?.[l] === undefined && st.art[l]?.length && !primairVan(url);
+      direct.push({ url, kind: "art", ...(oud ? { oudeExtractie: true } : {}) });
+    }
   }
 
   const haalBatch = async (jobs: Job[], naam: string): Promise<Res[]> => {
@@ -84,30 +87,38 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
     return (await Promise.all(batches)).flat();
   };
 
+  const wisUitleg = (l: string) => {
+    for (const k of clusters) {
+      if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {
+        for (const b of k.c) delete st.diep[normLink(b.href)];
+      }
+    }
+  };
   const verwerk = (jobs: Job[], rs: Res[]): string[] => {
-    const gevraagd = new Set(jobs.map((j) => normLink(j.url)));
+    const gevraagd = new Map(jobs.map((j) => [normLink(j.url), j]));
     const gelukt = new Set<string>();
     for (const j of jobs) st.artAt![normLink(j.url)] = now;
     for (const r of rs) {
       if (!r || typeof r.url !== "string") continue;
       const l = normLink(r.url);
-      if (!gevraagd.has(l) || r.ok === false || !Array.isArray(r.json)) continue;
+      const job = gevraagd.get(l);
+      if (!job) continue;
+      const viaJina = job.kind === "artj";
+      if (!viaJina && trekArtVrijIn(st, l, r)) {
+        c.artVooraf?.delete(l);
+        wisUitleg(l);
+      }
+      if (st.artVrij?.[l] === -1 && (viaJina || r.vrij !== true || !r.ok)) continue;
+      if (r.ok === false || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
       if (al.join(" ").length < 300) continue;
       gelukt.add(l);
-      const oudeAl = st.art![l] || [], oud = artikelTekstCache(st, l);
-      const oudeCode = st.artVrij?.[l] === undefined && !primairVan(r.url);
+      const oud = artVersie(r.url, st.art![l] || []), nieuw = artVersie(r.url, al);
       st.art![l] = al;
-      merkArt(st, l, r);
-      if (oud && oudeCode && oudeAl.every((p) => al.includes(p))) verschuifVersie(st, l, artKern(r.url, oudeAl).join(" "), artKern(r.url, al).join(" "));
-      else if (oud && artVersie(r.url, oudeAl) !== artVersie(r.url, al)) {
-        // Verouderde uitgebreide uitleg niet blijven tonen.
-        for (const k of clusters) {
-          if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {
-            for (const b of k.c) delete st.diep[normLink(b.href)];
-          }
-        }
-      }
+      merkArt(st, l, r, viaJina);
+      if (viaJina) st.artJ![l] = 1;
+      if (job.oudeExtractie && r.oudeArtikelKern === oud) verschuifVersie(st, l, oud, nieuw);
+      else if (oud !== nieuw) wisUitleg(l);
     }
     return jobs.filter((j) => !gelukt.has(normLink(j.url))).map((j) => j.url);
   };
@@ -119,16 +130,9 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   // Directe ophaalpoging mislukt: zoals bij nieuwe artikelen terugvallen op r.jina.ai, binnen dezelfde limiet.
   const directSet = new Set(direct.map((j) => j.url));
   const rest = Math.max(0, jinaMax - jina.length);
-  const extra: Job[] = mis.filter((url) => directSet.has(url) && jinaHostToegestaan(url)).slice(0, rest).map((url) => ({ url, kind: "artj" }));
+  const extra: Job[] = mis.filter((url) => directSet.has(url) && st.artVrij?.[normLink(url)] !== -1 && jinaHostToegestaan(url)).slice(0, rest).map((url) => ({ url, kind: "artj" }));
   if (extra.length) {
     c.jinaGebruikt = (c.jinaGebruikt || 0) + extra.length;
-    const rs = await haal(extra, "artverversjina");
-    verwerk(extra, rs);
-    for (const r of rs) {
-      if (r && typeof r.url === "string" && Array.isArray(r.json) && r.json.filter((x: unknown) => typeof x === "string").join(" ").length >= 300) {
-        const l = normLink(r.url);
-        if (extra.some((j) => normLink(j.url) === l)) st.artJ![l] = 1;
-      }
-    }
+    verwerk(extra, await haal(extra, "artverversjina"));
   }
 }

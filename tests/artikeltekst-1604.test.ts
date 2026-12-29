@@ -46,21 +46,36 @@ await t("vingerafdruk: meer opgeslagen tekst telt niet boven de oude grens", () 
   assert.deepEqual(artKern("https://a.nl/x", nieuw), oud);
 });
 
-await t("verversen: oude cache die alleen langer wordt schuift de vingerafdruk mee zonder nieuwe samenvatting of uitleg", async () => {
+await t("verversen: dezelfde oude HTML-extractie schuift de vingerafdruk mee, ook over grote gaten", async () => {
   const url = "https://www.nhnieuws.nl/nieuws/1", l = normLink(url), id = tekstHash(l);
-  const oud = zinnen(0, 4), nieuw = zinnen(0, 8), oudeHash = bronTekstKern(oud.join(" "));
+  const gat = "<div></div>".repeat(500);
+  const html = (laatste = zinnen(48, 73)) => `<article>${p(zinnen(0, 24))}${gat}${p(zinnen(24, 48))}${gat}${p(laatste)}</article>`;
+  const oud = artikelTekst(html(), ART_KERN, false), nieuw = artikelTekst(html());
+  const oudeHash = bronTekstKern(oud.join(" "));
+  const nieuweHash = bronTekstKern(artKern(url, nieuw).join(" "));
+  assert.notEqual(oudeHash, nieuweHash);
+  assert.equal(oud[0], zin(48));
+  assert.ok(oud.every((al) => nieuw.includes(al)));
   const st: any = { art: { [l]: oud }, sums: { k: { bronVersie: { rss: {}, art: { [id]: oudeHash } } } }, diep: { [l]: {} } };
-  let antwoord = nieuw;
-  const c: any = { st, now: Date.now(), since: 0, clusters: [{ cat: "nl", c: [{ href: url }] }], env: { FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => Response.json([{ url, ok: true, json: antwoord, vrij: true }]) }) } } };
-  await verversArtikels(c);
-  assert.equal(st.sums.k.bronVersie.art[id], bronTekstKern(nieuw.join(" ")));
-  assert.equal(st.artVrij[l], 1);
-  assert.ok(st.diep[l]);
-  // Daarna telt een echte wijziging weer gewoon mee.
-  antwoord = [zin(99), ...nieuw];
-  st.artAt[l] = 0;
-  await verversArtikels(c);
-  assert.equal(st.diep[l], undefined);
+  const c: any = { st, now: Date.now(), since: 0, clusters: [{ cat: "nl", c: [{ href: url }] }], env: { FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: RequestInit) => Response.json(await Promise.all(JSON.parse(String(init.body)).jobs.map((j: any) => runArt(j, c.now)))) }) } } };
+  const echte = globalThis.fetch;
+  let pagina = html();
+  globalThis.fetch = async () => new Response(pagina, { headers: { "content-type": "text/html" } });
+  try {
+    await verversArtikels(c);
+    assert.equal(st.sums.k.bronVersie.art[id], nieuweHash);
+    assert.equal(st.artVrij[l], 1);
+    assert.ok(st.diep[l]);
+    // Een wijziging tijdens de eerste verversing mag de opgeslagen vingerafdruk niet verschuiven.
+    pagina = html([zin(99), ...zinnen(49, 73)]);
+    st.art[l] = oud;
+    delete st.artVrij[l];
+    st.artAt[l] = 0;
+    st.sums.k.bronVersie.art[id] = oudeHash;
+    await verversArtikels(c);
+    assert.equal(st.sums.k.bronVersie.art[id], oudeHash);
+    assert.equal(st.diep[l], undefined);
+  } finally { globalThis.fetch = echte; }
 });
 
 await t("opslaggrens: boven het plafond terug naar de oude grens, open en primaire bronnen niet", () => {
@@ -84,9 +99,9 @@ await t("runArt: pagina met betaalmuur is niet vrij en krijgt geen extra tekst",
 });
 
 // geldig: één bericht met een geslaagde samenvatting; het getal staat in de lange feedtekst of in het artikel van een tweede bron
-async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel" }) {
+async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel"; routine?: boolean }) {
   const nu = Date.now();
-  const e = (l: string, titel: string, extra: Record<string, unknown> = {}) => ({ t: titel, l, s: "De gemeente geeft vandaag uitleg over het onderwerp en verwacht binnenkort meer duidelijkheid voor inwoners en ondernemers in de stad, die al lang op nieuws wachten en vragen hebben over de planning en de kosten.", d: nu - 20 * 60e3, ...extra });
+  const e = (l: string, titel: string, extra: { lang?: string; d?: number } = {}) => ({ t: titel, l, s: "De gemeente geeft vandaag uitleg over het onderwerp en verwacht binnenkort meer duidelijkheid voor inwoners en ondernemers in de stad, die al lang op nieuws wachten en vragen hebben over de planning en de kosten.", d: nu - 20 * 60e3, ...extra });
   const FEED = "https://www.voorbeeld.nl/rss";
   const art = "https://www.voorbeeld.nl/brug", muur = "https://www.ander.nl/station", feed = "https://www.derde.nl/zwembad", dicht = "https://www.vierde.nl/markt";
   const entries = [
@@ -105,10 +120,12 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel" }
     if (geldig.bron === "artikel") tweedeBron.push(e(feed, titel, { d: nu - 30 * 60e3 }));
   }
   const som = { id: 1, kop: "Gemeente bouwt nieuwe woningen aan spoor", ai: "De gemeente bouwt 4900 woningen aan het spoor in het centrum.", samenvatting: "De gemeente geeft uitleg over de planning en de kosten voor inwoners en ondernemers in de stad.", punten: [] };
+  const publicaties: string[] = [];
+  let statisch = "", zonderFeed = false;
   const aanroepen: number[] = [];
   const gevraagd: string[] = [], invoer: { titel: string; tekst: string }[] = [], logs: string[] = [];
   const antwoord = (j: any) => {
-    if (j.url === FEED) return { url: FEED, ok: true, entries, videos: [] };
+    if (j.url === FEED) return { url: FEED, ok: true, entries: zonderFeed ? [] : entries, videos: [] };
     if (j.url === FEED + "2") return { url: j.url, ok: true, entries: tweedeBron, videos: [] };
     if (j.kind !== "art") return { url: j.url, ok: false, status: 404 };
     gevraagd.push(j.url);
@@ -119,7 +136,7 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel" }
   };
   const kv = new Map<string, string>(), data = new Map<string, unknown>();
   const env: any = {
-    SITE: "https://lokaal", MODEL: "m", AI: { run: async (_m: string, o: any) => {
+    SITE: "https://lokaal", MODEL: "m", SMALL_MODEL: "klein", NEURON_FACTOR: "1", AI: { run: async (_m: string, o: any) => {
       const user = String(o?.messages?.[1]?.content || "");
       // alleen samenvatten en controleren tellen; uitleg en overzichten zijn andere prompts
       if (/Te controleren:|Vat elk bericht samen/.test(user)) aanroepen[aanroepen.length - 1]++;
@@ -133,14 +150,35 @@ async function run(neuronen = 0, runs = 1, geldig?: { bron: "feed" | "artikel" }
   };
   const bronnen = { groepen: [{ id: "nl", bronnen: [{ id: "v", naam: "Voorbeeld", feeds: [{ url: FEED }] }, ...(tweedeBron.length ? [{ id: "d", naam: "Derde", feeds: [{ url: FEED + "2" }] }] : [])] }] };
   const echte = globalThis.fetch, log = console.log;
-  globalThis.fetch = (async (u: any) => String(u).includes("/bronnen.json") ? Response.json(bronnen) : new Response("nee", { status: 404 })) as any;
+  globalThis.fetch = (async (u: any) => String(u).includes("/bronnen.json") ? Response.json(bronnen)
+    : statisch && String(u).includes("/data.json?statisch=1") ? new Response(statisch) : new Response("nee", { status: 404 })) as any;
   console.log = (...a: unknown[]) => { logs.push(a.join(" ")); };
   try {
     const ctx: any = { storage: { get: async (k: string) => data.get(k), put: async (k: string, v: unknown) => { data.set(k, v); }, setAlarm: async () => {}, getAlarm: async () => null, delete: async (k: string) => { data.delete(k); } }, blockConcurrencyWhile: async (fn: any) => fn() };
-    for (let i = 0; i < runs; i++) { invoer.length = 0; aanroepen.push(0); await new Runner(ctx, env).run(true); }
+    for (let i = 0; i < runs; i++) {
+      if (geldig?.routine) {
+        const stand = data.get("kvstand") as { uur?: { at: number } } | undefined;
+        if (stand?.uur) stand.uur.at = 0;
+        if (i === 1) {
+          statisch = publicaties[0];
+          entries[0].s += " Volgens de gemeente is het ontwerp besproken. Binnenkort ligt het plan ter inzage voor alle bewoners van de stad en krijgen zij meer informatie.";
+          assert.ok(entries[0].s.length > 300);
+        }
+        zonderFeed = i === 2 || i === 4;
+        if (i === 3) {
+          entries[0].lang = metGetal.join("\n").replace("4900", "5100");
+          som.ai = som.ai.replace("4900", "5100");
+        }
+        if (i === 4) statisch = "";
+      }
+      invoer.length = 0;
+      aanroepen.push(0);
+      await new Runner(ctx, env).run(true);
+      publicaties.push(kv.get("uur") || "");
+    }
   } finally { globalThis.fetch = echte; console.log = log; }
   const tekst = (titel: string) => invoer.find((x) => x.titel.startsWith(titel))?.tekst || "";
-  return { gevraagd, aanroepen, tekst, logs, art, muur, feed, dicht, uur: kv.get("uur") || "" };
+  return { gevraagd, aanroepen, tekst, logs, art, muur, feed, dicht, uur: kv.get("uur") || "", publicaties, data };
 }
 
 await t("run: artikel vóór de AI opgehaald en gebruikt, beperkte pagina niet, lange feedtekst wel, geen dubbele verzoeken", async () => {
@@ -164,9 +202,12 @@ await t("run: ook uit de cache komt geen tekst van een beperkte pagina in de rui
   assert.ok(r.tekst("Station") && !r.tekst("Station").includes("Alinea 1"));
 });
 
-await t("run: boven 70% van het neuronenbudget blijft de invoer zoals voorheen", async () => {
-  const r = await run(6500);
-  assert.ok(!r.tekst("Brug").includes("Alinea") && !r.tekst("Zwembad").includes("Feedzin"));
+await t("run: op 70% van het neuronenbudget gebruikt het kleine model de bestaande invoer", async () => {
+  const r = await run(6300);
+  const brug = r.tekst("Brug"), zwembad = r.tekst("Zwembad");
+  assert.ok(brug.includes("De gemeente geeft vandaag uitleg") && !brug.includes("Alinea"));
+  assert.ok(zwembad.includes("De gemeente geeft vandaag uitleg") && !zwembad.includes("Feedzin"));
+  assert.deepEqual(JSON.parse(r.uur).meta.aiModellen, ["klein"]);
 });
 
 await t("twee runs: getal voorbij teken 600 en artikel > 2400: geen tweede AI-aanroep, kaart blijft", async () => {
@@ -182,6 +223,23 @@ await t("twee runs: getal voorbij teken 600 en artikel > 2400: geen tweede AI-aa
 await t("run: zonder geslaagde samenvatting wordt vooraf opgehaalde tekst niet opnieuw opgehaald", async () => {
   const r = await run(0, 2);
   for (const u of [r.art, r.muur, r.dicht]) assert.equal(r.gevraagd.filter((x) => x === u).length, 1, u);
+});
+
+await t("routine: gepubliceerde kaart zonder feed hergebruikt de samenvatting; gewijzigde feedtekst telt bij terugkeer", async () => {
+  const r = await run(0, 4, { bron: "feed", routine: true });
+  assert.deepEqual(r.aanroepen, [2, 2, 0, 2]);
+  const item = JSON.parse(r.publicaties[2]).items[0];
+  assert.match(item.ai, /4900 woningen/);
+  assert.equal(item.geverifieerd, true);
+  assert.ok(!r.publicaties[2].includes(zin(7)) && !r.publicaties[2].includes('"lang"'));
+  assert.match(JSON.parse(r.uur).items[0].ai, /5100 woningen/);
+  assert.match(String(r.data.get("st:feedLang")), /5100 woningen/);
+});
+
+await t("routine: lange feedtekst wordt opgeruimd als de kaart wegvalt", async () => {
+  const r = await run(0, 5, { bron: "feed", routine: true });
+  assert.equal(r.aanroepen[4], 0);
+  assert.equal(r.data.get("st:feedLang"), "{}");
 });
 
 console.log(`\n${n} artikeltekst-tests geslaagd`);

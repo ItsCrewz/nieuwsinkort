@@ -9,6 +9,7 @@ import { instagramToegestaan } from "../../src/bronrechten";
 import { jinaHostToegestaan } from "./jina-hosts";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
 import { ART_KERN, artikelTekst, jinaTekst } from "./artikel";
+import { bronTekstKern } from "./verificatie";
 import { Env, hhmm } from "./basis";
 import { UA, BR_UA, IG_UA } from "./ua";
 import { foutcode, type Broncode } from "./bronfouten";
@@ -22,9 +23,9 @@ import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
 import { DurableObject } from "cloudflare:workers";
 
 // ---------------------------------------------------------------- fetcher-DO
-export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
+export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean; oudeExtractie?: boolean };
 
-export type Res = { /** artikelpagina zonder betaalmuur, TDM-voorbehoud, noai of blokkade */ vrij?: boolean; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { /** artikelpagina zonder betaalmuur, TDM-voorbehoud, noai of blokkade */ vrij?: boolean; oudeArtikelKern?: string; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art" | "vooraf", batches: Job[][], since: number): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
@@ -164,7 +165,8 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
   const r = await haal(j.url, { ua: primair ? PRIMAIR_UA : BR_UA, accept: "text/html,application/xhtml+xml", headers: { "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8" }, timeout: 10000, redirect: "follow", extern: true });
   if (!r.ok || !r.body || !/html/i.test(r.headers.get("content-type") || "html")) {
     r.body?.cancel().catch(() => {}); // best-effort
-    return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [] };
+    const beperkt = !primair && ([401, 402, 451].includes(r.status) || paginaBeperking(r, ""));
+    return { url: j.url, ok: false, status: r.status, err: `HTTP ${r.status}`, ms: Date.now() - t0, json: [], ...(beperkt ? { vrij: false } : {}) };
   }
   const rd = r.body.getReader(), dec = new TextDecoder();
   let html = "";
@@ -180,7 +182,9 @@ export async function runArt(j: Job, t0: number): Promise<Res> {
     return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: primaireArtikelTekst(html, j.url) };
   }
   const vrij = !paginaBeperking(r, html);
-  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json: vrij ? artikelTekst(html) : artikelTekst(html, ART_KERN, false), vrij };
+  const json = vrij ? artikelTekst(html) : artikelTekst(html, ART_KERN, false);
+  const oudeArtikelKern = vrij && j.oudeExtractie ? bronTekstKern(artikelTekst(html, ART_KERN, false).join(" ")) : undefined;
+  return { url: j.url, ok: true, status: r.status, ms: Date.now() - t0, json, vrij, oudeArtikelKern };
 }
 
 // Terugval voor sites die Cloudflare weigeren (DPG: AD/NU/RTL/Volkskrant/Trouw/Tweakers): r.jina.ai (Reader) leest de pagina.
@@ -293,7 +297,10 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     base.ms = Date.now() - t0;
     return base;
   } catch (e: any) {
-    return { url: j.url, ok: false, status, code: foutcode(e, status), err: String(e?.message || e).slice(0, 120), ms: Date.now() - t0, ...(j.kind === "x" && e instanceof XFout ? { xFout: { fx: e.fx, syn: e.syn } } : {}) };
+    const err = String(e?.message || e).slice(0, 120);
+    return { url: j.url, ok: false, status, code: foutcode(e, status), err, ms: Date.now() - t0,
+      ...(j.kind === "art" && err === "geweigerde redirect-URL" ? { geblokkeerd: true } : {}),
+      ...(j.kind === "x" && e instanceof XFout ? { xFout: { fx: e.fx, syn: e.syn } } : {}) };
   }
 }
 
