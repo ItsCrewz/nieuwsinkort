@@ -19,8 +19,9 @@ for (const [naam, width, height] of [["desktop", 1440, 900], ["tablet", 1000, 80
       await expect(f).not.toContainText("Nieuws in het kort");
       await expect(f).toContainText("Het nieuws van vandaag, samengevat met AI. AI kan fouten maken. Check bij twijfel de bron.");
       await expect(f.locator(".foot-bottom")).toContainText("Elk kwartier bijgewerkt tussen 06:00 en 23:00");
-      await expect(f.locator("nav a")).toHaveText(["Over deze site"]);
-      await expect(f.locator("nav a")).toHaveAttribute("href", "/over");
+      await expect(f.locator("nav a")).toHaveText(["Over deze site", "Contact"]);
+      await expect(f.locator("nav a").first()).toHaveAttribute("href", "/over");
+      await expect(f.locator("nav a").last()).toHaveAttribute("href", "/contact");
       await expect.poll(async () => page.evaluate(() => {
         const inner = (el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return [r.left + parseFloat(c.paddingLeft), r.right - parseFloat(c.paddingRight)]; };
         const kop = document.querySelector(".topbar .bar");

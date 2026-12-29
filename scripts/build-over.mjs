@@ -1,20 +1,21 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
+// /over en /contact: de app-shell met eigen titel, description, canonical en noscript-inhoud.
 const indexHtml = readFileSync("dist/index.html", "utf8");
-const overSrc = readFileSync("public/over.html", "utf8");
-const mainMatch = overSrc.match(/<main>[\s\S]*?<\/main>/);
-if (!mainMatch) throw new Error("Geen <main> gevonden in public/over.html");
-
-const overHtml = indexHtml
-  .replace(/<title>[^<]*<\/title>/, "<title>Over Nieuws in het kort</title>")
-  .replace(
-    /<meta name="description" content="[^"]*"\s*\/?>/,
-    '<meta name="description" content="Wat Nieuws in het kort is, hoe de samenvattingen met AI worden gemaakt, welke bronnen we gebruiken en wat je doet als je een fout ziet." />'
-  )
-  .replace(
-    /<link rel="canonical" href="[^"]*"\s*\/?>/,
-    '<link rel="canonical" href="https://nieuwsinkort.nl/over" />'
-  )
-  .replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>${mainMatch[0]}</noscript>`);
-
-writeFileSync("dist/over.html", overHtml);
+for (const naam of ["over", "contact"]) {
+  const bron = readFileSync(`public/${naam}.html`, "utf8");
+  const deel = (re) => {
+    const gevonden = bron.match(re);
+    if (!gevonden) throw new Error(`build-over: ${re} ontbreekt in public/${naam}.html`);
+    return gevonden[0];
+  };
+  const main = deel(/<main>[\s\S]*?<\/main>/);
+  const titel = deel(/<title>[^<]*<\/title>/);
+  const description = deel(/<meta name="description" content="[^"]*">/);
+  const canonical = deel(/<link rel="canonical" href="[^"]*">/);
+  writeFileSync(`dist/${naam}.html`, indexHtml
+    .replace(/<title>[^<]*<\/title>/, () => titel)
+    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => description)
+    .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => canonical)
+    .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${main}</noscript>`));
+}

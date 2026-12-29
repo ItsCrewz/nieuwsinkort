@@ -1,0 +1,1 @@
+- Nieuwe pagina `/contact` met een ingebed Google-formulier en een altijd zichtbare link „Open het formulier”; links in de voettekst en op `/over`, en `/contact` in de sitemap. De CSP staat daarvoor `https://docs.google.com` toe in `frame-src` (#1610).

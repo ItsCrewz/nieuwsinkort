@@ -14,7 +14,7 @@ export default function OnderNavigatie({ actief, onKies }: { actief?: string; on
   const ga = (m: NavKeuze) => {
     if (onKies) { onKies(m); return; }
     const hash = m === "rubrieken" ? "#/rubrieken" : m === "bewaard" ? "#/bewaard" : "#/";
-    if (/^\/over(?:\.html|\/)?$/i.test(window.location.pathname)) window.location.href = `/${hash}`;
+    if (/^\/(?:over|contact)(?:\.html|\/)?$/i.test(window.location.pathname)) window.location.href = `/${hash}`;
     else window.location.hash = hash;
   };
   return createPortal(

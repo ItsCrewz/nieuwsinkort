@@ -29,7 +29,7 @@ export function RubriekenBalk({ children }: { children: ReactNode }) {
   );
 }
 
-/** Gedeelde voettekst voor alle pagina's (Home, rubrieken, Filmpjes, kaart-voor-kaart, artikel en /over). */
+/** Gedeelde voettekst voor alle pagina's (Home, rubrieken, Filmpjes, kaart-voor-kaart, artikel, /over en /contact). */
 export function Footer() {
   return (
     <footer className="foot">
@@ -40,6 +40,7 @@ export function Footer() {
         </div>
         <nav className="foot-links" aria-label="Informatie over de website">
           <a href="/over">Over deze site</a>
+          <a href="/contact">Contact</a>
         </nav>
       </div>
       <div className="foot-bottom">
