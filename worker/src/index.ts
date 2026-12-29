@@ -109,7 +109,7 @@ export class Runner extends DurableObject<Env> {
       if (taak.dag === ams().iso && taak.utc === utcDag() && Date.now() - taak.now < 4 * 60e3) {
         try {
           const stand = await opslag.get<OfficieleStand>("officieel");
-          await officieleKaarten(this.env, opslag, taak, stand);
+          await officieleKaarten(this.env, opslag as DurableObjectStorage, taak, stand);
         } catch { console.error("officiële stukken: verwerking mislukt"); }
       }
       return;
