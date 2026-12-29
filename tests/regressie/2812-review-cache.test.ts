@@ -89,7 +89,7 @@ function wereld(href = "https://www.nhnieuws.nl/nieuws/haarlem-vermist") {
         return Response.json(jobs.map((j) => {
           if (j.kind !== "art" && j.kind !== "artj") return { url: j.url, ok: true, status: 200, ms: 1, text: "", json: [] };
           if (w.fetchFout || (href.includes("www.nu.nl") && j.kind === "art")) return { url: j.url, ok: false, status: 503, ms: 1, text: "", json: [] };
-          return { url: j.url, ok: true, status: 200, ms: 1, text: "", json: [w.artikel] };
+          return { url: j.url, ok: true, status: 200, ms: 1, ...(j.kind === "art" ? { vrij: true } : {}), json: [w.artikel] };
         }));
       },
     });
@@ -170,6 +170,8 @@ function terugval(c: any, titel: string) {
 // 3. Artikeltekst verandert terwijl RSS gelijk blijft
 for (const href of ["https://www.nhnieuws.nl/nieuws/haarlem-vermist", "https://www.nu.nl/binnenland/haarlem-vermist"]) {
   const { w, run } = wereld(href);
+  // Voor NU.nl gaat Jina alleen bij een korte omschrijving mee naar de AI.
+  if (href.includes("www.nu.nl")) w.cand.s = "De politie zoekt een man van 72 jaar in Haarlem.";
   const eerste = await run(0, { verder: true });
   assert.equal(eerste.items.length, 1);
   const l = normLink(href);

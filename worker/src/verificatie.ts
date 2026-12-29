@@ -129,6 +129,8 @@ export type BronVersie = { rss: Record<string, string>; art: Record<string, stri
 /** Positief oordeel over de oorspronkelijke invoer, gebonden aan geverifieerd en bronVersie. */
 export type BronBewijs = {
   artikel: string[];
+  delen?: import("./brontekst").BronDeel[];
+  gewijzigdArt?: string[];
   vrij?: string[];
   ingetrokken?: true;
   cat: string;

@@ -101,7 +101,9 @@ await t("runArt: pagina met betaalmuur is niet vrij en krijgt geen extra tekst",
 
 // geldig: één bericht met een geslaagde samenvatting; het getal staat in de lange feedtekst of in het artikel van een tweede bron
 async function run(neuronen = 0, runs = 1, geldig?: {
-  bron: "feed" | "artikel"; routine?: boolean; weg?: number[]; artikelcache?: "kort" | "leeg"; wijzig?: "artikel" | "beperking" | 403; oudeState?: boolean;
+  bron: "feed" | "artikel"; routine?: boolean; weg?: number[]; artikelcache?: "kort" | "leeg";
+  wijzig?: "artikel" | "staart" | "feed" | "beperking" | 0 | 403 | 404 | 410 | 429 | 500;
+  oudeState?: boolean; oudBewijs?: boolean; buitenKern?: boolean; budgetOp?: boolean;
 }, batchMislukt = false) {
   const nu = Date.now();
   const e = (l: string, titel: string, extra: { lang?: string; d?: number } = {}) => ({ t: titel, l, s: "De gemeente geeft vandaag uitleg over het onderwerp en verwacht binnenkort meer duidelijkheid voor inwoners en ondernemers in de stad, die al lang op nieuws wachten en vragen hebben over de planning en de kosten.", d: nu - 20 * 60e3, ...extra });
@@ -113,23 +115,30 @@ async function run(neuronen = 0, runs = 1, geldig?: {
     e(muur, "Station krijgt nieuwe fietsenstalling"),
     e(feed, "Zwembad opent na verbouwing", { lang: Array.from({ length: 20 }, (_, i) => `Feedzin ${i} beschrijft dat het zwembad na de verbouwing weer bezoekers ontvangt.`).join("\n") }),
   ];
-  let getal = "In totaal komen er 4900 woningen bij.";
-  const metGetal = () => [...zinnen(0, 7), getal, ...zinnen(7, 40)];
+  let getal = "In totaal komen er 4900 woningen bij.", staart = zin(39);
+  const metGetal = () => [...zinnen(0, 7), getal, ...zinnen(7, 39), staart];
+  const artikelAlineas = () => geldig?.buitenKern
+    ? [zinnen(0, 7).join(" "), [getal, ...zinnen(7, 39), staart].join(" ")] : metGetal();
+  const rss = (entry: ReturnType<typeof e>, lang: string) => {
+    const [item] = parseFeed(`<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><item><title>${entry.t}</title><link>${entry.l}</link><description>${entry.s}</description>${lang}</item></rss>`, FEED);
+    return { ...item, d: entry.d };
+  };
   const tweedeBron: ReturnType<typeof e>[] = [], derdeBron: ReturnType<typeof e>[] = [];
   if (geldig) {
     const titel = "Gemeente bouwt nieuwe woningen aan het spoor";
     const eerste = e(art, titel, geldig.bron === "feed" && !geldig.weg ? { lang: metGetal().join("\n") } : {});
-    entries.splice(0, entries.length, eerste);
+    entries.splice(0, entries.length, geldig.wijzig === "feed"
+      ? rss(eerste, `<content:encoded><![CDATA[${p(metGetal())}]]></content:encoded>`) : eerste);
     if (geldig.bron === "artikel" || geldig.weg) tweedeBron.push(e(feed, titel, {
       d: nu - 30 * 60e3, ...(geldig.bron === "feed" ? { lang: metGetal().join("\n") } : {}),
     }));
     if (geldig.weg) derdeBron.push(e(dicht, titel));
   }
   const som = { id: 1, kop: "Gemeente bouwt nieuwe woningen aan spoor", ai: "De gemeente bouwt 4900 woningen aan het spoor in het centrum.", samenvatting: "De gemeente geeft uitleg over de planning en de kosten voor inwoners en ondernemers in de stad.", punten: [] };
-  const publicaties: string[] = [];
+  const publicaties: string[] = [], prompts: string[][] = [];
   let statisch = "", zonderFeed = false;
   let verdwenen: number[] = [];
-  let beperking = false;
+  let veranderd = false, budgetOp = false;
   const aanroepen: number[] = [];
   const gevraagd: string[] = [], invoer: { titel: string; tekst: string }[] = [], logs: string[] = [];
   const antwoord = (j: any) => {
@@ -139,8 +148,9 @@ async function run(neuronen = 0, runs = 1, geldig?: {
     if (j.kind !== "art") return { url: j.url, ok: false, status: 404 };
     gevraagd.push(j.url);
     if (geldig?.bron === "artikel" && j.url === feed) {
-      if (beperking) return geldig.wijzig === 403 ? { url: j.url, ok: false, status: 403 } : { url: j.url, ok: false, status: 503, vrij: false };
-      return { url: j.url, ok: true, status: 200, vrij: true, json: metGetal() };
+      if (veranderd && typeof geldig.wijzig === "number") return { url: j.url, ok: false, status: geldig.wijzig };
+      if (veranderd && geldig.wijzig === "beperking") return { url: j.url, ok: false, status: 503, vrij: false };
+      return { url: j.url, ok: true, status: 200, vrij: true, json: artikelAlineas() };
     }
     if (j.url === art) return { url: j.url, ok: true, status: 200, vrij: true, json: zinnen(0, 40) };
     if (j.url === muur) return { url: j.url, ok: true, status: 200, vrij: false, json: zinnen(100, 120) };
@@ -157,7 +167,7 @@ async function run(neuronen = 0, runs = 1, geldig?: {
       if (m) invoer.push(...JSON.parse(m[1]));
       return { response: geldig ? JSON.stringify({ items: [som] }) : "{}" };
     } },
-    NIEUWS: { get: async (k: string, tp?: string) => { const v = k.startsWith("vid-neurons:") ? String(neuronen) : kv.get(k); return v == null ? null : tp === "json" ? JSON.parse(v) : v; }, put: async (k: string, v: string) => { kv.set(k, v); } },
+    NIEUWS: { get: async (k: string, tp?: string) => { const v = k.startsWith("vid-neurons:") ? String(budgetOp ? 9000 : neuronen) : kv.get(k); return v == null ? null : tp === "json" ? JSON.parse(v) : v; }, put: async (k: string, v: string) => { kv.set(k, v); } },
     FETCHER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (_u: string, init: any) => {
       const rs = JSON.parse(init.body).jobs.map(antwoord);
       return batchMislukt && id.startsWith("vooraf") ? new Response(null, { status: 503 }) : Response.json(rs);
@@ -179,23 +189,32 @@ async function run(neuronen = 0, runs = 1, geldig?: {
         const stand = data.get("kvstand") as { uur?: { at: number } } | undefined;
         if (stand?.uur) stand.uur.at = 0;
       }
-      if (geldig?.weg && i === 1) {
-        verdwenen = geldig.weg;
+      if (geldig && i === 1 && (geldig.weg || geldig.wijzig !== undefined)) {
+        verdwenen = geldig.weg || [];
         if (geldig.routine) statisch = publicaties[0];
-        if (geldig.oudeState) {
+        if (geldig.oudeState || geldig.oudBewijs) {
           const sums = JSON.parse(String(data.get("st:sums")));
-          for (const s of Object.values(sums) as { bronBewijs?: unknown }[]) delete s.bronBewijs;
+          for (const s of Object.values(sums) as { bronBewijs?: { delen?: unknown } }[]) {
+            if (geldig.oudeState) delete s.bronBewijs;
+            else if (s.bronBewijs) delete s.bronBewijs.delen;
+          }
           data.set("st:sums", JSON.stringify(sums));
         }
         if (geldig.artikelcache === "leeg") data.set("st:art", "{}");
         if (geldig.artikelcache === "kort") data.set("st:art", JSON.stringify({ [normLink(feed)]: zinnen(0, 7) }));
-        if (geldig.wijzig) {
+        if (geldig.wijzig !== undefined) {
+          veranderd = true;
+          budgetOp = !!geldig.budgetOp;
           const rest = JSON.parse(String(data.get("st:rest")));
           rest.artAt = {};
-          if (geldig.wijzig === "beperking" || geldig.wijzig === 403) beperking = true;
-          else {
+          if (geldig.wijzig === "artikel") {
             getal = getal.replace("4900", "5100");
             som.ai = som.ai.replace("4900", "5100");
+          }
+          if (geldig.wijzig === "staart") staart = zin(99);
+          if (geldig.wijzig === "feed") {
+            entries[0] = rss(entries[0], "");
+            assert.equal(entries[0].lang, undefined);
           }
           if (geldig.wijzig === 403) delete rest.artVrij;
           data.set("st:rest", JSON.stringify(rest));
@@ -225,10 +244,11 @@ async function run(neuronen = 0, runs = 1, geldig?: {
       aanroepen.push(0);
       await new Runner(ctx, env).run(true);
       publicaties.push(kv.get("uur") || "");
+      prompts.push(invoer.map((x) => x.tekst));
     }
   } finally { globalThis.fetch = echte; console.log = log; }
   const tekst = (titel: string) => invoer.find((x) => x.titel.startsWith(titel))?.tekst || "";
-  return { gevraagd, aanroepen, tekst, logs, art, muur, feed, dicht, uur: kv.get("uur") || "", publicaties, data };
+  return { gevraagd, aanroepen, tekst, logs, art, muur, feed, dicht, uur: kv.get("uur") || "", publicaties, data, prompts };
 }
 
 await t("run: artikel vóór de AI opgehaald en gebruikt, beperkte pagina niet, lange feedtekst wel, geen dubbele verzoeken", async () => {
@@ -334,6 +354,55 @@ await t("een beperking trekt het oordeel in, ook voor een verdwenen artikelbron 
       assert.equal(JSON.parse(r.uur).items[0].alleenLink, true);
       assert.ok(r.tekst("Gemeente") && !r.tekst("Gemeente").includes("4900 woningen"));
     }
+  }
+});
+
+await t("correctie in gebruikte tweede alinea buiten de oude vingerafdruk bereikt de nieuwe samenvatting", async () => {
+  const eerste = zinnen(0, 7).join(" ");
+  const tweede = ["In totaal komen er 4900 woningen bij.", ...zinnen(7, 40)].join(" ");
+  assert.deepEqual(artKern("https://a.nl/x", [eerste, tweede]), [eerste]);
+  for (const routine of [false, true]) {
+    const r = await run(0, 2, { routine, bron: "artikel", buitenKern: true, wijzig: "artikel" });
+    assert.match(r.prompts[0].join(" "), /4900 woningen/);
+    assert.deepEqual(r.aanroepen, [2, 2]);
+    assert.match(r.prompts[1].join(" "), /5100 woningen/);
+    assert.match(r.uur, /5100 woningen/);
+  }
+});
+
+await t("een wijziging na de gebruikte artikeltekst laat de verificatie staan", async () => {
+  const r = await run(0, 2, { bron: "artikel", buitenKern: true, wijzig: "staart" });
+  assert.match(r.prompts[0].join(" "), /4900 woningen/);
+  assert.ok(!r.prompts[0].join(" ").includes(zin(39)));
+  assert.deepEqual(r.aanroepen, [2, 0]);
+  assert.match(r.uur, /4900 woningen/);
+});
+
+await t("een bestaande samenvatting behoudt haar oude vingerafdruk bij de overgang", async () => {
+  const r = await run(0, 2, { bron: "artikel", buitenKern: true, wijzig: "staart", oudBewijs: true });
+  assert.deepEqual(r.aanroepen, [2, 0]);
+  assert.match(r.uur, /4900 woningen/);
+});
+
+await t("intrekking van content:encoded, HTTP 404 en HTTP 410 vervangen de oude kaart bij opgemaakt budget", async () => {
+  for (const routine of [false, true]) {
+    for (const wijzig of ["feed", 404, 410] as const) {
+      const r = await run(0, 2, { routine, bron: wijzig === "feed" ? "feed" : "artikel", wijzig, budgetOp: true });
+      const geval = JSON.stringify({ routine, wijzig });
+      assert.match(r.prompts[0].join(" "), /4900 woningen/, geval);
+      assert.deepEqual(r.aanroepen, [2, 0], geval);
+      assert.equal(JSON.parse(r.uur).items[0].alleenLink, true, geval);
+      assert.doesNotMatch(r.uur, /4900 woningen/, geval);
+    }
+  }
+});
+
+await t("tijdelijke artikelfouten zonder blokkade behouden het bestaande oordeel", async () => {
+  for (const wijzig of [0, 429, 500] as const) {
+    const r = await run(0, 2, { bron: "artikel", wijzig });
+    assert.deepEqual(r.aanroepen, [2, 0]);
+    assert.equal(JSON.parse(r.uur).items[0].geverifieerd, true);
+    assert.match(r.uur, /4900 woningen/);
   }
 });
 

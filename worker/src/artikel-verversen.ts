@@ -27,8 +27,10 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   st.artAt ||= {};
   st.artJ ||= {};
   const kandidaten = new Map<string, string>();
+  const gebruikteArtikels = new Set(Object.values(st.sums || {}).flatMap((s) => s.bronBewijs?.delen ? s.bronBewijs.artikel : []));
   const bekendeArtikels = new Set([
-    ...Object.values(st.sums || {}).flatMap((s) => Object.keys(s.bronVersie?.art || {})),
+    ...gebruikteArtikels,
+    ...Object.values(st.sums || {}).flatMap((s) => s.bronBewijs?.delen ? [] : Object.keys(s.bronVersie?.art || {})),
     ...Object.values(st.routineBron || {}).flatMap((r) => Object.keys(r.bronVersie.art)),
   ]);
   const clusters = [...new Set([...c.clusters, ...(c.routineClusters || []).map((r) => r.k)])];
@@ -121,7 +123,8 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
       if (st.artVrij?.[l] === -1 && (viaJina || r.vrij !== true || !r.ok)) continue;
       if (r.ok === false || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
-      if (al.join(" ").length < 300) continue;
+      // Een geslaagde directe HTML-fetch mag eerder bewijs ook door een korte of lege tekst vervangen.
+      if ((viaJina || !gebruikteArtikels.has(tekstHash(l))) && al.join(" ").length < 300) continue;
       gelukt.add(l);
       const oud = opgeslagenArtVersie(st, l, r.url);
       st.art![l] = al;

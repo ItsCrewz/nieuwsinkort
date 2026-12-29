@@ -1,10 +1,12 @@
 // Artikeltekst als AI-invoer (#1604): vaste vingerafdruk, herkomstmerk, opslaggrens en tellers.
 import { openBron } from "../../src/open-bronnen";
+import { invoerBijKop } from "../../src/puntenrelevantie";
 import { primairVan } from "../../src/primaire-bronnen";
 import { ART_KERN, ART_MAX, begrensAlineas, kortBronTekstAf } from "./artikel";
+import type { Cand } from "./cluster";
 import type { Res } from "./ophalen";
 import type { State } from "./state";
-import { bronTekstKern, tekstHash } from "./verificatie";
+import { bronTekstKern, tekstHash, type BronBewijs } from "./verificatie";
 
 export const INVOER_RUIM = 2000;
 export const ART_OPSLAG_MAX = 1e6;
@@ -32,7 +34,7 @@ export function trekArtVrijIn(st: State, l: string, r: Res): boolean {
   const id = tekstHash(l);
   const sommen = () => Object.values(st.sums || {});
   const wasVrij = () => st.artVrij?.[l] === 1 || sommen().some((s) => s.bronBewijs?.vrij?.includes(id));
-  if (r.vrij !== false && !r.geblokkeerd && !(r.status === 403 && wasVrij())) return false;
+  if (r.status !== 404 && r.status !== 410 && r.vrij !== false && !r.geblokkeerd && !(r.status === 403 && wasVrij())) return false;
   (st.artVrij ||= {})[l] = -1;
   (st.art ||= {})[l] = [];
   delete st.artKernen?.[l];
@@ -49,6 +51,16 @@ export function merkArt(st: State, l: string, r: Res, jina = false): void {
   const al = st.art?.[l];
   if (al?.length && !openBron(r.url) && !primairVan(r.url)) (st.artKernen ||= {})[l] = artVersie(r.url, al);
   else delete st.artKernen?.[l];
+  if (!r.ok) return;
+  const id = tekstHash(l);
+  for (const { bronBewijs: bewijs } of Object.values(st.sums || {})) {
+    if (!bewijs?.artikel.includes(id)) continue;
+    if (bewijs.delen?.some((d) => d.id === id && d.soort.startsWith("artikel") && anderDeel(d, undefined, al))) {
+      bewijs.ingetrokken = true;
+      const gewijzigd = (bewijs.gewijzigdArt ||= []);
+      if (!gewijzigd.includes(id)) gewijzigd.push(id);
+    }
+  }
 }
 
 /** De oude extractie levert nog dezelfde tekst op: schuif de bestaande vingerafdrukken mee. */
@@ -73,6 +85,36 @@ export function begrensArtOpslag(st: State, max = ART_OPSLAG_MAX): void {
     st.art![l] = begrensAlineas(st.art![l], ART_KERN);
     totaal -= lengte - st.art![l].join(" ").length;
   }
+}
+
+export type BronDeel = {
+  id: string;
+  soort: "titel" | "rss" | "lang" | "artikelZinnen" | "artikelAlineas" | "artikelPlat";
+  grens: number;
+  hash: string;
+};
+
+export function tekstVoorDeel(soort: BronDeel["soort"], grens: number, b?: Cand, al: string[] = []): string {
+  switch (soort) {
+    case "titel": return b?.t || "";
+    case "rss": return invoerBijKop(b?.s || "", b?.href || "").trim().slice(0, grens);
+    case "lang": return kapZinnen(b?.lang?.split("\n") || [], grens);
+    case "artikelZinnen": return kapZinnen(al, grens);
+    case "artikelAlineas": return kortBronTekstAf(al, grens);
+    case "artikelPlat": return kortBronTekstAf(al.length ? [al.join(" ")] : [], grens);
+  }
+}
+
+function anderDeel(d: BronDeel, b?: Cand, al?: string[]): boolean {
+  return tekstHash(tekstVoorDeel(d.soort, d.grens, b, al)) !== d.hash;
+}
+
+/** Een aanwezige feed-entry is ook bewijs als de eerder gebruikte lange tekst ontbreekt. */
+export function vergelijkFeedBewijs(bewijs: BronBewijs, feeds: Map<string, Cand>): void {
+  if (bewijs.delen?.some((d) => {
+    const b = feeds.get(d.id);
+    return b && !d.soort.startsWith("artikel") && anderDeel(d, b);
+  })) bewijs.ingetrokken = true;
 }
 
 /** Kap op zinsgrens. */

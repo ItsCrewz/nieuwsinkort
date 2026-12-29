@@ -52,6 +52,7 @@ export interface RunCtx {
   T1: number;
   bronstats: Record<string, { vandaag: number | null; laatste?: string; fout?: string; ok?: string; laatsteFout?: string; storing?: boolean }>;
   cands: Cand[];
+  feedVoorBewijs?: Map<string, Cand>;
   buitenL: Set<string>;
   clusters: Cluster[];
   statItems: any[];

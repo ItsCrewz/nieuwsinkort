@@ -13,7 +13,7 @@ import { magPubliceren, verwijderdeBron } from "../../src/publicatie";
 import { isPromotie } from "./puzzel";
 import { corrigeerRubriek } from "../../src/rubriekcorrectie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
-import { invoerBijKop, verzamelUrl } from "../../src/puntenrelevantie";
+import { verzamelUrl } from "../../src/puntenrelevantie";
 import { ams } from "../../src/tijd";
 import { vanVandaag } from "../../src/vandaag";
 import { summarizeMetVerificatie, telAanroepFout, type In, type Sum, type Usage } from "./ai";
@@ -24,7 +24,7 @@ import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
 import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterId } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
-import { INVOER_RUIM, kapZinnen, merkArt, nieuweTellers, opgeslagenArtVersie, telLeeg, trekArtVrijIn } from "./brontekst";
+import { INVOER_RUIM, vergelijkFeedBewijs, merkArt, nieuweTellers, opgeslagenArtVersie, telLeeg, tekstVoorDeel, trekArtVrijIn, type BronDeel } from "./brontekst";
 import { externeUrl } from "./url";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
@@ -245,7 +245,7 @@ function bronVersieVan(c: RunCtx, k: Cluster, oud?: BronVersie): BronVersie {
 function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art: string[] } {
   return {
     rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h)
-      || Object.entries(nieuw.lang || {}).some(([id, h]) => oud.lang?.[id] !== undefined && oud.lang[id] !== h),
+      || Object.entries(oud.lang || {}).some(([id, h]) => id in nieuw.rss && nieuw.lang?.[id] !== h),
     art: Object.entries(nieuw.art).filter(([id, h]) => id in oud.art && oud.art[id] !== h).map(([id]) => id),
   };
 }
@@ -278,6 +278,20 @@ function bronIngetrokken(c: RunCtx, k: Cluster, versie: BronVersie, som?: Sum) {
     const l = normLink(b.href);
     return c.st.artVrij?.[l] === -1 && tekstHash(l) in versie.art;
   });
+}
+
+/** Voor nieuwe kaarten is alleen de gebruikte invoer bewijs. Oude kaarten behouden hun bestaande vergelijking. */
+function bronWijziging(c: RunCtx, k: Cluster, versie: BronVersie, som?: Sum) {
+  const bewijs = som?.bronBewijs;
+  if (bewijs?.delen) {
+    vergelijkFeedBewijs(bewijs, c.feedVoorBewijs || new Map(k.c.filter((b) => !b.uitPublicatie).map((b) => [tekstHash(normLink(b.href)), b])));
+    return { gewijzigd: !!bewijs.ingetrokken, art: bewijs.gewijzigdArt || [] };
+  }
+  const actueel = bronVersieVan(c, k, versie);
+  const v = vergelijkBron(versie, actueel);
+  const gewijzigd = v.rss || v.art.length > 0 || bronIngetrokken(c, k, versie, som);
+  if (!gewijzigd) vulBronAan(versie, actueel);
+  return { gewijzigd, art: v.art };
 }
 
 /** Ook een beperking die pas bij Lees verder opduikt, geldt voor deze publicatie. */
@@ -344,8 +358,7 @@ function neemGewijzigdeRoutineOver(c: RunCtx) {
     const vorige = routineSom(c, i);
     let gekozen: (typeof groep)[number] | undefined;
     for (const rc of groep) {
-      const v = vergelijkBron(r.bronVersie, bronVersieVan(c, rc.k, r.bronVersie));
-      if (v.rss || v.art.length || bronIngetrokken(c, rc.k, r.bronVersie, vorige)) {
+      if (bronWijziging(c, rc.k, r.bronVersie, vorige).gewijzigd) {
         if (!r.gewijzigd) {
           const k = rc.k;
           const oud: Sum & { at: number } = vorige || {
@@ -476,6 +489,8 @@ async function nieuweArtikels(c: RunCtx) {
 export async function samenvattingen(c: RunCtx) {
     const { U, env, st, tel } = c;
     c.artVooraf ||= new Map<string, string>();
+    c.feedVoorBewijs = new Map((c.cands || c.clusters.flatMap((k) => k.c))
+      .filter((b) => !b.uitPublicatie).map((b) => [tekstHash(normLink(b.href)), b]));
     bereidRoutineVoor(c);
     // ---- samenvattingen: eerst per link, daarna per titel en rubriek
     // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
@@ -519,14 +534,12 @@ export async function samenvattingen(c: RunCtx) {
       if (!s) return null;
       // Caches van vóór de verplichte AI-feitencontrole nooit publiceren.
       if (!isGeverifieerd(s) || !s.bronVersie) return null;
-      const versie = bronVersieVan(c, k, s.bronVersie);
-      const v = vergelijkBron(s.bronVersie, versie);
-      if (v.rss || v.art.length || bronIngetrokken(c, k, s.bronVersie, s)) {
+      const v = bronWijziging(c, k, s.bronVersie, s);
+      if (v.gewijzigd) {
         c.herzienClusters!.add(k.key);
         if (v.art.length) c.artikelGewijzigd!.add(k.key);
         return null;
       }
-      vulBronAan(s.bronVersie, versie);
       // De broncontrole is al geslaagd op de oorspronkelijke invoer. Kortere of ontbrekende
       // cachetekst mag dat oordeel niet veranderen. Voor aparte kaarten gelden hun eigen regels.
       const apart = alleenTekst(k.c[0]?.href) || openBron(k.c[0]?.href);
@@ -681,35 +694,48 @@ export async function budget(c: RunCtx) {
       const l = normLink(b.href);
       return st.artVrij?.[l] === 1 && artikelTekstCache(st, l).length >= 300 ? st.art![l] : [];
     };
-    const ruimeInvoer = (k: Cluster, cs: Cand[], bestaand: string, gebruikt: Set<string>): string => {
+    const neemDeel = (delen: BronDeel[], b: Cand, soort: BronDeel["soort"], grens: number, al?: string[]) => {
+      if (grens <= 0) return "";
+      const tekst = tekstVoorDeel(soort, grens, b, al);
+      if (tekst) delen.push({ id: tekstHash(normLink(b.href)), soort, grens, hash: tekstHash(tekst) });
+      return tekst;
+    };
+    const rssInvoer = (cs: Cand[], delen: BronDeel[]) => {
+      let tekst = "";
+      for (const b of cs) {
+        const sep = tekst ? " // " : "";
+        const deel = neemDeel(delen, b, "rss", 900 - tekst.length - sep.length);
+        if (deel) tekst += sep + deel;
+      }
+      return tekst;
+    };
+    const ruimeInvoer = (k: Cluster, cs: Cand[], basis: string, bestaand: string, delen: BronDeel[]): string => {
       const lengte = (al: string[]) => al.join(" ").length;
-      // De cachetekst van vóór de AI (ook Jina) telt alleen waar die al in de invoer ging: korte RSS, hoofdbron.
-      const kort = cs.map((b) => invoerBijKop(b.s, b.href)).join(" // ").trim().length < 150;
-      const langste = (b: Cand, hoofd: boolean) => {
-        const l = normLink(b.href);
-        if (verzamelUrl(b.href) || openBron(b.href) || alleenTekst(b.href)) return { al: [] as string[], feed: false, l };
-        const art = vrijeTekst(b), jina = hoofd && kort ? c.artVooraf.get(normLink(b.href)) || "" : "", lang = b.lang || "";
-        const al = lengte(art) >= jina.length ? art : [jina];
-        const feed = lang.length > lengte(al);
-        const best = feed ? lang.split("\n") : al;
-        return { al: lengte(best) > (b.s || "").length ? best : [], feed, l };
+      const langste = (b: Cand) => {
+        if (verzamelUrl(b.href) || openBron(b.href) || alleenTekst(b.href)) return { b, al: [], lengte: 0, feed: false };
+        const al = vrijeTekst(b);
+        const artLengte = lengte(al);
+        const lang = b.lang?.length || 0;
+        const max = Math.max(artLengte, lang);
+        return { b, al, lengte: max > (b.s || "").length ? max : 0, feed: lang > artLengte };
       };
-      const eerste = langste(cs[0], true);
-      const tweede = vrijeTekst(cs[0]).length ? undefined : cs.slice(1).map((b) => langste(b, false)).sort((a, b) => lengte(b.al) - lengte(a.al))[0];
-      if (!eerste.al.length && !tweede?.al.length) return bestaand;
-      const basis = kapZinnen([cs.map((b) => invoerBijKop(b.s, b.href)).filter(Boolean).join(" // ")], 900);
+      const eerste = langste(cs[0]);
+      const tweede = vrijeTekst(cs[0]).length ? undefined : cs.slice(1).map(langste).sort((a, b) => b.lengte - a.lengte)[0];
+      if (!eerste.lengte && !tweede?.lengte) return bestaand;
       const ruimte = INVOER_RUIM - basis.length - 8;
-      const een = kapZinnen(eerste.al, tweede?.al.length && eerste.al.length ? Math.floor(ruimte * 2 / 3) : ruimte);
-      const twee = tweede ? kapZinnen(tweede.al, ruimte - een.length) : "";
+      const extra: BronDeel[] = [];
+      const neem = (bron: typeof eerste, max: number) => bron.lengte
+        ? neemDeel(extra, bron.b, bron.feed ? "lang" : "artikelZinnen", max, bron.al) : "";
+      const een = neem(eerste, tweede?.lengte && eerste.lengte ? Math.floor(ruimte * 2 / 3) : ruimte);
+      const twee = tweede ? neem(tweede, ruimte - een.length) : "";
       const uit = [een, twee, basis].filter(Boolean).join(" // ");
       if (uit.length <= bestaand.length) return bestaand;
-      gebruikt.clear();
-      if (een && !eerste.feed) gebruikt.add(eerste.l);
-      if (twee && tweede && !tweede.feed) gebruikt.add(tweede.l);
-      if ((een && eerste.feed) || (twee && tweede!.feed)) tellers.feed.add(k.key);
+      // Vervang de korte artikelinvoer, behoud de RSS-delen die ook in de ruimere prompt staan.
+      delen.splice(0, delen.length, ...delen.filter((d) => d.soort === "rss"), ...extra);
+      if (extra.some((d) => d.soort === "lang")) tellers.feed.add(k.key);
       return uit;
     };
-    const toIn = (k: Cluster, id: number, gebruikt: Set<string>): In => {
+    const toIn = (k: Cluster, id: number, delen: BronDeel[]): In => {
       const open = openBron(k.c[0]?.href);
       if (open) {
         const b = k.c[0], artikel = st.art?.[normLink(b.href)] || [];
@@ -728,34 +754,47 @@ export async function budget(c: RunCtx) {
         const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
         return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
-      const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
-      // Verrijking met artikeltekst (Jina) als de RSS-beschrijving te kort is (#2512)
-      const jinaT = c.artVooraf.get(normLink(k.c[0].href)) || "";
-      let tekst = basis.trim().length < 150 && jinaT
-        ? (jinaT + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
-        : basis.slice(0, 900);
-      if (basis.trim().length < 150 && jinaT) gebruikt.add(normLink(k.c[0].href));
+      const basis = rssInvoer(cs, delen);
+      const hoofd = cs[0], l = normLink(hoofd.href);
+      const artikel = basis.length < 150 && c.artVooraf.get(l)
+        ? neemDeel(delen, hoofd, "artikelAlineas", 1500 - (basis ? basis.length + 4 : 0), st.art?.[l]) : "";
+      let tekst = [artikel, basis].filter(Boolean).join(" // ");
       const vorige = ruweCache(k);
+      const exact = vorige?.bronBewijs;
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
-        // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
-        const gewijzigd = vorige?.bronVersie ? new Set(vergelijkBron(vorige.bronVersie, bronVersieVan(c, k, vorige.bronVersie)).art) : null;
-        const artikelen = k.c.filter((b, idx) => !verzamelUrl(b.href) && (gewijzigd ? gewijzigd.has(tekstHash(normLink(b.href))) : idx === 0)).slice(0, 4)
-          .map((b) => normLink(b.href)).map((l) => ({ l, tekst: artikelTekstCache(st, l) || c.artVooraf.get(l) || "" }))
-          .filter((a) => a.tekst);
+        const ids = vorige?.bronVersie ? new Set(bronWijziging(c, k, vorige.bronVersie, vorige).art) : null;
+        const artikelen = cs.filter((b, idx) => !verzamelUrl(b.href) && (ids ? ids.has(tekstHash(normLink(b.href))) : idx === 0))
+          .filter((b) => artikelTekstCache(st, normLink(b.href)));
         if (artikelen.length) {
           const per = Math.floor(1500 / artikelen.length);
-          gebruikt.clear();
-          const actueel = artikelen.map((a) => {
-            const deel = kortBronTekstAf([a.tekst], per);
-            if (deel) gebruikt.add(a.l);
-            return deel;
-          }).join(" // ");
-          tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
+          const actueel: BronDeel[] = [];
+          let ruimte = INVOER_RUIM - basis.length - 4;
+          const regels = artikelen.flatMap((b) => {
+            const id = tekstHash(normLink(b.href));
+            const al = st.art?.[normLink(b.href)];
+            const oud = tier() === 1 && !c.quotaOut
+              ? exact?.delen?.filter((d) => d.id === id && d.soort.startsWith("artikel")) : undefined;
+            if (!oud?.length) return [neemDeel(actueel, b, "artikelPlat", per, al)];
+            return oud.map((d) => {
+              const deel = neemDeel(actueel, b, d.soort, Math.min(d.grens, ruimte), al);
+              if (deel) ruimte -= deel.length + 4;
+              return deel;
+            });
+          }).filter(Boolean);
+          if (regels.length) {
+            delen.splice(0, delen.length, ...delen.filter((d) => d.soort === "rss"), ...actueel);
+            tekst = [...regels, basis].filter(Boolean).join(" // ");
+          }
         }
       }
       // Meer brontekst voor nieuwe samenvattingen, alleen in de ruimste neuronentrap (#1604).
-      if (tier() === 1 && !c.quotaOut && !c.artikelGewijzigd?.has(k.key) && !oudeCache(k)) tekst = ruimeInvoer(k, cs, tekst, gebruikt);
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst };
+      if (tier() === 1 && !c.quotaOut && !c.artikelGewijzigd?.has(k.key) && !oudeCache(k)) tekst = ruimeInvoer(k, cs, basis, tekst, delen);
+      const titels = new Set<string>();
+      for (const b of cs) {
+        if (titels.size === 3) break;
+        if (b.t && !titels.has(b.t)) titels.add(neemDeel(delen, b, "titel", b.t.length));
+      }
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((b) => b.site))], titels: [...titels], tekst };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};
@@ -774,8 +813,8 @@ export async function budget(c: RunCtx) {
       try {
         const afgekeurd = new Set<number>();
         const controleUitval = new Set<number>();
-        const gebruikt = g.map(() => new Set<string>());
-        const invoer = g.map((k, i) => toIn(k, i + 1, gebruikt[i]));
+        const delen: BronDeel[][] = g.map(() => []);
+        const invoer = g.map((k, i) => toIn(k, i + 1, delen[i]));
         const bestaand = new Map<number, Sum>();
         g.forEach((k, i) => { const s = oudeCache(k); if (s) bestaand.set(i + 1, s); });
         const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval, ...(bestaand.size ? { bestaand } : {}) });
@@ -809,11 +848,12 @@ export async function budget(c: RunCtx) {
           const bijgewerkt = herzien ? now : vorige && isGeverifieerd(vorige) ? vorige.bijgewerkt : undefined;
           if (vorige && (herzien || oudeCache(k))) verwijderOude(k);
           const geverifieerd = !s.geenNieuws && !isWeigering(s) ? verificatieMerk(s) : undefined;
-          const vrij = [...gebruikt[i]].filter((l) => st.artVrij?.[l] === 1).map(tekstHash);
+          const artikel = [...new Set(delen[i].filter((d) => d.soort.startsWith("artikel")).map((d) => d.id))];
+          const vrij = k.c.map((b) => normLink(b.href)).filter((l) => st.artVrij?.[l] === 1).map(tekstHash).filter((id) => artikel.includes(id));
           const bronBewijs: BronBewijs | undefined = geverifieerd && !openBron(k.c[0].href) && !alleenTekst(k.c[0].href) ? {
-            cat: k.cat, d: Math.max(...k.c.map((b) => b.d)), artikel: [...gebruikt[i]].map(tekstHash),
+            cat: k.cat, d: Math.max(...k.c.map((b) => b.d)), artikel, delen: delen[i],
             ...(vrij.length ? { vrij } : {}),
-            bronnen: k.c.filter((b, idx) => idx < 4 || gebruikt[i].has(normLink(b.href)))
+            bronnen: k.c.slice(0, 4)
               .map(({ href, site, t }) => ({ href, site, t: t.slice(0, 200) })),
           } : undefined;
           st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), bronVersie: versie,

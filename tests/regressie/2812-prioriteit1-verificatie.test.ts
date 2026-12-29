@@ -218,13 +218,13 @@ async function draai(c: any) {
   console.log("✓ end-to-end: 2x afkeur en controle-uitval vallen beide terug op neutrale Lees bij-kaart");
 }
 
-// 6. Her-samenvatten bij inhoudelijke bronwijziging + 'Bijgewerkt om HH:MM' (Europe/Amsterdam)
+// 6. Her-samenvatten bij wijziging in gebruikte brontekst + 'Bijgewerkt om HH:MM' (Europe/Amsterdam)
 {
   const bron1 = "De politie zoekt een vermiste man van 72 jaar uit Haarlem met een blauwe jas. Bel 0800-6070 met tips.";
   const bronTriviaal = "De politie zoekt een vermiste man van 72 jaar uit Haarlem met een blauwe jas.  Bel 0800-6070 met tips!";
   const bronGewijzigd = "Update: de vermiste man van 72 jaar uit Haarlem is in goede gezondheid gevonden. De oproep is ingetrokken.";
   const kern1 = bronTekstKern(bron1);
-  assert.equal(isInhoudelijkGewijzigd(kern1, bronTriviaal), false, "triviale spatie/leestekenwijziging triggert geen her-samenvatting");
+  assert.equal(isInhoudelijkGewijzigd(kern1, bronTriviaal), false, "de oude bronkern negeert spaties en gewone leestekens");
   assert.equal(isInhoudelijkGewijzigd(kern1, bronGewijzigd), true, "gevonden/ingetrokken triggert direct her-samenvatting");
 
   const t1 = Date.parse("2026-12-28T10:00:00Z"); // 11:00 CET
@@ -246,16 +246,16 @@ async function draai(c: any) {
   assert.equal(samCalls, 1);
   assert.equal(c1.items[0].bijgewerkt, undefined);
 
-  // Run 2: triviale wijziging -> hergebruik cache, geen nieuwe AI-call
+  // Run 2: een gewijzigde prompttekst krijgt een nieuwe controle
   const c2 = maakCtx([{ cat: "haarlem", site: "NH Nieuws", href: "https://www.nhnieuws.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bronTriviaal, d: t1 }], aiRun, { now: t1 + 600e3, st: c1.st });
   await draai(c2);
-  assert.equal(samCalls, 1);
-  assert.equal(c2.items[0].bijgewerkt, undefined);
+  assert.equal(samCalls, 2, "de exacte prompttekst veranderde");
+  assert.equal(c2.items[0].bijgewerkt, "11:10");
 
   // Run 3: inhoudelijke wijziging -> her-samenvatten + 'Bijgewerkt om 12:35'
   const c3 = maakCtx([{ cat: "haarlem", site: "NH Nieuws", href: "https://www.nhnieuws.nl/vermist/haarlem-72", t: "Vermiste man Haarlem", s: bronGewijzigd, d: t2 }], aiRun, { now: t2, st: c2.st });
   await draai(c3);
-  assert.equal(samCalls, 2);
+  assert.equal(samCalls, 3);
   assert.equal(c3.items[0].bijgewerkt, "12:35", "Bijgewerkt om HH:MM in Nederlandse tijd (Europe/Amsterdam)");
   assert.match(c3.items[0].kop, /gevonden/i);
   const detailHtml = renderToStaticMarkup(createElement(DetailView, { item: c3.items[0], dag: "2026-12-28", bionic: false, onBack: () => {} }));
