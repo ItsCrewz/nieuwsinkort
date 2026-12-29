@@ -83,7 +83,7 @@ const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()])
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
-export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false }: { zoeken?: boolean; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken }: { zoeken?: boolean; terugZoeken?: () => void; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [pagina, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
   const modus = zoeken ? "vandaag" : pagina;
@@ -131,7 +131,10 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const kies = (m: typeof modus) => {
     setDirect(null);
     if (m === "feed") feedVanuit.current = modus === "bewaard" ? "bewaard" : "vandaag";
-    else if (m !== "bewaard" && opBewaard()) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
+    else if (m !== "bewaard" && opBewaard()) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
     setModus(m); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus());
   };
   const directBewaard = direct && !data.items.some((i) => bewaarId(i) === direct || itemKey(i) === direct)
@@ -191,7 +194,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       </article> : <Suspense fallback={<p role="status">Bericht laden…</p>}>{bewaard.status === "gecorrigeerd" && <p className="bewaard-status bewaard-detailstatus" role="status">Dit bericht is gecorrigeerd. Je ziet de nieuwe versie.</p>}<ArtikelDetail item={bewaard.item} dag={bewaard.dag} bionic={bionic} bewaard={bewaard} zonderNavigatie onBack={() => terugBewaard(openBewaard)} /></Suspense> : <>
       {modus === "rubrieken" || voorpagina
         ? <h1 className={modus === "vandaag" ? "sr-only" : "kop redactie-kop"} ref={kop} tabIndex={-1}>{titel}</h1>
-        : <div className={modus === "vandaag" && (zoeken || zoekterm.trim()) ? "sr-only" : "leesrij"}><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{zoeken ? "Zoekresultaten" : titel}</h1>{startKnop}</div>}
+        : <div className={modus === "vandaag" && (zoeken || zoekterm.trim()) ? "sr-only" : "leesrij"}><h1 className="kop redactie-kop" ref={kop} tabIndex={-1}>{zoeken ? "Zoekresultaten" : titel}</h1>{modus === "bewaard" && terugZoeken ? <button className="textbtn leesknop" type="button" onClick={terugZoeken}><Icon name="back" />Terug naar zoeken</button> : startKnop}</div>}
       {modus === "bewaard" && <p className="bewaard-info">Je bewaarde berichten staan alleen in deze browser. Wis je je browsergegevens, dan verdwijnen ze.</p>}
       {note && <p className="redactie-melding" role="status">{note}</p>}
       {modus === "rubrieken" ? <Suspense fallback={<p className="redactie-laden" role="status">Rubrieken laden…</p>}><Rubrieken data={data} view={view} onKies={() => kies("vandaag")} /></Suspense> : <>

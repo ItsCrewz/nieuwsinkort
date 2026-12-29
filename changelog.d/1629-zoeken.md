@@ -1,4 +1,4 @@
 - Zoeken doorzoekt standaard alle rubrieken en alle beschikbare berichten, ook bewaarde van eerdere dagen; rubriek, periode en bron gelden alleen als je ze zelf kiest en staan als wisbare labels in het zoekscherm (#1629).
 - Resultaten staan op relevantie (kop eerst) en daarna nieuwste eerst, met de zoekterm gemarkeerd.
 - Rustiger zoekscherm: een eigen weergave zonder pagina of onderste navigatie erachter, normale focusrand en een korte melding bij geen resultaten.
-- Zoeken vanuit Filmpjes en Bewaard toont dezelfde nieuwsresultaten. Uitgeschakelde bronnen verdwijnen ook bij oudere bewaarde zoekresultaten en zoeken vanaf een artikel opent het zoekscherm.
+- Zoeken vanuit Filmpjes en Bewaard toont dezelfde nieuwsresultaten. Het bewaaricoon opent tijdens het zoeken de bewaarlijst. Met ‘Terug naar zoeken’ ga je verder met je zoekopdracht. Uitgeschakelde bronnen verdwijnen ook bij oudere bewaarde zoekresultaten en zoeken vanaf een artikel opent het zoekscherm.

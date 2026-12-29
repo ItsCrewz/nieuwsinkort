@@ -92,7 +92,7 @@ export default function App() {
   const [fsheet, setFsheet] = useState(false);
   const sluitFilters = useCallback(() => setFsheet(false), []); // stabiel: FilterBlad herstelt anders focus bij elke filterwijziging (#623)
   const { zoekTijd, setZoekTijd, zoekBron, setZoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, setZoekmodus, zoekterm, alleenKoppen, setAlleenKoppen, heleWoorden, setHeleWoorden, zoekRubriek, setZoekRubriek, zoekPeriode, setZoekPeriode, wijzigZoekterm, schrijfZoekUrl, zoekInvoer } = useAppZoeken();
-  const zoekVanafDetail = useRef(false);
+  const focusZoekenNaRoute = useRef(false);
   const flt = useFilters();
   const [bewaardItems, setBewaardItems] = useState<Item[]>([]);
   const klok = useKlok(data, flt.f.tijd, flt.vorig);
@@ -149,11 +149,11 @@ export default function App() {
     }
   }, [route.selected, route.view]);
   useLayoutEffect(() => {
-    if (zoekVanafDetail.current && !route.selected && !isOver) {
-      zoekVanafDetail.current = false;
+    if (focusZoekenNaRoute.current && !route.selected && !route.bewaard && !isOver) {
+      focusZoekenNaRoute.current = false;
       zoekInvoer.current?.focus();
     }
-  }, [route.selected, isOver]);
+  }, [route.selected, route.bewaard, isOver]);
 
 
   useEffect(() => {
@@ -228,7 +228,13 @@ export default function App() {
   const rubriekLabel = CAT_LABEL[zoekRubriek as Cat];
   const periodeLabel = TIJD_LABEL[zoekPeriode as keyof typeof TIJD_LABEL];
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
-  const zoekt = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
+  const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
+  const zoekt = zoekcontext && !route.bewaard;
+  const openZoekroute = () => {
+    focusZoekenNaRoute.current = true;
+    if (route.bewaard && window.history.state?.zoekTerug) window.history.back();
+    else window.location.hash = "#/";
+  };
   let zoekBasis = zoekt ? filterOpBron(zoekRubriek ? corpus.filter((i) => i.cat === zoekRubriek) : corpus, zoekBron, bronSleutel) : [];
   if (zoekt && zoekPeriode) zoekBasis = filterNieuws(zoekBasis, { ...STANDAARD, tijd: zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
   if (zoekt) zoekBasis = metZoekTijd(zoekBasis);
@@ -264,11 +270,11 @@ export default function App() {
             modus={zoekmodus}
             onModus={setZoekmodus}
             query={zoekterm}
-            opArtikel={route.selected ? () => { window.location.hash = "#/"; } : undefined}
+            openZoekroute={route.selected || route.bewaard ? openZoekroute : undefined}
             onChange={(term) => {
               if (term && isOver) {
                 // Ook /over wordt een gewone approute, zodat het zoekveld zijn focus behoudt.
-                zoekVanafDetail.current = true;
+                focusZoekenNaRoute.current = true;
                 window.history.pushState(null, "", `/${window.location.search}#/`);
                 window.dispatchEvent(new Event("hashchange"));
               }
@@ -281,7 +287,14 @@ export default function App() {
           />
         )}
       />
-      <Suspense fallback={null}><KopBewaard data={raw} live={!error} onLijst={setBewaardItems} onOpen={isOver ? undefined : () => schrijfZoekUrl(zoekterm)} /></Suspense>
+      <Suspense fallback={null}><KopBewaard data={raw} live={!error} onLijst={setBewaardItems} onOpen={isOver ? undefined : (e) => {
+        schrijfZoekUrl(zoekterm);
+        if (zoekt && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          window.location.hash = "#/bewaard";
+          window.history.replaceState({ zoekTerug: true }, "");
+        }
+      }} /></Suspense>
       {sheet ? (
         <Foutgrens code="CLIENT_SHEET" herstel={SourcesSheet.herstel}><Suspense fallback={null}>
           <SourcesSheet catalogStatus={catalogStatus} onOpnieuw={catalogOpnieuw} groups={groups} weer={raw?.weer?.bronnen ?? []} off={off} setMany={setMany} reset={reset} onClose={() => setSheet(false)} />
@@ -380,7 +393,7 @@ export default function App() {
           {rubriekenBalk}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" role={zoekt ? undefined : "tabpanel"} aria-labelledby={zoekt ? undefined : rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={route.bewaard && zoekcontext ? openZoekroute : undefined} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}

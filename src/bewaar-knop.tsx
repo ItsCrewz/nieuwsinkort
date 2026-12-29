@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type MouseEventHandler } from "react";
 import { createPortal } from "react-dom";
 import { toonMelding } from "./melding";
 import { Icon } from "./icons";
@@ -157,7 +157,7 @@ export function BewaarKnop({ item, dag }: { item: Item; dag: string }) {
   return <button type="button" className={`bewaar${pop ? " pop" : ""}`} aria-pressed={aan} aria-label={`${aan ? "Verwijder bewaard bericht" : "Bewaar bericht"}: ${item.kop}`} onClick={klik} onAnimationEnd={() => setPop(false)}><Icon name="bookmark" /></button>;
 }
 
-export function KopBewaard({ data, live, onLijst, onOpen }: { data?: Data | null; live?: boolean; onLijst?: (items: Item[]) => void; onOpen?: () => void }) {
+export function KopBewaard({ data, live, onLijst, onOpen }: { data?: Data | null; live?: boolean; onLijst?: (items: Item[]) => void; onOpen?: MouseEventHandler<HTMLAnchorElement> }) {
   useEffect(() => { if (data) synchroniseerBewaard(data, !!live); }, [data, live]);
   const lijst = useSyncExternalStore(volg, snapshot, () => leeg);
   const [doel, setDoel] = useState<Element | null>(null);

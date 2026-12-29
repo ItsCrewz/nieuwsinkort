@@ -99,25 +99,44 @@ for (const breedte of [390, 1440]) {
   }
 }
 
-test("#1629: een zoeklink naar Bewaard en het bewaaricoon tonen de getelde resultaten", async ({ page }) => {
+test("#1629: een zoeklink naar een lege bewaarlijst toont geen telling van zoekresultaten", async ({ page }) => {
   await bereidZoekenVoor(page);
   await page.goto("/?q=vuurwerk#/bewaard");
-  const controleer = async () => {
-    await expect(page.locator(".zoek-telling")).toHaveText("7 resultaten");
-    await expect(resultaten(page)).toHaveCount(7);
-    await expect(page.getByText("Nog niets bewaard")).toHaveCount(0);
-  };
-  await controleer();
-  await page.goto("/#/");
+  await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
+  await expect(page.getByText("Nog niets bewaard")).toBeVisible();
+  await expect(page.locator(".zoek-telling")).toHaveCount(0);
+  await expect(resultaten(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Terug naar zoeken" }).click();
+  await expect(zoekveld(page)).toHaveValue("vuurwerk");
+  await expect(page.locator(".zoek-telling")).toHaveText("7 resultaten");
+  await expect(resultaten(page)).toHaveCount(7);
+});
+
+test("#1629: het bewaaricoon opent de bewaarlijst en terug herstelt de zoekopdracht", async ({ page }) => {
+  await bereidZoekenVoor(page);
+  const bewaard = basis.items.find((i) => i.kop === "Zelensky in Den Haag");
+  await page.addInitScript((lijst) => localStorage.setItem("nieuwsinkort-bewaard-v3", lijst),
+    JSON.stringify([{ item: { ...bewaard, geverifieerd: true }, dag: "2026-10-28" }]));
+  await page.goto("/#/showbizz");
   await expect(page.locator("article.verhaal").first()).toBeVisible();
   await openZoeken(page);
-  await page.clock.pauseAt(new Date(Date.parse(fixture.gegenereerd) + 60_000));
   await zoekveld(page).fill("vuurwerk");
+  await expect(resultaten(page)).toHaveCount(7);
   await page.getByRole("link", { name: /^Bewaard:/ }).click();
-  await expect(page).toHaveURL(/#\/bewaard$/);
-  await controleer();
+  await expect(page).toHaveURL(/\?q=vuurwerk#\/bewaard$/);
+  await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toBeVisible();
+  await expect(page.locator(".zoek-telling")).toHaveCount(0);
+  await expect(resultaten(page).getByRole("heading")).toHaveText([bewaard.kop]);
+  await page.goBack();
+  await expect(resultaten(page)).toHaveCount(7);
+  await page.goForward();
+  await page.getByRole("button", { name: "Terug naar zoeken" }).click();
+  await expect(page).toHaveURL(/\?q=vuurwerk#\/showbizz$/);
+  await expect(zoekveld(page)).toHaveValue("vuurwerk");
+  await expect(resultaten(page)).toHaveCount(7);
   await page.getByRole("button", { name: "Sluiten", exact: true }).click();
-  await expect(page.getByText("Nog niets bewaard")).toBeVisible();
+  await expect(page).toHaveURL(/\/#\/showbizz$/);
+  await expect(page.getByRole("heading", { name: "Showbizz", exact: true }).last()).toBeVisible();
 });
 
 test("#1629: uitgezette bronnen verdwijnen uit oudere bewaarde zoekresultaten", async ({ page }) => {

@@ -53,23 +53,22 @@ function terugFocus(k: HTMLButtonElement | null) {
   (zichtbaar ? k : document.querySelector<HTMLElement>("[data-zoek]") ?? k)?.focus();
 }
 
-export function Zoekbalk({ opArtikel, filtert, query, onChange, aantal, invoer, scope, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { opArtikel?: () => void; filtert?: boolean; heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; query: string; onChange: (query: string) => void; aantal: number; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope }) {
+export function Zoekbalk({ openZoekroute, filtert, query, onChange, aantal, invoer, scope, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { openZoekroute?: () => void; filtert?: boolean; heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; query: string; onChange: (query: string) => void; aantal: number; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope }) {
   const [open, setOpen] = useState(!!query);
   const formId = useId();
   useEffect(() => { if (query) setOpen(true); }, [query]);
   const [melding, setMelding] = useState<{ query: string; aantal: number } | null>(null);
-  // Op een artikel dat vanuit de resultaten is geopend blijft de zoekterm bewaard, maar staat het formulier niet boven het artikel (#1629).
-  const weg = !!opArtikel;
-  const toon = open && !weg;
+  // Op een artikel en in Bewaard blijft de zoekterm in de URL. Het formulier staat bij de zoekresultaten.
+  const toon = open && !openZoekroute;
   const scopeMelding = scope ? `. ${scope.tekst}${scope.bron?.gewist ? `. Bron ${scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht` : ""}` : "";
   // Openen verbergt de pagina eronder; bij sluiten terug naar dezelfde plek.
   const plek = useRef(0);
   const openen = useCallback(() => {
-    plek.current = opArtikel ? 0 : window.scrollY;
+    plek.current = openZoekroute ? 0 : window.scrollY;
     focusBijOpenen.current = true;
     setOpen(true);
-    opArtikel?.();
-  }, [opArtikel]);
+    openZoekroute?.();
+  }, [openZoekroute]);
   useEffect(() => {
     if (!toon || !query.trim()) return;
     const timer = window.setTimeout(() => setMelding({ query, aantal }), 400);
