@@ -182,10 +182,13 @@ const NOG_UIT = /\b(?:offline|plat|uitgevallen|onbereikbaar|inlogproblemen)\b/i;
 const NU_UIT = /\b(?:is|zijn|liggen|ligt)\b[^.!?;]{0,20}\b(?:offline|plat|onbereikbaar)\b|\bkrijgen\b[^.!?;]{0,30}\bgeen toegang\b/i;
 // Zo'n oproep binnen een al gebundelde storingskaart telt niet mee en blokkeert die kaart niet.
 const OPROEP = /\b(?:oproep|gedupeerden)\b/i;
-const ANDER_INCIDENT = /\b(?:apart\w*|ander\w*|tweede|volgend\w*) (?:\w+[ -])?(?:(?:cyber|beveiligings|veiligheids|security[ -]?)?incident|storing|cyberaanval)\w*\b|\b(?:weer|opnieuw) (?:offline|getroffen|onbereikbaar)\b|\b(?:opnieuw|na (?:het )?herstel)\b[^.!?;]{0,40}\b(?:niet inlog\w*|uitval\w*|uitgevall\w*|storing\w*|offline|(?:cyber|beveiligings|veiligheids)?incident)\b|\b(?:gepland onderhoud|stroomstoring)\b/i;
+// "Weer" of "opnieuw storing" kan dezelfde melding zijn; "opnieuw offline" en "na herstel" melden een terugval.
+const ANDER_INCIDENT = /\b(?:apart\w*|ander\w*|tweede|volgend\w*) (?:\w+[ -])?(?:(?:cyber|beveiligings|veiligheids|security[ -]?)?incident|storing|cyberaanval)\w*\b|\bopnieuw (?:offline|onbereikbaar)\b|\bna (?:het )?herstel\b[^.!?;]{0,40}\b(?:niet inlog\w*|uitval\w*|uitgevall\w*|storing\w*|offline|(?:cyber|beveiligings|veiligheids)?incident)\b|\b(?:gepland onderhoud|stroomstoring)\b/i;
 const TERUGBLIK = /\b(?:terugblik|reconstructie)\b|\b(?:vorige?|afgelopen) (?:week|maand|jaar)\b|\b\d+ (?:dagen|weken|maanden|jaar) geleden\b/i;
 // Zijpaden (rechtszaak, geld, test, politiek) zijn geen storing; alleen een actueel signaal verbindt op banknamen.
-const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compens\w+|\w*vergoed\w*|nepmail\w*|oplicht\w+|excuses|klachten|versterk\w*|eis(?:t|en)|minder storingen|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
+const ZIJPAD = /\b(?:rechter|rechtbank|rechtszaak|celstraf|verdachten?|invest\w+|test(?:s|en|t)?|kamervra\w+|kamerle\w+|kost(?:en|te|ten)?|jaarcijfers|compens\w+|\w*vergoed\w*|nepmail\w*|oplicht\w+|excuses|klachten|versterk\w*|eis(?:t|en)|minder storingen|schadeclaim\w*|(?:be)?boet(?:e|es|t)|consumentenbond|aande(?:el|len)|beurs\w*|koers\w*|belegger\w*|plofkra\w+|overval\w*|inbraak|introduc\w+|lanceer\w*|lanceren)\b|\b(?:na|om|over|vanwege|wegens)\b[^.!?;]{0,20}\bstoringen\b/i;
+// Zelf iets uit de lucht halen zonder incident is een besluit, geen storing.
+const BEWUST_OFFLINE = /\b(?:haalt|halen|zet|zetten)\b[^.!?;]{0,40}\boffline\b/i;
 const ACTUEEL = /\b(?:inlogproblemen|onbereikbaar|plat|stil|getroffen|treft|kampen|hinder)\b|\b(?:hebben|heeft|is er|zijn er|door)\b[^.!?;]{0,30}(?:(?:cyber|beveiligings|veiligheids|security)[ -]?incident|cyberaanval)/i;
 const AANVALSTYPE = /\b(ransomware|phishing|ddos|datalek)\w*\b/gi;
 const GELEKT = /\b(?:klant)?gegevens\b[^.!?;]{0,35}\b(?:gelekt|uitgelekt|op straat)\b/i;
@@ -221,6 +224,15 @@ function bankNamen(invoer: string): Set<string> {
 type Profiel = { titelInhoud: boolean; dag: string; context: string[]; steun: Set<string>; kop: Set<string>; vol: Set<string>; namen: Set<string>; bigram: Set<string>; };
 const delen = (i: DagKaart): DagKaart[] => i.dagDelen?.length ? i.dagDelen : [i];
 
+// Een genoemde incidentdatum van ruim een week eerder is geen storing van nu.
+function oudIncident(zin: string, i: DagKaart) {
+  const m = zin.match(INCIDENTDATUM), nu = dag(i);
+  if (!m || !nu) return false;
+  const maand = MAANDEN.indexOf(m[2].toLowerCase()), jaar = m[3] ? +m[3] : +nu.slice(0, 4) - (maand + 1 > +nu.slice(5, 7) ? 1 : 0);
+  // Zonder dag telt de laatste dag van die maand.
+  return Date.parse(nu) - Date.UTC(jaar, maand + (m[1] ? 0 : 1), m[1] ? +m[1] : 0) > 7 * 86400_000;
+}
+
 function bankDeel(i: DagKaart) {
   const kop = i.kop || "";
   const t = [kop, i.ai, i.samenvatting].filter(Boolean).join(". ");
@@ -249,9 +261,13 @@ function bankDeel(i: DagKaart) {
   const gedateerd = datum ? [datum[1] ? +datum[1] : undefined, MAANDEN.indexOf(datum[2].toLowerCase()) + 1, ...(datum[3] ? [+datum[3]] : [])]
     : publicatiedag ? new Date(Date.parse(publicatiedag) - (relatief?.toLowerCase() === "gisteren" ? 86400_000 : 0))
       .toISOString().slice(0, 10).split("-").map(Number).reverse() : [];
-  const zijpad = ZIJPAD.test(kop) || /\bOM\b/.test(kop) || NASLEEP.test(kop) && !SYMPTOOM.test(kop) && !NOG_UIT.test(kop) && !NU_UIT.test(t);
-  const gisteren = /\b(?:eer)?gisteren\b/i.test(kop);
-  return { namen, cyber, uitval, uitvalkop: MELDKOP.test(kop) || symptoom(kop), gisteren, actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik: TERUGBLIK.test(t) };
+  const zijpad = ZIJPAD.test(kop) || /\bOM\b/.test(kop) || BEWUST_OFFLINE.test(kop) && !cyber && !BANKUITVAL.test(t.replace(/\boffline\b/gi, "")) ||
+    NASLEEP.test(kop) && !SYMPTOOM.test(kop) && !NOG_UIT.test(kop) && !NU_UIT.test(t);
+  // Alleen kop en eerste zin zeggen waar het bericht over gaat; later is "vorige maand" achtergrond.
+  const terugblik = [kop, i.ai, i.samenvatting].map((s) => s?.split(/[.!?;]/)[0] || "").some((zin) => TERUGBLIK.test(zin) || oudIncident(zin, i));
+  // "Klanten konden gisteren niet pinnen" beschrijft de storing zelf.
+  const gisteren = /\b(?:eer)?gisteren\b/i.test(kop) && !symptoom(kop);
+  return { namen, cyber, uitval, uitvalkop: MELDKOP.test(kop) || symptoom(kop), gisteren, actueel: uitval || ACTUEEL.test(t), zijpad, naamloos, buiten, types, plaatsen, incidentDag, gedateerd, ander, terugblik };
 }
 
 function bankProfiel(i: DagKaart, profielen: Map<DagKaart, ReturnType<typeof bankDeel>>) {

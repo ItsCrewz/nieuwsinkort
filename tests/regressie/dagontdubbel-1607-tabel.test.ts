@@ -35,6 +35,7 @@ const geenToegang = "Klanten van Ayvens en NIBC kunnen niet inloggen.";
 const drie = "BNG, NIBC en Ayvens hebben een cyberincident; klanten kunnen niet inloggen.";
 const plat = "Cyberincident legt digitaal bankieren plat";
 
+const lopendR5: Bericht = ["Cyberincident legt inloggen plat bij ING en Rabobank", beide];
 const positief: [string, Bericht[] | Kaart[]][] = [
   ["p1 pinnen in de kop", [["Grote storing bij ING treft klanten in heel Nederland", nietBetalen], ["Grote storing bij ING: klanten kunnen niet pinnen", nietBetalen]]],
   ["p2 pinnen na cyberaanval", [["Cyberaanval treft ING en Rabobank", beide], ["Klanten ING en Rabobank kunnen niet pinnen na cyberaanval", "Door een cyberaanval kunnen klanten van ING en Rabobank niet betalen."]]],
@@ -73,6 +74,18 @@ const positief: [string, Bericht[] | Kaart[]][] = [
   })(),
   ["p10 pinnen na cyberaanval", [["Cyberaanval treft ING en Rabobank", beide], ["Pinnen lukt niet na cyberaanval", "Klanten van ING en Rabobank kunnen niet pinnen."]]],
   ["p10 gemeente meldt betalen", [["Storing bij Rabobank legt internetbankieren plat", "Door een storing kunnen klanten van Rabobank niet inloggen."], ["Gemeente Utrecht: Rabobank-storing, betalen lukt niet", "Door een storing kunnen klanten van Rabobank niet betalen."]]],
+  ...((): [string, Bericht[]][] => {
+    const kop = "Storing bij ING treft klanten", ai = "Klanten van ING kunnen niet inloggen.";
+    return [
+      ["r5 achtergrond vorige maand", [[kop, ai], [kop, `${ai} Vorige maand was er ook een storing.`]]],
+      ...["Vorig jaar", "Afgelopen week"].map((wanneer): [string, Bericht[]] =>
+        [`r5 achtergrond ${wanneer}`, [lopendR5, [lopendR5[0], `${lopendR5[1]} ${wanneer} waren de banken ook doelwit van een aanval.`]]]),
+      ["r5 gisteren niet pinnen", [[kop, ai], ["Klanten konden gisteren niet pinnen door storing bij ING", nietBetalen]]],
+      ["r5 opnieuw storing", [[kop, ai], [`Opnieuw ${kop[0].toLowerCase()}${kop.slice(1)}`, ai]]],
+      ["r5 opnieuw in de uitleg", [[kop, ai], [kop, "Klanten van ING kunnen opnieuw niet inloggen door een storing."]]],
+      ["r5 weer offline", [lopendR5, ["De apps van ING en Rabobank zijn weer offline", lopendR5[1]]]],
+    ];
+  })(),
 ];
 
 const ander = (naam: string, b: Bericht, a: Bericht = lopend): [string, Bericht[]] => [naam, [a, b]];
@@ -137,6 +150,18 @@ const negatief: [string, Bericht[] | Kaart[]][] = [
       ["Gemeente Utrecht: storing bij ING vertraagt betalingen", "Door de storing bij ING blijven betalingen liggen."],
     ] as Bericht[]).map((b) => [`n10 ${b[0]}`, [a, b]]);
   })(),
+  ...((): [string, Bericht[]][] => {
+    const a: Bericht = ["Grote storing bij ING treft klanten in heel Nederland", nietBetalen];
+    return ([
+      ["ING haalt oude bankapp offline", "ING stopt met de oude app."],
+      ["ING zet oude website offline", "De oude website van ING verdwijnt."],
+      ["Aandeel ING daalt door storing", "De koers van ING daalde op de beurs."],
+      ["Plofkraak legt ING-automaat plat", "Na een plofkraak werkt de geldautomaat van ING niet."],
+    ] as Bericht[]).map((b) => [`r5 ${b[0]}`, [a, b]]);
+  })(),
+  ...["Cyberincident bij ING en Rabobank op 5 oktober", "Door de storing van 3 november lagen ING en Rabobank plat"]
+    .map((kop): [string, Bericht[]] => [`r5 oudere datum: ${kop}`, [lopend, [kop, "De apps lagen uren plat."]]]),
+  ["r5 na herstel opnieuw offline", [lopend, ["Na herstel opnieuw offline: apps van ING en Rabobank", beide]]],
 ];
 
 // Andere oorzaak of toekomstig beleid: zonder AI-oordeel nooit samen.
