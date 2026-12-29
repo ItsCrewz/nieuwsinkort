@@ -1,3 +1,4 @@
+import { officieleUrl, officieelToegelaten } from "./aparte-kaart";
 // Bronnenfilter: welke bronnen je wilt zien. Opgeslagen in localStorage, puur client-side.
 // Een bericht verdwijnt pas als AL zijn bronnen uit staan; anders tonen we alleen de bronnen die aan staan.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -205,7 +206,7 @@ function resolveIn(ix: { byName: Map<string, string>; byHost: Map<string, string
   const catalogusHost = kandidaten[0];
   const byHost = catalogusHost ? ix.byHost.get(catalogusHost) : undefined;
   // Partijstandpunten horen bij de bron Tweede Kamer.
-  if (byHost && (!n || n.startsWith("standpuntvan"))) return byHost;
+  if (byHost && (!n || officieleUrl(href))) return byHost;
   // Onbekende naam: alleen naar host terugvallen als de naam op die host lijkt (bijv. "NOS" ~ nos.nl)
   if (byHost && catalogusHost.replace(/\.[a-z]+$/, "").replace(/[^a-z0-9]/g, "") === n) return byHost;
   return n || h || "onbekend";
@@ -220,6 +221,7 @@ export function sourceKey(index: Index, gid: GroupId, site: string, href: string
 export const itemBronSleutel = (index: Index, it: Item, b: Bron) => sourceKey(index, groepVan(it), b.site, b.href);
 
 export function filterArtikelBronnen(it: Item, index: Index, off: Set<string>): Item | null {
+  if (!officieelToegelaten(it)) return null;
   const bronnen = it.bronnen ?? [];
   if (!bronnen.length || !index.has(groepVan(it))) return it;
   const active = actieveBronnen(it, index, off);

@@ -1,7 +1,6 @@
-import { officieleKaart } from "../../src/officiele-kaart";
 import { vulRoutineBronAan } from "./run-samenvatten";
-import { alleenTekst, gedeeldeUrl, primairVan } from "../../src/primaire-bronnen";
-import { aparteKaart } from "../../src/aparte-kaart";
+import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
+import { aparteKaart, officieleKaart } from "../../src/aparte-kaart";
 import type { RunCtx } from "./run-ctx";
 import { openKaart } from "../../src/open-kaart";
 import { jinaHostToegestaan } from "./jina-hosts";
@@ -37,16 +36,12 @@ export async function leesVerder(c: RunCtx) {
 
     const mc: MC[] = [];
     c.mc = mc;
-    const geblokkeerdeUitleg = new Set<string>();
-    for (const i of [...items, ...statItems]) if (officieleKaart(i)) {
-      if (i.meer) geblokkeerdeUitleg.add(i.meer);
-      const hoofd = normLink(i.bronnen?.[0]?.href || "");
-      if (hoofd) geblokkeerdeUitleg.add(hoofd);
-      delete i.meer;
-    }
     const mGezien = new Set<string>();
     const pushM = (m: MC) => { if (m.key && !mGezien.has(m.key)) { mGezien.add(m.key); mc.push(m); } };
-    for (const i of items) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
+    for (const i of items) {
+      if (officieleKaart(i)) { delete i.meer; continue; }
+      if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: Date.parse(`${A.iso}T${i.tijd || "00:00"}:00`) || 0, item: i });
+    }
     for (const i of statItems) if (!i.alleenLink) pushM({ key: normLink(i.bronnen?.[0]?.href || ""), kop: i.kop, kort: [i.ai, i.samenvatting].filter(Boolean).join(" "), bronnen: i.bronnen || [], t: 0 });
     const hp = (h: string) => { try { const x = new URL(h); return /^https?:$/.test(x.protocol) ? x.hostname + x.pathname : ""; } catch { return ""; /* ongeldige URL */ } };
     // Verschillende uitgevers gaan voor een tweede artikel van dezelfde uitgever; NOS en Nieuwsuur delen een domein, maar zijn aparte bronnen.
@@ -135,14 +130,12 @@ export async function leesVerder(c: RunCtx) {
 
     // De eerste opgehaalde artikeltekst is het uitgangspunt voor latere bronwijzigingen.
     for (const k of c.clusters || []) {
-      let s = c.ruweSumOf?.(k);
-      if (!c.ruweSumOf) {
-        for (const b of k.c) { const id = st.links?.[normLink(b.href)]; if (id && st.sums?.[id]) { s = st.sums[id]; break; } }
-        if (!s && st.hashes && st.sums) s = vindClusterSum(st.hashes, st.sums, k.c[0].t, k.cat, now);
-      }
+      let s: (typeof st.sums)[string] | null = null;
+      for (const b of k.c) { const id = st.links?.[normLink(b.href)]; if (id && st.sums?.[id]) { s = st.sums[id]; break; } }
+      if (!s && st.hashes && st.sums) s = vindClusterSum(st.hashes, st.sums, k.c[0].t, k.cat, now);
       if (!s?.bronVersie) continue;
       for (const b of k.c.slice(0, 3)) {
-        if (verzamelUrl(b.href) || gedeeldeUrl(b.href)) continue;
+        if (verzamelUrl(b.href)) continue;
         const l = normLink(b.href), id = tekstHash(l), a = artikelTekstCache(st, l);
         if (a && !(id in s.bronVersie.art)) s.bronVersie.art[id] = bronTekstKern(a);
       }
@@ -207,7 +200,7 @@ export async function leesVerder(c: RunCtx) {
     }
     vulRoutineBronAan(c);
 
-    const artVan = (m: MC) => [...artLinks(m), ...(aanvullend.get(m) ?? [])].filter((b) => !verzamelUrl(b.href) && !primairVan(b.href)?.partij).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300).slice(0, 3);
+    const artVan = (m: MC) => [...artLinks(m), ...(aanvullend.get(m) ?? [])].filter((b) => !verzamelUrl(b.href)).map((b) => ({ ...b, al: st.art![normLink(b.href)] || [] })).filter((b) => b.al.join(" ").length >= 300).slice(0, 3);
     // AI-uitleg: alleen in trap 1 en onder 65% van het dagbudget (nieuws en video-samenvattingen gaan voor),
     // per run een eerlijk deel van wat er tot die grens over is (min 120, max 700 neuronen).
     c.vidN = await leesVid(); // video-samenvattingen lopen door tijdens deze run; niet met de waarde van het begin rekenen
@@ -217,7 +210,7 @@ export async function leesVerder(c: RunCtx) {
     const diepStart = usage.neurons;
     c.diepNieuw = 0;
     c.diepStop = "";
-    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && !geblokkeerdeUitleg.has(m.key) && !officieleKaart(m) && artVan(m).length);
+    const diepTodo = zonderUitleg(mOrde, st.diep!).filter((m) => !openKaart(m) && !aparteKaart(m) && artVan(m).length);
     const dGroepen: MC[][] = [];
     for (let i = 0; i < diepTodo.length; i += 2) dGroepen.push(diepTodo.slice(i, i + 2));
     const doDiep = async (g: MC[]) => {
@@ -259,7 +252,7 @@ export async function leesVerder(c: RunCtx) {
     const meer: Record<string, any> = {};
     c.meer = meer;
     for (const m of mc) {
-      const d = openKaart(m) || aparteKaart(m) || geblokkeerdeUitleg.has(m.key) || officieleKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
+      const d = openKaart(m) || aparteKaart(m) || m.bronnen.some((b) => verzamelUrl(b.href)) ? undefined : st.diep[m.key];
       const href = (site: string) => m.bronnen.find((b) => b.site === site)?.href || "";
       if (d) meer[m.key] = { uitleg: d.uitleg, perBron: d.perBron.map((b) => {
         const opgeslagen = b.href ? m.bronnen.find((x) => x.href === b.href && x.site === b.site) : undefined;

@@ -1,5 +1,6 @@
 import { chat, type In, type Sum, type Usage } from "./ai";
-import { gedeeldeUrl } from "../../src/primaire-bronnen";
+import { primairVan } from "../../src/primaire-bronnen";
+import { officieleUrl } from "../../src/aparte-kaart";
 
 export type VerifPaar = { id: number; bron: In; som: Sum };
 export type VerifOordeel = { ok: boolean; reden?: string };
@@ -23,15 +24,15 @@ export function verifPrompt(paren: VerifPaar[]): string {
     bronnen: p.bron.bronnen,
     titels: p.bron.titels,
     brontekst: p.bron.tekst,
-    ...(gedeeldeUrl(p.bron.url) ? {
-      extraControle: "Keur AF als bij een beschreven geldbedrag, financiële regel, wet, wetsvoorstel of uitspraak een essentiële voorwaarde of beperking uit de bron ontbreekt. Controleer onder meer doelgroep, toepassingsbereik, termijnen, drempels en uitzonderingen. Keur ook af als weglaten de claim breder maakt, bijvoorbeeld als een toetsrente alleen geldt bij een rentevastperiode van minder dan tien jaar en die beperking ontbreekt.",
+    ...(officieleUrl(p.bron.url) ? {
+      extraControle: "Keur AF als bij een beschreven geldbedrag, financiële regel, wet, wetsvoorstel of uitspraak een essentiële voorwaarde of beperking uit de bron ontbreekt. Controleer onder meer doelgroep, toepassingsbereik, termijnen, drempels en uitzonderingen. Keur ook af als weglaten de claim breder maakt, bijvoorbeeld als een toetsrente alleen geldt bij een rentevastperiode van minder dan tien jaar en die beperking ontbreekt. Beoordeel ook kop, korte kern en kernpunten afzonderlijk: die kunnen los van de samenvatting zichtbaar zijn. Gebruik de volledige brontekst als bewijs; de feedtitel alleen is onvoldoende." +
+        (primairVan(p.bron.url)?.partij ? " Keur ook af als de kop, korte kern, samenvatting of een kernpunt een bewering, verzoek of voorstel van de fractie als vaststaand feit presenteert." : ""),
     } : {}),
     samenvatting: {
       kop: p.som.kop,
       ai: p.som.ai,
       samenvatting: p.som.samenvatting,
       punten: p.som.punten,
-      ...(gedeeldeUrl(p.bron.url) && p.som.aanvulling?.length ? { aanvulling: p.som.aanvulling } : {}),
     },
   }));
   return (

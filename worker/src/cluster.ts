@@ -1,9 +1,9 @@
+import { officieelDocument } from "../../src/officieel-document";
 import { aparteUrl } from "../../src/aparte-kaart";
 // Clusteren van nieuwskandidaten uit feeds: pure module (geen Worker-API's), getest in tests/cluster.test.ts.
 // Conservatief: liever twee losse berichten dan twee verschillende verhalen samen.
 import { normLink } from "../../src/linknorm";
 import { openBron } from "../../src/open-bronnen";
-import { gedeeldeUrl } from "../../src/primaire-bronnen";
 export { normLink } from "../../src/linknorm";
 import { sportCat } from "./sportcat";
 import { kostenBotst, wedstrijdTeams, zelfdeVerhaal } from "../../src/verhaaldubbel";
@@ -165,13 +165,16 @@ function naamClusters(lid: Lid, out: Cluster[]): { k: Cluster; gedeeld: string[]
 }
 
 export function cluster(cands: Cand[]): Cluster[] {
-  // Nieuwe open bronnen blijven eigen kaarten; bestaande kandidaten clusteren precies zoals voorheen.
-  if (cands.some((c) => openBron(c.href))) {
-    const bestaand = clusterBestaand(cands.filter((c) => !openBron(c.href)));
-    const nieuw = cands.filter((c) => openBron(c.href)).flatMap((c) => clusterBestaand([c]));
-    return [...bestaand, ...nieuw];
+  const gewoon: Cand[] = [], apart: Cluster[] = [];
+  const documenten = new Set<string>();
+  for (const c of cands) {
+    const document = officieelDocument(c.href);
+    if (!document && !openBron(c.href)) { gewoon.push(c); continue; }
+    if (document && documenten.has(document)) continue;
+    if (document) documenten.add(document);
+    apart.push(...clusterBestaand([c]));
   }
-  return clusterBestaand(cands);
+  return [...clusterBestaand(gewoon), ...apart];
 }
 
 function clusterBestaand(cands: Cand[]): Cluster[] {
@@ -191,8 +194,6 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     const teams = wedstrijdTeams(c.t);
     const pas = (k: Cluster) => !k.c.some((x) => {
       if (aparteUrl(c.href) || aparteUrl(x.href)) return true;
-      // twee stukken van officiële bronnen (ook van twee fracties) zijn nooit hetzelfde bericht (#1615)
-      if (gedeeldeUrl(c.href) && gedeeldeUrl(x.href)) return true;
       const andere = wedstrijdTeams(x.t);
       if (teams.length === 2 && andere.length === 2 && !teams.every((t) => andere.includes(t))) return true;
       if ((teams.length === 2 || andere.length === 2) && /\b(?:transfer|trainer|ontslag)\b/i.test(`${c.t} ${x.t}`)) return true;
@@ -217,9 +218,7 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     const rest: Cluster[] = [];
     const verhaal = (x: Cand) => ({ kop: x.t, tekst: x.s, tijd: x.d });
     const viaVerhaal = (v: Cluster) => v.c.every((x) => zelfdeVerhaal(verhaal(c), verhaal(x)));
-    // ook niet via een brug: hooguit één officieel stuk per cluster (#1615)
-    const officieel = (x: Cluster) => x.c.some((m) => gedeeldeUrl(m.href));
-    for (const r of kand) if (!(officieel(r) && [k, ...rest].some(officieel)) && [k, ...rest].every((v) =>
+    for (const r of kand) if ([k, ...rest].every((v) =>
       r.leden.every((x) => v.leden.every((y) => !afstandBotst(x.afst, y.afst))) &&
       (!(viaVerhaal(r) || viaVerhaal(v)) || r.c.every((x) => v.c.every((y) => zelfdeVerhaal(verhaal(x), verhaal(y))))) &&
       (teams.length <= 2 || r.leden.every((x) => v.leden.every((y) => gelijk(x, y) > 0)))
@@ -228,12 +227,6 @@ function clusterBestaand(cands: Cand[]): Cluster[] {
     if (rest.length) out = out.filter((x) => !rest.includes(x));
     if (nieuweKern.length) { k.kern ||= new Set(); for (const x of nieuweKern) k.kern.add(x); }
     k.c.push(c); k.leden.push(lid); for (const x of tk) k.tok.add(x); for (const x of ts) k.tokS.add(x);
-  }
-  // In een gemengd cluster blijft het nieuws leidend; de officiële bron is een extra bronlink (#1615).
-  for (const k of out) if (k.c.length > 1 && k.c.some((c) => gedeeldeUrl(c.href))) {
-    k.c.sort((a, b) => Number(gedeeldeUrl(a.href)) - Number(gedeeldeUrl(b.href)));
-    k.key = normLink(k.c[0].href);
-    k.cat = k.c[0].cat;
   }
   const prioriteit = ["f1", "voetbal", "auto", "sport"];
   for (const k of out) k.cat = prioriteit.find((cat) => k.c.some((c) => c.cat === cat)) || k.cat;

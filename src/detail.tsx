@@ -1,4 +1,4 @@
-import { officieleKaart } from "./officiele-kaart";
+import { officieleKaart } from "./aparte-kaart";
 import { BewaarKnop, bewaarUitgebreid } from "./bewaar-knop";
 import { bewaarId, toonBewaard, type BewaardBericht } from "./bewaard";
 import OnderNavigatie from "./ondernavigatie";

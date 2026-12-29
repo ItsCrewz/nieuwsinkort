@@ -18,16 +18,16 @@ const kamer = `https://www.tweedekamer.nl/kamerstukken/detail?id=2026D68913&part
 const afm = { site: "AFM", href: "https://www.afm.nl/nl-nl/sector/actueel/2026/dec/sb-toetsrente-hypotheken" };
 const nos = { site: "NOS", href: "https://nos.nl/artikel/1" };
 const gecontroleerd = {
-  cat: "nl", t: nu - 60e3, geverifieerd: true, officieelGeverifieerd: normLink(afm.href),
+  cat: "nl", t: nu - 60e3, geverifieerd: true, officieel: true as const,
   kop: "Toetsrente blijft vijf procent",
   ai: "De AFM houdt de toetsrente in januari gelijk.",
   samenvatting: "De regel geldt alleen voor hypotheken met een rentevastperiode korter dan tien jaar.",
   punten: ["De nieuwe toetsrente geldt vanaf januari."],
   aanvulling: ["Bij een hogere werkelijke rente geldt de werkelijke rente."],
-  bronnen: [nos, afm], meer: "oude-uitleg",
+  bronnen: [afm], meer: "oude-uitleg",
 };
 const routine = {
-  ...gecontroleerd, officieelGeverifieerd: undefined, bronnen: [nos], kop: "AFM verlengt hypotheekregels",
+  ...gecontroleerd, officieel: undefined, bronnen: [nos], kop: "AFM verlengt hypotheekregels",
   ai: "Het percentage van de toetsrente verandert niet.",
   samenvatting: "Volgens de routine geldt het tarief bij alle hypotheken.",
   punten: ["De rentevaste periode maakt geen verschil."], aanvulling: ["Deze tekst komt uit de routine."],
@@ -84,22 +84,20 @@ const routine = {
   const passes: ((a: DagKaart[], routine?: ReadonlySet<DagKaart>) => DagKaart[] | Promise<DagKaart[]>)[] =
     [ontdubbelDag, ontdubbelVerhalen, (a) => verifieerDag(a)];
   for (const kies of passes) {
-    assert.equal((await kies([gecontroleerd, variant])).length, 1);
     assert.equal((await kies([gecontroleerd, afwijkend])).length, 2);
-    const [kaart] = await kies([routine, gecontroleerd], new Set([routine]));
-    const verwacht = { ...gecontroleerd } as DagKaart;
-    delete verwacht.meer;
-    assert.deepEqual(kaart, verwacht);
+    const kaarten = await kies([routine, gecontroleerd], new Set([routine]));
+    assert.equal(kaarten.length, 2);
+    assert.deepEqual(kaarten[0], routine);
+    assert.equal(kaarten[1].samenvatting, gecontroleerd.samenvatting);
   }
+  assert.equal(ontdubbelDag([gecontroleerd, variant]).length, 1);
   const stat = { gegenereerd: new Date(nu - 600).toISOString(), items: [routine], filmpjes: [] };
-  const uur = { ...stat, gegenereerd: new Date(nu).toISOString(), items: [gecontroleerd], meerKeys: [normLink(nos.href)] };
+  const oudGemengd = { ...gecontroleerd, officieel: undefined, bronnen: [nos, afm] };
+  const uur = { ...stat, gegenereerd: new Date(nu).toISOString(), items: [gecontroleerd, oudGemengd], meerKeys: [normLink(afm.href)] };
   const kaarten = merge(stat, uur).items;
-  assert.equal(kaarten.length, 1);
-  assert.equal(kaarten[0].kop, gecontroleerd.kop);
-  assert.equal(kaarten[0].samenvatting, gecontroleerd.samenvatting);
-  assert.equal(kaarten[0].meer, undefined);
-  assert.equal(indexeerbaar(kaarten[0]), false);
-  assert.equal(indexeerbaar({ ...gecontroleerd, bronnen: [afm] }), true);
+  assert.equal(kaarten.length, 2);
+  assert.equal(kaarten.find((k: DagKaart) => !indexeerbaar(k)).samenvatting, gecontroleerd.samenvatting);
+  assert.equal(kaarten.find((k: DagKaart) => !indexeerbaar(k)).meer, undefined);
   assert.equal(metHoofdselectie(uur, nu).items[0].meer, undefined);
   assert.equal(ontdubbelDag([
     { ...gecontroleerd, bronnen: [{ site: "Tweede Kamer", href: kamer }] },
@@ -108,7 +106,7 @@ const routine = {
 }
 
 {
-  const sleutel = normLink(nos.href);
+  const sleutel = normLink(afm.href);
   for (const oud of [false, true]) {
     const kaart = { ...gecontroleerd, meer: oud ? sleutel : undefined };
     let aanroepen = 0;

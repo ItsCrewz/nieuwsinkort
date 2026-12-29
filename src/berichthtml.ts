@@ -1,3 +1,4 @@
+import { officieelToegelaten } from "./aparte-kaart";
 import { licentieBron, tekstKaart } from "./primaire-bronnen";
 import { rechtVoorHost } from "./bronrechten";
 import { openLicentie } from "./open-bronnen";
@@ -10,7 +11,7 @@ import { beeldProxyPad } from "./beeldhost";
 import { veiligeUrl } from "./url";
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-type Bericht = { aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
+type Bericht = { officieel?: true; aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
 type Verwant = { id?: string; kop: string; bronnen?: { href: string }[] };
 const BASIS = "https://nieuwsinkort.nl";
 // Laat een aanvullend Unicode-teken heel als de grens tussen zijn surrogaten valt.
@@ -48,7 +49,8 @@ function deelbeeld(item: Bericht): string {
 }
 export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwant: Verwant[] = []): string {
   const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = indexeerbaar(item);
-  const tekst = indexeer ? item.ai || "" : "", desc = beschrijving(tekst || (indexeer ? item.samenvatting || item.punten?.join(". ") || title : "")) || "Het nieuws van vandaag in het kort."; // indexeerbaar: altijd uniek (kop als laatste terugval)
+  const toonTekst = indexeer || (item.officieel === true && officieelToegelaten(item));
+  const tekst = toonTekst ? item.ai || "" : "", desc = beschrijving((indexeer ? tekst : "") || (indexeer ? item.samenvatting || item.punten?.join(". ") || title : "")) || "Het nieuws van vandaag in het kort."; // indexeerbaar: altijd uniek (kop als laatste terugval)
   const open = openKaart(item);
   const beeld = open || tekstKaart(item) ? BASIS + "/og-image.png" : deelbeeld(item);
   const bronnen: { site: string; href: string; vermelding?: string; licentie?: string; licentieUrl?: string }[] = (item.bronnen || []).filter((b) => veiligeUrl(b.href)).map((b) => licentieBron(openLicentie(b)));
@@ -75,6 +77,6 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   h = zetMeta(h, "name", "twitter:title", title);
   h = zetMeta(h, "name", "twitter:description", desc);
   const bij = item.bijgewerkt ? `<p>Bijgewerkt om ${esc(item.bijgewerkt)}</p>` : "";
-  const body = `<article><h1>${esc(title)}</h1>${bij}${item.alleenLink ? bronnen.map((b) => `<p>${esc(b.site)} — <a href="${esc(b.href)}" rel="noopener nofollow">Lees bij ${esc(b.site)}</a></p>`).join("") : ""}${tekst ? `<p>${esc(tekst)}</p>` : ""}${indexeer && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${indexeer && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || tekstKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" rel="noopener nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" rel="license noopener">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in het kort</a></p></article>`;
+  const body = `<article><h1>${esc(title)}</h1>${bij}${item.alleenLink ? bronnen.map((b) => `<p>${esc(b.site)} — <a href="${esc(b.href)}" rel="noopener nofollow">Lees bij ${esc(b.site)}</a></p>`).join("") : ""}${tekst ? `<p>${esc(tekst)}</p>` : ""}${toonTekst && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${toonTekst && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || tekstKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" rel="noopener nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" rel="license noopener">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in het kort</a></p></article>`;
   return h.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
 }

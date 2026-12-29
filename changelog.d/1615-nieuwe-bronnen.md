@@ -1,5 +1,2 @@
-- Vier nieuwe bronnen: Tweede Kamer, AFM, Autoriteit Persoonsgegevens en Rechtspraak.nl; alleen tekst, altijd met bronvermelding en met verplichte feitencontrole.
-- Kamerstukken (moties, vragen, initiatieven) van alle fracties verschijnen als „Standpunt van de partij”, hooguit één per fractie per dag, en worden niet geïndexeerd door zoekmachines.
-- Hetzelfde feit van een nieuwe bron en een nieuwssite wordt één kaart met alle bronlinks, zonder foto’s.
-- Gemengde kaarten behouden onafhankelijke nieuwstekst als de officiële bron wegvalt. De feitencontrole toetst ook essentiële voorwaarden bij geld en wetgeving. Zoekmachines krijgen alleen indexeerbare kaarten met verificatiebewijs en toegestane bronlinks.
-- Bij vervallen overnamerechten trekt de Worker afhankelijke tekst in en zoekt hij bij alle resterende nieuwsbronnen naar een onafhankelijke cache. De schrijver en feitencontrole krijgen de volledige officiële tekst, voor Kamer-pdf’s via de officiële XML-publicatie. Bij ontdubbelen blijven de gecontroleerde tekst en officiële bronlink behouden. Kaarten met een van de vier bronnen krijgen geen aparte AI-verdieping.
+- Voeg vijf feeds toe van Tweede Kamer, AFM, Autoriteit Persoonsgegevens en Rechtspraak.nl.
+- Toon alleen gecontroleerde samenvattingen op aparte tekstkaarten met bronvermelding. Kamerstukken van fracties krijgen een standpuntlabel.

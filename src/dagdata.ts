@@ -1,7 +1,6 @@
 import { verseYoutube, YOUTUBE_MAX_LEEFTIJD } from "./youtube-api";
-import { officieleKaart, zonderOfficieleUitleg } from "./officiele-kaart";
 import { publiekePrimaireKaart } from "./primaire-bronnen";
-import { aparteKaart } from "./aparte-kaart";
+import { aparteKaart, officieleKaart } from "./aparte-kaart";
 // Cloudflare Pages Function: /data.json = data.json van de routine (08:00, statisch in dist/)
 // samengevoegd met de uur-update uit KV (Worker "nieuwsinkort-uur", elk kwartier 06–23).
 // - samenvattingen, "In het kort" en kernpunten van de routine blijven staan;
@@ -64,7 +63,8 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
     const data = JSON.parse(body); // ook niet voorbij het verval van de oudste artikelvideo: het snelle pad parset niet
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=2 rubriek=3\n${body}`;
+  // Versie 3 sluit oude kant-en-klare bodies met gemengde officiële kaarten uit.
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=3 rubriek=3\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -89,7 +89,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const basisItems = Array.isArray(data?.items) ? data.items : [];
   const gecontroleerdeOpen = basisItems.map((i: any) => openPubliekeKaart(i));
   const rawItems = gecontroleerdeOpen.some((i: any, n: number) => i !== basisItems[n]) ? gecontroleerdeOpen : basisItems;
-  const gecontroleerdPrimair = rawItems.map((i: any) => publiekePrimaireKaart(i && zonderOfficieleUitleg(i)));
+  const gecontroleerdPrimair = rawItems.map((i: any) => publiekePrimaireKaart(i));
   const publicatieItems = gecontroleerdPrimair.every((i: any, n: number) => i === rawItems[n]) ? rawItems : gecontroleerdPrimair.filter((i: any) => i !== null);
   const d0 = data as any;
   const ingetrokken: any[] = [...INGETROKKEN_BERICHTEN, ...(Array.isArray(d0?.ingetrokken) ? d0.ingetrokken : [])];
@@ -146,10 +146,11 @@ export function merge(S: any, H: any) {
   const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem);
+  const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
   const nieuw = uurItems.filter((i: any) => {
+    if (officieleKaart(i)) return true;
     const uurLinks = links(i);
-    const matches = sLinks.map((set, n) => !officieleKaart(i) && !officieleKaart(routine[n]) && uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
+    const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
     if (!matches.length) return true;
     for (const n of matches) {
       const bestaand = routine[n];
@@ -217,7 +218,7 @@ export function merge(S: any, H: any) {
   // "Lees verder": ook berichten van de routine krijgen hun extra tekst (sleutel = eerste bron met tekst in KV "meer")
   const mk = new Map<string, string>((Array.isArray(meerKeys) ? meerKeys : []).filter((k: unknown): k is string => typeof k === "string").map((k: string) => [norm(k), k]));
   const metMeer = (i: any) => {
-    if (officieleKaart(i)) return zonderOfficieleUitleg(i);
+    if (officieleKaart(i)) return i;
     if (i.alleenLink) return i;
     if (i.meer || !mk.size) return i;
     const k = (i.bronnen || []).map((b: any) => norm(b.href)).find((x: string) => mk.has(x));
@@ -264,7 +265,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=2 rubriek=3$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=3 rubriek=3$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -380,7 +381,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif2-rubriek3-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif3-rubriek3-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

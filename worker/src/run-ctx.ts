@@ -54,6 +54,8 @@ export interface RunCtx {
   cands: Cand[];
   buitenL: Set<string>;
   clusters: Cluster[];
+  officieleClusters?: Cluster[];
+  officieleStukken?: Record<string, import("./officieel-run").Stuk>;
   statItems: any[];
   routineClusters?: { k: Cluster; items: any[]; zonderFeed?: boolean }[];
   routineOvergenomen?: Map<string, any[]>;
@@ -61,7 +63,6 @@ export interface RunCtx {
   nCovered: number;
   opgegeven: (k: Cluster) => boolean;
   sumOf: (k: Cluster) => (Sum & { at: number; }) | null;
-  ruweSumOf: (k: Cluster) => (Sum & { at: number; }) | null;
   slechtGecachet: (k: Cluster) => boolean;
   groqChatKey: string;
   ketenStand: { [x: string]: Teller; };

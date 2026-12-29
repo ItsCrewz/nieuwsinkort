@@ -12,6 +12,7 @@ export type Item = {
   tijd: string;
   /** De samenvatting heeft de verplichte AI-feitencontrole doorstaan. */
   geverifieerd?: boolean;
+  officieel?: true;
   /** Nederlandse tijd (HH:MM) waarop de samenvatting na bronwijziging is bijgewerkt. */
   bijgewerkt?: string;
   /** Absolute publicatietijd in milliseconden sinds de Unix-epoch. */

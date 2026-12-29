@@ -1,5 +1,4 @@
 import { aparteKaart } from "../../src/aparte-kaart";
-import { tweeGedeeld } from "../../src/officiele-kaart";
 import { dagWoorden, dagFeitenBotsen, dagFeitenVergelijker, dagGroepen, dagVergelijker, voegDagSamen, type DagKaart } from "../../src/dagontdubbel";
 import { ams } from "../../src/tijd";
 import { openKaart } from "../../src/open-kaart";
@@ -11,7 +10,7 @@ const MAX_PAREN = 80, MAX_KAARTEN = 64;
 const sleutel = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
 
 /** Alleen grijs; automatische treffers en expliciete veto's kosten geen AI. */
-const mag = (a: DagKaart, b: DagKaart) => !tweeGedeeld(a, b) && !openKaart(a) && !aparteKaart(a) && !openKaart(b) && !aparteKaart(b) && !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
+const mag = (a: DagKaart, b: DagKaart) => !openKaart(a) && !aparteKaart(a) && !openKaart(b) && !aparteKaart(b) && !!a.t && !!b.t && Number.isFinite(new Date(a.t).getTime()) && Number.isFinite(new Date(b.t).getTime()) &&
   ams(a.t).iso === ams(b.t).iso && !dagFeitenBotsen(a, b) && !/\blive(?:blog)?\b|;/i.test(`${a.kop} ${b.kop}`);
 const tokens = (s: string) => new Set(dagWoorden(s));
 const gemeen = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w) && !/^\d+$/.test(w)).length;
@@ -20,7 +19,7 @@ export function dagKandidaten(items: DagKaart[]): DagPaar[] {
   const veto = dagFeitenVergelijker(items);
   const dagen = items.map((i) => i.t && Number.isFinite(new Date(i.t).getTime()) ? ams(i.t).iso : "");
   const overzichten = items.map((i) => /\blive(?:blog)?\b|;/i.test(i.kop || ""));
-  const magPaar = (a: number, b: number) => !tweeGedeeld(items[a], items[b]) && !openKaart(items[a]) && !aparteKaart(items[a]) && !openKaart(items[b]) && !aparteKaart(items[b]) && !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]);
+  const magPaar = (a: number, b: number) => !openKaart(items[a]) && !aparteKaart(items[a]) && !openKaart(items[b]) && !aparteKaart(items[b]) && !!dagen[a] && dagen[a] === dagen[b] && !overzichten[a] && !overzichten[b] && !veto(items[a], items[b]);
   const koppen = items.map((i) => tokens(i.kop || ""));
   const namen = items.map((i) => tokens([...(i.kop || "").matchAll(/\b\p{Lu}[\p{L}]+/gu)].filter((m) => m.index > 0).map((m) => m[0]).join(" ")));
   const steun = items.map((i) => tokens(`${i.kop} ${i.ai || ""} ${i.samenvatting || ""} ${(i.bronnen || []).map((b) => `${b.ft || ""} ${b.fd || ""} ${b.href.split("/").slice(3).join(" ")}`).join(" ")}`));
@@ -130,7 +129,6 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   const index = new Map(items.map((i, n) => [i, n]));
   const groepen = dagGroepen(items, (a, b) => {
     const score = vergelijk(a, b);
-    if (score === 2) return score;
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
   });

@@ -1,3 +1,4 @@
+import { officieleUrl } from "../../src/aparte-kaart";
 import { primairVan, type Primair } from "../../src/primaire-bronnen";
 import { decode } from "./parse";
 
@@ -11,14 +12,15 @@ export const AUTEURSRECHT = "[auteursrechtweigering]";
 
 export const MAX_OFFICIELE_TEKST = 8000;
 
-export function volledigeOfficieleTekst(alineas: string[]): boolean {
-  return alineas.length > 0 && alineas.join("\n").length <= MAX_OFFICIELE_TEKST &&
+export function volledigeOfficieleTekst(alineas: string[], uitspraak = false): boolean {
+  const tekst = alineas.join("\n");
+  return !!tekst.trim() && tekst.length <= (uitspraak ? 2 * MAX_OFFICIELE_TEKST : MAX_OFFICIELE_TEKST) &&
     !alineas.some((a) => a === ONVOLLEDIG || a === INGEKORT || a === AUTEURSRECHT);
 }
 
-export function begrensOfficieel(alineas: string[]): string[] {
+export function begrensOfficieel(alineas: string[], uitspraak = false): string[] {
   if (auteursrechtUitzondering(alineas.join(" "))) return [AUTEURSRECHT];
-  return volledigeOfficieleTekst(alineas) ? alineas : [];
+  return volledigeOfficieleTekst(alineas, uitspraak) ? alineas : [];
 }
 
 /** Gebalanceerde inhoud van div-elementen waarvan de class aan de test voldoet. */
@@ -50,8 +52,6 @@ export function tekstUitMarkup(markup: string): string[] {
   return decode(plat).split("\n").map((a) => a.replace(/\s+/g, " ").trim()).filter(Boolean);
 }
 
-const GELD_WAARSCHUWING = /waarschuw|\blet op\b|oplicht|fraude/i;
-
 function isEngels(t: string): boolean {
   const en = (t.match(/\b(?:the|and|of|with|has|have|were)\b/gi) || []).length;
   const nl = (t.match(/\b(?:de|het|een|en|van|is|zijn|met|voor|op)\b/gi) || []).length;
@@ -66,7 +66,7 @@ export function primaireArtikelTekst(html: string, url: string): string[] {
 
 export function leesPrimairArtikel(html: string, url: string): string[] {
   const p = primairVan(url);
-  if (p?.gedeeld) {
+  if (officieleUrl(url)) {
     const schoon = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|svg|nav|button|form)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
     const blok = elementInhoud(schoon, "article")[0] ?? elementInhoud(schoon, "main")[0];
     return blok === undefined ? [] : begrensOfficieel(tekstUitMarkup(blok.replace(/\s+/g, " ")));
@@ -445,12 +445,12 @@ export function schrijfToe(t: string, r: Regel): string {
   return n[0].toUpperCase() + n.slice(1) + " meldt: " + t;
 }
 
-export function promptRegels(r: Regel, gemengd = false): string {
+export function promptRegels(r: Regel): string {
   const voorwaarden = "Behoud bij geld en wetgeving de essentiële voorwaarden en beperkingen uit de bron, zoals voor wie de regel geldt, termijnen, drempels en uitzonderingen.";
   if (r.partij) {
     return "Dit is een standpunt van " + r.volgens + " uit een Kamerstuk, geen vaststaand feit. Noem " + r.volgens + " in kop, ai en samenvatting en schrijf toegeschreven, bijvoorbeeld '" + r.partij + " vindt ...' of '" + r.partij + " vraagt ...'. Schrijf alleen wat de partij volgens de tekst zelf zegt, vraagt of voorstelt; neem haar beweringen niet als feit over en voeg geen oordeel toe. " + voorwaarden;
   }
-  const regels = gemengd ? ["Een deel van dit bericht komt van " + regelNaam(r) + "; schrijf wat van daar komt aan " + regelNaam(r) + " toe."] : [
+  const regels = [
     "Schrijf beweringen toe aan " + regelNaam(r) + ", bijvoorbeeld met 'Volgens " + regelNaam(r) + " ...' of '" + regelNaam(r) + " meldt ...'. Doe dit in ai én samenvatting. Suggereer geen instemming of samenwerking.",
     "Als dit alleen een vacature, interne mededeling, agenda, promotie of droge administratieve mededeling zonder nieuwswaarde is, geef dan \"nieuwswaarde\": false.",
   ];
@@ -460,7 +460,7 @@ export function promptRegels(r: Regel, gemengd = false): string {
   if (r.id === "afm" || r.id === "ap") {
     regels.push("Laat bij waarschuwingen en regels over geld, gezondheid of persoonsgegevens de voorwaarden, uitzonderingen, bedragen en het advies niet weg.");
   }
-  if (r.gedeeld) regels.push(voorwaarden);
+  if (r.licentie === "met bronvermelding") regels.push(voorwaarden);
   if (r.straf) {
     regels.push("Een verdachte is geen dader. Noem niemand dader en stel schuld niet vast als feit. Noem nooit namen of initialen van verdachten; schrijf 'de verdachte'.");
   }
@@ -475,13 +475,11 @@ export function aanvullingVoor(url: string, titel: string, artikel: string[]): s
   const r = regelVoor(url);
   if (!r) return [];
   if (r.id === "nvwa" || r.id === "igj") return veiligheidsDetails(titel, artikel);
-  if (r.id === "afm" && GELD_WAARSCHUWING.test(titel)) return artikel.filter((a) => a !== ONVOLLEDIG);
   return [];
 }
 
-/** Controleer en herstel een samenvatting. null = niet publiceren.
- *  `gemengd`: nieuws met deze bron erbij; dezelfde regels, maar niet het hele bericht aan de bron toeschrijven. */
-export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: string, artikel: string[] = [], titel = "", gemengd = false): T | null {
+/** Controleer en herstel een samenvatting. null = niet publiceren. */
+export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: string, artikel: string[] = [], titel = ""): T | null {
   const r = regelVoor(url);
   if (!r) return som;
   const uit = { ...som, punten: [...(som.punten || [])] };
@@ -498,12 +496,10 @@ export function pasRegelsToe<T extends TekstSom>(som: T, url: string, bron: stri
     if (teksten.some((t) => verdachtenNamen(t).length > 0)) return null;
   }
   if (r.partij && uit.kop && !r.alias.test(uit.kop)) uit.kop = r.partij + ": " + uit.kop;
-  if (!gemengd) {
-    uit.ai = schrijfToe(uit.ai, r);
-    uit.samenvatting = schrijfToe(uit.samenvatting, r);
-  }
-  if (r.gedeeld && !volledigeOfficieleTekst(artikel)) return null;
-  if (r.id === "nvwa" || r.id === "igj" || (r.id === "afm" && GELD_WAARSCHUWING.test(titel))) {
+  uit.ai = schrijfToe(uit.ai, r);
+  uit.samenvatting = schrijfToe(uit.samenvatting, r);
+  if (officieleUrl(url) && !volledigeOfficieleTekst(artikel, r.id === "rechtspraak")) return null;
+  if (r.id === "nvwa" || r.id === "igj") {
     if (!artikel.length || artikel.includes(ONVOLLEDIG) || artikel.includes(INGEKORT)) return null;
   }
   const aanvulling = aanvullingVoor(url, titel, artikel.length ? artikel : [bron]);

@@ -1,5 +1,3 @@
-import { gedeeldeUrl } from "../../src/primaire-bronnen";
-import { trekOfficieelIn } from "./primair-run";
 import { openBron } from "../../src/open-bronnen";
 import type { RunCtx } from "./run-ctx";
 import { normLink } from "../../src/linknorm";
@@ -29,12 +27,10 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
   const kandidaten = new Map<string, string>();
   const clusters = [...new Set([...c.clusters, ...(c.routineClusters || []).map((r) => r.k)])];
   // Eerst de hoofdbron van elk bericht, daarna aanvullende bronnen.
-  const bronRondes = Math.max(3, ...clusters.map((k) => k.c.length));
-  for (let idx = 0; idx < bronRondes; idx++) {
+  for (let idx = 0; idx < 3; idx++) {
     for (const k of clusters) {
       if (k.cat === "politiek") continue;
       const b = k.c[idx];
-      if (idx >= 3 && !gedeeldeUrl(b?.href)) continue;
       if (!b || openBron(b.href) || externeUrl(b.href) === null) continue;
       const u = new URL(b.href);
       if (SOCIAAL.test(u.hostname + u.pathname)) continue;
@@ -94,23 +90,16 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
     for (const r of rs) {
       if (!r || typeof r.url !== "string") continue;
       const l = normLink(r.url);
-      if (!gevraagd.has(l)) continue;
-      const officieel = gedeeldeUrl(r.url);
-      if (officieel && r.auteursrecht) {
-        trekOfficieelIn(c, r.url);
-        gelukt.add(l);
-        continue;
-      }
-      if ((r.ok === false && !(officieel && (r.status === 404 || r.status === 410))) || !Array.isArray(r.json)) continue;
+      if (!gevraagd.has(l) || r.ok === false || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
-      if (!officieel && al.join(" ").length < 300) continue;
+      if (al.join(" ").length < 300) continue;
       gelukt.add(l);
       const oud = artikelTekstCache(st, l);
       st.art![l] = al;
       if (oud && bronTekstKern(oud) !== bronTekstKern(al.join(" "))) {
         // Verouderde uitgebreide uitleg niet blijven tonen.
         for (const k of clusters) {
-          if (k.c.some((b, idx) => (idx < 3 || officieel) && normLink(b.href) === l) && st.diep) {
+          if (k.c.slice(0, 3).some((b) => normLink(b.href) === l) && st.diep) {
             for (const b of k.c) delete st.diep[normLink(b.href)];
           }
         }

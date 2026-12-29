@@ -1,3 +1,4 @@
+import { officieleUrl } from "../../src/aparte-kaart";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseFeed } from "../../worker/src/parse";
@@ -24,8 +25,8 @@ const catalogus: any = JSON.parse(readFileSync("public/bronnen.json", "utf8"));
 const usage = (): Usage => ({ neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0 });
 
 await t("precies acht nieuwe primaire bronnen, oude feeds en alle politiefeeds opgeruimd", () => {
-  // De vier bronnen met gedeelde ontdubbeling (#1615) staan in tests/tekstbronnen-1615.test.ts.
-  const acht = PRIMAIRE_BRONNEN.filter((p) => !p.gedeeld);
+  // De vier bronnen met eigen kaarten (#1615) staan in tests/tekstbronnen-1615.test.ts.
+  const acht = PRIMAIRE_BRONNEN.filter((p) => !officieleUrl("https://" + p.domein));
   const namen = acht.map((p) => p.naam);
   const nieuw = feeds.filter((f) => f.primair && namen.includes(f.naam));
   // De tien open bronnen van #1586 blijven ook aanwezig.

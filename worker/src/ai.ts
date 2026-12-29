@@ -63,23 +63,22 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
   const cf = async (gekozenModel: string) => {
     const tarief = RATES[gekozenModel] || [10000, 30000];
     if (!ai || u.llm?.cloudflare === false) throw new Error("Cloudflare niet beschikbaar");
-    const kosten = (schatTokens(sys + user) * tarief[0] + maxTokens * tarief[1]) / 1e6;
-    if (u.officieleRuimte && kosten > u.officieleRuimte()) throw new Error("AI-budget voor volledige officiële bron uitgeput");
+    if (u.officieleRuimte) {
+      const kosten = ((schatTokens(sys + user) * 1.5 + 32) * tarief[0] + maxTokens * tarief[1]) / 1e6;
+      if (kosten > u.officieleRuimte()) throw new Error("AI-budget voor volledige officiële bron uitgeput");
+    }
     let r: any;
     const i0 = u.inTok, o0 = u.outTok, start = Date.now();
     const tokensCf = (i: number, o: number) => { const t = (u.aanbieders ||= {}).cloudflare ||= { inTok: 0, outTok: 0 }; t.inTok += u.inTok - i; t.outTok += u.outTok - o; };
     try {
 
       // timeout + hooguit één retry (#873); elke mislukte poging wordt apart gemeten, want een niet-afgebroken call kan toch neuronen kosten
-      r = await metRetry(() => {
-        if (u.officieleRuimte && kosten > u.officieleRuimte()) throw new Error("AI-budget voor volledige officiële bron uitgeput");
-        return ai.run(gekozenModel as any, {
+      r = await metRetry(() => ai.run(gekozenModel as any, {
           messages: [{ role: "system", content: sys }, { role: "user", content: user }],
           max_tokens: maxTokens, max_completion_tokens: maxTokens, temperature: 0.3,
           chat_template_kwargs: { enable_thinking: false, thinking: false },
           ...(json ? { response_format: { type: "json_object" } } : {}),
-        } as any);
-      }, { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.officieleRuimte ? undefined : u.magRetry });
+        } as any), { model: gekozenModel, timeoutMs: llmTimeoutMs(u.llmTimeoutMs), onFout: (e) => meetFout(u, tarief, sys + user, maxTokens, e), magRetry: u.magRetry, geenRetry: !!u.officieleRuimte });
     } catch (e) { tokensCf(i0, o0); logLlmFout(llmCode(e), "cloudflare", gekozenModel, Date.now() - start); throw e; }
     u.calls++;
     meetChat(u, tarief, sys + user, String(r?.response ?? ""), r?.usage);
@@ -161,8 +160,8 @@ async function jsonStap<T>(ai: Ai, model: string, sys: string, user: string, max
   return out;
 }
 
-export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string; /** titel van de officiële bron achter een nieuwsbericht (#1615) */ gemengd?: string };
-export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; aanvulling?: string[]; feiten?: string[]; geenNieuws?: boolean; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; /** #1615-bron bij de feitencontrole, leeg bij onafhankelijke nieuwstekst */ officieelGeverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
+export type In = { id: number; cat: string; bronnen: string[]; titels: string[]; tekst: string; url?: string; artikel?: string[]; origineel?: string };
+export type Sum = { kop: string; ai: string; samenvatting: string; punten: string[]; aanvulling?: string[]; feiten?: string[]; geenNieuws?: boolean; /** vingerafdruk van de brontekst voor her-samenvatten bij inhoudelijke wijziging */ bronKern?: string; /** tijdstip (ms) van her-samenvatten na inhoudelijke bronwijziging */ bijgewerkt?: number; /** alleen gezet na geslaagde AI-feitencontrole */ geverifieerd?: string; bronVersie?: import("./verificatie").BronVersie };
 
 /** Antwoord van het model → sommen per id (nog niet gecontroleerd). */
 function leesSommen(txt: string, items: In[]): Map<number, Sum> {
@@ -173,7 +172,7 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
     const id = Number(x?.id);
     const bron = items.find((i) => i.id === id);
     if (!bron) continue;
-    if (bron.url && bron.gemengd === undefined && (openBron(bron.url) || regelVoor(bron.url)) && x?.nieuwswaarde === false) {
+    if (bron.url && (openBron(bron.url) || regelVoor(bron.url)) && x?.nieuwswaarde === false) {
       out.set(id, { kop: "", ai: "Geen nieuwswaarde.", samenvatting: "", punten: [], geenNieuws: true });
       continue;
     }
@@ -199,7 +198,7 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
   return out;
 }
 
-const bronRegels = (s: Sum, b: In, tekst: string) => pasRegelsToe(s, b.url!, b.origineel || tekst, b.artikel || [], b.gemengd ?? (b.titels[0] || ""), b.gemengd !== undefined);
+const bronRegels = (s: Sum, b: In, tekst: string) => pasRegelsToe(s, b.url!, b.origineel || tekst, b.artikel || [], b.titels[0] || "");
 
 /** Controle (#476): goede sommen (met opgeschoonde punten) naar `goed`, de rest naar `slecht`.
  *  `items` optioneel: als opgegeven, wordt brontekst per item meegegeven aan controleerSom (#2512). */
@@ -235,7 +234,7 @@ export async function summarize(ai: Ai, model: string, items: In[], u: Usage, af
     JSON.stringify(lijst.map((i) => {
       const p = openBron(i.url);
       const r = i.url ? regelVoor(i.url) : undefined;
-      return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : r ? { regels: promptRegels(r, i.gemengd !== undefined) } : {}) };
+      return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(p ? { regels: openPrompt(p) } : r ? { regels: promptRegels(r) } : {}) };
     })) + (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; die gaan voor de algemene instructies. Geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
   // kleine modellen: geen JSON-modus (niet overal ondersteund), wel JSON vragen en eruit vissen
   const small = /llama-3\.2-[13]b/.test(model);
@@ -282,7 +281,7 @@ export async function summarizeMetVerificatie(
         "Afkeuringsredenen per id: " + JSON.stringify(Object.fromEntries(redenen)) + "\n"
       : "") +
     `Antwoord als {"items":[{"id":1,"kop":"...","ai":"...","samenvatting":"...","punten":["..."]}]}\n\nBerichten:\n` +
-    JSON.stringify(lijst.map((i) => { const r = i.url ? regelVoor(i.url) : undefined; return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : r ? { regels: promptRegels(r, i.gemengd !== undefined) } : {}) }; })) +
+    JSON.stringify(lijst.map((i) => { const r = i.url ? regelVoor(i.url) : undefined; return { id: i.id, bron: i.bronnen.join(", "), titel: i.titels.join(" | "), tekst: i.tekst, ...(openBron(i.url) ? { regels: openPrompt(openBron(i.url)!) } : r ? { regels: promptRegels(r) } : {}) }; })) +
     (lijst.some((i) => openBron(i.url) || (i.url && regelVoor(i.url))) ? "\nVolg per bericht de extra regels in het veld regels; geef bij een bericht zonder nieuwswaarde ook id en nieuwswaarde: false." : "");
 
   const small = /llama-3\.2-[13]b/.test(model);
@@ -340,7 +339,7 @@ export async function summarizeMetVerificatie(
   const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
   const magExtern = !!(u.llm && ruimteVoor(externe(u), u.llm.state, v));
   const magCf = !!(ai && u.llm?.cloudflare !== false);
-  if (magExtern || magCf) {
+  if (!u.officieleRuimte && (magExtern || magCf)) {
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
       const tweedeTxt = await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, magExtern);

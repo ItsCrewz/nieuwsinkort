@@ -1,6 +1,4 @@
-import { voegDagSamen } from "../../src/dagontdubbel";
 import { aparteKaart } from "../../src/aparte-kaart";
-import { officieleKaart, tweeGedeeld } from "../../src/officiele-kaart";
 // Dubbele sportitems samenvoegen na de AI-stap (#440): pure module, getest in tests/sport-dubbel.test.ts.
 // cluster() ziet "1500"/"500" niet als eigen woord (eigen() in cluster.ts), dus feedtitels over dezelfde race
 // blijven los. Hier: zelfde eigennaam(en) + zelfde afstand in de kop, binnen 12 uur. Conservatief: bij twijfel los.
@@ -48,14 +46,13 @@ export function ontdubbelSport<T extends Item>(items: T[]): { items: T[]; sameng
   for (const i of items) {
     const s = i.cat === "sport" && !openKaart(i) && !aparteKaart(i) ? sleutel(i) : "";
     sl.set(i, s);
-    const g = s && groepen.find((g) => sl.get(g[0]) === s && !g.some((x) => tweeGedeeld(x, i)) && g.some((x) => Math.abs((x.t || 0) - (i.t || 0)) <= 12 * 3600e3));
+    const g = s && groepen.find((g) => sl.get(g[0]) === s && g.some((x) => Math.abs((x.t || 0) - (i.t || 0)) <= 12 * 3600e3));
     if (g) g.push(i); else groepen.push([i]);
   }
   let samengevoegd = 0;
   const uit = groepen.map((g) => {
     if (g.length < 2) return g[0];
     samengevoegd += g.length - 1;
-    if (g.some(officieleKaart)) return voegDagSamen(g);
     const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     // bronnen van het hoofditem eerst, zodat de eerste bron (sleutel van "Lees verder") stabiel blijft
     // één link per uitgever (#443), het hoofditem eerst

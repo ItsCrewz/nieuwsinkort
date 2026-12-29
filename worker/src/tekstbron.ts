@@ -27,7 +27,7 @@ export function documentBron(url: string): { url: string; lees: (r: Response) =>
   const p = primairVan(url);
   if (p?.id === "rechtspraak") {
     const ecli = /[?&]id=(ECLI:[A-Z0-9:.]+)/i.exec(url)?.[1];
-    return ecli ? { url: "https://data.rechtspraak.nl/uitspraken/content?id=" + ecli, lees: async (r) => uitspraakTekst(await leesTekst(r)) } : "";
+    return ecli ? { url: "https://data.rechtspraak.nl/uitspraken/content?id=" + ecli, lees: async (r) => uitspraakTekst(await leesTekst(r)), vastAdres: true } : "";
   }
   if (!p?.partij) return p?.id === "tweedekamer" && /^\/kamerstukken\/detail\/?$/i.test(new URL(url).pathname) ? "" : null;
   const params = new URL(url).searchParams;
@@ -87,15 +87,13 @@ export function kamerXmlTekst(xml: string): string[] {
   return begrensOfficieel(tekstUitMarkup(compleetXml(xml, "officiele-publicatie").replace(/\s+/g, " ")));
 }
 
-/** Inhoudsindicatie én alle beslissingssecties, met de pseudonimisering van de bron. */
+/** Inhoudsindicatie en de gehele uitspraak, inclusief motivering, voorwaarden en beslissing. */
 export function uitspraakTekst(xml: string): string[] {
   const schoon = compleetXml(xml, "open-rechtspraak");
   const inhoud = elementInhoud(schoon, "inhoudsindicatie");
-  const beslissing = elementInhoud(schoon, "section", (a) => /\brole\s*=\s*(?:"beslissing"|'beslissing')/.test(a));
-  if (inhoud.length !== 1 || !beslissing.length) return [];
-  const indicatie = tekstUitMarkup(inhoud[0].replace(/\s+/g, " "));
-  const uitkomst = beslissing.flatMap((s) => tekstUitMarkup(s.replace(/\s+/g, " ")));
-  return indicatie.length && uitkomst.length ? begrensOfficieel([...indicatie, ...uitkomst]) : [];
+  const uitspraak = elementInhoud(schoon, "uitspraak");
+  if (inhoud.length !== 1 || uitspraak.length !== 1 || !elementInhoud(uitspraak[0], "section", (a) => /\brole\s*=\s*(?:"beslissing"|'beslissing')/.test(a)).length) return [];
+  return begrensOfficieel([inhoud[0], uitspraak[0]].flatMap((blok) => tekstUitMarkup(blok.replace(/\s+/g, " "))), true);
 }
 
 /** Alineatekst uit word/document.xml; een ander of kapot bestand geeft niets. */

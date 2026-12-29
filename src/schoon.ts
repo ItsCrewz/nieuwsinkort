@@ -1,3 +1,4 @@
+import { officieelToegelaten } from "./aparte-kaart";
 import { dedupVideos } from "./dedup";
 import { uniekeBeelden } from "./beeld";
 import { veiligeUrl } from "./url";
@@ -52,7 +53,7 @@ export function schoon(D: any) {
   if (!D || typeof D !== "object") return D;
   const films = lijst(D.filmpjes);
   const f = dedupVideos(films);
-  const items = Array.isArray(D.items) ? D.items.filter(obj).map((i: any) => {
+  const items = Array.isArray(D.items) ? D.items.filter((i: any) => obj(i) && officieelToegelaten(i)).map((i: any) => {
     const b = uniekeBeelden([...(Array.isArray(i.beelden) ? i.beelden : []), i.beeld]);
     const { beeld, beelden, ...rest } = i;
     if (Array.isArray(rest.bronnen)) rest.bronnen = rest.bronnen.filter((x: any) => veiligeUrl(x?.href));
