@@ -1,0 +1,1 @@
+- Werk de agentinstructies bij: mergen en deployen mag zelfstandig als alle merge-poorten groen zijn.

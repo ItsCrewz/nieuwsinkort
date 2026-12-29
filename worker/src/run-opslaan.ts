@@ -4,7 +4,7 @@ import { schrijfRun, uurFout } from "../../src/kv";
 import { ams } from "../../src/tijd";
 import { datumNL } from "./basis";
 import { groqTokens, telOp, type LlmState, verschilStand } from "./llm";
-import { MEER_MIN_MS, bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, schrijfState, type KvStand, uurInhoudVandaag } from "./opslag";
+import { MEER_MIN_MS, bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, schrijfState, verwijderDumpertState, type KvStand, uurInhoudVandaag } from "./opslag";
 import { uurSleutel, voorafTeller } from "./runslot";
 import { hash } from "./state";
 import { videomoment, zonderGisteren } from "./videomoment";
@@ -48,6 +48,7 @@ export async function wegschrijven(c: RunCtx) {
 export async function kvOpslaan(c: RunCtx) {
     const { A, U, env, meer, momenten, now, opslag, out, st, stat, tel, vorigeDelen } = c;
     // ---- KV alleen bij wijziging (of hartslag van 50 minuten); state staat primair in DO-opslag (#452)
+    verwijderDumpertState(st);
     const ks: KvStand = (await opslag.get("kvstand")) || {}, wijz: KvStand = {};
     const uurH = await hash(`${A.iso}\n${uurInhoudVandaag(out)}`), meerH = await hash(JSON.stringify({ datum: A.iso, items: meer }));
     // publicatie hooguit elke PUBLICEER_MIN_MS (en bij veel writes vandaag langzamer, zie publiceerInterval); hartslag blijft 50 minuten

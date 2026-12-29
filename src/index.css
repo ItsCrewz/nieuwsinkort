@@ -68,15 +68,15 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 /* ---------- Header ---------- */
 /* Glas houdt de inhoud onder de navigatie herkenbaar. */
 .topbar{position:sticky;top:0;z-index:var(--z-balk);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:none}
-.bar{max-width:1120px;margin:0 auto;padding:0 max(32px,env(safe-area-inset-left)) 0 max(32px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden}
-.brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:0.96875rem;font-weight:600;letter-spacing:-.015em;line-height:1;white-space:nowrap}
+.bar{max-width:var(--page-max);height:var(--hh);margin:0 auto;padding-inline:var(--page-pad);display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:visible}
+.brand{display:inline-flex;align-items:center;gap:0;min-height:44px;font-size:20px;font-weight:700;letter-spacing:-.045em;line-height:1;white-space:nowrap}
 .mark{display:inline-flex;flex-direction:column;justify-content:center;gap:2.5px;width:24px;height:24px;padding:0 5px;border-radius:7px;background:var(--a);flex:none}
 .mark i{display:block;height:2.5px;border-radius:2px;background:#fff}
 .mark i:nth-child(2){width:72%}
 .mark i:nth-child(3){width:44%}
 .brand:active .mark{transform:scale(.94)}
-.ctrls{display:flex;align-items:center;gap:2px}
-.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:20px;color:var(--i2);flex:none}
+.ctrls{display:flex;align-items:center;gap:var(--sp1)}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:20px;color:var(--i2);flex:none}
 .ic{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .ic.sm{width:15px;height:15px}
 .ic.fill{fill:currentColor;stroke:none}
@@ -265,7 +265,7 @@ iframe.f-media{opacity:1}
   .rows{grid-template-columns:minmax(0,1fr)}
 }
 @container (max-width: 560px){
-  .bar,.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   .tabs{top:calc(56px + env(safe-area-inset-top));margin:32px -16px 0;padding:8px 16px}
   .seg{display:flex;width:100%}
   .seg-tabs > .tab,.seg > .more-wrap{flex:1 1 auto;justify-content:center}
@@ -287,11 +287,8 @@ iframe.f-media{opacity:1}
 }
 @container (max-width: 560px){
   .focus{gap:4px;padding:0 4px;font-size:0.75rem}
-  .ctrls{gap:0}
 }
 @container (max-width: 400px){
-  .brand{gap:8px;font-size:0.9375rem}
-  .iconbtn{width:38px}
   .srcbtn{padding:0 8px}
   .focus{gap:0;padding:0;font-size:0.625rem}
 }
@@ -467,10 +464,7 @@ iframe.f-media{opacity:1}
 .lead-title,.d-title{letter-spacing:-.035em}
 .row-title{letter-spacing:-.01em;line-height:1.3}
 .kaart{background:var(--card);border:1px solid var(--line);border-top-color:var(--top);border-radius:20px;box-shadow:var(--shadow)}
-.brand{gap:0;font-size:20px;font-weight:700;letter-spacing:-.045em}
 .brand-punt{color:#E11D48;font-size:32px;line-height:0}
-.bar{max-width:var(--page-max);height:var(--hh);padding-inline:var(--page-pad)}
-.iconbtn{width:44px;height:44px}
 /* Lijstpagina's scrollen natuurlijk; de optionele kaartfeed houdt zijn eigen scrolgebied. */
 .app-feed:has(.redactie){height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .shell{height:auto;min-height:100dvh;overflow:visible}
@@ -611,7 +605,7 @@ iframe.f-media{opacity:1}
   :root[data-theme="dark"]{--glass:rgba(11,12,15,.8);--shadow:none;--float:0 24px 48px -12px rgba(0,0,0,.8)}
   :root{--hh:76px}
   body:has(.zoek-knop) .ctrls{padding-right:52px}
-  .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2));width:44px;border:0;background:transparent;box-shadow:none}
+  .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2))}
   .zweef{width:354px;opacity:.98}
 }
 @media (max-width:1020px){
@@ -644,11 +638,14 @@ iframe.f-media{opacity:1}
 .tabs.horizontaal .seg{display:block}
 .tabs.horizontaal .seg-tabs::-webkit-scrollbar{display:none}
 .leesinstellingen{position:relative}
-.leesinstellingen summary{width:44px;height:44px;display:grid;place-items:center;cursor:pointer;list-style:none;border-radius:50%}
+.leesinstellingen summary{display:grid;place-items:center;cursor:pointer;list-style:none}
 .leesinstellingen summary::-webkit-details-marker{display:none}
 .leesinstellingen:not([open]) .leesmenu{display:none}
-.bar{overflow:visible}
-@media (max-width:374px){.brand{font-size:18px}.bar{gap:4px;padding-inline:12px}.ctrls .iconbtn,.leesinstellingen summary{width:36px;height:40px}}
+.topbar :is(.iconbtn,.leesinstellingen summary){width:44px;height:44px;flex:none;border:1px solid transparent;border-radius:var(--rad2);background:transparent;color:var(--i2);font-family:var(--sn)}
+.topbar :is(.iconbtn[aria-pressed="true"],.leesinstellingen[open] summary){background:var(--r2);border-color:var(--top);color:var(--ink)}
+@media (hover:hover){.topbar :is(.iconbtn,.leesinstellingen summary):hover{background:var(--r2);color:var(--ink)}}
+.leesinstellingen summary:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+@media (max-width:374px){.brand{font-size:17px}.bar{padding-inline:8px}}
 @media (min-width:1200px){
   /* Een eigen rij houdt alle rubrieken vrij van de kopknoppen, ook zonder glasfilter. */
   .tab{height:44px;background:transparent}
@@ -658,7 +655,7 @@ iframe.f-media{opacity:1}
 @media (min-width:1021px){.zweef{display:none}
               }
 .kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
-@media(max-width:480px){.bar:has(.kop-bewaard){gap:4px}.bar:has(.kop-bewaard) .ctrls{gap:0}.bar:has(.kop-bewaard) .ctrls .iconbtn,.bar:has(.kop-bewaard) .leesinstellingen summary{width:36px;height:44px;flex:none}.kop-bewaard{position:relative;min-width:36px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:3px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar:has(.kop-bewaard) .wx-knop{padding:0 4px;gap:3px}}
+@media(max-width:480px){.bar{gap:4px}.topbar :is(.iconbtn,.leesinstellingen summary){width:36px;height:40px}.kop-bewaard{position:relative;min-width:36px;min-height:40px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:1px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar .wx-knop{padding:0 2px;gap:3px}}
 .nf-tabs .fbar{display:none}
 .detail{position:relative}
 @media (min-width:1021px){.redactie .besproken-herhaal{display:none}}
@@ -667,3 +664,4 @@ iframe.f-media{opacity:1}
 .nf-main:has(.redactie) > h1{display:none}
 .app.zweef{background:var(--bar)}
 /* #2612: vaste balken mogen de laatste inhoud (voettekst) nooit afdekken: ruimte = balk + deelknop + safe area. */
+@media(max-width:349px){.topbar .brand{font-size:14px}.topbar .bar{padding-inline:6px}}
