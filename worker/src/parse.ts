@@ -165,12 +165,7 @@ function extraFeedTekst(b: string, pn: (n: string[]) => string[], s: string): st
     if (t.length > best.length) best = t;
   }
   // Bewaar iets meer dan de AI-invoer, zodat inkorten nog een volgende voorwaarde kan zien.
-  if (best.length <= s.length + 20) {
-    // Korte tekst alleen opschonen als er dubbel gecodeerde entiteiten of WordPress-staart in staan.
-    const schoon = schoneFeedTekst(s);
-    return schoon !== s && /&(?:amp|lt|gt|quot|apos|nbsp|hellip|ndash|mdash|rsquo|lsquo|rdquo|ldquo|euro|#\d+);|verscheen eerst op|appeared first on/i.test(s)
-      ? schoon : "";
-  }
+  if (best.length <= s.length + 20) return "";
   if (best.length <= 3000) return best;
   return best.slice(0, 3000).replace(/\s+\S*$/, "");
 }

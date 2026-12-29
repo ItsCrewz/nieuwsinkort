@@ -31,7 +31,7 @@ function maakCtx(cands: Cand[], aiRun: (m: string, o: any) => Promise<any>, opts
 
 import { fotos } from "../../worker/src/run-media";
 import { parseFeed } from "../../worker/src/parse";
-import { heleZinnen } from "../../worker/src/samenvat-invoer";
+import { heleZinnen, uitgebreideInvoer } from "../../worker/src/samenvat-invoer";
 
 async function draai(c: any) {
   await samenvattingen(c);
@@ -118,8 +118,6 @@ assert.equal(e.feedTekst, lang);
 assert.equal(parse(rss).feedTekst, undefined);
 const atom = parseFeed('<feed><entry><title>Vermiste man</title><link href="https://www.nhnieuws.nl/a"/><summary>' + rss + '</summary><content type="html">' + lang + "</content></entry></feed>", "https://www.nhnieuws.nl/rss")[0];
 assert.equal(atom.feedTekst, lang);
-assert.equal(parse("Brighton &amp;amp; Hove Albion speelt vanavond tegen een andere club uit de competitie.").feedTekst,
-  "Brighton & Hove Albion speelt vanavond tegen een andere club uit de competitie.");
 
 const begin = "De gemeente geeft vandaag aanvullende informatie over de nieuwe regeling voor bewoners.";
 const claim = "Bewoners ontvangen een vergoeding voor de kosten van hun verwarming.";
@@ -202,3 +200,49 @@ console.log("✓ feedvelden en HTML worden opgeschoond met behoud van hele zinne
   assert.ok(w.prompts.every((p) => !p.includes(extra)), "verzamelpagina blijft beperkt");
 }
 console.log("✓ budget, eerder bewaarde samenvattingen en verzamelpagina's blijven ongewijzigd");
+
+{
+  const nrc = {
+  "href": "https://www.nrc.nl/nieuws/2026/12/29/eigenaren-van-risicohonden-moeten-straks-verplicht-op-cursus-om-bijtincidenten-terug-te-dringen-een-hond-is-geen-disney-dier-a4944582",
+  "t": "Nieuwe eigenaren van risicohonden moeten straks verplicht op cursus om bijtincidenten terug te dringen. ‘Een hond is geen Disney-dier’",
+  "s": "Vanaf 2028 moeten nieuwe eigenaren van risicohonden verplicht op cursus om bijtincidenten terug te dringen. Welke dieren precies in die categorie vallen, wordt begin 2027 bekendgemaakt. Groot en sterk betekent niet per definitie agressief en ongeremd, zeggen trainers."
+};
+  const art: string[] = [
+  "Hondentrainers Wenda Las van Bennekom (links) en Jennifer Finkelnberg met American pitbullterriër Phantom.",
+  "Geen moment verliest ze de grote, zwarte American pitbullterriër uit het oog. Elke keer als Jennifer Finkelnberg (37) de deur van haar kantoortje opendoet, op een industrieterrein in Alphen aan den Rijn, grijpt ze Phantom bij de halsband, om te voorkomen dat hij de benen neemt. „Phantom luisterde altijd goed, maar hij is doof aan het worden”, legt Finkelnberg uit. „Hij is al dertien, behoorlijk bejaard voor dit ras. Soms vergeet hij dat en dan is Phantom echt een lomperd. Verder is het een schatje, hoor.”",
+  "In de naastgelegen hal, een soort gymzaaltje met rubbertegels, geeft Finkelnberg met haar bedrijf KynoHulp trainingen aan eigenaren van risicohonden. „Meestal een-op-een”, zegt ze, want het is intensief en vereist de volle aandacht – van zowel hond als eigenaar."
+];
+  const { w, run } = wereld(nrc.href);
+  w.cand = { ...w.cand, cat: "haarlem", site: "NRC", t: nrc.t, s: nrc.s };
+  w.artikel = art.join(" ");
+  w.st = { datum: "2026-12-28", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {},
+    art: { [normLink(nrc.href)]: art }, artJ: {}, artAt: { [normLink(nrc.href)]: t0 } };
+  await run(0);
+  const prompt = w.prompts.find((p) => p.includes("Vat elk bericht samen") && p.includes("Berichten:\n"));
+  assert.ok(prompt);
+  const berichten = JSON.parse(prompt!.slice(prompt!.lastIndexOf("Berichten:\n") + 11));
+  const bericht = berichten[0];
+  assert.equal(bericht.titel, nrc.t);
+  assert.ok(bericht.tekst.startsWith(nrc.s + " // "));
+  assert.ok(bericht.tekst.includes("Vanaf 2028 moeten nieuwe eigenaren van risicohonden verplicht op cursus"));
+  assert.ok(bericht.tekst.includes("Welke dieren precies in die categorie vallen, wordt begin 2027 bekendgemaakt."));
+  assert.ok(bericht.tekst.includes("KynoHulp"));
+  assert.ok(bericht.tekst.slice(nrc.s.length + 4).length <= 1500);
+}
+{
+  const basis = "Vanaf 2028 moeten nieuwe eigenaren van risicohonden verplicht op cursus. // De tweede bron noemt een andere doelgroep.";
+  const promotie = [
+    "Sign up for our free newsletter here",
+    "Every week, our editors pick the AI news that matters. No hype, no spam.",
+    "Prices are in USD before tax. You may be charged in your local currency.",
+    "Schrijf u in voor onze nieuwsbrief.",
+  ].join("\n");
+  const uit = uitgebreideInvoer(basis, [lang + " Ad Ad\n" + promotie]);
+  assert.equal(uit, basis + " // " + lang);
+  const langere = Array.from({ length: 40 }, (_, i) => "Dit is aanvullende alinea " + i + " met nieuwe informatie over de regeling.").join("\n");
+  const begrensd = uitgebreideInvoer(basis, [langere]);
+  assert.ok(begrensd.startsWith(basis + " // "));
+  assert.ok(begrensd.length - basis.length - 4 <= 1500);
+  assert.equal(uitgebreideInvoer(lang, [lang]), lang, "geen aanvulling zonder nieuwe informatie");
+}
+console.log("✓ NRC: oorspronkelijke datum en doelgroep blijven in de prompt; extra tekst wordt opgeschoond en begrensd");

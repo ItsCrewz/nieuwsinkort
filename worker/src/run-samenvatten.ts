@@ -25,6 +25,7 @@ import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster
 import { clusterHash, vindClusterSum } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
 import { uitgebreideInvoer } from "./samenvat-invoer";
+import { schoneFeedTekst } from "./parse";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
 import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
@@ -606,23 +607,13 @@ export async function budget(c: RunCtx) {
       // Alleen volledig nieuwe samenvattingen onder 70% van het AI-budget; correcties en caches blijven zoals ze waren.
       if (!vorige && !c.artikelGewijzigd?.has(k.key) && !c.herzienClusters?.has(k.key) && tier() === 1 && !cs.some((b) => verzamelUrl(b.href))) {
         const hoofd = cs[0];
-        const delen = cs.map((b) => invoerBijKop(b.s || "", b.href));
         const l = normLink(hoofd.href);
         // Tekst uit de feed zelf gaat voor; anders de al opgeslagen artikeltekst van de hoofdbron.
         const feed = hoofd.feedTekst || "";
-        if (feed && feed.length < 300 && hoofd.s && feed.length < hoofd.s.length && !jinaT) {
-          // Opgeschoonde korte feedtekst vervangt alleen de oorspronkelijke omschrijving.
-          tekst = [feed, ...delen.slice(1)].join(" // ").slice(0, 900);
-        } else {
-          const feedInvoer = uitgebreideInvoer(tekst, delen, feed ? [feed] : []);
-          if (feedInvoer !== tekst) tekst = feedInvoer;
-          else {
-            const artikel = artikelTekstCache(st, l);
-            if (artikel.length >= 300) {
-              const al = st.art?.[l]?.filter((x) => typeof x === "string" && x.trim()).join("\n") || "";
-              tekst = uitgebreideInvoer(tekst, delen, [al]);
-            }
-          }
+        if (feed) tekst = uitgebreideInvoer(tekst, [feed]);
+        if (tekst === oorspronkelijkeTekst && artikelTekstCache(st, l).length >= 300) {
+          const al = st.art?.[l]?.filter((x) => typeof x === "string" && x.trim()).join("\n") || "";
+          tekst = uitgebreideInvoer(tekst, [schoneFeedTekst(al)]);
         }
       }
       const extraGebruikt = tekst !== oorspronkelijkeTekst;

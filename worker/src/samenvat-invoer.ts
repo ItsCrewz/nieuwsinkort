@@ -30,30 +30,45 @@ export function heleZinnen(tekst: string, max = EXTRA_INVOER_MAX): string {
   return n ? t.slice(0, delen[n - 1].eind).trim() : "";
 }
 
-const AANVULLENDE_VOORWAARDE = /\b(?:mits|tenzij|alleen|uitsluitend|uitgezonderd|voorwaarde|voorwaarden|niet|waarschuwing|waarschuwt|let op|only|unless|except|not|warning|112)\b/i;
-
 const plat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Kiest de langste beschikbare tekst; behoudt de oorspronkelijke invoer als die niet al is opgenomen en nog past. */
-export function uitgebreideInvoer(basisOud: string, delen: string[], kandidaten: string[]): string {
-  const opties = kandidaten.map((k) => heleZinnen(k)).filter((k) => k.length >= 300);
-  opties.sort((a, b) => b.length - a.length);
-  const beste = opties[0];
-  if (!beste || beste.length < basisOud.length + 50) return basisOud;
-  // Behoud aanvullende voorwaarden uit de oorspronkelijke invoer die in de langere tekst ontbreken.
-  const bestePlat = plat(beste);
-  const voorwaarden: string[] = [];
-  for (const d of delen) {
-    for (const z of zinnen(d || "")) {
+// Alleen herkenbare promotie uit de extra invoer; de oorspronkelijke invoer blijft ongemoeid.
+const PROMOTIE: RegExp[] = [
+  /\b(?:Sign up|Subscribe) (?:for|to) (?:our|the|my)\b[^.!?\n]{0,100}\b(?:newsletters?|daily emails?)\b[^.!?\n]{0,60}[.!?]?/gi,
+  /\b(?:Sign up|Subscribe) (?:for|to)\b[^.!?\n]{0,100}\bour (?:free |daily |weekly )*newsletter\b[^.!?\n]{0,60}[.!?]?/gi,
+  /\bThis is an extract from [^.!?\n]{0,100}\bnewsletter\b[^.!?\n]{0,100}[.!?]?/gi,
+  /(?:\bLiving in [^.!?\n]{1,40}\?\s*)?\bTry the Guardian[^.!?\n]{0,100}\bnewsletter\b[^.!?\n]{0,60}[.!?]?/g,
+  /\bSubscribe (?:now|for free here)\b[^.!?\n]{0,60}[.!?]?/g,
+  /\bEvery week, our editors pick the AI news that matters\.(?:\s*No hype, no spam\.)?/gi,
+  /\bPrices are in USD before tax\.(?:\s*You may be charged in your local currency\.)?/gi,
+  /(?:\b(?:Wil je|Wilt u|Wil jij)\b[^.!?\n]{0,120}\?\s*)?\b(?:Schrijf|Meld)\s+(?:je|jij|u)\s+(?:nu\s+|hier\s+|gratis\s+|ook\s+)*(?:aan|in)\s+voor\s+(?:onze|ons|de|het)\s+[^.!?\n]{0,80}nieuwsbrie(?:f|ven)\b[^.!?\n]{0,60}[.!?]?/gmi,
+  /\bOntvang\b[^.!?\n]{0,120}\b(?:onze|de)\s+(?:dagelijkse\s+|gratis\s+)?(?:NOS[- ])?nieuwsbrie(?:f|ven)\b[^.!?\n]{0,80}[.!?]?/gmi,
+  /\bDeze aflevering van De Dag luister je via NPO Luister[^.!?\n]{0,80}\./g,
+  /\bBevalt het\?\s*Vergeet je dan niet te abonneren\./g,
+  /(?:\bReageren\?\s*|\bWil je reageren\?\s*)\bMail (?:dan naar )?[\w.+-]+@nos\.nl\.?/g,
+  /^\s*(?:Ad(?:\s+Ad)*|Advertisement|Advertentie)\s*$/gm,
+];
+
+export function zonderPromotie(tekst: string): string {
+  let t = tekst.replace(/([.!?”"’)])[ \t]+Ad(?:[ \t]+Ad)*(?=[ \t]*(?:\n|$))/g, "$1");
+  for (const re of PROMOTIE) t = t.replace(re, "");
+  return t.split("\n").map((x) => x.replace(/[ \t]{2,}/g, " ").trim()).filter(Boolean).join("\n");
+}
+
+/** Behoudt de volledige oorspronkelijke invoer en voegt hooguit 1.500 tekens extra toe. */
+export function uitgebreideInvoer(basisOud: string, kandidaten: string[]): string {
+  const basisPlat = " " + plat(basisOud) + " ";
+  for (const kandidaat of kandidaten) {
+    const schoon = zonderPromotie(kandidaat);
+    if (schoon.length < 300) continue;
+    const extra = heleZinnen(schoon, EXTRA_INVOER_MAX);
+    if (!extra) continue;
+    const nieuw = extra.split("\n").flatMap((a) => zinnen(a)).some((z) => {
       const q = plat(z);
-      if (q && AANVULLENDE_VOORWAARDE.test(z) && /[.!?]["'”’)]?$/.test(z) && !bestePlat.includes(q) && !voorwaarden.includes(z)) voorwaarden.push(z);
-    }
+      return q && !basisPlat.includes(" " + q + " ");
+    });
+    if (!nieuw) continue;
+    return basisOud ? basisOud + " // " + extra : extra;
   }
-  if (!voorwaarden.length) return beste;
-  const aanvulling = voorwaarden.join(" ");
-  if (aanvulling.length > 500) return basisOud;
-  if (beste.length + 4 + aanvulling.length <= EXTRA_INVOER_MAX) return beste + " // " + aanvulling;
-  const korter = heleZinnen(beste, EXTRA_INVOER_MAX - 4 - aanvulling.length);
-  const uit = korter + " // " + aanvulling;
-  return korter.length >= 300 && uit.length >= basisOud.length + 50 ? uit : basisOud;
+  return basisOud;
 }
