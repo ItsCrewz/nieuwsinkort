@@ -12,7 +12,7 @@ import { BionicText } from "./ui";
 import { CAT_LABEL } from "./tabs";
 import { Icon } from "./icons";
 import { fotos, heeftLeesVerder, leesVerderNaam } from "./leesverder";
-import { veiligeUrl } from "./url";
+import { veiligeBronlink, veiligeUrl } from "./url";
 import { voorlaadMeer, prefetchMeer } from "./meer";
 import { markeerDelen, zoekFragment } from "./zoek";
 import { laadDetail } from "./app-detail";
@@ -111,7 +111,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
         </span>
       </div>
       <h2 className="nc-title">
-        <a href={berichtHref(pad)} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail}>
+        <a href={item.alleenLink ? veiligeBronlink(bronnen) : berichtHref(pad)} onClick={item.alleenLink ? undefined : click} onPointerDown={item.alleenLink ? undefined : laadDetail} onMouseEnter={item.alleenLink ? undefined : laadDetail}>
           <ZoekTekst tekst={item.kop} query={zoekterm} heleWoorden={heleWoorden} />
         </a>
       </h2>

@@ -32,10 +32,10 @@ function zetMeta(html: string, attr: "name" | "property", sleutel: string, waard
 }
 export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwant: Verwant[] = []): string {
   const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = indexeerbaar(item);
-  const toonTekst = indexeer || (item.officieel === true && officieelToegelaten(item));
+  const toonTekst = !item.ruw && !item.alleenLink && (item.geverifieerd === true || (item.officieel === true && officieelToegelaten(item)));
   const tekst = toonTekst ? item.ai || "" : "";
   // Neem een volledig gecontroleerd veld over. Een afgekapt veld kan zijn doelgroep of voorwaarde verliezen.
-  const desc = (indexeer ? [tekst, item.samenvatting, ...(item.punten || []), title]
+  const desc = (indexeer && toonTekst ? [tekst, item.samenvatting, ...(item.punten || []), title]
     .map((veld) => veld?.replace(/\s+/g, " ").trim())
     .find((veld) => veld && veld.length <= 155) : undefined) || "Het nieuws van vandaag in het kort.";
   const open = openKaart(item);

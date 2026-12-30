@@ -14,9 +14,9 @@ export function veiligGepubliceerdItem<T>(item: T): T {
   const bronnen = lijst(i.bronnen).filter(obj);
   const vervuildeLink = i.alleenLink === true && (typeof i.ai !== "string" || !i.ai.startsWith("Lees bij ") ||
     !!i.samenvatting || !!i.meer || lijst(i.punten).length > 0 || lijst(i.aanvulling).length > 0);
-  const bron = bronnen.map((b) => [b.ft, b.fd].filter((s) => typeof s === "string").join("\n")).filter(Boolean).join("\n");
-  const voorwaarde = i.alleenLink !== true && bron && voorwaardeFout(i, bron);
-  if (!onveilig(i) && !vervuildeLink && !voorwaarde) return item;
+  // Alleen expliciet bronbewijs kan aantonen dat een voorwaarde in de gepubliceerde tekst ontbreekt.
+  const bron = bronnen.flatMap((b) => [b.ft, b.fd]).filter((s) => typeof s === "string" && s.trim()).join("\n");
+  if (!onveilig(i) && !vervuildeLink && (i.alleenLink || !bron || !voorwaardeFout(i, bron))) return item;
   const titel = bronnen.find((b: any) => typeof b.ft === "string" && b.ft.trim())?.ft;
   const uit: any = maakControleTerugval({ ...i, bronnen }, titel);
   delete uit.meer;

@@ -5,7 +5,7 @@ import type { Item } from "./types";
 
 // Ook ruwe berichten kunnen op de kaart ingekort zijn en bronnen hebben.
 export function heeftLeesVerder(item: Item): boolean {
-  return !officieleKaart(item) && !!(item.meer || item.ai?.trim() || item.samenvatting?.trim() || item.punten?.length);
+  return !item.alleenLink && !officieleKaart(item) && !!(item.meer || item.ai?.trim() || item.samenvatting?.trim() || item.punten?.length);
 }
 
 // #1278: de zichtbare tekst "Lees verder" blijft vooraan, de kop maakt de bestemming herkenbaar voor schermlezers.
