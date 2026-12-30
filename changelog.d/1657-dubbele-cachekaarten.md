@@ -1,1 +1,1 @@
-- Een extra nieuwskaart uit de cache blijft weg als ze mogelijk hetzelfde feit beschrijft als een gewone kaart of een eerder toegelaten cachekaart en het samenvoegoordeel ontbreekt. Dit kost geen extra AI-aanroepen.
+- Een extra nieuwskaart uit de cache blijft weg als ze mogelijk hetzelfde feit beschrijft als een zichtbare kaart en het samenvoegoordeel ontbreekt, of als de groepering een vastgesteld duplicaat gescheiden houdt. Dit kost geen extra AI-aanroepen.

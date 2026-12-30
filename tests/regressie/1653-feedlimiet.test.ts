@@ -187,6 +187,77 @@ await test("#1657: twee beschrijvingen van de Fiat Koala leveren onder de feedli
   }
 });
 
+await test("#1657: een sterkere cachegroep verdringt een bekend samenvoegoordeel niet", async () => {
+  const vers: Entry = {
+    t: "Een afgedekte elektrische Koala staat klaar voor de Belgische autoshow",
+    s: "De Italiaanse fabrikant brengt mogelijk zijn kleinste elektrische auto mee.",
+    l: "https://www.autoblog.nl/nieuws/koala-autoshow", d: nu + 2000,
+  };
+  const cacheEen: Entry = {
+    t: "Stadswagentje houdt bezoekers in spanning",
+    s: "De Belgische autoshow zou de presentatie van de Fiat Koala krijgen.",
+    l: "https://www.autoweek.nl/autonieuws/artikel/italiaans-primeurtje/", d: nu,
+  };
+  const cacheTwee: Entry = {
+    t: "Compacte vierzitter uit Turijn wacht op onthulling",
+    s: "Bezoekers moeten tot de opening geduld hebben.",
+    l: "https://www.autoblog.nl/nieuws/primeur-in-de-heizel", d: nu + 1000,
+  };
+  const cacheKop = "Een stadswagentje verstopt onder het zeil in de Heizel";
+  const opgeslagen = [{
+    kop: "Elektrische Koala van Fiat vermoedelijk te zien op autobeurs",
+    ai: "De Italiaanse fabrikant heeft vermoedelijk zijn kleinste elektrische auto onder een doek gezet op zijn stand in Brussel.",
+    samenvatting: "Op de Belgische autoshow verwacht Fiat de Koala te onthullen. De fabrikant houdt de stadsauto voorlopig nog afgedekt.",
+  }, {
+    kop: cacheKop,
+    ai: "De Italiaanse fabrikant heeft zijn elektrische Koala onder een doek op zijn stand in Brussel gezet.",
+    samenvatting: "Op de Belgische autoshow wordt het kleinste model van Fiat waarschijnlijk onthuld.",
+  }, {
+    kop: cacheKop,
+    ai: "Onder de hoes schuilt volgens kenners een compacte vierzitter uit Turijn die binnenkort aan bezoekers wordt gepresenteerd.",
+    samenvatting: "Volgens aanwezigen verdwijnt het doek pas bij de opening. Voorlopig zien bezoekers alleen het silhouet.",
+  }];
+  const st = budgetOp();
+  for (const [i, e] of [vers, cacheEen, cacheTwee].entries()) {
+    const link = normLink(e.l), s = { ...opgeslagen[i], punten: [] };
+    st.links[link] = link;
+    st.sums[link] = {
+      ...s, at: nu, geverifieerd: verificatieMerk(s),
+      bronVersie: { rss: { [tekstHash(link)]: bronTekstKern(e.t + "\n" + e.s) }, art: {} },
+    };
+  }
+  const basis = await draai(recente, structuredClone(st), tijd, [vers], 1);
+  const onderLimiet = [...recente, cacheEen];
+  const eerste = await draai(onderLimiet, structuredClone(st), tijd, [vers, cacheTwee], 1);
+  assert.equal(eerste.c.cacheItems?.length, 2);
+  assert.deepEqual(eerste.c.items, basis.c.items, "zonder het oordeel blokkeert het onbekende paar");
+  const gewoon = basis.c.items[0];
+  const extra = eerste.c.cacheItems!.find((i) => i.bronnen[0].href === cacheEen.l)!;
+  const cache: DagCache = {};
+  const samengevoegd = await verifieerDag([gewoon, extra], {
+    cache, nu: tijd, vraag: async () => '{"paren":[{"id":"0:1","zelfde":true}]}',
+  });
+  assert.equal(samengevoegd.length, 1);
+  assert.equal(Object.keys(cache).length, 1, "het samenvoegoordeel is gecachet");
+
+  const tweede = await draai(onderLimiet, { ...st, dagOordelen: cache }, tijd, [vers, cacheTwee], 1);
+  const echteTijd = Date.now;
+  try {
+    Date.now = () => tijd;
+    const publiek = merge(null, { items: tweede.c.items, gegenereerd: new Date(tijd).toISOString() });
+    assert.deepEqual(publiek.items.map((i: { kop: string }) => i.kop), [opgeslagen[0].kop]);
+  } finally {
+    Date.now = echteTijd;
+  }
+  assert.deepEqual(tweede.c.items, basis.c.items);
+  assert.deepEqual(tweede.aiCalls, []);
+  assert.deepEqual(tweede.jobs, basis.jobs);
+
+  const alleCache = { items: [], cacheItems: [gewoon, ...eerste.c.cacheItems!], st: { dagOordelen: cache }, now: tijd } as unknown as RunCtx;
+  await voegCachekaartenToe(alleCache);
+  assert.deepEqual(alleCache.items, [gewoon], "ook tussen twee extra cachegroepen blijft het bij één kaart");
+});
+
 const zonderExtra = await draai(recente, budgetOp(), tijd, [zelfdeVerhaal]);
 assert.equal(verhaalKaarten(zonderExtra.c).length, 0, "de gewone kandidaat heeft geen kaart");
 const metExtra = await draai([...recente, oud], budgetOp(), tijd, [zelfdeVerhaal]);

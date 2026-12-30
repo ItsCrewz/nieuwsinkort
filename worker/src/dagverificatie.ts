@@ -131,27 +131,37 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   const oud = Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at);
   for (const k of oud.slice(256)) delete cache[k];
   const index = new Map(items.map((i, n) => [i, n]));
-  const groepen = dagGroepen(items, (a, b) => {
+  const samenvoegscore = (a: T, b: T) => {
     if (basis?.has(a) && basis.has(b)) return 0;
     const score = vergelijk(a, b);
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
-  });
-  if (!basis) return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
-
-  const onbekend = new Map<number, number[]>();
-  for (const { a, b } of wachtend) {
-    if (!onbekend.has(a)) onbekend.set(a, []);
-    if (!onbekend.has(b)) onbekend.set(b, []);
-    onbekend.get(a)!.push(b);
-    onbekend.get(b)!.push(a);
+  };
+  if (!basis) {
+    const groepen = dagGroepen(items, samenvoegscore);
+    return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
   }
+
+  const blokkeert = new Map<T, Set<T>>();
+  const bewaarPaar = (a: T, b: T) => {
+    if (!blokkeert.has(a)) blokkeert.set(a, new Set());
+    if (!blokkeert.has(b)) blokkeert.set(b, new Set());
+    blokkeert.get(a)!.add(b);
+    blokkeert.get(b)!.add(a);
+  };
+  for (const { a, b } of wachtend) bewaarPaar(items[a], items[b]);
+  const groepen = dagGroepen(items, (a, b) => {
+    const score = samenvoegscore(a, b);
+    // Een sterkere groep kan een samenvoegbaar paar alsnog uit elkaar houden.
+    if (score >= 0.9) bewaarPaar(a, b);
+    return score;
+  });
   const zichtbaar = new Set(basis);
   return groepen.flatMap((leden) => {
     const gewoon = leden.find((i) => basis.has(i));
     if (gewoon) return [gewoon];
     // Vergelijk met alle gewone kaarten en de eerder toegelaten cachegroepen.
-    if (leden.some((i) => onbekend.get(index.get(i)!)?.some((n) => zichtbaar.has(items[n])))) return [];
+    if (leden.some((i) => [...(blokkeert.get(i) || [])].some((ander) => zichtbaar.has(ander)))) return [];
     for (const i of leden) zichtbaar.add(i);
     return [voegDagSamen(leden)];
   });
