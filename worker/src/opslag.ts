@@ -2,7 +2,6 @@
 // van 50 minuten zodat een uurlijkse cron gedrag en inhoud houdt. State en caches staan primair in DO-opslag.
 // Pure logica (geen Cloudflare-imports), getest met nep-opslag in tests/kv-opslag.test.ts.
 import { zonderOphaaltijd } from "../../src/youtube-api";
-import { tekstHash } from "../../src/teksthash";
 
 /** Hartslag: bij uurlijks draaien (±60 min tussen runs) is een schrijfactie altijd "aan de beurt"; 50, niet 60, vangt jitter op. */
 export const HARTSLAG_MS = 50 * 60e3;
@@ -56,12 +55,6 @@ export async function voegTellerToe(opslag: Opslag, regel: TellerRegel) {
 
 // ---------------------------------------------------------------- KV alleen bij wijziging
 export type KvStand = Record<string, { at: number; h?: string; intrekking?: string }>;
-
-/** Alleen gewijzigde intrekkingen gaan buiten de gewone publicatiecadans om. */
-export function intrekkingMerk(uur: { ingetrokken?: string[]; ingetrokkenBronmerken?: string[] }): string | undefined {
-  const ids = uur.ingetrokken || [], links = uur.ingetrokkenBronmerken || [];
-  if (ids.length || links.length) return tekstHash(JSON.stringify([[...new Set(ids)].sort(), [...new Set(links)].sort()]));
-}
 
 /** Schrijven als er nog nooit geschreven is, de inhoud (hash) anders is, de laatste write `max` of ouder is, of de klok terugliep. */
 export function moetSchrijven(vorig: { at: number; h?: string } | undefined, h: string | undefined, nu: number, max = HARTSLAG_MS): boolean {

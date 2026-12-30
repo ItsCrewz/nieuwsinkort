@@ -228,7 +228,7 @@ test("een echte data-vooraf-respons met uurgeneratie bewijst geen uurmerge", asy
       });
     } finally { Date.now = nu; }
   })();
-  assert.deepEqual(gelezen, ["data-vooraf"]);
+  assert.deepEqual(gelezen, ["data-vooraf", "uur"]);
   const publiek = await respons.text();
   assert.equal(publiek, body);
   const meet = (responsbron?: "data-vooraf") => {

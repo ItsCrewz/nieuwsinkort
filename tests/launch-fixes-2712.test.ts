@@ -28,7 +28,7 @@ const vraag = (pad = "/data.json", h: Record<string, string> = {}, e: any = env)
 await t("C1: gelijktijdige missers delen één berekening; daarna uit de edgecache zonder KV", async () => {
   const rs = await Promise.all(Array.from({ length: 10 }, () => vraag()));
   assert.ok(rs.every((r) => r.status === 200 && r.headers.get("etag") === tag));
-  assert.equal(kvLezingen, 1, "één KV-lezing voor 10 gelijktijdige verzoeken");
+  assert.equal(kvLezingen, 2, "één gedeelde lezing per KV-sleutel voor 10 gelijktijdige verzoeken");
   const voor = kvLezingen;
   for (let i = 0; i < 20; i++) assert.equal(await (await vraag(`/data.json?cb=${Math.random()}`)).text(), body, "willekeurige query deelt de cachesleutel");
   assert.equal(kvLezingen, voor, "geen KV-lezing bij een cachetreffer");
@@ -38,7 +38,7 @@ await t("C1: If-None-Match geeft 304 uit de cache, headers blijven", async () =>
   const r = await vraag("/data.json", { "If-None-Match": tag });
   assert.equal(r.status, 304); assert.equal(await r.text(), ""); assert.equal(r.headers.get("etag"), tag);
   assert.match(r.headers.get("cache-control") || "", /s-maxage=\d+/);
-  assert.equal(kvLezingen, 1);
+  assert.equal(kvLezingen, 2);
 });
 await t("C1: statisch is een aparte sleutel; een 503 wordt niet gecachet", async () => {
   winkel.clear(); puts = 0;

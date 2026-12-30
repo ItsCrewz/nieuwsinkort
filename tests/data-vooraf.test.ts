@@ -15,6 +15,7 @@ const dag = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam
 let assets = 0;
 const env = { ASSETS: { fetch: async () => { assets++; return Response.json(S); } }, NIEUWS: { get: async (key: string, opts: { type: "json" | "text"; cacheTtl?: number }) => {
   if (key === "data-vooraf") { assert.equal(opts.type, "text"); assert.equal(opts.cacheTtl, 60); return `${dag}\n${tag}\n${body}`; }
+  if (key === "uur") { assert.equal(opts.type, "json"); assert.equal(opts.cacheTtl, 60); return H; }
   throw new Error("onverwacht KV-verzoek");
 } } };
 let r = await onRequestGet({ request: new Request("https://site.test/data.json"), env });

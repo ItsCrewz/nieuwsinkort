@@ -12,6 +12,8 @@ import { DAGKAARTEN, MAX_DAGKAARTEN, begrensDagstand, herstelDagkaarten, schrijf
 import { Fetcher, runJob, type Job, type Res } from "../../worker/src/ophalen";
 import { DEEL_MAX, REM_HARTSLAG } from "../../worker/src/opslag";
 import { parseFeed } from "../../worker/src/parse";
+import { fotos } from "../../worker/src/run-media";
+import { budget, items, kandidaten, samenvattingen } from "../../worker/src/run-samenvatten";
 import type { RunCtx } from "../../worker/src/run-ctx";
 import { kvOpslaan } from "../../worker/src/run-opslaan";
 import { etag, onRequestGet, voorafTekst } from "../../functions/data.json";
@@ -25,6 +27,102 @@ const href = echt.bronnen[0].href;
 const feed = "https://voorbeeld.test/rss";
 const rubriekfeed = "https://voorbeeld.test/rubriek/rss";
 const invoer = { l: href, t: echt.bronnen[0].ft || echt.kop, s: "In het grensgebied zijn 25 krijgsgevangenen uitgewisseld.", d: echt.t!, feedId: "urn:nieuws:voorbeeld" };
+const brontekst = { ...invoer, s: "Oekraïne en Rusland hebben in het grensgebied 25 krijgsgevangenen uitgewisseld. De twee landen bereikten een akkoord na gesprekken met bemiddelaars." };
+
+function nieuwsRuns() {
+  const waarden = new Map<string, unknown>();
+  const opslag = {
+    get: async (k: string) => structuredClone(waarden.get(k)),
+    put: async (k: string, v: unknown) => { waarden.set(k, structuredClone(v)); },
+  };
+  let st = { datum: ams(t0).iso, neurons: 0, calls: 0, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} } as RunCtx["st"];
+  const prompts: string[] = [];
+  let now = t0 - 5 * 60_000;
+  const tweedeFeed = "https://ander.test/rss";
+  return {
+    prompts,
+    run: async (algemeen: Partial<Res> = {}, rubriek: Partial<Res> = {}, tweede: Partial<Res> = {}, CAP = 20) => {
+      now += 5 * 60_000;
+      const groep = (naam: string, urls: string[]) => ({ g: "nl", s: { id: naam, naam, feeds: [] }, urls });
+      const c = {
+        A: ams(now), U: ams(now).iso, now, since: now - 3600e3, BUDGET: 9000, CAP, interval: 60, force: true, model: "testmodel",
+        st: structuredClone(st), opslag, srcFeeds: [groep(echt.bronnen[0].site, [feed, rubriekfeed]), groep(echt.bronnen[1].site, [tweedeFeed])],
+        R: new Map([[feed, algemeen], [rubriekfeed, rubriek], [tweedeFeed, tweede]]), statItems: [], meer: {},
+        tel: { opslag, kv: {} }, runner: { bewaarLlmDo: async () => {} }, voegYtToe: () => {}, verwerkYt: () => {},
+        env: {
+          NIEUWS: { get: async () => null, put: async () => {} },
+          FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_url: string, init: RequestInit) =>
+            Response.json((JSON.parse(String(init.body)).jobs as Job[]).map(({ url }) => ({ url, ok: true, status: 200, text: "" }))) }) },
+          AI: { run: async (_model: string, o: { messages: { content: string }[] }) => {
+            const prompt = o.messages[1].content;
+            prompts.push(prompt);
+            if (prompt.includes("Te controleren:")) return { response: JSON.stringify({ items: [{ id: 1, ok: true }] }) };
+            const aantal = prompt.includes("15 krijgsgevangenen") ? 15 : 25;
+            return { response: JSON.stringify({ items: [{ id: 1, kop: "Oekraïne en Rusland ruilen krijgsgevangenen",
+              ai: `Volgens de betrokken landen zijn ${aantal} krijgsgevangenen in het grensgebied uitgewisseld.`,
+              samenvatting: "De twee landen bereikten hierover een akkoord na gesprekken met bemiddelaars.", punten: [] }] }) };
+          } },
+        },
+      } as unknown as RunCtx;
+      await kandidaten(c);
+      await samenvattingen(c);
+      await budget(c);
+      await items(c);
+      await fotos(c);
+      await herstelDagkaarten(c);
+      await schrijfDagkaarten(c, true);
+      st = structuredClone(c.st);
+      return c;
+    },
+  };
+}
+
+test("een herziening met alleen bron A erft de ingetrokken bron B niet", async () => {
+  const { run, prompts } = nieuwsRuns();
+  const b = { ...brontekst, l: echt.bronnen[1].href };
+  const eerste = await run({ entries: [brontekst] }, {}, { entries: [b] });
+  assert.equal(eerste.items[0]?.bronnen.length, 2);
+  const correctie = { ...brontekst, s: brontekst.s.replace("25", "15") };
+  const tweede = await run({ entries: [correctie] }, {}, { ingetrokkenLinks: [b.l] });
+  assert.deepEqual(tweede.items[0]?.bronnen.map((bron: Item["bronnen"][number]) => bron.href), [href]);
+  assert.match(tweede.items[0].ai, /15 krijgsgevangenen/);
+  assert.deepEqual(Object.keys(Object.values(tweede.st.sums)[0].bronVersie!.rss), [tekstHash(normLink(href))]);
+  const achtergeblevenFeed = await run({ entries: [correctie] }, {}, { entries: [b] });
+  assert.deepEqual(achtergeblevenFeed.items[0]?.bronnen.map((bron: Item["bronnen"][number]) => bron.href), [href]);
+  assert.match((await run()).items[0]?.ai || "", /15 krijgsgevangenen/);
+  assert.equal(prompts.length, 4);
+});
+
+test("een oude algemene feed verdringt de correctie uit de rubriekfeed ook in latere runs niet", async () => {
+  const { run, prompts } = nieuwsRuns();
+  const algemeen = { entries: [brontekst] };
+  const correctie = { entries: [{ ...brontekst, t: "Oekraïne en Rusland stellen aantal krijgsgevangenen bij", s: brontekst.s.replace("25", "15") }] };
+  assert.match((await run(algemeen, algemeen)).items[0]?.ai || "", /25 krijgsgevangenen/);
+  for (let n = 0; n < 2; n++) {
+    const c = await run(algemeen, correctie, {}, 0);
+    assert.deepEqual(c.items.map((i) => [i.kop, i.alleenLink]), [[correctie.entries[0].t, true]]);
+  }
+  assert.equal(prompts.length, 2);
+  for (let n = 0; n < 2; n++) assert.match((await run(algemeen, correctie)).items[0]?.ai || "", /15 krijgsgevangenen/);
+  assert.match((await run(algemeen)).items[0]?.ai || "", /15 krijgsgevangenen/, "uitval van de rubriekfeed activeert de oude tekst niet");
+  assert.equal(prompts.length, 4);
+});
+
+test("later toegevoegde extra feedtekst start pas bij wijziging een herziening", async () => {
+  const { run, prompts } = nieuwsRuns();
+  await run({ entries: [brontekst] });
+  const lang = { ...brontekst, feedTekst: "Volgens de bemiddelaars zijn er 25 krijgsgevangenen over de grens gebracht. Hun familie is vlak voor de uitwisseling op de hoogte gebracht. Een hulporganisatie begeleidde de terugkeer en biedt de vrijgelaten mensen medische hulp." };
+  const toegevoegd = await run({ entries: [lang] });
+  assert(Object.values(toegevoegd.st.sums)[0].bronVersie?.extra?.[tekstHash(normLink(href))]);
+  await run({ entries: [brontekst] });
+  assert.equal(prompts.length, 2);
+  const correctie = { entries: [{ ...lang, feedTekst: lang.feedTekst.replace("25", "15") }] };
+  await run(correctie);
+  assert.equal(prompts.length, 4);
+  for (const prompt of prompts.slice(2)) assert.match(prompt, /15 krijgsgevangenen over de grens/);
+  await run(correctie);
+  assert.equal(prompts.length, 4);
+});
 
 function runner(env?: RunCtx["env"]) {
   let stand: Dagstand | undefined;
@@ -211,8 +309,11 @@ test("Pages trekt ook het afwijkende routine-ID voor dezelfde bronlink in", asyn
   assert.equal(body.ingetrokkenBronIds, undefined);
 });
 
-test("intrekking omzeilt de rem op uur en data-vooraf en maakt de oude ETag ongeldig", async (t) => {
+for (const tijdelijk of [false, true]) test(tijdelijk
+  ? "een mislukte vooraf-write kan de ingetrokken kaart niet tonen en wordt opnieuw geprobeerd"
+  : "intrekking omzeilt de rem op uur en data-vooraf en maakt de oude ETag ongeldig", async (t) => {
   let nu = t0;
+  let voorafFout = false;
   t.mock.method(Date, "now", () => nu);
   const opslagWaarden = new Map<string, unknown>();
   const opslag = {
@@ -227,7 +328,11 @@ test("intrekking omzeilt de rem op uur en data-vooraf en maakt de oude ETag onge
       const waarde = waarden.get(k);
       return waarde && (type === "json" || (typeof type === "object" && type.type === "json")) ? JSON.parse(waarde) : waarde ?? null;
     },
-    put: async (k: string, v: string) => { writes.push(k); waarden.set(k, v); },
+    put: async (k: string, v: string) => {
+      writes.push(k);
+      if (k === "data-vooraf" && voorafFout) throw new Error("Tijdelijke KV-fout");
+      waarden.set(k, v);
+    },
   };
   const stat = { ...ochtend, items: [echt] };
   const A = ams(t0);
@@ -251,7 +356,7 @@ test("intrekking omzeilt de rem op uur en data-vooraf en maakt de oude ETag onge
   const uur = JSON.parse(waarden.get("uur")!);
   const body = await berekenBody(stat, uur, { klaar: {} });
   // Het video-alarm heeft data-vooraf recenter geschreven dan uur.
-  waarden.set("data-vooraf", voorafTekst(A.iso, await etag(body), body, nu));
+  waarden.set("data-vooraf", voorafTekst(A.iso, await etag(body), body, nu, uur));
   const ks = opslagWaarden.get("kvstand") as Record<string, { at: number }>;
   ks["data-vooraf"].at = nu;
   opslagWaarden.set("kvDag", { dag: A.iso, n: REM_HARTSLAG + 1 });
@@ -259,12 +364,19 @@ test("intrekking omzeilt de rem op uur en data-vooraf en maakt de oude ETag onge
   assert.equal((await voor.json()).items[0].id, echt.id);
   const tag = voor.headers.get("etag")!;
   assert.equal((await vraag(tag)).status, 304);
+  voorafFout = tijdelijk;
   assert.deepEqual(await publiceer(5, true), ["uur", "data-vooraf"]);
+  if (tijdelijk) assert.doesNotMatch(waarden.get("data-vooraf")!, /intrekking=/);
   const na = await vraag(tag);
   assert.equal(na.status, 200);
   assert.notEqual(na.headers.get("etag"), tag);
   assert.deepEqual((await na.json()).items, []);
-  assert.deepEqual(await publiceer(10, true), []);
+  assert.deepEqual((await (await vraag()).json()).items, []);
+  voorafFout = false;
+  assert.deepEqual(await publiceer(10, true), tijdelijk ? ["data-vooraf"] : []);
+  assert.match(waarden.get("data-vooraf")!, /intrekking=[0-9a-f]{16}/);
+  assert.deepEqual(await publiceer(15, true), []);
+  assert.deepEqual((await (await vraag(tag)).json()).items, []);
 });
 
 test("de Fetcher roteert na feeduitval en trekt alleen HTTP 410 in", async (t) => {

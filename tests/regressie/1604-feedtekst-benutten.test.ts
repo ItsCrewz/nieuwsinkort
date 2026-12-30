@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
 import { cluster, normLink, type Cand } from "../../worker/src/cluster";
 import { isGeverifieerd } from "../../worker/src/verificatie";
+import type { State } from "../../worker/src/state";
 
 function maakCtx(cands: Cand[], aiRun: (m: string, o: any) => Promise<any>, opts: { now: number; st?: any }) {
   const st = opts.st || { datum: "2026-12-28", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} };
@@ -241,11 +242,14 @@ console.log("✓ #1653: een feedcorrectie gaat met de volledige RSS-invoer naar 
 {
   const { w, run } = wereld();
   await run(0);
-  const voor = JSON.stringify(Object.values(w.st.sums));
+  const [voor] = structuredClone(Object.values((w.st as State).sums));
   w.cand.feedTekst = lang;
   await run(5);
   assert.equal(w.samen, 1);
-  assert.equal(JSON.stringify(Object.values(w.st.sums)), voor, "eerder bewaarde samenvatting verandert niet");
+  const [na] = Object.values((w.st as State).sums);
+  assert.equal(Object.keys(na.bronVersie?.extra || {}).length, 1, "de eerste extra feedtekst krijgt een vingerafdruk");
+  assert.deepEqual({ ...na, bronVersie: { ...na.bronVersie, extra: undefined } },
+    { ...voor, bronVersie: { ...voor.bronVersie, extra: undefined } }, "eerder bewaarde samenvatting verandert niet");
 }
 {
   const { w, run } = wereld("https://www.computable.nl/2026/12/29/kort-betaalverkeer-en-meer/");

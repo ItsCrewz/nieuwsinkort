@@ -29,13 +29,13 @@ try {
 
   // Cache API: eerste aanvraag leest KV en schrijft de cache, de tweede niet; query telt niet mee
   let r = await bezoek(env, pad, wu); await Promise.all(pending);
-  assert.equal(r.status, 200); assert.equal(tel.reads, 1); assert.equal(puts, 1);
+  assert.equal(r.status, 200); assert.equal(tel.reads, 2); assert.equal(puts, 1);
   assert.equal(r.headers.get("cache-control"), "public, max-age=300, stale-while-revalidate=600");
   const tag = r.headers.get("etag")!; assert.ok(tag);
   r = await bezoek(env, `${pad}?fbclid=abc&utm_source=x`, wu);
-  assert.equal(r.status, 200); assert.equal(tel.reads, 1, "tweede aanvraag uit cache: geen KV-read"); assert.equal(puts, 1);
+  assert.equal(r.status, 200); assert.equal(tel.reads, 2, "tweede aanvraag uit cache: geen KV-read"); assert.equal(puts, 1);
   assert.ok((await r.text()).includes(`<link rel="canonical" href="https://nieuwsinkort.nl${pad}" />`), "canonical zonder query");
-  r = await bezoek(env, pad, wu, { "If-None-Match": tag }); assert.equal(r.status, 304); assert.equal(tel.reads, 1);
+  r = await bezoek(env, pad, wu, { "If-None-Match": tag }); assert.equal(r.status, 304); assert.equal(tel.reads, 2);
   // meerdere tags, zwakke vergelijking en wildcard (cachetreffer); niet-passend geeft 200 met inhoud en cacheheaders
   const sterk = tag.replace(/^W\//, "");
   for (const kop of [`"x", ${tag}`, sterk, `"x" , ${tag}, "y"`, "*"]) { r = await bezoek(env, pad, wu, { "If-None-Match": kop }); assert.equal(r.status, 304, kop); assert.equal(r.headers.get("etag"), tag); }

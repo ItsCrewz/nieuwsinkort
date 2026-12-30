@@ -59,7 +59,7 @@ try {
   let reads = 0;
   const env = { ASSETS: { fetch: async (r: Request | string) => String((r as Request).url ?? r).endsWith("/data.json") ? Response.json({}) : new Response(sjabloon, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp } }) }, NIEUWS: { get: async () => { reads++; return `${dag}\ntag\n${JSON.stringify({ gegenereerd: new Date(Date.now()).toISOString(), items: [item] })}`; } } };
   const bezoek = (path: string) => onRequestGet({ request: new Request(`https://nieuwsinkort.nl${path}`), env, waitUntil: () => {} });
-  let r = await bezoek(pad); assert.equal(r.status, 200); assert.equal(reads, 1);
+  let r = await bezoek(pad); assert.equal(r.status, 200); assert.equal(reads, 2);
   const controleerMeta = (html: string, afbeelding: string) => {
     const tags = [...html.matchAll(/<meta\s+(property|name)="([^"]+)"\s+content="([^"]*)"\s*\/>/g)];
     const waarde = (naam: string) => { const gevonden = tags.filter((m) => m[2] === naam); assert.equal(gevonden.length, 1, naam); return gevonden[0][3]; };

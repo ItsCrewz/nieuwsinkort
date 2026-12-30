@@ -15,6 +15,7 @@ import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
 import { veiligePublicatie, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
+import { intrekkingMerk } from "./intrekkingmerk";
 import { normLink as norm } from "./linknorm";
 import { tekstHash } from "./teksthash";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs, volgende6, dataVerouderd } from "./vandaag";
@@ -58,14 +59,16 @@ const kopMet = (eind: number) => {
 };
 
 /** `data-vooraf` (C1): tweede regel = ETag plus tot wanneer (ms) de al verwerkte body ongewijzigd uitgegeven mag worden: niet voorbij 10:00 (gisteren-video's), middernacht of een uur. Oude opslag zonder ` klaar=` blijft werken. */
-export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now()): string {
+export function voorafTekst(iso: string, tag: string, body: string, nu = Date.now(), uur?: Parameters<typeof intrekkingMerk>[0] & { gegenereerd: string }): string {
   let eind = Math.min(cacheGrens(nu), nu + 3600e3);
   try {
     const data = JSON.parse(body); // ook niet voorbij het verval van de oudste artikelvideo: het snelle pad parset niet
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   // Versie 3 sluit oude kant-en-klare bodies met gemengde officiële kaarten uit.
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=3 rubriek=3\n${body}`;
+  const merk = uur && intrekkingMerk(uur);
+  const versie = uur && merk ? ` uur=${Date.parse(uur.gegenereerd)} intrekking=${merk}` : "";
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=3 rubriek=3${versie}\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -280,16 +283,35 @@ export async function berekenBody(S: any, H: any, sv: any, nu = Date.now()) {
 
 export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Response> => {
   const u = new URL(request.url);
-  if (!u.searchParams.has("statisch") && env.NIEUWS) {
+  const kv = env.NIEUWS;
+  const statisch = u.searchParams.has("statisch") || !kv;
+  const onbeschikbaar = () => new Response(JSON.stringify({ fout: "Data tijdelijk niet beschikbaar" }), { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
+  const bruikbaar = (d: any) => !!d && typeof d === "object" && !Array.isArray(d) && Array.isArray(d.items);
+  const leesUur = () => begrens(kv!.get("uur", kvOpt("json")), wacht.kv).then((j) => {
+    return bruikbaar(j) && typeof j.gegenereerd === "string" && Number.isFinite(Date.parse(j.gegenereerd)) ? j : null;
+  }).catch(() => undefined);
+  let uurLezing: ReturnType<typeof leesUur> | undefined;
+  if (!statisch) {
     try {
-      const vooraf = await begrens(env.NIEUWS.get("data-vooraf", kvOpt("text")), wacht.kv);
+      const voorafLezing = begrens(kv.get("data-vooraf", kvOpt("text")), wacht.kv);
+      uurLezing = leesUur();
+      const vooraf = await voorafLezing;
       if (vooraf && (vooraf.slice(0, 10) === dag() || (ams().h < 6 && vooraf.slice(0, 10) === vorigeDag())) && vooraf[10] === "\n") {
         const einde = vooraf.indexOf("\n", 11);
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=3 rubriek=3$/.exec(vooraf.slice(11, einde));
-          if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=3 rubriek=3(?: uur=(\d+) intrekking=([0-9a-f]{16}))?$/.exec(vooraf.slice(11, einde));
+          const uur = await uurLezing;
+          if (uur === undefined) {
+            console.error("data.json: KV uur lezen mislukt");
+            return onbeschikbaar();
+          }
+          // Een gedeeltelijk geslaagde publicatie mag geen oude body of 304 opleveren.
+          const uurTijd = uur ? Date.parse(uur.gegenereerd) : NaN;
+          const achterhaald = uur && uurTijd >= Number(klaar?.[3] || 0) && uurTijd <= Date.now() + TOEKOMST_MARGE
+            && dag(uur.gegenereerd) === dag() && intrekkingMerk(uur) !== klaar?.[4];
+          if (!achterhaald && klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
             // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
@@ -300,23 +322,20 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
             return new Response(ruw, { headers: { ...kop, ETag: tag } });
           }
-          let g = voorafGeheugen;
-          if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
-            let data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
-            // Oude kant-en-klare data bevat geen oorspronkelijke koppen; KV "uur" bewaart die wel.
-            if (mistOorspronkelijkeKop(data)) {
-              try {
-                const uur = await begrens(env.NIEUWS!.get("uur", kvOpt("json")), wacht.kv);
-                data = metOorspronkelijkeKoppen(data, uur);
-              } catch { console.error("data.json: oorspronkelijke koppen ophalen mislukt"); }
+          if (!achterhaald) {
+            let g = voorafGeheugen;
+            if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
+              let data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
+              // Oude kant-en-klare data bevat geen oorspronkelijke koppen; KV "uur" bewaart die wel.
+              if (mistOorspronkelijkeKop(data)) data = metOorspronkelijkeKoppen(data, uur);
+              const gefilterd = alleenVandaag(data, nu);
+              const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}) }, nu));
+              g = voorafGeheugen = { vooraf, dag: vandaag, tot: Math.min(nu + 30e3, cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: Math.min(cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)) };
             }
-            const gefilterd = alleenVandaag(data, nu);
-            const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}) }, nu));
-            g = voorafGeheugen = { vooraf, dag: vandaag, tot: Math.min(nu + 30e3, cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: Math.min(cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)) };
+            const { body, tag } = g, kop = kopMet(g.eind);
+            if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
+            return new Response(body, { headers: { ...kop, ETag: tag } });
           }
-          const { body, tag } = g, kop = kopMet(g.eind);
-          if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
-          return new Response(body, { headers: { ...kop, ETag: tag } });
         }
       }
     } catch { console.error("data.json: KV vooraf lezen mislukt"); }
@@ -330,9 +349,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   }
   // Ook het lezen van de body is begrensd; bij een time-out wordt de aanvraag geannuleerd.
   const leesAsset = <T,>(r: Promise<T>) => begrens(r, wacht.asset, () => ctl?.abort());
-  const onbeschikbaar = () => new Response(JSON.stringify({ fout: "Data tijdelijk niet beschikbaar" }), { status: 503, headers: { ...HDR, "Cache-Control": "no-store", "Retry-After": "60" } });
-  const kv = env.NIEUWS;
-  if (u.searchParams.has("statisch") || !kv) {
+  if (statisch) {
     if (!stat?.ok) return onbeschikbaar();
     try {
       const ruw = await leesAsset(stat.text());
@@ -346,15 +363,12 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
       return onbeschikbaar();
     }
   }
-  // Bruikbaar = object met een items-lijst; uurdata moet ook een geldig tijdstip hebben, anders telt de bron niet mee.
-  const bruikbaar = (d: any) => !!d && typeof d === "object" && !Array.isArray(d) && Array.isArray(d.items);
-  const bruikbaarUur = (d: any) => bruikbaar(d) && typeof d.gegenereerd === "string" && !isNaN(Date.parse(d.gegenereerd));
   // Ontbrekende, onleesbare of defecte statische data is geen reden om te falen: dan telt alleen de uurdata.
   let S: any = null;
   if (stat?.ok) { try { const j = await leesAsset(stat.json()); if (bruikbaar(j)) S = j; } catch { console.error("data.json: statische data onleesbaar"); } }
   else console.error("data.json: statische data niet op te halen");
-  let H: any = null;
-  try { const j = await begrens(kv.get("uur", kvOpt("json")), wacht.kv); if (bruikbaarUur(j)) H = j; } catch { console.error("data.json: KV uur lezen mislukt"); /* KV even niet bereikbaar: statisch */ }
+  let H = await (uurLezing || leesUur());
+  if (H === undefined) console.error("data.json: KV uur lezen mislukt");
   S = normaliseerOptioneel(S); H = normaliseerOptioneel(H);
   let out: any = S;
   try { out = merge(S, H); } catch {
@@ -404,7 +418,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif3-rubriek3-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v2812-verif3-rubriek3-intrekking-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {
@@ -453,7 +467,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       const body = await hit.text();
       if (!tot || nu < Number(tot)) return naarClient(hit, body, false);
       // Verlopen maar binnen het swr-venster: meteen het eerdere goede antwoord geven en op de achtergrond verversen (niemand wacht op de herbouw).
-      if (hard && nu < Number(hard)) {
+      if (hard && nu < Number(hard) && !(variant === "live" && inm)) {
         const { p, maker } = bouw();
         if (maker) {
           const verversen = p.then(bewaar).catch(() => console.error("data.json: achtergrondverversing mislukt"));

@@ -111,7 +111,7 @@ try {
 
   // verlopen cache-item (X-Geldig-Tot voorbij) wordt genegeerd: opnieuw uit KV
   opslag.clear(); await bezoek(maakEnv(), pad); await Promise.all(pending);
-  klok += 301e3; const envNa = maakEnv(); r = await bezoek(envNa, pad); assert.equal(r.status, 200); assert.equal(envNa.tel.kv, 1, "verlopen item: opnieuw KV");
+  klok += 301e3; const envNa = maakEnv(); r = await bezoek(envNa, pad); assert.equal(r.status, 200); assert.equal(envNa.tel.kv, 2, "verlopen item: opnieuw vooraf en uur lezen");
   zet("2026-11-04T12:00:00Z");
 
   // dataset verloopt tijdens het ophalen (06:00 gisteren): 301 naar / en niets in de cache

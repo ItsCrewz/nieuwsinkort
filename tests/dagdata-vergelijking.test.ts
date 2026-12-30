@@ -34,7 +34,7 @@ try {
     assert.deepEqual(gelezen, sleutels, `${naam}: oude KV-reads`);
     gelezen.length = 0;
     const b = await nieuw(ctx);
-    assert.deepEqual(gelezen, sleutels, `${naam}: nieuwe KV-reads`);
+    assert.deepEqual(gelezen, [...new Set([...sleutels, "uur"])], `${naam}: nieuwe KV-reads`);
     assert.equal(b.status, a.status, naam);
     const oudBody = JSON.parse(await a.text());
     const nieuwBody = await b.text();

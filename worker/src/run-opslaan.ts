@@ -1,12 +1,13 @@
 import { schrijfDagkaarten } from "./dagkaarten";
 import type { RunCtx } from "./run-ctx";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
+import { intrekkingMerk } from "../../src/intrekkingmerk";
 import { schrijfRun, uurFout } from "../../src/kv";
 import { ams } from "../../src/tijd";
 import { zonderOphaaltijd } from "../../src/youtube-api";
 import { datumNL } from "./basis";
 import { groqTokens, telOp, type LlmState, verschilStand } from "./llm";
-import { MEER_MIN_MS, bewaarKvStand, intrekkingMerk, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, schrijfState, verwijderDumpertState, type KvStand, uurInhoudVandaag } from "./opslag";
+import { MEER_MIN_MS, bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, schrijfState, verwijderDumpertState, type KvStand, uurInhoudVandaag } from "./opslag";
 import { uurSleutel, voorafTeller } from "./runslot";
 import { hash } from "./state";
 import { videomoment, zonderGisteren } from "./videomoment";
@@ -61,9 +62,11 @@ export async function kvOpslaan(c: RunCtx) {
     const intrekking = intrekkingMerk(out);
     const schrijfUur = ks.uur?.intrekking !== intrekking || moetPubliceren(ks.uur, uurH, now, pubInt);
     const schrijfStateKv = moetSchrijven(ks.state, undefined, now);
+    const voorafIntrekkingGewijzigd = ks["data-vooraf"]?.intrekking !== intrekking;
     // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
     let voorafNieuw: { h: string; waarde: string } | null = null;
-    if (stat || ks["data-vooraf"]?.intrekking !== intrekking) {
+    // Vergelijk met de laatst geslaagde vooraf-write, ook als uur al in een eerdere run is gepubliceerd.
+    if (stat || voorafIntrekkingGewijzigd) {
       try {
         const sv = await env.NIEUWS.get("sv-klaar", "json");
         const H: any = schrijfUur ? out : await env.NIEUWS.get("uur", "json");
@@ -72,7 +75,7 @@ export async function kvOpslaan(c: RunCtx) {
           const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body);
           const vandaag = await berekenBody(stat && zonderGisteren(stat), zonderGisteren(H), sv, Date.now());
           const h = `${A.iso}|${await etag(zonderOphaaltijd(vandaag))}`;
-          if (ks["data-vooraf"]?.intrekking !== intrekking || moetPubliceren(ks["data-vooraf"], h, now, pubInt)) voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body) };
+          if (voorafIntrekkingGewijzigd || moetPubliceren(ks["data-vooraf"], h, now, pubInt)) voorafNieuw = { h, waarde: voorafTekst(A.iso, tag, body, Date.now(), H) };
         }
       } catch { console.error("data-vooraf berekenen mislukt"); }
     }

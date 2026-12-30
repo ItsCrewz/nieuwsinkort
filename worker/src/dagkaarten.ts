@@ -10,6 +10,7 @@ import { zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { vanVandaag } from "../../src/vandaag";
 import type { Item, Meer } from "../../src/types";
 import { artikelTekstCache } from "./artikel-verversen";
+import type { Cand } from "./cluster";
 import { haalArtikelBatches } from "./ophalen";
 import { heeftNieuwswaarde } from "./primair-regels";
 import { openNieuwswaardig } from "./open-regels";
@@ -24,9 +25,12 @@ export const MAX_DAGKAARTEN = 800;
 const DAGKAART_BYTES = Math.min(1_200_000, DEEL_MAX);
 type Kaart = Item & DagKaart;
 type Bronstand = { feed: string; merk: string; extra?: string; id?: string };
+type Feedkeuze = { gekozen: Bronstand; standen: Bronstand[] };
+export type FeedKandidaat = { cand: Cand; feed: string; entry: Entry };
+export type DagfeedRun = { vorige?: Dagstand; keuzes: Map<string, Feedkeuze> };
 type BewaardeKaart = { kaart: Kaart; meer?: Meer; rss: Record<string, Bronstand[]>; art: Record<string, string> };
 // bronIds beschrijft ingetrokken kaartversies voor Pages; alleen ingetrokken blokkeert een ID.
-export type Dagstand = { dag: string; kaarten: BewaardeKaart[]; ingetrokken: string[]; links: string[]; bronIds?: string[]; statusCursor?: string };
+export type Dagstand = { dag: string; kaarten: BewaardeKaart[]; ingetrokken: string[]; links: string[]; bronIds?: string[]; statusCursor?: string; feedkeuzes?: [string, Feedkeuze][] };
 export type DagkaartenRun = { vorige?: Dagstand; veilig: BewaardeKaart[]; volgende: Dagstand };
 
 function feedStand(feed: string, e: Entry): Bronstand {
@@ -34,10 +38,58 @@ function feedStand(feed: string, e: Entry): Bronstand {
   return { feed, merk: bronTekstKern(e.t + "\n" + e.s), ...(extra ? { extra: bronTekstKern(extra) } : {}), ...(e.feedId ? { id: e.feedId } : {}) };
 }
 
+function zelfdeFeedtekst(a: Bronstand, b: Bronstand) {
+  return a.merk === b.merk && (!a.extra || !b.extra || a.extra === b.extra);
+}
+
+/** Volg wijzigingen per feed. Een bekende oude variant krijgt geen voorrang doordat zijn feed eerder staat. */
+export async function kiesDagfeed(c: RunCtx, perLink: Map<string, FeedKandidaat[]>) {
+  const vorige = await c.opslag?.get<Dagstand>(DAGKAARTEN);
+  const oud = c.A?.iso && vorige?.dag === c.A.iso ? vorige : undefined;
+  const keuzes = new Map(oud?.feedkeuzes);
+  c.dagfeed = { vorige, keuzes };
+  const bekend = new Map(oud?.kaarten.flatMap(({ rss }) => Object.entries(rss)));
+  const gekozen = new Map<string, Cand | null>();
+  for (const [link, varianten] of perLink) {
+    const keuze = keuzes.get(link), eerder = keuze?.standen || bekend.get(link) || [];
+    if (!keuze && varianten.length === 1 && !eerder.some((v) => v.feed !== varianten[0].feed)) continue;
+    const actueel = varianten.map(({ feed, entry }) => feedStand(feed, entry));
+    const basis = keuze?.gekozen || eerder[0];
+    const gewijzigd = actueel.find((v) => {
+      const oud = eerder.find((e) => e.feed === v.feed) || basis;
+      return oud && !zelfdeFeedtekst(oud, v);
+    });
+    const gelijk = (v: Bronstand) => !!basis && zelfdeFeedtekst(v, basis);
+    const winnaar = gewijzigd || actueel.find((v) => v.feed === basis?.feed && gelijk(v)) || actueel.find(gelijk)
+      || (!keuze ? actueel[0] : undefined);
+    const standen = actueel.map((v) => {
+      const oud = eerder.find((e) => e.feed === v.feed);
+      return oud?.merk === v.merk ? { ...oud, ...v } : v;
+    });
+    const voorkeur = winnaar ? standen[actueel.indexOf(winnaar)] : basis!;
+    if (keuze || actueel.some((v) => !zelfdeFeedtekst(v, voorkeur)) || eerder.some((v) => !zelfdeFeedtekst(v, voorkeur))) {
+      keuzes.set(link, { gekozen: voorkeur,
+        standen: [...standen, ...eerder.filter((v) => !actueel.some((a) => a.feed === v.feed))].slice(0, 8) });
+      gekozen.set(link, winnaar ? { ...varianten[actueel.indexOf(winnaar)].cand, cat: varianten[0].cand.cat } : null);
+    }
+  }
+  return gekozen;
+}
+
 export function begrensDagstand(stand: Dagstand): Dagstand {
   const uit = { ...stand, kaarten: [] as BewaardeKaart[], ingetrokken: stand.ingetrokken.slice(-MAX_DAGKAARTEN), links: stand.links.slice(-MAX_DAGKAARTEN) };
   if (uit.bronIds) uit.bronIds = uit.bronIds.slice(-MAX_DAGKAARTEN);
   const enc = new TextEncoder();
+  if (uit.feedkeuzes) {
+    uit.feedkeuzes = [];
+    let bytes = 0;
+    for (const keuze of stand.feedkeuzes!.slice(-MAX_DAGKAARTEN).reverse()) {
+      bytes += enc.encode(JSON.stringify(keuze)).length + 1;
+      if (bytes > 128_000) break;
+      uit.feedkeuzes.unshift(keuze);
+    }
+    if (!uit.feedkeuzes.length) delete uit.feedkeuzes;
+  }
   let bytes = enc.encode(JSON.stringify(uit)).length;
   for (const kaart of stand.kaarten) {
     if (uit.kaarten.length === MAX_DAGKAARTEN) break;
@@ -151,7 +203,7 @@ async function controleerDaglinks(c: RunCtx, oud: Dagstand | undefined, ingetrok
 
 /** Na alle AI-fases: bewaarde kaarten hebben hun tekst, verificatie en beeld al. */
 export async function herstelDagkaarten(c: RunCtx) {
-  const vorige: Dagstand | undefined = await c.opslag.get<Dagstand>(DAGKAARTEN);
+  const vorige = c.dagfeed ? c.dagfeed.vorige : await c.opslag.get<Dagstand>(DAGKAARTEN);
   const dag = c.A.iso;
   const oud = vorige?.dag === dag ? vorige : undefined;
   const vers: Kaart[] = c.items;
@@ -212,14 +264,19 @@ export async function herstelDagkaarten(c: RunCtx) {
   }
   const veilig: BewaardeKaart[] = [];
   const verouderd = new Set<string>();
+  const eerdereKeuzes = new Map(oud?.feedkeuzes);
   const ongeldig = (b: BewaardeKaart) => b.kaart.bronnen.some((bron) => {
     const l = normLink(bron.href), standen = b.rss[l] || [];
     const som = c.st.sums[c.st.links[l]];
     const artikelGeweigerd = !!openBron(bron.href) && c.st.art?.[l]?.length === 0;
     if (geweerd.has(l) || som?.geenNieuws || artikelGeweigerd || (standen.length ? !standen.some((v) => feeds.has(v.feed)) : !sites.has(bron.site))) return true;
-    if (standen.length && (inFeed.get(l) || []).some((v) => {
+    const keuze = c.dagfeed?.keuzes.get(l);
+    const eerdereKeuze = eerdereKeuzes.get(l);
+    const actueel = keuze ? [keuze.gekozen] : inFeed.get(l) || [];
+    if (standen.length && actueel.some((v) => {
+      if (eerdereKeuze) return !zelfdeFeedtekst(v, eerdereKeuze.gekozen);
       const zelfdeFeed = standen.filter((o) => o.feed === v.feed);
-      return !(zelfdeFeed.length ? zelfdeFeed : standen).some((o) => v.merk === o.merk && (!v.extra || !o.extra || v.extra === o.extra));
+      return !(zelfdeFeed.length ? zelfdeFeed : standen).some((o) => zelfdeFeedtekst(v, o));
     })) return true;
     const art = bronKern(l);
     return !!(art && b.art[l] && art !== b.art[l]);
@@ -243,6 +300,7 @@ export async function herstelDagkaarten(c: RunCtx) {
   const historisch = new Map(veilig.flatMap((b) => b.kaart.bronnen.map((bron) => [normLink(bron.href), b] as const)));
   const volgende = begrensDagstand({
     dag, ingetrokken: [...ids].filter(Boolean), links: [...links].filter(Boolean), ...(statusCursor ? { statusCursor } : {}),
+    ...(c.dagfeed?.keuzes.size ? { feedkeuzes: [...c.dagfeed.keuzes] } : {}),
     ...(bronIds.size ? { bronIds: [...bronIds].filter(Boolean) } : {}),
     kaarten: kaarten.filter((i) => kaartGeschikt(i, c.now)).map((kaart) => {
       const rss: BewaardeKaart["rss"] = {}, art: BewaardeKaart["art"] = {};
@@ -265,6 +323,7 @@ export async function schrijfDagkaarten(c: RunCtx, gepubliceerd: boolean) {
   if (!c.dagkaarten) return;
   const { vorige, veilig, volgende } = c.dagkaarten;
   const stand = gepubliceerd ? volgende : begrensDagstand({ ...volgende, kaarten: veilig });
-  if ((!vorige && !stand.kaarten.length && !stand.links.length && !stand.ingetrokken.length) || JSON.stringify(vorige) === JSON.stringify(stand)) return;
+  if ((!vorige && !stand.kaarten.length && !stand.links.length && !stand.ingetrokken.length && !stand.feedkeuzes?.length)
+    || JSON.stringify(vorige) === JSON.stringify(stand)) return;
   await c.opslag.put(DAGKAARTEN, stand).catch(() => console.error("dagkaarten schrijven mislukt"));
 }

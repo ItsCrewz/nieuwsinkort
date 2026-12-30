@@ -15,6 +15,7 @@ import { isPromotie } from "./puzzel";
 import { corrigeerRubriek } from "../../src/rubriekcorrectie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
 import { invoerBijKop, verzamelUrl } from "../../src/puntenrelevantie";
+import { kiesDagfeed, type FeedKandidaat } from "./dagkaarten";
 import { ams } from "../../src/tijd";
 import { summarizeMetVerificatie, telAanroepFout, type In, type Sum, type Usage } from "./ai";
 import { bronTekstKern, isGeverifieerd, tekstHash, verificatieMerk, type BronVersie } from "./verificatie";
@@ -41,9 +42,9 @@ export async function kandidaten(c: RunCtx) {
     const { R, srcFeeds } = c;
     // ---- nieuws-kandidaten
     const cands: Cand[] = [];
-    c.cands = cands;
     const officieel: Cand[] = [];
     const seenL = new Set<string>();
+    const perLink = new Map<string, FeedKandidaat[]>();
     const buitenL = new Set<string>();
     c.buitenL = buitenL; // links uit buitenlandfeeds, ook als een algemene feed ze eerder bracht
     for (const f of srcFeeds) {
@@ -53,13 +54,15 @@ export async function kandidaten(c: RunCtx) {
         if (nietAlsNieuws(f.g, f.s.info || "", u)) continue; // per feed-URL: RTL Boulevard-site telt, de YouTube-feed niet
         if (/known_exploited|\.json($|\?)/.test(u)) continue;
         const feedBron = primairVan(u);
-        for (const e of [...(R.get(u)?.entries || [])].sort((a, b) => (b.d || 0) - (a.d || 0)).slice(0, f.s.feeds.find((feed: any) => feed.url === u)?.max)) {
+        const entries = [...(R.get(u)?.entries || [])].sort((a, b) => (b.d || 0) - (a.d || 0));
+        const max = f.s.feeds.find((feed: any) => feed.url === u)?.max ?? entries.length;
+        for (const [n, e] of entries.entries()) {
           if (!e.t || !e.l) continue;
           if (isPromotie(e.t, e.l, e.s)) continue; // ook gecachete of via andere ophaalpaden binnengekomen promotie
           if (f.s.id === "officielebekendmakingen" && !BEKENDMAKING_HINTS.test(e.t + " " + e.s)) continue;
           if (officieleUrl(u) || officieleUrl(e.l)) {
             const p = primairVan(e.l), document = officieelDocument(e.l);
-            if (!officieleUrl(u) || !p || p.id !== feedBron?.id || !document || seenL.has(document)) continue;
+            if (n >= max || !officieleUrl(u) || !p || p.id !== feedBron?.id || !document || seenL.has(document)) continue;
             const kamerData = u.startsWith("https://gegevensmagazijn.tweedekamer.nl/OData/v4/");
             if (!!p.partij !== kamerData || !heeftNieuwswaarde(e.t, e.s)) continue;
             seenL.add(document);
@@ -69,7 +72,7 @@ export async function kandidaten(c: RunCtx) {
           const k = normLink(e.l);
           if (openBron(u)) {
             const l = openArtikelUrl(u, e.l);
-            if (!l || !openNieuwswaardig(e.t, e.s, l) || seenL.has(k)) continue;
+            if (n >= max || !l || !openNieuwswaardig(e.t, e.s, l) || seenL.has(k)) continue;
             seenL.add(k);
             cands.push({ cat: f.g, site: f.s.naam, href: l, t: e.t, s: e.s, d: e.d! });
             continue;
@@ -81,16 +84,38 @@ export async function kandidaten(c: RunCtx) {
           }
           // Oude caches mogen de verwijderde bron niet opnieuw publiceren.
           if (verwijderdeBron(u) || verwijderdeBron(e.l)) continue;
-          if (/buitenland/i.test(u)) buitenL.add(k);
-          if (seenL.has(k)) continue;
-          seenL.add(k);
-          if (alleenTekst(e.l)) cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, ...(e.volledig ? { volledig: e.volledig } : {}), feed: u });
-          else cands.push({ cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!, img: e.img, ...(e.feedTekst ? { feedTekst: e.feedTekst } : {}) });
+          if (n < max && /buitenland/i.test(u)) buitenL.add(k);
+          const lijst = perLink.get(k) || [];
+          if (seenL.has(k) && !lijst.length) continue;
+          const cand: Cand = { cat: f.g, site: f.s.naam, href: e.l, t: e.t, s: e.s, d: e.d!,
+            ...(alleenTekst(e.l) ? { volledig: e.volledig, feed: u } : { img: e.img, feedTekst: e.feedTekst }) };
+          const variant = { cand, feed: u, entry: e };
+          if (n < max && !seenL.has(k)) {
+            seenL.add(k);
+            lijst.unshift(variant);
+            cands.push(cand);
+          } else if (!lijst.some((v) => v.feed === u)) {
+            // Ook onder de feedlimiet kan een artikel uit een andere feed zijn gecorrigeerd.
+            lijst.push(variant);
+          }
+          perLink.set(k, lijst);
         }
       }
     }
+    for (const link of perLink.keys()) if (!seenL.has(link)) perLink.delete(link);
+    const gekozen = await kiesDagfeed(c, perLink);
+    const vorigeDagstand = c.dagfeed?.vorige;
+    const ingetrokken = new Set(vorigeDagstand?.dag === c.A?.iso ? vorigeDagstand?.links : undefined);
+    for (const { urls } of srcFeeds) for (const u of urls) {
+      for (const link of R.get(u)?.ingetrokkenLinks || []) ingetrokken.add(tekstHash(normLink(link)));
+    }
+    c.cands = cands.flatMap((b) => {
+      const link = normLink(b.href);
+      if (ingetrokken.size && ingetrokken.has(tekstHash(link))) return [];
+      return gekozen.has(link) ? gekozen.get(link) || [] : b;
+    });
     c.officieleClusters = cluster(officieel);
-    c.clusters = cluster(cands);
+    c.clusters = cluster(c.cands);
     ontdubbelOpen(c);
     // Een politieke post over hetzelfde verhaal hoort bij dat nieuwsbericht (rubriek van het nieuws, partij als extra bron)
     for (const k of c.clusters) {
@@ -182,6 +207,7 @@ function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art:
 function vulBronAan(oud: BronVersie, nieuw: BronVersie): void {
   for (const [id, h] of Object.entries(nieuw.rss)) if (!(id in oud.rss)) oud.rss[id] = h;
   for (const [id, h] of Object.entries(nieuw.art)) if (!(id in oud.art)) oud.art[id] = h;
+  for (const [id, h] of Object.entries(nieuw.extra || {})) (oud.extra ||= {})[id] ??= h;
 }
 
 function routineSleutel(c: RunCtx, i: any): string {
@@ -670,7 +696,10 @@ export async function budget(c: RunCtx) {
         const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval, ...(bestaand.size ? { bestaand } : {}) });
         const verwijderOude = (k: Cluster) => {
           const oud = ruweCache(k);
-          if (oud) for (const [id, s] of Object.entries(st.sums)) if (s === oud) delete st.sums[id];
+          if (!oud) return;
+          const ids = new Set(Object.keys(st.sums).filter((id) => st.sums[id] === oud));
+          for (const id of ids) delete st.sums[id];
+          for (const [link, id] of Object.entries(st.links)) if (ids.has(id)) delete st.links[link];
         };
         g.forEach((k, i) => {
           if (controleUitval.has(i + 1)) {
@@ -694,7 +723,11 @@ export async function budget(c: RunCtx) {
           const herzien = !!c.herzienClusters?.has(k.key);
           const vorige = ruweCache(k);
           const versie = bronVersieVan(c, k);
-          if (herzien && vorige?.bronVersie) vulBronAan(versie, vorige.bronVersie);
+          // Alleen bronnen uit de nieuwe invoer mogen de geverifieerde kaart blokkeren.
+          if (herzien && vorige?.bronVersie) for (const bron of Object.keys(versie.rss)) {
+            const art = vorige.bronVersie.art[bron];
+            if (art) versie.art[bron] ??= art;
+          }
           const bijgewerkt = herzien ? now : vorige && isGeverifieerd(vorige) ? vorige.bijgewerkt : undefined;
           if (vorige && (herzien || oudeCache(k))) verwijderOude(k);
           st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), bronVersie: versie,

@@ -46,11 +46,12 @@ try {
   const NIEUWS = { get: async (sleutel: string) => {
     checks.add(sleutel);
     if (sleutel === "data-vooraf") return voorafTekst("2026-10-25", await etag(body), body, nu);
+    if (sleutel === "uur") return dag;
     throw new Error("Onverwachte KV-sleutel");
   } };
   let respons = await dagdata({ request: new Request("https://site.test/data.json"), env: { ASSETS, NIEUWS } }, false);
   assert.deepEqual(koppen(await respons.json()), verwacht);
-  assert.deepEqual([...checks], ["data-vooraf"]);
+  assert.deepEqual([...checks], ["data-vooraf", "uur"]);
 
   checks.clear();
   respons = await dagdata({ request: new Request("https://site.test/data.json?statisch=1"), env: { ASSETS, NIEUWS } }, false);

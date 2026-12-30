@@ -13,7 +13,8 @@ import { haal } from "./haal";
 import { type Bronfout } from "./bronfouten";
 import { Budget, neuronFactor, nieuwsNeuronen, utcDag } from "./budget";
 import { telOp, type LlmState, verschilStand } from "./llm";
-import { DAG_MS, bewaarKvStand, herstelBasis, intrekkingMerk, kvStateWint, leesState, leesStateRest, legeRun, maakTel, moetSchrijven, onvolledigMelding, schrijfState, telKvDag, type KvStand, type Tel, voegTellerToe } from "./opslag";
+import { intrekkingMerk } from "../../src/intrekkingmerk";
+import { DAG_MS, bewaarKvStand, herstelBasis, kvStateWint, leesState, leesStateRest, legeRun, maakTel, moetSchrijven, onvolledigMelding, schrijfState, telKvDag, type KvStand, type Tel, voegTellerToe } from "./opslag";
 import { bewaakteRun } from "./run-status";
 import { geefSlot, meetInterval, neemSlot, uurSleutel } from "./runslot";
 import { zonderGisteren } from "./videomoment";
@@ -159,7 +160,7 @@ export class Runner extends DurableObject<Env> {
             const huidig = await opslag.get<KvStand>("kvstand");
             // Een oudere KV-kopie van uur mag een intrekking niet terugdraaien.
             if (huidig?.uur?.intrekking === intrekking && await opslag.get("runSlot") === undefined) {
-              await env.NIEUWS.put("data-vooraf", voorafTekst(ams().iso, tag, body));
+              await env.NIEUWS.put("data-vooraf", voorafTekst(ams().iso, tag, body, Date.now(), uurData));
               wijz["data-vooraf"] = { at: Date.now(), h, ...(intrekking !== undefined ? { intrekking } : {}) };
             }
           }
