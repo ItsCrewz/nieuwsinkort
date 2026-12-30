@@ -11,7 +11,7 @@ export interface HaalOpties {
   timeout?: number;
   /** overige headers; komen ná ua/accept en winnen dus bij dubbele namen */
   headers?: Record<string, string>;
-  redirect?: RequestRedirect;
+  redirect?: "error" | "follow" | "manual";
   method?: string;
   body?: string;
   extern?: boolean;

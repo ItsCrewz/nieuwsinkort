@@ -115,8 +115,8 @@ try {
   });
   await t("voorbereiden: bronnen.json en statische data.json met UA en 15 s", async () => {
     const stuk = async () => { throw new Error("stop na de fetches"); };
-    const c: any = { tel: { kv, opslag: { get: stuk, put: stuk } }, runner: { env: { SITE: "https://site.test/", NIEUWS: kv } } };
-    await slik(voorbereiden(c));
+    const c: any = { tel: { kv, opslag: { get: stuk, put: stuk } } };
+    await slik(voorbereiden(c, { SITE: "https://site.test/", NIEUWS: kv } as any));
     assert.deepEqual(opnames.map((o) => [o.url, o.headers, o.timeout, o.redirect]), [
       [`https://site.test/bronnen.json?t=${NU}`, { "user-agent": UA }, 15000, null],
       [`https://site.test/data.json?statisch=1&t=${NU}`, { "user-agent": UA }, 15000, null],

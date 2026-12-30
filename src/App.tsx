@@ -124,6 +124,7 @@ export default function App() {
   // lijstpositie (#2612). De lijst scrolt met het venster, dus onthouden we scrollY zolang er geen artikel openstaat.
   const prevSel = useRef(route.selected);
   const lijstPlek = useRef({ view: route.view, y: 0 });
+  const geopendeHerhaalrij = useRef<string | null>(null);
   const selRef = useRef(route.selected);
   selRef.current = route.selected;
   useEffect(() => {
@@ -139,7 +140,10 @@ export default function App() {
     if (was === route.selected) return;
     if (route.selected) window.scrollTo(0, 0);
     else if (was) {
-      const n = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].find((el) => el.getClientRects().length > 0);
+      const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].filter((el) => el.getClientRects().length > 0);
+      const herhaalrij = was === geopendeHerhaalrij.current && kaarten.find((el) => el.classList.contains("besproken-herhaal"));
+      // De focus wijst ook de eindkaart van de inklapanimatie aan.
+      const n = herhaalrij || kaarten[0];
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
       const y = plek.y; // zelfde rubriek: de oude positie, ook als de kaart zelf (nog) niet in de DOM staat
       if (n) {
@@ -244,7 +248,8 @@ export default function App() {
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
   const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
   const zoekt = zoekcontext && !route.bewaard;
-  const open = useCallback((key: string) => {
+  const open = useCallback((key: string, herhaal?: boolean) => {
+    geopendeHerhaalrij.current = herhaal ? key : null;
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
     markeerFeed(key);
     openBericht(key, { binnen: true, zoekfilters });

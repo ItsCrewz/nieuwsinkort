@@ -67,7 +67,8 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
         await page.addInitScript((keuze) => localStorage.setItem("nieuwsinkort-thema", keuze), thema);
       });
 
-      for (const [naam, selector] of Object.entries(kaarten)) {
+      const kaartsoorten = scherm === "mobiel" ? { ...kaarten, herhaalrij: "article.kaart.rij.besproken-herhaal" } : kaarten;
+      for (const [naam, selector] of Object.entries(kaartsoorten)) {
         for (const positie of ["boven", "onder"]) {
           test(`${naam}, terug vanaf ${positie}`, async ({ page }, info) => {
             const foto = naam !== "zonder-foto";
@@ -76,6 +77,15 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
             await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
             const kaart = page.locator(selector).first();
             const link = kaart.locator("a.verhaal-link");
+            if (naam === "herhaalrij") {
+              // Maak beide exemplaren zichtbaar om de keuze tussen kaarten met hetzelfde ID te toetsen.
+              await page.addStyleTag({ content: ".besproken { display: flex !important; }" });
+              const id = await kaart.getAttribute("data-id");
+              await expect(page.locator(".besproken article").first()).toHaveAttribute("data-id", id);
+              await expect(page.locator(".besproken article").first()).toBeVisible();
+              await link.scrollIntoViewIfNeeded();
+            }
+            const lijstY = naam === "herhaalrij" ? await page.evaluate(() => scrollY) : null;
             await link.click();
             const heen = await reis(page, 1);
             if (foto) {
@@ -108,6 +118,10 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
             await page.evaluate(() => window.hervatVouw());
             await expect(page.locator(".detail")).toHaveCount(0);
             await schoon(page);
+            if (lijstY !== null) {
+              await expect(link).toBeFocused();
+              expect(Math.abs(await page.evaluate(() => scrollY) - lijstY)).toBeLessThan(2);
+            }
             const { x, y, width, height } = await kaart.boundingBox();
             expect(terug.blad).toHaveLength(4);
             terug.blad.forEach((maat, i) => expect(Math.abs(maat - [x, y, width, height][i])).toBeLessThan(1.5));

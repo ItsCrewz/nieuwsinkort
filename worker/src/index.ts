@@ -209,7 +209,7 @@ export class Runner extends DurableObject<Env> {
   /** Een run: de fases delen één context (RunCtx) en lopen na elkaar; gedrag ongewijzigd (#303). */
   private async runBinnen(force: boolean, interval: number, tel: Tel, geplandTijd: number | undefined, meldBronfouten: (fouten: Bronfout[]) => void) {
     const c = { runner: this, force, interval, tel, geplandTijd, meldBronfouten } as unknown as RunCtx;
-    await voorbereiden(c);
+    await voorbereiden(c, this.env);
     await jobs(c);
     await bronstats(c);
     await kandidaten(c);
