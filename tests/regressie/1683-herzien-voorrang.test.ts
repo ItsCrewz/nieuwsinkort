@@ -28,9 +28,9 @@ const ai: any = {
 };
 
 const st: any = { datum: "2026-12-30", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} };
-async function draai(cands: Cand[], now: number) {
+async function draai(cands: Cand[], now: number, stand: any = st, cap = CAP) {
   const c: any = {
-    U: "2026-12-30", A: { iso: "2026-12-30" }, BUDGET: 9000, CAP, force: true, interval: 60, model: "m", now, since: now - 24 * 3600e3, st,
+    U: "2026-12-30", A: { iso: "2026-12-30" }, BUDGET: 9000, CAP: cap, force: true, interval: 60, model: "m", now, since: now - 24 * 3600e3, st: stand,
     env: {
       NIEUWS: { get: async () => null, put: async () => {} }, AI: ai,
       FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => Response.json([]) }) },
@@ -56,3 +56,31 @@ assert.ok(c.sumOf(k), "de gewijzigde kaart krijgt in dezelfde run weer een samen
 assert.notEqual(st.sums[k.key].geverifieerd, oudeMerk);
 assert.equal(c.clusters.filter((x: any) => x !== k && c.sumOf(x)).length, CAP - 1, "de overige plekken blijven voor nieuwe berichten; maximum per run ongewijzigd");
 console.log("✓ #1683: gewijzigde kaart gaat voor in de wachtrij");
+
+// Meerdere gewijzigde kaarten tegelijk: eerst elk een samenvatting (los, F1/Voetbal/Auto mogen er één per run), dan de bron wijzigen.
+const titels = [...onderwerpen, "Stadsmolen Weert draait weer", "Veerpont Gorinchem uit de vaart", "Bloemencorso Zundert zoekt vrijwilligers"];
+const kaartje = (cat: string, i: number): Cand => ({
+  cat, site: "NOS", href: `https://voorbeeld-a.nl/h/${i}`, t: titels[i],
+  s: `${titels[i]}, meldt de organisatie woensdag. Bezoekers en omwonenden krijgen daarover deze week een brief met uitleg.`, d: t0 - 120 * MIN,
+});
+
+// `cats` van langst naar kortst wachtend; geeft terug welke kaarten (index) opnieuw een samenvatting kregen.
+async function herzie(cats: string[], cap: number) {
+  const stand: any = { ...structuredClone(st), neurons: 0, calls: 0, sums: {}, links: {}, hashes: {}, art: {}, artJ: {}, aiGezien: {} };
+  const kaarten = cats.map(kaartje);
+  const keys: string[] = [];
+  for (const k of kaarten) keys.push((await draai([k], t0, stand, cap)).clusters[0].key);
+  keys.forEach((key, i) => { assert.ok(stand.sums[key], "beginsamenvatting"); stand.aiGezien[key] = t0 - (cats.length - i) * MIN; });
+  const gewijzigd = kaarten.map((k) => ({ ...k, s: `${k.s} De organisatie verwacht donderdag meer te weten.` }));
+  // omgekeerd aangeboden, zodat de volgorde niet toevallig uit de invoer komt
+  const run = await draai([...gewijzigd].reverse(), t0 + 30 * MIN, stand, cap);
+  assert.equal(run.herzienClusters.size, cats.length, "alle bronwijzigingen herkend");
+  return keys.flatMap((key, i) => run.sumOf(run.clusters.find((x: any) => x.key === key)) ? [i] : []);
+}
+
+assert.deepEqual(await herzie(["nl", "tech", "haarlem", "sport"], 4), [0, 1], "CAP 4: hooguit 2, langst wachtend eerst, ook niet via de gewone selectie");
+assert.deepEqual(await herzie(Array(10).fill("nl"), 15), [0, 1, 2, 3, 4, 5, 6], "CAP 15: hooguit 7");
+console.log("✓ #1683: gewijzigde kaarten samen hooguit de helft, langst wachtend eerst");
+
+assert.deepEqual(await herzie(["f1", "f1", "f1", "voetbal", "voetbal", "auto", "auto"], 15), [0, 3, 5], "F1/Voetbal/Auto: één per run");
+console.log("✓ #1683: voorrang houdt de rubriekgrens voor F1, Voetbal en Auto aan");
