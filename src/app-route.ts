@@ -7,22 +7,29 @@ import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
 import { wisselRichting } from "./tabs";
 import { kaartReis, laadDetail } from "./app-detail";
+import type { KaartVariant } from "./kaartdoel";
 
-export type AppRoute = Route & { gedeeldeDag?: string };
+export type AppRoute = Route & { gedeeldeDag?: string; kaartVariant?: KaartVariant };
 export function huidigeRoute(): AppRoute {
+  const variant = window.history.state?.kaartVariant;
+  const kaartVariant = variant === "kort" || variant === "besproken-herhaal" ? variant : undefined;
   // #1611: een bericht op zijn nette pad /bericht/<dag>/<id>-<slug>.
   const pad = parsePad(window.location.pathname);
   if (pad) {
     const gedeeld = window.history.state?.gedeeld;
     const dag = gedeeld?.id === pad.id && typeof gedeeld.dag === "string" ? gedeeld.dag : pad.dag;
-    return { view: "alles", selected: pad.id, video: null, gedeeldeDag: dag };
+    return { view: "alles", selected: pad.id, video: null, gedeeldeDag: dag, kaartVariant };
   }
   if (window.location.hash === "#/alles" || /^#\/dumpert(?:\/.*)?$/i.test(window.location.hash)) {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
   }
   const route = parseHash(window.location.hash);
   const gedeeld = window.history.state?.gedeeld;
-  return gedeeld?.id === route.selected && typeof gedeeld.dag === "string" ? { ...route, gedeeldeDag: gedeeld.dag } : route;
+  return {
+    ...route,
+    gedeeldeDag: gedeeld?.id === route.selected && typeof gedeeld.dag === "string" ? gedeeld.dag : undefined,
+    kaartVariant: route.selected ? kaartVariant : undefined,
+  };
 }
 
 // "Lees kaart voor kaart" (modus feed in Redactie): bij Terug uit een artikel dat in de feed werd geopend komt de feed terug op dezelfde kaart.
@@ -75,7 +82,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       };
       if (alGeanimeerd && (openen || sluiten)) flushSync(update);
       else if (kanOvergang(prev, next, veeg)) {
-        const reis = kaartReis(next.selected ?? back, openen);
+        const reis = kaartReis(next.selected ?? back, openen, (openen ? next : prev).kaartVariant);
         void metOvergang(() => { flushSync(update); reis?.na(); }, openen ? "open" : "terug").finally(reis?.klaar);
       }
       else {

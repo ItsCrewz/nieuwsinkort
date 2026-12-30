@@ -1,1 +1,2 @@
 - Nieuwe animatie bij het sluiten van een artikel: het artikel klapt als blad in tot de kaart waar het vandaan kwam, ook als je naar beneden hebt gelezen. Veegt het toestel zelf al terug, dan volgt geen tweede animatie.
+- Bij een bericht dat twee keer op de voorpagina staat, keren het blad, de scrollpositie en de focus terug naar de aangeklikte kaart.
