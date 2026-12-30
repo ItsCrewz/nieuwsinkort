@@ -64,7 +64,8 @@ const env = {
     const prompt = aanvraag.messages[1].content;
     const controle = prompt.startsWith("Controleer");
     if (modus === "nieuws") {
-      assert.doesNotMatch(prompt, /essentiële voorwaarde|standpunt|Actuele officiële/);
+      assert.doesNotMatch(prompt, /standpunt|Actuele officiële/);
+      assert.match(prompt, /essentiële voorwaarden/);
       assert.match(prompt, /NOS/);
     } else {
       assert.doesNotMatch(prompt, /"NOS"/);
@@ -162,7 +163,7 @@ assert.match(homeNoscript({ gegenereerd: generatie, items: [afmKaart] }), /Bron:
 // Een oude kant-en-klare body werd eerder zonder parsen geserveerd.
 const oudGemengd = { ...afmKaart, officieel: undefined, bronnen: [...afmKaart.bronnen, ...nieuwskaart.bronnen] };
 const body = JSON.stringify({ gegenereerd: generatie, items: [oudGemengd, nieuwskaart], filmpjes: [] });
-const vooraf = voorafTekst(dag, await etag(body), body, now).replace(" v=3 ", " v=2 ");
+const vooraf = voorafTekst(dag, await etag(body), body, now).replace(/ v=\d+ /, " v=2 ");
 const response = await dagdata({ request: new Request("https://nieuwsinkort.nl/data.json"), env: {
   NIEUWS: { get: async (k) => k === "data-vooraf" ? vooraf : null }, ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
 } });
