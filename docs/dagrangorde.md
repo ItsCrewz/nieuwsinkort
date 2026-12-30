@@ -17,7 +17,7 @@ De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met min
 | Onafhankelijke bevestiging | 0,30 | aantal verschillende uitgevers: 1 geeft 0,3, 2 geeft 0,7, 3 of meer geeft 1. Extra links van dezelfde uitgever tellen niet mee. Eén officiële bron (bijvoorbeeld CBS, Rijksoverheid, rechtspraak) krijgt 0,7 |
 | Actualiteit | 0,20 | lineair van 1 (nu) naar 0 (24 uur oud); een bijgewerkt bericht krijgt 0,1 extra |
 
-De kop, kern en samenvatting leveren het impactsignaal. Een zin krijgt maximale impact bij een Nederlands anker (zoals Utrecht, NS of het kabinet) én een herkenbaar gevolg (zoals een bedrag, aantal getroffen reizigers, stroomstoring, weeralarm of nieuwe maatregel). De rubriek telt mee bij maatschappelijk belang.
+De kop, kern en samenvatting leveren het impactsignaal. Een zin krijgt maximale impact bij een Nederlands anker (zoals Utrecht, NS of het kabinet) én een herkenbaar gevolg (zoals een bedrag, aantal getroffen reizigers, stroomstoring, code oranje of nieuwe maatregel). De rubriek telt mee bij maatschappelijk belang.
 
 Populariteit (klikken, weergaven) is geen signaal. Een update telt alleen via actualiteit.
 

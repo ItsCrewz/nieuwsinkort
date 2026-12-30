@@ -195,7 +195,13 @@ const laat = kaart({
 });
 const ander = kaart({ id: "m0000000", kop: "Vaarverkeer omgeleid bij Groningen", bronnen: [bron("RTL Nieuws", "https://rtl.nl/b")] });
 const zelfdeLink = kaart({ id: "x0000000", kop: "Ander bericht over iets anders", bronnen: [bron("AD")] });
-assert.deepEqual(vergelijkDagrangorde([vroeg, laat], nu).score.ids, ["a0000000"]);
+for (const groepen of [[], [[vroeg.id, laat.id]]]) {
+  const uit = vergelijkDagrangorde([vroeg, laat], nu, groepen);
+  assert.deepEqual(uit.score.ids, [vroeg.id]);
+  assert.deepEqual(uit.huidigeHoofdselectie.ids, [laat.id]);
+  assert.deepEqual(uit.verschil.scoreNietInHuidig, []);
+  assert.deepEqual(uit.verschil.huidigNietInScore, []);
+}
 for (const volgorde of [[vroeg, laat, ander, zelfdeLink], [zelfdeLink, ander, laat, vroeg], [laat, vroeg, zelfdeLink, ander]]) {
   const uit = vergelijkDagrangorde(volgorde, nu, [["z0000000", "m0000000"]]);
   assert.equal(uit.kandidaten, 2);

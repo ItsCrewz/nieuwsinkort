@@ -229,6 +229,14 @@ function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
   };
 }
 
+/** Geeft per ontbrekende gebeurtenis het eerste kaart-ID uit de gemeten selectie. */
+export function gemisteGebeurtenissen(links: string[], rechts: string[], groepssleutels: ReadonlyMap<string, string>) {
+  const groepssleutel = (id: string) => groepssleutels.get(id) ?? id;
+  const ontbrekend = new Set(links.map(groepssleutel));
+  for (const id of rechts) ontbrekend.delete(groepssleutel(id));
+  return links.filter((id) => ontbrekend.delete(groepssleutel(id)));
+}
+
 /** Vergelijkt tijdvolgorde, de huidige hoofdselectie en de vaste score. Wijzigt geen presentatie. */
 export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number, groepen1608: string[][] = []) {
   if (!Number.isFinite(nu)) throw new TypeError("Ongeldig meettijdstip");
@@ -252,8 +260,8 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
     score, tijdvolgorde: tijd,
     huidigeHoofdselectie: { ids: huidigIds, woorden: huidig.woorden, tekort: huidig.tekort, laatsteId: huidigIds.at(-1) ?? null },
     verschil: {
-      scoreNietInHuidig: score.ids.filter((id) => !huidigIds.includes(id)),
-      huidigNietInScore: huidigIds.filter((id) => !scoreSet.has(id)),
+      scoreNietInHuidig: gemisteGebeurtenissen(score.ids, huidigIds, groepssleutels),
+      huidigNietInScore: gemisteGebeurtenissen(huidigIds, score.ids, groepssleutels),
       scoreNietInTijd: score.ids.filter((id) => !tijd.ids.includes(id)),
       tijdNietInScore: tijd.ids.filter((id) => !scoreSet.has(id)),
     },

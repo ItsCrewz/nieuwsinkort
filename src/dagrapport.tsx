@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { officieelToegelaten } from "./aparte-kaart";
 import Redactie from "./redactie";
 import { bewaarId } from "./bewaard";
-import { vergelijkDagrangorde, woordenVan } from "./dagrangorde";
+import { gemisteGebeurtenissen, vergelijkDagrangorde, woordenVan } from "./dagrangorde";
 import { meetDubbels } from "./dubbelmeting";
 import { clusterRegels, controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, type Doel } from "./samenvoegcontrole";
 import { feitGroepen, type FeitGroep } from "./feitdubbelmeting";
@@ -123,15 +123,9 @@ export function vergelijkDagrangordeOpname(respons: Data, nu: number, groepen: s
     return { ids, woorden, leestijdMinuten: Math.round(woorden / 230 * 100) / 100, laatsteId: ids.at(-1) ?? null };
   };
   const huidigeHome = { mobiel: meet(kaarten.mobiel), desktop: meet(kaarten.desktop) };
-  const groepssleutel = (id: string) => groepssleutels.get(id) ?? id;
-  const gemist = (links: string[], rechts: string[]) => {
-    const ontbrekend = new Set(links.map(groepssleutel));
-    for (const id of rechts) ontbrekend.delete(groepssleutel(id));
-    return links.filter((id) => ontbrekend.delete(groepssleutel(id)));
-  };
   const verschilMetHome = ({ ids }: ReturnType<typeof meet>) => ({
-    scoreNietInHome: gemist(vergelijking.score.ids, ids),
-    homeNietInScore: gemist(ids, vergelijking.score.ids),
+    scoreNietInHome: gemisteGebeurtenissen(vergelijking.score.ids, ids, groepssleutels),
+    homeNietInScore: gemisteGebeurtenissen(ids, vergelijking.score.ids, groepssleutels),
   });
   return { ...vergelijking, huidigeHome, verschil: {
     ...vergelijking.verschil, homeMobiel: verschilMetHome(huidigeHome.mobiel), homeDesktop: verschilMetHome(huidigeHome.desktop),
