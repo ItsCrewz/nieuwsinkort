@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { test } from "node:test";
 import { ams, midnight } from "../../src/tijd";
 import { normLink } from "../../worker/src/cluster";
 import { dagKandidaten, verifieerDag } from "../../worker/src/dagverificatie";
@@ -34,19 +35,30 @@ function beginState(): RunCtx["st"] {
   };
 }
 
-async function draai(entries: Entry[], st: RunCtx["st"], now = nu + 10 * 60e3, extraFeed: Entry[] = [], max?: number, stat?: RunCtx["stat"]) {
+async function draai(entries: Entry[], st: RunCtx["st"], now = nu + 10 * 60e3, extraFeed: Entry[] = [], max?: number, stat?: RunCtx["stat"], opties: {
+  maakSom?: typeof som;
+  voetbalfeeds?: { url: string; site: string; entries: Entry[] }[];
+} = {}) {
   const aiCalls: string[] = [], jobs: Job[] = [];
-  const bron = (url: string, id: string, naam: string, max?: number) => ({ g: "auto", key: url, s: { id, naam, feeds: [{ url, max }] }, urls: [url] });
+  const bron = (url: string, id: string, naam: string, max?: number, g = "auto") => ({ g, key: url, s: { id, naam, feeds: [{ url, max }] }, urls: [url] });
   const result = (url: string, entries: Entry[]): Res => ({ url, entries, ok: true, status: 200, ms: 1 });
+  const voetbalfeeds = opties.voetbalfeeds || [];
   const c = {
     st, stat, now, since: midnight(now), A: ams(now), U: ams(now).iso, BUDGET: 9000, CAP: 40, interval: 60, force: true, model: "test",
     runner: {}, opslag: { get: async () => undefined, put: async () => {} }, ytControles: 1, verwerkYt: () => {}, voegYtToe: () => {},
-    srcFeeds: [bron(feed, "autoweek", "AutoWeek", 3), bron(andereFeed, "autoblog", "Autoblog.nl", max)],
-    R: new Map([[feed, result(feed, entries)], [andereFeed, result(andereFeed, extraFeed)]]),
+    srcFeeds: [bron(feed, "autoweek", "AutoWeek", 3), bron(andereFeed, "autoblog", "Autoblog.nl", max),
+      ...voetbalfeeds.map(({ url, site }) => bron(url, site, site, 1, "voetbal"))],
+    R: new Map([[feed, result(feed, entries)], [andereFeed, result(andereFeed, extraFeed)],
+      ...voetbalfeeds.map(({ url, entries }): [string, Res] => [url, result(url, entries)])]),
     env: {
       NIEUWS: { get: async () => null, put: async () => {} },
       AI: { run: async (_model: string, invoer: { messages: { content: string }[] }) => {
-        aiCalls.push(invoer.messages[1].content);
+        const prompt = invoer.messages[1].content;
+        aiCalls.push(prompt);
+        if (opties.maakSom && prompt.includes("Te controleren:\n")) return { response: '{"items":[{"id":1,"ok":true}]}' };
+        if (opties.maakSom && prompt.includes("Vat elk bericht samen")) {
+          return { response: JSON.stringify({ items: [{ id: 1, ...opties.maakSom }] }) };
+        }
         return { response: '{"items":[]}' };
       } },
       FETCHER: { idFromName: (x: string) => x, get: () => ({
@@ -188,5 +200,62 @@ assert.deepEqual(await verifieerDag(los), los, "boven de limiet blijven de kaart
 const naLimiet = { items: [finland], cacheItems: [beren], st: { dagOordelen: {} }, now: beren.t } as unknown as RunCtx;
 await voegCachekaartenToe(naLimiet);
 assert.deepEqual(naLimiet.items, los, "ook onder de limiet blijft de kaart bij een ontbrekend oordeel zichtbaar");
+
+test("een transferkaart behoudt vijf bronnen onder de feedlimiet", async () => {
+  const transfer = moment.items.find((i: { id: string }) => i.id === "5s4fjosb");
+  const transferSom = { kop: transfer.kop, ai: transfer.ai, samenvatting: transfer.samenvatting, punten: transfer.punten };
+  const feeds = [
+    ["ESPN NL", "https://www.espn.nl/voetbal/"],
+    ["VI", "https://www.vi.nl/nieuws/"],
+    ["Voetbalzone", "https://www.voetbalzone.nl/nieuws/"],
+    ["VoetbalPrimeur", "https://www.voetbalprimeur.nl/nieuws/"],
+    ["AD", "https://www.ad.nl/voetbal/"],
+  ].map(([site, url], i) => ({
+    site, url,
+    oud: { t: transfer.kop, s: transfer.ai, l: i === 0 ? transfer.bronnen[0].href : url + "besiktas-hadj-moussa", d: transfer.t + i },
+    nieuw: { t: "KV Mechelen heeft dit seizoen veel Nederlandse spelers", s: "", l: url + "kv-mechelen", d: nu + 60e3 },
+  }));
+  const st: RunCtx["st"] = { ...beginState(), links: {}, sums: {} };
+  const eerste = await draai([], st, nu, [], undefined, undefined, {
+    maakSom: transferSom, voetbalfeeds: feeds.map((f) => ({ ...f, entries: [f.oud] })),
+  });
+  const kaarten = (c: RunCtx) => c.items.filter((i) => i.kop === transfer.kop);
+  assert.equal(kaarten(eerste.c).length, 1, "binnen de limiet verschijnt één transferkaart");
+  assert.equal(kaarten(eerste.c)[0].bronnen.length, 5);
+  const somId = st.links[normLink(feeds[0].oud.l)];
+  assert.equal(Object.keys(st.sums[somId].bronVersie!.rss).length, 4);
+  const speel = (oudeBron: (f: typeof feeds[number], i: number) => Entry[]) => draai([], structuredClone(st), tijd, [], undefined, undefined, {
+    voetbalfeeds: feeds.map((f, i) => ({ ...f, entries: [f.nieuw, ...oudeBron(f, i)] })),
+  });
+  const basis = await speel(() => []);
+  const gezakt = await speel((f) => [f.oud]);
+  assert.equal(kaarten(gezakt.c).length, 1, "onder de limiet blijft één transferkaart zichtbaar");
+  assert.deepEqual(kaarten(gezakt.c)[0].bronnen, kaarten(eerste.c)[0].bronnen);
+  assert.equal(kaarten(gezakt.c)[0].samenvatting, transfer.samenvatting);
+  const gewijzigd = await speel((f, i) => [i === 3 ? { ...f.oud, s: "Besiktas ziet definitief af van de huurdeal." } : f.oud]);
+  assert.equal(kaarten(gewijzigd.c).length, 0);
+  for (const run of [gezakt, gewijzigd]) {
+    assert.deepEqual(run.aiCalls, basis.aiCalls);
+    assert.deepEqual(run.jobs, basis.jobs);
+  }
+});
+
+test("een AutoWeek-kaart behoudt de samenvatting uit vier gecachete alinea's", async () => {
+  const art = { [id]: feedTekst.split("\n") };
+  const st: RunCtx["st"] = { ...beginState(), links: {}, sums: {}, art, artAt: { [id]: nu } };
+  const eerste = await draai([oud], st, nu, [], undefined, undefined, { maakSom: som });
+  assert.equal(kaart(eerste.c)?.samenvatting, samenvatting, "binnen de limiet ontstaat een gecontroleerde samenvatting");
+  assert.ok(st.sums[id].extraInvoer?.endsWith(feedTekst), "de opgeslagen invoer bevat alle vier alinea's met regeleinden");
+  const gezakt = await draai([...recente, oud], structuredClone(st));
+  assert.equal(kaart(gezakt.c)?.samenvatting, samenvatting, "onder de limiet blijft dezelfde samenvatting zichtbaar");
+  assert.equal(kaart(gezakt.c)?.id, kaart(eerste.c)?.id);
+  art[id][3] = "De definitieve indeling van de stand is inmiddels bekendgemaakt.";
+  const gewijzigd = await draai([...recente, oud], st);
+  assert.equal(kaart(gewijzigd.c), undefined);
+  for (const run of [gezakt, gewijzigd]) {
+    assert.deepEqual(run.aiCalls, basis.aiCalls);
+    assert.deepEqual(run.jobs, basis.jobs);
+  }
+});
 
 console.log("✓ feedlimiet hergebruikt alleen gecontroleerde, actuele cache zonder extra AI of artikelverzoeken");

@@ -240,14 +240,21 @@ export function somBuitenFeedlimiet(c: RunCtx, k: Cluster) {
   const { st } = c;
   const id = st.links[normLink(k.c[0].href)], som = st.sums[id];
   if (!som?.bronVersie || som.at < c.since || som.geenNieuws || !isGeverifieerd(som)) return null;
-  if (k.c.some((b) => st.links[normLink(b.href)] !== id || som.bronVersie!.rss[tekstHash(normLink(b.href))] !== bronTekstKern(b.t + "\n" + (b.s || "")))) return null;
+  const { bronVersie } = som;
+  // Alleen de eerste vier bronnen gaan in de samenvatting. Latere bronnen delen wel dezelfde cachesleutel.
+  if (k.c.some((b, index) => {
+    const link = normLink(b.href);
+    if (st.links[link] !== id) return true;
+    const oud = bronVersie.rss[tekstHash(link)];
+    return (index < 4 || oud !== undefined) && oud !== bronTekstKern(b.t + "\n" + (b.s || ""));
+  })) return null;
   const versie = bronVersieVan(c, k);
   if (vergelijkBron(som.bronVersie, versie).art.length) return null;
   // Volledige feedtekst kan als extra invoer gebruikt zijn. Controleer het gebruikte fragment ook.
   const basis = k.c.slice(0, 4).map((b) => invoerBijKop(b.s, b.href)).join(" // ").slice(0, 900);
   const hoofd = k.c[0], feed = uitgebreideInvoer(basis, [hoofd.feedTekst || ""]);
   if (som.extraInvoer) {
-    const artikel = uitgebreideInvoer(basis, [schoneFeedTekst(artikelTekstCache(st, normLink(hoofd.href)))]);
+    const artikel = uitgebreideInvoer(basis, [schoneFeedTekst(artikelTekstCache(st, normLink(hoofd.href), "\n"))]);
     if (som.extraInvoer !== (feed !== basis ? feed : artikel)) {
       // Na bronuitval zijn de gecombineerde RSS-omschrijvingen korter. Vergelijk het volledige extra fragment.
       const aantalOud = Object.keys(som.bronVersie.rss).length;
@@ -696,9 +703,9 @@ export async function budget(c: RunCtx) {
         // Tekst uit de feed zelf gaat voor; anders de al opgeslagen artikeltekst van de hoofdbron.
         const feed = hoofd.feedTekst || "";
         if (feed) tekst = uitgebreideInvoer(tekst, [feed]);
-        if (tekst === oorspronkelijkeTekst && artikelTekstCache(st, l).length >= 300) {
-          const al = st.art?.[l]?.filter((x) => typeof x === "string" && x.trim()).join("\n") || "";
-          tekst = uitgebreideInvoer(tekst, [schoneFeedTekst(al)]);
+        if (tekst === oorspronkelijkeTekst) {
+          const al = artikelTekstCache(st, l, "\n");
+          if (al.length >= 300) tekst = uitgebreideInvoer(tekst, [schoneFeedTekst(al)]);
         }
       }
       const extraGebruikt = tekst !== oorspronkelijkeTekst;
