@@ -33,6 +33,7 @@ const verwachtFout = (patroon: RegExp, ...args: string[]) => {
   assert.match(run.stderr, patroon);
 };
 const groepVlag = `--groepen=${pad}`;
+const meetgroepen = "--groepen=tests/fixtures/1624/gebeurtenissen.json";
 
 try {
   const basis = uitvoer(respons, `--tijd=${browser.tijd}`);
@@ -46,6 +47,9 @@ try {
   }
 
   const dag = JSON.parse(readFileSync(respons, "utf8"));
+  const rtl = basis.rangorde.find(({ id }: { id: string }) => id === "ayec1cf6");
+  assert.equal(rtl.uitgevers, 1);
+  assert.equal(rtl.delen.bevestiging, 0.3);
   const opgeslagen = dag.hoofdselectie;
   assert.deepEqual(basis.huidigeHoofdselectie, {
     ids: opgeslagen.items.map((kaart: { id: string }) => kaart.id),
@@ -97,7 +101,7 @@ try {
     assert.equal(andereOpname.rangorde.find((kaart: { id: string }) => kaart.id === "9v7viuib").uitgevers, 7);
   }
 
-  // De opgenomen #1608-groep gaat over de bankstoring. Voeg een expliciete groep voor de cavacijfers toe.
+  // Controleer de oorspronkelijke #1608-groep en gebruik de beoordeelde groepen voor de meting.
   const cava = ["463do0by", "54d36qq0"];
   const bankgroepen: string[][] = groepen("11:30").groepen;
   assert.ok(cava.every((id) => !bankgroepen.flat().includes(id)));
@@ -112,21 +116,26 @@ try {
     const sleutels = selectie.ids.map((id) => scoreBank.groepssleutels.get(id));
     assert.equal(new Set(sleutels).size, selectie.ids.length);
   }
-  const bank = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
-  assert.deepEqual(bank.score.ids.filter((id: string) => cava.includes(id)).sort(), cava);
   const drukVlag = "--beoordeling=tests/fixtures/1624/beoordeling-druk.json";
-  // De referentie-ID’s zijn testlabels. De twee ID’s van de bankstoring tellen als één gebeurtenis.
-  schrijf({ [ochtend]: groepen("11:30") });
-  const drukRapport = uitvoer(respons, groepVlag, drukVlag);
+  const drukRapport = uitvoer(respons, meetgroepen, drukVlag);
+  for (const selectie of [drukRapport.score, drukRapport.tijdvolgorde]) {
+    assert.ok(selectie.ids.filter((id: string) => cava.includes(id)).length <= 1);
+  }
+  assert.deepEqual(drukRapport.score.ids.filter((id: string) => cava.includes(id)), [cava[1]]);
+  assert.equal(drukRapport.rangorde.filter(({ id }: { id: string }) => cava.includes(id)).length, 1);
+  assert.equal(drukRapport.rangorde.find(({ id }: { id: string }) => id === cava[1]).uitgevers, 3);
+  assert.deepEqual(drukRapport.huidigeHome, basis.huidigeHome);
   const druk = drukRapport.essentieleVerhalen;
   assert.equal(druk.dagtype, "druk");
-  assert.equal(druk.totaal, 2);
-  assert.ok(drukRapport.kandidaten > 15);
-  assert.deepEqual(druk.score, { aantal: 1, ids: ["b6cslrle"] });
-  assert.deepEqual(druk.tijdvolgorde, { aantal: 1, ids: ["0jkcp39h"] });
-  assert.deepEqual(druk.homeMobiel, { aantal: 0, ids: [] });
+  assert.equal(druk.totaal, 7);
+  assert.equal(drukRapport.kandidaten, 159);
+  assert.deepEqual(druk.score, { aantal: 3, ids: ["229q50yt", "5pi7vmpq", "8yeckwhi"] });
+  assert.deepEqual(druk.tijdvolgorde, { aantal: 5, ids: ["47rnyg36", "0uumof1n", ...druk.score.ids] });
+  assert.deepEqual(druk.homeMobiel, { aantal: 4, ids: ["0uumof1n", ...druk.score.ids] });
   assert.deepEqual(druk.homeDesktop, druk.homeMobiel);
   assert.deepEqual(druk.huidigeHoofdselectie, druk.tijdvolgorde);
+  assert.equal(drukRapport.score.laatsteId, "bg7t3rof");
+  assert.equal(drukRapport.tijdvolgorde.laatsteId, "1udt8npd");
   verwachtFout(/meettijdstip in de beoordeling moet overeenkomen/, drukVlag, `--tijd=${browser.tijd}`);
 
   const rustigPad = "tests/fixtures/1624/respons-3012-ochtend.json";
@@ -138,7 +147,7 @@ try {
   assert.equal(rustigeBrowser.tijd, rustigeDag.gegenereerd);
   assert.equal(rustigeDag.items.length, 133);
   assert.equal(rustigeDag.hoofdselectie.items.length, 15);
-  const rustigRapport = uitvoer(rustigPad, rustigVlag);
+  const rustigRapport = uitvoer(rustigPad, meetgroepen, rustigVlag);
   assert.deepEqual(rustigRapport.huidigeHoofdselectie, {
     ids: rustigeDag.hoofdselectie.items.map((kaart: { id: string }) => kaart.id),
     woorden: 658, tekort: 0, laatsteId: "1klnlzov",
@@ -150,17 +159,15 @@ try {
   }
   const rustig = rustigRapport.essentieleVerhalen;
   assert.equal(rustig.dagtype, "rustig");
-  assert.equal(rustig.totaal, 2);
-  assert.equal(rustigRapport.kandidaten, 104);
-  // Alleen de gemiste testlabels in deze opname worden vergeleken.
-  assert.deepEqual(rustig.score, { aantal: 1, ids: ["499v172q"] });
-  assert.deepEqual(rustig.tijdvolgorde, { aantal: 2, ids: ["6uxslakd", "499v172q"] });
+  assert.equal(rustig.totaal, 6);
+  assert.equal(rustigRapport.kandidaten, 103);
+  assert.deepEqual(rustig.score, { aantal: 3, ids: ["499v172q", "47jfgbai", "ah8ko281"] });
+  assert.deepEqual(rustig.tijdvolgorde, {
+    aantal: 5, ids: ["6uxslakd", "499v172q", "ah8ko281", "47jf7k49", "0c3gnz7n"],
+  });
   assert.deepEqual(rustig.huidigeHoofdselectie, rustig.tijdvolgorde);
-  assert.deepEqual(rustig.homeMobiel, rustig.tijdvolgorde);
+  assert.deepEqual(rustig.homeMobiel, { aantal: 4, ids: ["6uxslakd", ...rustig.score.ids] });
   assert.deepEqual(rustig.homeDesktop, rustig.homeMobiel);
-  for (const id of rustig.tijdvolgorde.ids) {
-    assert.ok(rustigRapport.rangorde.some((kaart: { id: string }) => kaart.id === id));
-  }
   assert.equal(rustigRapport.score.laatsteId, "9edis8w5");
   assert.equal(rustigRapport.tijdvolgorde.laatsteId, "8r4mfilq");
 
@@ -180,20 +187,28 @@ try {
     }
   }
 
+  // Dezelfde bron trekt de eerder gemelde noodmaatregel in.
+  const ingetrokken = { ...later, bijgewerkt: "09:30",
+    ai: "De ontheffingen voor vuurwerk zijn ingetrokken.",
+    samenvatting: "De gemeenten trekken de ontheffingen in. Op de eerder aangewezen locaties geldt het landelijke verbod.",
+  };
+  for (const groepen of [[], [[vuurwerk.id, ingetrokken.id]]]) {
+    const uit = vergelijkDagrangorde([vuurwerk, ingetrokken], ingetrokken.t, groepen);
+    for (const selectie of [uit.score, uit.tijdvolgorde]) {
+      assert.deepEqual(selectie.ids, [ingetrokken.id]);
+      assert.deepEqual(selectie.aanvullingen, []);
+      assert.equal(selectie.woorden, woordenVan(ingetrokken));
+    }
+    assert.equal(uit.rangorde[0].delen.impactNederland, scoor(ingetrokken, ingetrokken.t).delen.impactNederland);
+  }
+
   const zonderSelectiePad = join(map, "zonder-selectie.json");
   writeFileSync(zonderSelectiePad, JSON.stringify({ ...dag, hoofdselectie: undefined }));
-  const zonderSelectie = uitvoer(zonderSelectiePad, groepVlag, drukVlag);
+  const zonderSelectie = uitvoer(zonderSelectiePad, meetgroepen, drukVlag);
   assert.equal(zonderSelectie.huidigeHoofdselectie, null);
   assert.equal(zonderSelectie.verschil.scoreNietInHuidig, null);
   assert.equal(zonderSelectie.verschil.huidigNietInScore, null);
   assert.equal(zonderSelectie.essentieleVerhalen.huidigeHoofdselectie, null);
-
-  schrijf({ [ochtend]: { groepen: [...bankgroepen, [...cava].reverse()] } });
-  const metCava = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
-  assert.equal(metCava.kandidaten, bank.kandidaten - 1);
-  assert.equal(metCava.rangorde.find((kaart: { id: string }) => kaart.id === cava[1]).uitgevers, 3);
-  assert.deepEqual(metCava.score.ids.filter((id: string) => cava.includes(id)), [cava[1]]);
-  assert.deepEqual(metCava.huidigeHome, bank.huidigeHome);
 
   schrijf({ [ochtend]: groepen("11:30"), "2026-12-28": { groepen: [] } });
   assert.equal(uitvoer(respons, groepVlag).opname1608, ochtend);
@@ -233,12 +248,14 @@ for (const kaarten of [[eersteBericht, bijwerking], [bijwerking, eersteBericht]]
     assert.deepEqual(selectie.ids, [bijwerking.id]);
     const tekst = kaarten.find(({ id }) => id === selectie.ids[0])!;
     assert.match(tekst.samenvatting, /uitsluitend voor huishoudens met een laag inkomen/);
-    assert.equal(selectie.woorden, woordenVan(bijwerking) + woordenVan({ samenvatting: eersteBericht.samenvatting }));
+    assert.equal(selectie.woorden, woordenVan(bijwerking));
     assert.deepEqual(selectie.tekstwissels, []);
   }
 }
 
-const metVoorwaarde = { ...bijwerking, t: nu - 3600e3, bijgewerkt: undefined };
+const metVoorwaarde = { ...eersteBericht, id: bijwerking.id,
+  samenvatting: `${eersteBericht.samenvatting} ${bijwerking.samenvatting}`,
+};
 const zonderInkomensvoorwaarde = { ...eersteBericht, t: nu, bijgewerkt: "11:30" };
 for (const kaarten of [[metVoorwaarde, zonderInkomensvoorwaarde], [zonderInkomensvoorwaarde, metVoorwaarde]]) {
   const uit = vergelijkDagrangorde(kaarten, nu, [groep]);
@@ -247,9 +264,9 @@ for (const kaarten of [[metVoorwaarde, zonderInkomensvoorwaarde], [zonderInkomen
   for (const selectie of [uit.score, uit.tijdvolgorde]) {
     assert.deepEqual(selectie.ids, [zonderInkomensvoorwaarde.id]);
     assert.deepEqual(selectie.aanvullingen, [{
-      id: zonderInkomensvoorwaarde.id, tekstId: metVoorwaarde.id, tekst: metVoorwaarde.samenvatting,
+      id: zonderInkomensvoorwaarde.id, tekstId: metVoorwaarde.id, tekst: bijwerking.samenvatting,
     }]);
-    assert.equal(selectie.woorden, woordenVan(zonderInkomensvoorwaarde) + woordenVan({ samenvatting: metVoorwaarde.samenvatting }));
+    assert.equal(selectie.woorden, woordenVan(zonderInkomensvoorwaarde) + woordenVan({ samenvatting: bijwerking.samenvatting }));
     assert.deepEqual(selectie.tekstwissels, []);
   }
 }

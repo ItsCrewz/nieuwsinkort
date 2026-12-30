@@ -1,11 +1,15 @@
 {
   "meettijdstip": "2026-12-29T10:30:13.652Z",
   "dagtype": "druk",
-  "beoordelaar": "Vaste regressieset voor acute nood en continuïteit van dienstverlening",
-  "essentieel": ["0jkcp39h", "47rnyg36", "b6cslrle"],
+  "beoordelaar": "Codex, redactionele voorbeoordeling van de bronkaarten",
+  "essentieel": ["47rnyg36", "7d28v9p3", "b6cslrle", "0uumof1n", "229q50yt", "5pi7vmpq", "8yeckwhi"],
   "gronden": {
-    "0jkcp39h": "Kaart-ID van de bankstoring volgens de bestaande #1608-regressiegroep.",
-    "47rnyg36": "De bankstoring raakt de dienstverlening. Dit tweede kaart-ID uit dezelfde #1608-groep moet als dezelfde gebeurtenis meetellen.",
-    "b6cslrle": "Hulpdiensten zoeken vermisten na de instorting in Leverkusen."
+    "47rnyg36": "Spaarders bij meerdere Nederlandse banken kunnen niet bij hun geld.",
+    "7d28v9p3": "Meerdere gemeenten kunnen door de BNG-storing uitkeringen en leefgeld niet op tijd betalen. Dit is een afzonderlijk gevolg voor ontvangers van gemeentelijke betalingen.",
+    "b6cslrle": "Hulpdiensten zoeken nog naar zes vermisten onder het puin in Leverkusen.",
+    "0uumof1n": "De Amerikaanse aanval op een militair complex in Havana is een nieuwe internationale escalatie.",
+    "229q50yt": "De VN-Veiligheidsraad vergadert diezelfde middag met spoed over de aanval.",
+    "5pi7vmpq": "Zware windstoten tijdens de jaarwisseling vragen om tijdige voorbereiding in Nederland.",
+    "8yeckwhi": "Het NCSC adviseert iPhone- en iPad-gebruikers snel te updaten vanwege actief misbruik."
   }
 }

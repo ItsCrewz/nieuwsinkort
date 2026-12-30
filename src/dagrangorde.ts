@@ -39,6 +39,7 @@ const platformUitgevers = new Map([
 
 // Alleen de offline score gebruikt deze index. Oude bronlabels kunnen de domeinnaam zonder extensie zijn.
 const uitgeverPerFeed = new Map<string, string>();
+const uitgeversDomeinen = new Set<string>();
 const domeinenPerAlias = new Map<string, Set<string>>();
 for (const { naam, url, werkt } of feeds) {
   if (!werkt) continue;
@@ -49,6 +50,7 @@ for (const { naam, url, werkt } of feeds) {
     continue;
   }
   uitgeverPerFeed.set(bronSleutel(naam), domein);
+  uitgeversDomeinen.add(domein);
   const alias = getDomainWithoutSuffix(domein);
   if (!alias) continue;
   const domeinen = domeinenPerAlias.get(alias) ?? new Set<string>();
@@ -59,10 +61,13 @@ for (const [alias, domeinen] of domeinenPerAlias) {
   if (domeinen.size === 1 && !uitgeverPerFeed.has(alias)) uitgeverPerFeed.set(alias, [...domeinen][0]);
 }
 
-/** Uitgever uit de geregistreerde feed, met bronsleutel voor onbekende labels. */
-function bevestigingsUitgever(site: string) {
+/** Herken oude feedlabels ook aan een bekend uitgeversdomein in de artikel-URL. */
+function bevestigingsUitgever({ site, href }: RangBron) {
   const sleutel = bronSleutel(site);
-  return uitgeverPerFeed.get(sleutel) ?? sleutel;
+  const uitgever = uitgeverPerFeed.get(sleutel);
+  if (uitgever) return uitgever;
+  const domein = getDomain(href);
+  return domein && uitgeversDomeinen.has(domein) ? domein : sleutel;
 }
 const BELANG: Record<string, number> = {
   nl: 1, politiek: 1, buitenland: 0.7, haarlem: 0.6, tech: 0.5,
@@ -104,6 +109,19 @@ function tekstZonderHerhaling(i: RangKaart) {
 type Aanvulling = { tekstId: string; tekst: string };
 const kaartZinnen = (i: RangKaart) => [i.kop, i.ai, i.samenvatting].flatMap(zinnenVan);
 
+function weggelatenZinnen(nieuwste: RangKaart, vorige: RangKaart) {
+  const oud = kaartZinnen(vorige);
+  const nieuw = kaartZinnen(nieuwste);
+  // Een inhoudelijk gewijzigde versie kan een eerdere maatregel vervangen.
+  let gevonden = 0;
+  for (const zin of oud) {
+    if (zin === nieuw[gevonden]) gevonden++;
+  }
+  if (gevonden !== nieuw.length) return [];
+  const behouden = new Set(nieuw);
+  return [...new Set(oud.filter((zin) => !behouden.has(zin)))];
+}
+
 export type Score = {
   id: string; score: number;
   delen: { belang: number; impactNederland: number; bevestiging: number; actualiteit: number };
@@ -127,7 +145,7 @@ export function scoor(i: RangKaart, nu: number, aanvullingen: Aanvulling[] = [])
   uitleg.push(`impact Nederland ${impactNederland} (${concreet ? "Nederlandse aanduiding en concreet gevolg in dezelfde zin" : nlZinnen.length ? "Nederlandse aanduiding zonder concreet gevolg in dezelfde zin" : "geen Nederlandse aanduiding herkend"})`);
 
   // Extra links van dezelfde uitgever tellen niet als extra bevestiging.
-  const uitgevers = new Set(bronnen.map((b) => bevestigingsUitgever(b.site)).filter(Boolean)).size;
+  const uitgevers = new Set(bronnen.map(bevestigingsUitgever).filter(Boolean)).size;
   const officieel = i.officieel === true || bronnen.some(({ href }) => {
     const host = hostVan(href);
     return primaireDomeinen.some((domein) => host === domein || host.endsWith("." + domein));
@@ -218,19 +236,15 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     // gaat de bijwerkmarkering voor en beslist daarna de vaste kaartvolgorde.
     const item = leden.reduce((beste, lid) =>
       lid.t > beste.t || (lid.t === beste.t && lid.bijgewerkt && !beste.bijgewerkt) ? lid : beste);
-    const aanvullingen: Aanvulling[] = [];
-    // Zonder inhoudelijke beoordeling kan elke ontbrekende zin een voorwaarde bevatten.
-    const gezien = new Set(kaartZinnen(item));
+    const links = new Set(item.bronnen.map(({ href }) => href));
+    // Vergelijk alleen de direct voorafgaande versie van hetzelfde artikel.
+    let vorige: (typeof leden)[number] | undefined;
     for (const lid of leden) {
-      if (lid === item) continue;
-      const nieuw: string[] = [];
-      for (const zin of kaartZinnen(lid)) {
-        if (gezien.has(zin)) continue;
-        nieuw.push(zin);
-        gezien.add(zin);
-      }
-      if (nieuw.length) aanvullingen.push({ tekstId: lid.id, tekst: nieuw.join(" ") });
+      if (lid.t >= item.t || (vorige && lid.t <= vorige.t)) continue;
+      if (lid.id === item.id || lid.bronnen.some(({ href }) => links.has(href))) vorige = lid;
     }
+    const weggelaten = vorige ? weggelatenZinnen(item, vorige) : [];
+    const aanvullingen = vorige && weggelaten.length ? [{ tekstId: vorige.id, tekst: weggelaten.join(" ") }] : [];
     const extraWoorden = aanvullingen.reduce((som, deel) => som + woordenVan({ samenvatting: deel.tekst }), 0);
     const woorden = woordenVan(item) + extraWoorden;
     const inhoud = tekstZonderHerhaling(item);

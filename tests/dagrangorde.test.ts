@@ -156,7 +156,7 @@ const langLid = { ...langste, id: "eerste01", kop: "Evacuatiebevel afgekondigd",
   samenvatting: Array(162).fill(zin).join(" ") };
 const kortLid = { ...langLid, id: "kort0001", samenvatting: zin };
 const zonderVoorwaarde = { ...kortLid, id: "kort0000", samenvatting: "Het besluit geldt." };
-const extraWoorden = woordenVan({ samenvatting: zonderVoorwaarde.samenvatting });
+const extraWoorden = 0;
 const overigeKaarten = onderwerpen.slice(1, 10).map((onderwerp) => {
   const item = kaart({ kop: onderwerp, samenvatting: "" });
   return { ...item, samenvatting: Array(11 - woordenVan(item)).fill("woord").join(" ") };
@@ -190,7 +190,7 @@ const ruimeTekst = { ...langLid, samenvatting: Array(1000).fill("woord").join(" 
 const zonderTekstwissel = vergelijkDagrangorde([ruimeTekst, kortLid, ...overigeKaarten], nu, [groep1608]);
 for (const selectie of [zonderTekstwissel.score, zonderTekstwissel.tijdvolgorde]) {
   assert.equal(selectie.tekort, 0);
-  assert.equal(selectie.woorden, woordenVan(ruimeTekst) + woordenVan({ samenvatting: zin }) + 99);
+  assert.equal(selectie.woorden, woordenVan(ruimeTekst) + 99);
   assert.deepEqual(selectie.tekstwissels, []);
 }
 
@@ -252,14 +252,13 @@ for (const volgorde of [[vroeg, laat, ander, zelfdeLink], [zelfdeLink, ander, la
   assert.equal(gebeurtenis.uitgevers, 4);
   assert.equal(gebeurtenis.delen.actualiteit, 1);
   assert.ok(gebeurtenis.uitleg.includes("bijgewerkt om 12:30"));
-  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(ander) + woordenVan(zelfdeLink) +
-    woordenVan({ kop: vroeg.kop, samenvatting: vroeg.samenvatting }));
+  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(zelfdeLink));
   assert.deepEqual(uit.tijdvolgorde.ids, [laat.id, zelfdeLink.id]);
 }
 const intact = vergelijkDagrangorde([ander, vroeg], nu, [["m0000000", "a0000000"]]);
 assert.deepEqual(intact.score, vergelijkDagrangorde([vroeg, ander], nu, [["a0000000", "m0000000"]]).score);
 assert.deepEqual(intact.score.ids, [ander.id]);
-assert.equal(intact.score.woorden, woordenVan(ander) + woordenVan(vroeg));
+assert.equal(intact.score.woorden, woordenVan(ander));
 
 // Extra links van dezelfde uitgever laten de vertegenwoordiger en score gelijk.
 const laatOorspronkelijk = { ...laat, cat: "buitenland", bronnen: [bron("AD")] };
@@ -346,7 +345,7 @@ const basisVersies = vergelijkDagrangorde([nieuweVersie, oudereVersie], nu);
 assert.equal(basisVersies.kandidaten, 1);
 assert.equal(basisVersies.rangorde[0].uitgevers, 1);
 assert.equal(basisVersies.rangorde[0].score, 0.745);
-assert.equal(basisVersies.score.woorden, woordenVan(nieuweVersie) + woordenVan({ samenvatting: oudereVersie.samenvatting }));
+assert.equal(basisVersies.score.woorden, woordenVan(nieuweVersie));
 const versieMetExtraLink = { ...oudereVersie, bronnen: [bron("NOS"), bron("NOS", "https://nos.nl/extra")] };
 for (const invoer of [
   [oudereVersie, nieuweVersie], [nieuweVersie, versieMetExtraLink], [versieMetExtraLink, nieuweVersie],

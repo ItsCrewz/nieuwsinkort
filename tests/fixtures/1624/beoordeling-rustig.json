@@ -1,10 +1,14 @@
 {
   "meettijdstip": "2026-12-30T08:30:13.508Z",
   "dagtype": "rustig",
-  "beoordelaar": "Vaste regressieset voor publieke maatregelen en continuïteit van dienstverlening",
-  "essentieel": ["6uxslakd", "499v172q"],
+  "beoordelaar": "Codex, redactionele voorbeoordeling van de bronkaarten",
+  "essentieel": ["6uxslakd", "499v172q", "47jfgbai", "ah8ko281", "47jf7k49", "0c3gnz7n"],
   "gronden": {
-    "6uxslakd": "Lokale regels bepalen waar inwoners tijdens de jaarwisseling vuurwerk mogen afsteken.",
-    "499v172q": "Herstel van de gemeentelijke bankdienst bepaalt wanneer uitgestelde betalingen kunnen worden hervat."
+    "6uxslakd": "Lokale ontheffingen bepalen waar inwoners tijdens de jaarwisseling vuurwerk mogen afsteken.",
+    "499v172q": "Het verwachte herstel bij BNG is van belang voor inwoners die op vertraagde uitkeringen of leefgeld wachten.",
+    "47jfgbai": "NIBC sluit de toegang tot spaargeld opnieuw af, nadat klanten de vorige middag weer konden inloggen.",
+    "ah8ko281": "Een officiële veiligheidswaarschuwing voor babyartikelen kan ouders direct raken, ook als de opname alleen een bronlink heeft.",
+    "47jf7k49": "Na de reddingsactie in Leverkusen is het achtste slachtoffer geborgen.",
+    "0c3gnz7n": "De aanval op Kyiv leidt tot dodelijk letsel en stroomuitval vlak voor het geplande bestand."
   }
 }
