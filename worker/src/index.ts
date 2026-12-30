@@ -13,7 +13,7 @@ import { haal } from "./haal";
 import { type Bronfout } from "./bronfouten";
 import { Budget, neuronFactor, nieuwsNeuronen, utcDag } from "./budget";
 import { telOp, type LlmState, verschilStand } from "./llm";
-import { DAG_MS, bewaarKvStand, herstelBasis, kvStateWint, leesState, leesStateRest, legeRun, maakTel, moetSchrijven, onvolledigMelding, schrijfState, telKvDag, type KvStand, type Tel, voegTellerToe } from "./opslag";
+import { DAG_MS, bewaarKvStand, herstelBasis, intrekkingMerk, kvStateWint, leesState, leesStateRest, legeRun, maakTel, moetSchrijven, onvolledigMelding, schrijfState, telKvDag, type KvStand, type Tel, voegTellerToe } from "./opslag";
 import { bewaakteRun } from "./run-status";
 import { geefSlot, meetInterval, neemSlot, uurSleutel } from "./runslot";
 import { zonderGisteren } from "./videomoment";
@@ -155,8 +155,13 @@ export class Runner extends DurableObject<Env> {
           const tag = await etag(body), h = `${ams().iso}|${await etag(zonderOphaaltijd(await berekenBody(zonderGisteren(stat), zonderGisteren(uurData), sv)))}`;
           // alleen schrijven als de etag anders is (of de vorige write 24 uur of ouder is)
           if (moetSchrijven(ks["data-vooraf"], h, Date.now(), DAG_MS)) {
-            await env.NIEUWS.put("data-vooraf", voorafTekst(ams().iso, tag, body));
-            wijz["data-vooraf"] = { at: Date.now(), h };
+            const intrekking = intrekkingMerk(uurData);
+            const huidig = await opslag.get<KvStand>("kvstand");
+            // Een oudere KV-kopie van uur mag een intrekking niet terugdraaien.
+            if (huidig?.uur?.intrekking === intrekking && await opslag.get("runSlot") === undefined) {
+              await env.NIEUWS.put("data-vooraf", voorafTekst(ams().iso, tag, body));
+              wijz["data-vooraf"] = { at: Date.now(), h, ...(intrekking !== undefined ? { intrekking } : {}) };
+            }
           }
         }
       } catch { console.error("KV-schrijffout data-vooraf na video-alarm"); }

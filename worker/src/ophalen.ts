@@ -279,7 +279,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
       const open = openBron(j.url);
       const r = await haal(j.url, { ua: BR_UA, ...(open ? { method: "HEAD" } : {}), timeout: 5000, extern: true,
         weigerRedirect: (url) => ++redirects > 2 || (!!open && openBron(url)?.id !== open.id) });
-      await r.body?.cancel().catch(() => {}); // Alleen de status telt.
+      r.body?.cancel().catch(() => {}); // Alleen de status telt.
       return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0 };
     }
     if (j.kind === "art") return await runArt(j, t0);
@@ -352,7 +352,9 @@ export class Fetcher extends DurableObject<Env> {
     }
     const rest = jobs.map((j, i) => [j, i] as const);
     const pool = async () => { for (let x; (x = rest.shift()); ) out[x[1]] = await this.mem(x[0], await runJob(x[0], since, ig), since); };
-    await Promise.all(Array.from({ length: jobs.length && jobs.every((j) => openBron(j.url)) ? 1 : 4 }, pool));
+    // Statuschecks lezen geen artikeltekst. Twee per deel houden acht jobs binnen de batchtimeout.
+    const breedte = jobs.every((j) => j.kind === "artstatus") ? 2 : jobs.every((j) => openBron(j.url)) ? 1 : 4;
+    await Promise.all(Array.from({ length: Math.min(jobs.length, breedte) }, pool));
     if (ig?.vuil) await this.ctx.storage.put("igcache", ruimIg(ig.map, Date.now())).catch(() => console.error("igcache schrijven mislukt"));
     return Response.json(out);
   }

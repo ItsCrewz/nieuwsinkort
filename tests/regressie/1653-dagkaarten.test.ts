@@ -4,14 +4,17 @@ import { test } from "node:test";
 import { maakControleTerugval } from "../../src/controle-terugval";
 import { berekenBody } from "../../src/dagdata";
 import { normLink } from "../../src/linknorm";
+import { tekstHash } from "../../src/teksthash";
 import { ams } from "../../src/tijd";
 import type { Item } from "../../src/types";
 import { meetVandaag, type VandaagHistorie } from "../../src/vandaagmeting";
 import { DAGKAARTEN, MAX_DAGKAARTEN, begrensDagstand, herstelDagkaarten, schrijfDagkaarten, type Dagstand } from "../../worker/src/dagkaarten";
 import { Fetcher, runJob, type Job, type Res } from "../../worker/src/ophalen";
-import { DEEL_MAX } from "../../worker/src/opslag";
+import { DEEL_MAX, REM_HARTSLAG } from "../../worker/src/opslag";
 import { parseFeed } from "../../worker/src/parse";
 import type { RunCtx } from "../../worker/src/run-ctx";
+import { kvOpslaan } from "../../worker/src/run-opslaan";
+import { etag, onRequestGet, voorafTekst } from "../../functions/data.json";
 
 const opname = (tijd: string): { gegenereerd: string; items: Item[] } =>
   JSON.parse(readFileSync(`tests/fixtures/1616/respons-2912-${tijd}.json`, "utf8"));
@@ -32,10 +35,11 @@ function runner(env?: RunCtx["env"]) {
   };
   const sites = new Set([...ochtend.items, ...middag.items].flatMap((i) => i.bronnen.map((b) => b.site)));
   sites.add("Andere uitgever");
-  return async (items: Item[], now: number, res: Partial<Res> = {}, gepubliceerd = true, stat?: unknown, rubriek: Partial<Res> = {}) => {
+  sites.add("ProRail");
+  return async (items: Item[], now: number, res: Partial<Res> = {}, gepubliceerd = true, stat?: unknown, rubriek: Partial<Res> = {}, st: Partial<RunCtx["st"]> = {}) => {
     const srcFeeds = [...sites].map((naam) => ({ s: { naam }, urls: [feed, rubriekfeed] }));
     const c = { items: structuredClone(items), now, A: ams(now), opslag, srcFeeds, stat, env, R: new Map([[feed, res], [rubriekfeed, rubriek]]),
-      st: { sums: {}, links: {} }, meer: {} } as unknown as RunCtx;
+      st: { sums: {}, links: {}, ...st }, meer: {} } as unknown as RunCtx;
     await herstelDagkaarten(c);
     await schrijfDagkaarten(c, gepubliceerd);
     return { items: c.items as Item[], stand, writes };
@@ -132,6 +136,7 @@ test("de algemene RSS-feed bevestigt de kaart ondanks een afwijkende datum in de
   const run = runner();
   await run([echt], t0, algemeen);
   assert.equal((await run([], t1, algemeen, true, undefined, rubriek)).items[0]?.id, echt.id);
+  assert.equal((await run([], t1, {}, true, undefined, rubriek)).items[0]?.id, echt.id);
   assert.equal((await run([], t1, algemeen, true, undefined, { ...rubriek, ingetrokkenLinks: [href] })).items.length, 0);
 });
 
@@ -147,6 +152,49 @@ test("een verse linkterugval behoudt de gecontroleerde tekst totdat de bron de i
   assert.equal(gewijzigd.stand?.kaarten.length, 0);
 });
 
+test("een correctie in een andere feed vervangt de oude samenvatting door de linkterugval", async () => {
+  const run = runner();
+  await run([echt], t0, { entries: [invoer] });
+  const terugval = maakControleTerugval(echt, "Uitwisseling van 15 krijgsgevangenen");
+  const rubriek = { entries: [{ ...invoer, t: terugval.kop, s: invoer.s.replace("25", "15") }] };
+  for (const [tijd, gepubliceerd] of [[t1, false], [t1 + 60_000, true]] as const) {
+    const later = await run([terugval], tijd, {}, gepubliceerd, undefined, rubriek);
+    assert.deepEqual(later.items.map((i) => [i.kop, i.alleenLink]), [[terugval.kop, true]]);
+    assert.equal(later.stand?.kaarten.length, 0);
+  }
+});
+
+test("een ingetrokken nevenbron blokkeert geen gecontroleerde vervanger met hetzelfde ID", async (t) => {
+  const klok = t.mock.method(Date, "now", () => t1);
+  const run = runner();
+  const nevenbron = { site: "Andere uitgever", href: "https://ander.test/gevangenenruil" };
+  const bundel = { ...echt, bronnen: [echt.bronnen[0], nevenbron] };
+  const vervanger = { ...echt, bronnen: [echt.bronnen[0]], ai: "De twee landen hebben gevangenen geruild." };
+  await run([bundel], t0, { entries: [invoer] });
+  // De cache kan nog dezelfde tekst leveren waarvan de tweede link uit de feed is verdwenen.
+  const oudMerk = tekstHash(normLink(nevenbron.href));
+  const st = { links: { [normLink(href)]: "bundel" }, sums: {
+    bundel: { kop: bundel.kop, ai: bundel.ai, samenvatting: bundel.samenvatting, punten: bundel.punten,
+      at: t0, bronVersie: { rss: { [oudMerk]: "oud" }, art: {} } },
+  } };
+  const later = await run([{ ...bundel, bronnen: vervanger.bronnen }], t1, { ingetrokkenLinks: [nevenbron.href] }, true, undefined, {}, st);
+  assert.deepEqual(later.items, []);
+  assert.deepEqual(later.stand?.ingetrokken, []);
+  klok.mock.mockImplementation(() => t1 + 5 * 60_000);
+  const nieuw = await run([vervanger, { ...bundel, id: "andereid" }], Date.now());
+  assert.deepEqual(nieuw.items, [vervanger]);
+  const body = JSON.parse(await berekenBody({ ...middag, items: [bundel] }, {
+    ...middag, gegenereerd: new Date(Date.now()).toISOString(), items: nieuw.items,
+    ingetrokkenBronmerken: nieuw.stand!.links, ingetrokkenBronIds: nieuw.stand!.bronIds,
+  }, null));
+  assert.deepEqual(body.items.map((i: Item) => [i.id, i.ai, i.bronnen.map((b) => b.href)]), [[echt.id, vervanger.ai, [href]]]);
+  assert(!body.ingetrokken.includes(echt.id));
+  assert.deepEqual((await run([], Date.now())).items, [vervanger]);
+  const expliciet = { ingetrokken: [{ id: echt.id, dag: ams(t0).iso }] };
+  assert.deepEqual((await run([vervanger], Date.now(), {}, true, expliciet)).items, []);
+  assert.deepEqual((await run([vervanger], Date.now())).items, []);
+});
+
 test("Pages trekt ook het afwijkende routine-ID voor dezelfde bronlink in", async (t) => {
   t.mock.method(Date, "now", () => t1);
   const run = runner();
@@ -154,11 +202,69 @@ test("Pages trekt ook het afwijkende routine-ID voor dezelfde bronlink in", asyn
   const later = await run([], t1, { ingetrokkenLinks: [href] });
   const routine = { ...echt, id: "routine1", bronnen: [{ ...echt.bronnen[0], href: href + "?utm_medium=test" }] };
   const body = JSON.parse(await berekenBody({ ...ochtend, items: [routine] }, {
-    ...middag, items: later.items, ingetrokken: later.stand!.ingetrokken, ingetrokkenBronmerken: later.stand!.links,
+    ...middag, items: later.items, ingetrokken: later.stand!.ingetrokken,
+    ingetrokkenBronmerken: later.stand!.links, ingetrokkenBronIds: later.stand!.bronIds,
   }, null, t1));
   assert.deepEqual(body.items, []);
   assert.deepEqual(body.ingetrokken, [echt.id, routine.id]);
   assert.equal(body.ingetrokkenBronmerken, undefined);
+  assert.equal(body.ingetrokkenBronIds, undefined);
+});
+
+test("intrekking omzeilt de rem op uur en data-vooraf en maakt de oude ETag ongeldig", async (t) => {
+  let nu = t0;
+  t.mock.method(Date, "now", () => nu);
+  const opslagWaarden = new Map<string, unknown>();
+  const opslag = {
+    get: async (k: string) => opslagWaarden.get(k),
+    put: async (k: string, v: unknown) => { opslagWaarden.set(k, v); },
+    delete: async (k: string) => { opslagWaarden.delete(k); },
+    getAlarm: async () => null, setAlarm: async () => {},
+  };
+  const waarden = new Map<string, string>(), writes: string[] = [];
+  const NIEUWS = {
+    get: async (k: string, type?: string | { type: string }) => {
+      const waarde = waarden.get(k);
+      return waarde && (type === "json" || (typeof type === "object" && type.type === "json")) ? JSON.parse(waarde) : waarde ?? null;
+    },
+    put: async (k: string, v: string) => { writes.push(k); waarden.set(k, v); },
+  };
+  const stat = { ...ochtend, items: [echt] };
+  const A = ams(t0);
+  const publiceer = async (minuten: number, ingetrokken = false) => {
+    nu = t0 + minuten * 60_000;
+    writes.length = 0;
+    const out = { ...stat, gegenereerd: new Date(nu).toISOString(), items: ingetrokken ? [] : [echt], filmpjes: [], meta: {},
+      ...(ingetrokken ? { ingetrokkenBronmerken: [tekstHash(normLink(href))] } : {}) };
+    const c = { A, U: A.iso, now: nu, out, stat, opslag, meer: {}, momenten: [], st: {}, vorigeDelen: {},
+      env: { NIEUWS }, runner: { ctx: { storage: opslag } }, tel: { kvN: () => writes.length, kvSleutels: () => [...writes], doN: () => 0 },
+    } as unknown as RunCtx;
+    await kvOpslaan(c);
+    return [...writes];
+  };
+  const vraag = (tag?: string) => onRequestGet({
+    request: new Request("https://voorbeeld.test/data.json", { headers: tag ? { "If-None-Match": tag } : {} }),
+    env: { NIEUWS, ASSETS: { fetch: async () => Response.json(stat) } },
+  } as Parameters<typeof onRequestGet>[0]);
+  await publiceer(0);
+  nu += 5 * 60_000;
+  const uur = JSON.parse(waarden.get("uur")!);
+  const body = await berekenBody(stat, uur, { klaar: {} });
+  // Het video-alarm heeft data-vooraf recenter geschreven dan uur.
+  waarden.set("data-vooraf", voorafTekst(A.iso, await etag(body), body, nu));
+  const ks = opslagWaarden.get("kvstand") as Record<string, { at: number }>;
+  ks["data-vooraf"].at = nu;
+  opslagWaarden.set("kvDag", { dag: A.iso, n: REM_HARTSLAG + 1 });
+  const voor = await vraag();
+  assert.equal((await voor.json()).items[0].id, echt.id);
+  const tag = voor.headers.get("etag")!;
+  assert.equal((await vraag(tag)).status, 304);
+  assert.deepEqual(await publiceer(5, true), ["uur", "data-vooraf"]);
+  const na = await vraag(tag);
+  assert.equal(na.status, 200);
+  assert.notEqual(na.headers.get("etag"), tag);
+  assert.deepEqual((await na.json()).items, []);
+  assert.deepEqual(await publiceer(10, true), []);
 });
 
 test("de Fetcher roteert na feeduitval en trekt alleen HTTP 410 in", async (t) => {
@@ -188,12 +294,69 @@ test("de Fetcher roteert na feeduitval en trekt alleen HTTP 410 in", async (t) =
   const eerste = await run([], t1);
   assert.equal(eerste.items.length, kandidaten.length);
   const tweede = await run([], t1 + 60_000);
-  assert.deepEqual(batches.map((b) => b.length), [16, 16]);
+  assert.deepEqual(batches.map((b) => b.length), [8, 8, 8, 8]);
   assert(batches.flat().every((j) => j.kind === "artstatus"));
   assert.equal(new Set(bezoeken).size, kandidaten.length);
   assert(!bezoeken.some((u) => u.includes("127.0.0.1")));
   assert.deepEqual(tweede.items.map((i) => i.id).sort(), kandidaten.slice(0, -1).map((i) => i.id));
-  assert.deepEqual(tweede.stand?.ingetrokken, [kandidaten.at(-1)!.id]);
+  assert.deepEqual(tweede.stand?.ingetrokken, []);
+  assert.deepEqual(tweede.stand?.bronIds, [kandidaten.at(-1)!.id]);
+});
+
+test("trage HEAD-controles behouden een ontvangen 410 en roteren na een deelbatchtimeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(console, "error", () => {});
+  const kandidaten = Array.from({ length: 19 }, (_, n) => ({
+    ...echt, id: `kaart${String(n).padStart(3, "0")}`, bronnen: [{ site: "ProRail", href: `https://www.prorail.nl/nieuws/${String(n).padStart(2, "0")}` }],
+  }));
+  const bezoeken: string[] = [];
+  let actief = 0, piek = 0, deelHangt = false;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(init.method, "HEAD");
+    bezoeken.push(url);
+    actief++;
+    piek = Math.max(piek, actief);
+    await new Promise<void>((klaar) => setTimeout(klaar, 2400));
+    actief--;
+    return new Response(null, { status: deelHangt && url.endsWith("/18") ? 410 : 200 });
+  });
+  const fetcher = new Fetcher({} as never, {} as never);
+  const env = { FETCHER: {
+    idFromName: (naam: string) => naam, get: (naam: string) => ({ fetch: async (url: string, init: RequestInit) => {
+      if (deelHangt && naam === "artstatus1") return new Promise<Response>(() => {});
+      return fetcher.fetch(new Request(url, init));
+    } }),
+  } } as unknown as RunCtx["env"];
+  const run = runner(env);
+  const stap = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await new Promise<void>((klaar) => setImmediate(klaar));
+  };
+  await run(kandidaten, t0);
+  let rond = false;
+  const eerste = run([], t1).then((v) => { rond = true; return v; });
+  await stap(0);
+  for (let golf = 0; golf < 4; golf++) await stap(2400);
+  assert(rond, "16 open-bronlinks zijn binnen vier golven gecontroleerd");
+  assert.equal(piek, 4);
+  assert.equal(bezoeken.length, 16);
+  assert.equal((await eerste).items.length, 19);
+  deelHangt = true;
+  const tweede = run([], t1 + 60_000, {}, false);
+  await stap(0);
+  for (let golf = 0; golf < 4; golf++) await stap(2400);
+  await stap(25_000 - 4 * 2400);
+  const deels = await tweede;
+  assert(deels.stand?.links.includes(tekstHash(normLink(kandidaten[18].bronnen[0].href))));
+  assert(!deels.items.some((i) => i.id === kandidaten[18].id));
+  assert.equal(deels.stand?.statusCursor, normLink(kandidaten[12].bronnen[0].href));
+  deelHangt = false;
+  const aantal = bezoeken.length;
+  const derde = run([], t1 + 120_000);
+  await stap(0);
+  for (let golf = 0; golf < 4; golf++) await stap(2400);
+  assert.equal(bezoeken[aantal], kandidaten[13].bronnen[0].href);
+  assert.equal((await derde).items.length, 18);
 });
 
 test("Atom geeft een expliciete intrekking met opaak item-ID door", () => {

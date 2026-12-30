@@ -109,7 +109,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, ingetrokkenBronmerken, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, ingetrokkenBronmerken, ingetrokkenBronIds, ...rest } = d;
   if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   const zonderFeedtekst = (i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i;
@@ -163,7 +163,10 @@ export function merge(S: any, H: any) {
   const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).filter(actief).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
   const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).filter(actief).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
-  const bronIds = bronmerken.size ? [...(base.items || []), ...(H.items || [])].filter(opBronIngetrokken).map(artikelId).filter(Boolean) : [];
+  const bronIds: string[] = Array.isArray(H.ingetrokkenBronIds) ? [...H.ingetrokkenBronIds] : [];
+  if (bronmerken.size) {
+    bronIds.push(...[...(base.items || []), ...(H.items || [])].filter(opBronIngetrokken).map(artikelId).filter(Boolean));
+  }
   const nieuw = uurItems.filter((i: any) => {
     if (officieleKaart(i)) return true;
     const uurLinks = links(i);
@@ -243,6 +246,9 @@ export function merge(S: any, H: any) {
   };
   const isObj = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
   const routineItems = routine.map(metMeer);
+  const items = ontdubbelVerhalen([...nieuw.map(metMeer), ...routineItems], new Set(routineItems));
+  const actieveIds = new Set(bronIds.length ? items.map(artikelId) : []);
+  const ingetrokkenVarianten = bronIds.filter((id) => !actieveIds.has(id));
   const [weerNieuw, weerOud] = hNieuwer ? [H.weer, base.weer] : [base.weer, H.weer];
   // Per veld: de oudere dataset is de basis, de nieuwere overschrijft met geldige velden (ongeldige overschrijven niets).
   const weerVelden = (w: any): [string, any][] => !isObj(w) ? [] : Object.entries(w).filter(([k, v]) => k === "nu" ? isObj(v) : k === "dagen" ? Array.isArray(v) && v.length > 0 : k === "verwachting" ? typeof v === "string" : v != null);
@@ -250,11 +256,11 @@ export function merge(S: any, H: any) {
   const weer = weerSamen.nu || weerSamen.dagen ? weerSamen : undefined;
   return {
     ...base,
-    ...(ingetrokken.length || bronIds.length ? { ingetrokken: [...new Set([...ingetrokken, ...bronIds])] } : {}),
+    ...(ingetrokken.length || ingetrokkenVarianten.length ? { ingetrokken: [...new Set([...ingetrokken, ...ingetrokkenVarianten])] } : {}),
     ...((Array.isArray(S?.bewaardeCorrecties) || Array.isArray(H.bewaardeCorrecties)) ? { bewaardeCorrecties: (hNieuwer ? [S, H] : [H, S]).flatMap((d: any) => Array.isArray(d?.bewaardeCorrecties) ? d.bewaardeCorrecties : []) } : {}),
     datum: H.datum || base.datum,
     weer: weer ? { ...weer, verwachting: weer.verwachting || "" } : undefined,
-    items: ontdubbelVerhalen([...nieuw.map(metMeer), ...routineItems], new Set(routineItems)),
+    items,
     filmpjes: (sOk ? [...extraF, ...(base.filmpjes || [])] : H.filmpjes || []).filter(toegestaan),
     ...("artikelVideos" in H ? { artikelVideos: verseYoutube(H.artikelVideos) } : {}),
     bronstats: h.bronstats || base.bronstats,
