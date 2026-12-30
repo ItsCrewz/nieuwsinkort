@@ -118,19 +118,12 @@ export default function App() {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)
 
-  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute);
-
-  // Scroll na het wisselen van pagina: naar boven bij detail en bij een andere rubriek, bij "terug" naar de eerdere
-  // lijstpositie (#2612). De lijst scrolt met het venster, dus onthouden we scrollY zolang er geen artikel openstaat.
+  // Bewaar de lijstpositie vlak vóór openen, zodat scrollen zelf geen layoutmeting nodig heeft.
   const prevSel = useRef(route.selected);
   const lijstPlek = useRef({ view: route.view, y: 0 });
-  const selRef = useRef(route.selected);
-  selRef.current = route.selected;
-  useEffect(() => {
-    const volg = () => { if (!selRef.current) lijstPlek.current.y = window.scrollY; };
-    window.addEventListener("scroll", volg, { passive: true });
-    return () => window.removeEventListener("scroll", volg);
-  }, []);
+  const bewaarLijstPlek = useCallback(() => { lijstPlek.current.y = window.scrollY; }, []);
+  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek);
+
   useLayoutEffect(() => {
     const was = prevSel.current;
     prevSel.current = route.selected;
