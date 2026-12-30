@@ -536,10 +536,16 @@ export async function budget(c: RunCtx) {
       }
       return bruikbareInvoer(invoerMetArt(k));
     }));
-    const byCat: Record<string, Cluster[]> = {};
-    for (const k of todoAI.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
     const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
-    const pick = kiesVoorAI(byCat, tier0, capN);
+    // Een kaart waarvan de bron wijzigde staat zonder tekst tot er een nieuwe som is. Die gaat voor, langst wachtend eerst,
+    // met hooguit de helft van de plekken; anders blijft zo'n kaart met één bron uren achter nieuwere berichten hangen (#1683).
+    const herzien = todoAI.filter((k) => c.herzienClusters?.has(k.key) && (tier0 < 3 || ["nl", "haarlem"].includes(k.cat)))
+      .sort((a, b) => (st.aiGezien?.[a.key] ?? now) - (st.aiGezien?.[b.key] ?? now))
+      .slice(0, Math.ceil(capN / 2));
+    const voorrang = new Set(herzien.map((k) => k.key));
+    const byCat: Record<string, Cluster[]> = {};
+    for (const k of todoAI.filter((k) => !voorrang.has(k.key)).sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
+    const pick = [...herzien, ...kiesVoorAI(byCat, tier0, capN - herzien.length)];
     const ruweCache = (k: Cluster): (Sum & { at: number }) | null => {
       for (const b of k.c) { const id = st.links[normLink(b.href)]; if (id && st.sums[id]) return st.sums[id]; }
       return vindClusterSum(st.hashes!, st.sums, k.c[0].t, k.cat, now);

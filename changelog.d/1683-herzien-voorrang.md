@@ -1,0 +1,1 @@
+- Kaarten waarvan de bron is aangepast krijgen voorrang bij het opnieuw samenvatten, zodat ze niet uren op alleen link blijven staan (#1683).
