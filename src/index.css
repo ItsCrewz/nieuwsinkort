@@ -510,6 +510,8 @@ iframe.f-media{opacity:1}
 .bewaar[aria-pressed="true"]{color:var(--accent)}
 .bewaar[aria-pressed="true"] svg{fill:currentColor}
 .held .bewaar{color:#fff}
+/* De lege live-regio blijft vanaf het opstarten onzichtbaar. */
+.melding{opacity:0}
 .held-tekst{background:var(--held-bg);border:1px solid var(--held-border);border-radius:var(--rad4);color:var(--ink);box-shadow:var(--shadow)}
 .held-tekst.held-kort{align-self:start}
 .held-tekst .verhaal-link{display:flex;flex-direction:column;height:100%}

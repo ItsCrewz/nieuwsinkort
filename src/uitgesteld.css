@@ -458,7 +458,7 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 @keyframes bwpop{from{transform:scale(.72)}}
 @media (hover:hover){.bewaar:hover{color:var(--accent)}}
 /* Bevestiging (toast): boven de onderste navigatie, alleen opacity/transform. */
-.melding{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:var(--z-menu);max-width:calc(100% - 32px);padding:var(--sp3) var(--sp4);border-radius:var(--rad2);background:var(--on);color:var(--onink);font:500 .875rem/1.3 var(--sn);box-shadow:var(--float);opacity:0;transform:translate(-50%,8px);pointer-events:none;transition:opacity var(--dur-2) var(--ease-standaard),transform var(--dur-2) var(--ease-standaard)}
+.melding{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:var(--z-menu);max-width:calc(100% - 32px);padding:var(--sp3) var(--sp4);border-radius:var(--rad2);background:var(--on);color:var(--onink);font:500 .875rem/1.3 var(--sn);box-shadow:var(--float);transform:translate(-50%,8px);pointer-events:none;transition:opacity var(--dur-2) var(--ease-standaard),transform var(--dur-2) var(--ease-standaard)}
 .melding.zichtbaar{opacity:1;transform:translate(-50%,0)}
 @media (min-width:1021px){.melding{bottom:var(--sp5)}}
 /* Onderste navigatie: één pil schuift naar het actieve item (transform), de kleur van het item volgt. */
