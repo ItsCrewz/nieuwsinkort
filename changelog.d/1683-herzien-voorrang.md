@@ -1,1 +1,2 @@
 - Kaarten waarvan de bron is aangepast krijgen voorrang bij het opnieuw samenvatten. Ze behouden die voorrang als een controle uitvalt of als de bron na afkeuring opnieuw wijzigt (#1683).
+- Een oudere tweede bron wist de wachttijd van een herziening niet. Ook bij één samenvattingsplek kan de Worker een gewijzigd artikel opnieuw controleren. De detailpagina wacht bij een verlopen gedeelde cache op de ververste dagdata (#1683).

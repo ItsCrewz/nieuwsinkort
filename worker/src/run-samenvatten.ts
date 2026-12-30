@@ -385,6 +385,31 @@ export async function samenvattingen(c: RunCtx) {
     const zuiver = (som: (Sum & { at: number }) | null | undefined, bron?: string) => som && !isWeigering(som) ? zuiverSom(som, bron) : null;
     st.somAfgekeurd ||= {};
     st.somAfgekeurdBron ||= {};
+    if (st.herzien) {
+      // De oudste bron bepaalt de clustersleutel. Volg een gedeelde bron als die sleutel verschuift.
+      const perBron = new Map<string, Cluster>();
+      const perSleutel = new Map(c.clusters.map((k) => [k.key, k]));
+      for (const k of c.clusters) for (const b of k.c) perBron.set(tekstHash(normLink(b.href)), k);
+      for (const [oud, wacht] of Object.entries(st.herzien)) {
+        if (perSleutel.has(oud)) continue;
+        const k = perBron.get(tekstHash(oud)) || Object.keys(wacht.bronVersie.rss).map((id) => perBron.get(id)).find(Boolean);
+        if (!k) continue;
+        const bestaand = st.herzien[k.key];
+        if (bestaand) {
+          bestaand.sinds = Math.min(bestaand.sinds, wacht.sinds);
+          vulBronAan(bestaand.bronVersie, wacht.bronVersie);
+        } else st.herzien[k.key] = wacht;
+        delete st.herzien[oud];
+        if ((st.somAfgekeurd[oud] || 0) > (st.somAfgekeurd[k.key] || 0)) {
+          st.somAfgekeurd[k.key] = st.somAfgekeurd[oud];
+          const afgekeurdeVersie = st.somAfgekeurdBron[oud];
+          if (afgekeurdeVersie) st.somAfgekeurdBron[k.key] = afgekeurdeVersie;
+          else delete st.somAfgekeurdBron[k.key];
+        }
+        delete st.somAfgekeurd[oud];
+        delete st.somAfgekeurdBron[oud];
+      }
+    }
     const opgegeven = (k: Cluster) => {
       if (!st.somAfgekeurd![k.key]) return false;
       const vorige = st.somAfgekeurdBron![k.key];
@@ -418,11 +443,12 @@ export async function samenvattingen(c: RunCtx) {
       const s = ruweSumOf(k);
       // Caches van vóór de verplichte AI-feitencontrole nooit publiceren.
       const geldig = s && isGeverifieerd(s) && s.bronVersie;
-      const basis = geldig || st.herzien?.[k.key]?.bronVersie;
+      const wacht = st.herzien?.[k.key];
+      const basis = wacht?.bronVersie || geldig;
       if (!basis) return null;
       const versie = bronVersieVan(c, k);
       const v = vergelijkBron(basis, versie);
-      if (!geldig || v.rss || v.art.length) {
+      if (wacht || !geldig || v.rss || v.art.length) {
         (st.herzien ||= {})[k.key] ||= { sinds: st.aiGezien?.[k.key] ?? now, bronVersie: basis };
         c.herzienClusters!.add(k.key);
         if (v.art.length) c.artikelGewijzigd!.add(k.key);
@@ -492,8 +518,8 @@ export async function samenvattingen(c: RunCtx) {
     }
     c.wachtendeCache = (k: Cluster) => {
       const s = ruweSumOf(k);
-      if (!s || isWeigering(s) || sumOf(k)) return false;
-      return !isGeverifieerd(s) || !s.bronVersie || !!c.herzienClusters?.has(k.key);
+      if (st.herzien?.[k.key]) return true;
+      return !!s && !isWeigering(s) && (!isGeverifieerd(s) || !s.bronVersie) && !sumOf(k);
     };
 }
 
@@ -539,10 +565,11 @@ export async function budget(c: RunCtx) {
       }
       return bruikbareInvoer(invoerMetArt(k));
     }));
-    const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? 8 : 0;
+    const capN = tier0 === 1 ? CAP : tier0 === 2 ? Math.min(CAP, 15) : tier0 === 3 ? Math.min(CAP, 8) : 0;
     // Een kaart waarvan de bron wijzigde staat zonder tekst tot er een nieuwe som is. Die gaat voor, langst wachtend eerst,
     // anders blijft zo'n kaart met één bron uren achter nieuwere berichten hangen (#1683). Gewijzigde kaarten komen alleen
-    // hier aan bod, zodat ze samen hooguit de helft van de plekken krijgen; F1/Voetbal/Auto houden één kaart per run.
+    // hier aan bod: hooguit de helft, met één plek bij CAP=1. F1/Voetbal/Auto houden één kaart per run.
+    const herzienCap = capN === 1 ? 1 : Math.floor(capN / 2);
     const eenPerRun = new Set<string>();
     const herzien = todoAI.filter((k) => c.herzienClusters?.has(k.key) && (tier0 < 3 || ["nl", "haarlem"].includes(k.cat)))
       .sort((a, b) => (st.herzien?.[a.key]?.sinds ?? now) - (st.herzien?.[b.key]?.sinds ?? now))
@@ -552,7 +579,7 @@ export async function budget(c: RunCtx) {
         eenPerRun.add(k.cat);
         return true;
       })
-      .slice(0, Math.floor(capN / 2));
+      .slice(0, herzienCap);
     const bezet = new Set(herzien.map((k) => k.cat).filter((cat) => eenPerRun.has(cat)));
     const byCat: Record<string, Cluster[]> = {};
     for (const k of todoAI.filter((k) => !c.herzienClusters?.has(k.key) && !bezet.has(k.cat)).sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);

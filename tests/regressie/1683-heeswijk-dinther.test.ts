@@ -17,9 +17,13 @@ const oudeCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
 let nu = Date.parse("2026-12-30T09:00:00Z");
 Date.now = () => nu;
 const cache = new Map<string, Response>();
+let voorCacheWrite: (() => Promise<void>) | undefined;
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: {
   match: async (r: Request) => cache.get(r.url)?.clone(),
-  put: async (r: Request, response: Response) => { cache.set(r.url, response); },
+  put: async (r: Request, response: Response) => {
+    if (new URL(r.url).pathname === "/data.json") await voorCacheWrite?.();
+    cache.set(r.url, response);
+  },
 } } });
 const datum = "2026-12-30T08:55:00Z";
 const uur = { gegenereerd: datum, items: [item] };
@@ -61,17 +65,30 @@ try {
   const tekst = "Onderzoek wees uit dat er geen explosief lag. De bewoners mochten in de ochtend weer naar huis.";
   const nieuwBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: tekst }] });
   vooraf = voorafTekst(dag, await etag(nieuwBody), nieuwBody);
-  const tijdensVerversing = await detail(context(nieuwPad));
-  assert.equal(tijdensVerversing.status, 200);
-  await wachtOpCache();
-  const tijdensHtml = await tijdensVerversing.text();
+  let schrijfGestart!: () => void, rondSchrijvenAf!: () => void;
+  const schrijven = new Promise<void>((klaar) => { schrijfGestart = klaar; });
+  const afronden = new Promise<void>((klaar) => { rondSchrijvenAf = klaar; });
+  voorCacheWrite = () => { schrijfGestart(); return afronden; };
+  let detailKlaar = false;
+  const bezig = detail(context(nieuwPad)).then((r) => { detailKlaar = true; return r; });
+  try {
+    await Promise.race([schrijven, bezig]);
+    await new Promise<void>((klaar) => setImmediate(klaar));
+    assert.equal(detailKlaar, false, "detail wacht tot de nieuwe dagdata ook voor de lijst beschikbaar is");
+  } finally {
+    voorCacheWrite = undefined;
+    rondSchrijvenAf();
+  }
+  const ververst = await bezig;
+  assert.equal(ververst.status, 200);
+  const lijstNaDetail = await (await lijst(context("/data.json"))).json();
+  const tijdensHtml = await ververst.text();
   const momentopname = /<script type="application\/json" id="dagdata-start">([\s\S]*?)<\/script>/.exec(tijdensHtml)?.[1];
   assert.ok(momentopname);
-  assert.deepEqual(JSON.parse(momentopname), data);
-  assert.ok(tijdensHtml.includes(`<p>${item.samenvatting}</p>`));
-  assert.equal((await (await lijst(context("/data.json"))).json()).items[0].samenvatting, tekst);
-  pagina = await detail(context(nieuwPad));
-  assert.ok((await pagina.text()).includes(tekst));
+  assert.deepEqual(JSON.parse(momentopname), lijstNaDetail);
+  assert.ok(tijdensHtml.includes(`<p>${tekst}</p>`));
+  assert.equal(lijstNaDetail.items[0].samenvatting, tekst);
+  assert.deepEqual(lijstNaDetail.items[0].beelden, item.beelden);
   await wachtOpCache();
 
   nu += 421_000;

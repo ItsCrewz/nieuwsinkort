@@ -25,7 +25,7 @@ const OG_PAD = /^\/bericht\/(\d{4}-\d{2}-\d{2})\/([a-z0-9]{8})-([a-z0-9-]+)\/og\
 const OG_VERSIE = "1611a";
 type Bericht = Parameters<typeof berichtHtml>[1];
 const publiceerbaar = (i: Bericht | undefined): i is Bericht & { geverifieerd: true; alleenLink?: false } => i?.geverifieerd === true && !i.alleenLink && magPubliceren(i);
-const leesDag = (ctx: Ctx, origin: string) => dagdataEdge({ ...ctx, request: new Request(`${origin}/data.json`) });
+const leesDag = (ctx: Ctx, origin: string) => dagdataEdge({ ...ctx, request: new Request(`${origin}/data.json`) }, true, true);
 async function ogTerugval(env: Env, origin: string): Promise<Response> {
   const r = await env.ASSETS.fetch(new Request(`${origin}/og-image.png`)).catch(() => null);
   if (!r?.ok) return new Response("Afbeelding tijdelijk niet beschikbaar", { status: 503, headers: { ...basis, "Cache-Control": "no-store" } });

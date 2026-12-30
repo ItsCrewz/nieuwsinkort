@@ -1,8 +1,14 @@
 // #1683: een kaart met gewijzigde bron staat op alleen link; bij een volle wachtrij gaat die voor op nieuwe berichten.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { onRequestGet as lijst } from "../../functions/data.json";
+import { onRequestGet as detail } from "../../functions/bericht/[[pad]]";
+import { artikelPad } from "../../src/artikelid";
 import { samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
+import { fotos } from "../../worker/src/run-media";
 import { cluster, normLink, type Cand } from "../../worker/src/cluster";
 import kaart from "./fixtures/1683-herzien-bng.json";
+import heeswijk from "./fixtures/1683-heeswijk-dinther.json";
 
 const t0 = Date.parse("2026-12-30T10:00:00Z"), MIN = 60e3, CAP = 4;
 const herzienCand: Cand = { cat: "tech", site: kaart.site, href: kaart.href, t: kaart.kop, s: `${kaart.ai} ${kaart.samenvatting}`, d: t0 - 120 * MIN };
@@ -82,6 +88,8 @@ async function herzie(cats: string[], cap: number, neurons = 0) {
 
 assert.deepEqual(await herzie(["nl", "tech", "haarlem", "sport"], 4), [0, 1], "CAP 4: hooguit 2, langst wachtend eerst, ook niet via de gewone selectie");
 assert.deepEqual(await herzie(Array(10).fill("nl"), 15), [0, 1, 2, 3, 4, 5, 6], "CAP 15: hooguit 7");
+assert.deepEqual(await herzie(["nl"], 1), [0], "CAP 1: de enige gewijzigde kaart krijgt de beschikbare plek");
+assert.deepEqual(await herzie(["nl", "tech"], 1), [0], "CAP 1: hooguit één herziening");
 console.log("✓ #1683: gewijzigde kaarten samen hooguit de helft, langst wachtend eerst");
 
 assert.deepEqual(await herzie(["f1", "f1", "f1", "voetbal", "voetbal", "auto", "auto"], 15), [0, 3, 5], "F1/Voetbal/Auto: één per run");
@@ -115,3 +123,84 @@ for (const controle of ["uitval", "afgekeurd"] as const) {
   assert.equal(stand.herzien?.[cluster.key], undefined, "verdwenen clusters houden geen herziening vast");
 }
 console.log("✓ #1683: voorrang blijft behouden na technische uitval en afkeuring");
+
+{
+  const stand = structuredClone(st);
+  const update = { ...gewijzigd, s: `${gewijzigd.s} Donderdag komt een nieuwe update.` };
+  const uitval = await draai([update], t0 + 60 * MIN, stand, CAP, "uitval");
+  const oud = uitval.clusters[0].key;
+  const sinds = stand.herzien[oud].sinds;
+  assert.ok(uitval.controleUitval.has(oud));
+  stand.links = {}; // De opslagfase ruimt links zonder samenvatting op.
+  const tweedeBron = { ...update, href: "https://voorbeeld-b.nl/bng", site: "NU.nl", d: update.d - MIN };
+  const opgeslagen = JSON.parse(JSON.stringify(stand));
+  const opnieuwUitval = await draai([update, tweedeBron, ...nieuw], t0 + 70 * MIN, opgeslagen, CAP, "uitval");
+  const nieuwSleutel = normLink(tweedeBron.href);
+  const verhuisd = opnieuwUitval.clusters.find((k: { key: string }) => k.key === nieuwSleutel);
+  assert.equal(verhuisd?.c.length, 2);
+  assert.notEqual(nieuwSleutel, oud);
+  assert.ok(opnieuwUitval.controleUitval.has(nieuwSleutel), "herziening is geselecteerd ondanks de volle wachtrij");
+  assert.equal(opgeslagen.herzien[nieuwSleutel].sinds, sinds);
+  assert.equal(opgeslagen.herzien[oud], undefined);
+  const herstel = await draai([update, tweedeBron, ...nieuw], t0 + 90 * MIN, opgeslagen);
+  assert.ok(herstel.sumOf(verhuisd));
+  assert.equal(opgeslagen.sums[nieuwSleutel].bijgewerkt, t0 + 90 * MIN);
+  assert.equal(opgeslagen.herzien?.[nieuwSleutel], undefined);
+}
+console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang over");
+
+{
+  const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, aiGezien: {} };
+  const oudeBron: Cand = {
+    ...heeswijk.bronnen[0], cat: heeswijk.cat, t: heeswijk.kop, d: heeswijk.t, img: heeswijk.beelden[0],
+    s: "In Heeswijk-Dinther werden negen woningen ontruimd rond 04.30 uur. De politie onderzoekt het voorwerp dat in de schuur is gevonden.",
+  };
+  const nieuweKop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
+  const nieuweTekst = "Onderzoek door de Explosieven Opruimingsdienst Defensie wees uit dat er geen explosief was. De bewoners mochten rond 08.30 uur weer naar huis.";
+  const gewijzigdeBron = { ...oudeBron, t: nieuweKop, s: nieuweTekst };
+  async function publiceer(bron: Cand, nu: number) {
+    const run = await draai([bron], nu, stand, 1);
+    run.voegYtToe = () => {};
+    run.verwerkYt = () => {};
+    await fotos(run);
+    assert.equal(run.items.length, 1);
+    return run.items[0];
+  }
+  const eerst = await publiceer(oudeBron, t0);
+  const daarna = await publiceer(gewijzigdeBron, t0 + MIN);
+  assert.equal(eerst.kop, oudeBron.t);
+  assert.equal(eerst.geverifieerd, true);
+  assert.equal(daarna.id, eerst.id);
+  assert.equal(daarna.kop, nieuweKop);
+  assert.equal(daarna.geverifieerd, true);
+  assert.equal(daarna.samenvatting, nieuweTekst);
+  assert.deepEqual(daarna.beelden, heeswijk.beelden);
+  assert.equal(stand.sums[normLink(oudeBron.href)].bijgewerkt, t0 + MIN);
+
+  const dag = "2026-12-30", sjabloon = readFileSync("index.html", "utf8");
+  const env = {
+    ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
+      ? Response.json({ gegenereerd: new Date(t0).toISOString(), items: [eerst] }) : new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
+    NIEUWS: { get: async (key: string) => key === "uur" ? { gegenereerd: new Date(t0 + MIN).toISOString(), items: [daarna] } : null },
+  };
+  const context = (pad: string) => ({ request: new Request(`https://nieuwsinkort.nl${pad}`), env, waitUntil: () => {} });
+  const echteKlok = Date.now;
+  Date.now = () => t0 + MIN;
+  try {
+    const data = await (await lijst(context("/data.json"))).json();
+    const gepubliceerd = data.items.find((i: { id: string }) => i.id === daarna.id);
+    assert.equal(gepubliceerd.kop, nieuweKop);
+    assert.equal(gepubliceerd.geverifieerd, true);
+    assert.equal(gepubliceerd.samenvatting, nieuweTekst);
+    assert.deepEqual(gepubliceerd.beelden, heeswijk.beelden);
+    const pagina = await detail(context(artikelPad(gepubliceerd, dag)));
+    assert.equal(pagina.status, 200);
+    const html = await pagina.text();
+    assert.ok(html.includes(`<h1>${nieuweKop}</h1>`));
+    assert.ok(html.includes(`<p>${nieuweTekst}</p>`));
+    const momentopname = /<script type="application\/json" id="dagdata-start">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    assert.ok(momentopname);
+    assert.deepEqual(JSON.parse(momentopname), data, "detail start met dezelfde geverifieerde tekst en foto");
+  } finally { Date.now = echteKlok; }
+}
+console.log("✓ #1683: herziene kop, geverifieerde tekst en foto blijven samen van Worker tot detail");
