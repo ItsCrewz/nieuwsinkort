@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ams, midnight } from "../../src/tijd";
 import { normLink } from "../../worker/src/cluster";
+import { dagKandidaten, verifieerDag } from "../../worker/src/dagverificatie";
 import type { Job, Res } from "../../worker/src/ophalen";
 import type { Entry } from "../../worker/src/parse";
 import type { RunCtx } from "../../worker/src/run-ctx";
 import { fotos, voegCachekaartenToe } from "../../worker/src/run-media";
 import { budget, items, kandidaten, routine, samenvattingen, voorafArtikels } from "../../worker/src/run-samenvatten";
+import { uitgebreideInvoer } from "../../worker/src/samenvat-invoer";
 import { leesVerder } from "../../worker/src/run-uitleg";
 import { bronTekstKern, tekstHash, verificatieMerk } from "../../worker/src/verificatie";
 
@@ -140,6 +142,32 @@ assert.equal(kaart(gewijzigdNaastGeldig.c), undefined, "alleen de ongewijzigde b
 assert.deepEqual(gewijzigdNaastGeldig.aiCalls, beideGezakt.aiCalls);
 assert.deepEqual(gewijzigdNaastGeldig.jobs, beideGezakt.jobs);
 
+const feedTekst = [
+  "Fiat onderzoekt of de compacte Koala op de Autosalon in Brussel kan worden getoond.",
+  "De fabrikant heeft de onthulling nog niet bevestigd en houdt de precieze planning voorlopig intern.",
+  "Bezoekers van de beurs kunnen op de stand van Fiat verschillende andere compacte modellen bekijken.",
+  "De definitieve indeling van de stand wordt pas kort voor het evenement bekendgemaakt.",
+].join("\n");
+const uitgebreid = { ...oud, feedTekst };
+const tweedeBron = { ...zelfdeVerhaal, s: "Autoblog volgt de voorbereidingen voor de presentatie van de Fiat Koala.", d: oud.d! + 1 };
+const gedeeld = budgetOp();
+gedeeld.links[anderId] = id;
+const gedeeldeSom = gedeeld.sums[id];
+gedeeldeSom.bronVersie!.rss[tekstHash(anderId)] = bronTekstKern(tweedeBron.t + "\n" + tweedeBron.s);
+gedeeldeSom.extraInvoer = uitgebreideInvoer([oud.s, tweedeBron.s].join(" // ").slice(0, 900), [feedTekst]);
+assert.ok(gedeeldeSom.extraInvoer.endsWith(feedTekst));
+const metTweedeBron = await draai([...recente, uitgebreid], structuredClone(gedeeld), tijd, [...andereRecente, tweedeBron], 3);
+assert.equal(verhaalKaarten(metTweedeBron.c).length, 1);
+assert.equal(kaart(metTweedeBron.c)?.bronnen.length, 2);
+const zonderTweedeBron = await draai([...recente, uitgebreid], structuredClone(gedeeld), tijd, andereRecente, 3);
+assert.equal(kaart(zonderTweedeBron.c)?.samenvatting, samenvatting, "ongewijzigde volledige feedtekst volstaat na het wegvallen van de tweede bron");
+assert.equal(kaart(zonderTweedeBron.c)?.bronnen.length, 1);
+const herzieneFeed = { ...uitgebreid, feedTekst: feedTekst.replace("wordt pas kort voor", "is ruim voor") };
+const naHerziening = await draai([...recente, herzieneFeed], gedeeld, tijd, andereRecente, 3);
+assert.equal(kaart(naHerziening.c), undefined, "gewijzigde volledige feedtekst blokkeert de oude cache");
+assert.deepEqual(zonderTweedeBron.aiCalls, naHerziening.aiCalls);
+assert.deepEqual(zonderTweedeBron.jobs, naHerziening.jobs);
+
 const metRoutine = await draai([...recente, oud], budgetOp(), tijd, [zelfdeVerhaal], undefined, {
   gegenereerd: new Date(nu).toISOString(),
   items: [{ ...som, t, cat: "auto", geverifieerd: true, bronnen: [{ site: "Autoblog.nl", href: zelfdeVerhaal.l }] }],
@@ -149,4 +177,16 @@ assert.equal(metRoutine.c.statItems.length, 1);
 
 const gisteren = { ...oud, d: midnight(nu) - 60e3 };
 assert.equal(kaart((await draai([...recente, gisteren], beginState())).c), undefined);
+
+const dagFixture: { items: (Parameters<typeof dagKandidaten>[0][number] & { id: string; t: number })[] } =
+  JSON.parse(readFileSync("tests/fixtures/joey/dagontdubbel-algemeen-2512.json", "utf8"));
+const finland = dagFixture.items.find((i) => i.id === "8ugltw26")!;
+const beren = dagFixture.items.find((i) => i.id === "37z06d83")!;
+const los = [beren, finland];
+assert.equal(dagKandidaten(los).length, 1, "de twee gebeurtenissen vormen een grijs paar");
+assert.deepEqual(await verifieerDag(los), los, "boven de limiet blijven de kaarten zonder oordeel los");
+const naLimiet = { items: [finland], cacheItems: [beren], st: { dagOordelen: {} }, now: beren.t } as unknown as RunCtx;
+await voegCachekaartenToe(naLimiet);
+assert.deepEqual(naLimiet.items, los, "ook onder de limiet blijft de kaart bij een ontbrekend oordeel zichtbaar");
+
 console.log("✓ feedlimiet hergebruikt alleen gecontroleerde, actuele cache zonder extra AI of artikelverzoeken");

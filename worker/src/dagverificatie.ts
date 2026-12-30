@@ -105,11 +105,6 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
     if (!hit) return true;
     bekend.set(sleutel(p.a, p.b), hit.zelfde); return false;
   });
-  const overslaan = new Set<T>();
-  if (basis) for (const { a, b } of wachtend) {
-    if (!basis.has(items[a])) overslaan.add(items[a]);
-    if (!basis.has(items[b])) overslaan.add(items[b]);
-  }
   const verwerkt = new Set<DagPaar>();
   const batch = async () => {
     if (basis || !opties.vraag) return;
@@ -136,14 +131,13 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   const oud = Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at);
   for (const k of oud.slice(256)) delete cache[k];
   const index = new Map(items.map((i, n) => [i, n]));
-  const selectie = basis ? items.filter((i) => !overslaan.has(i)) : items;
-  const groepen = dagGroepen(selectie, (a, b) => {
+  const groepen = dagGroepen(items, (a, b) => {
     if (basis?.has(a) && basis.has(b)) return 0;
     const score = vergelijk(a, b);
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
   });
-  return groepen.length === selectie.length ? selectie : groepen.map((leden) =>
+  return groepen.length === items.length ? items : groepen.map((leden) =>
     leden.find((i) => basis?.has(i)) || voegDagSamen(leden));
 }
 
