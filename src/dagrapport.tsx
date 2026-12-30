@@ -7,6 +7,7 @@ import { bewaarId } from "./bewaard";
 import { meetDubbels } from "./dubbelmeting";
 import { clusterRegels, controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, type Doel } from "./samenvoegcontrole";
 import { feitGroepen, type FeitGroep } from "./feitdubbelmeting";
+import { meetRubriekDag, rubriekRegels } from "./rubriekdagmeting";
 import { STANDAARD, filterNieuws } from "./filters";
 import { schoon } from "./schoon";
 import { ams } from "./tijd";
@@ -199,13 +200,30 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, his
   const data0 = leesJson(invoer.respons);
   const gen = leesMeettijd(data0?.gegenereerd);
   if (!data0 || !Array.isArray(data0.items) || !Number.isFinite(gen)) {
-    return { ...basis, oordeel: "onbekend", redenen: [data0 === undefined ? "respons ontbreekt" : "respons onleesbaar of zonder items en generatietijd"], ontbrekend };
+    return { ...basis, oordeel: "onbekend", redenen: [data0 === undefined ? "respons ontbreekt" : "respons onleesbaar of zonder items en generatietijd"], ontbrekend, rubrieken: null };
   }
   return opTijd(nu, () => {
     const { data, aangevuld } = vulAan(data0);
     const kaarten = verwerk(data, nu);
     const client = schoon(valideer(data).data) as Data;
     const zichtbaar = client.items ?? [];
+    const rubriekKaarten = kaarten.map((k, n) => ({
+      id: data0.items[n] && typeof data0.items[n].kop === "string" ? k.id : `onleesbare-kaart-${n + 1}`,
+      cat: data0.items[n]?.cat, kop: k.kop, bronnen: data0.items[n]?.bronnen,
+    }));
+    const uurRubrieken = leesJson(invoer.kv.uur ?? null);
+    const routine = data0.routine_gegenereerd;
+    const bekendeMerge = opname.responsbron === "uurmerge" || routine === null || Number.isFinite(leesMeettijd(routine));
+    const uurGen = leesMeettijd(data0.uur?.gegenereerd ?? (bekendeMerge ? data0.gegenereerd : null));
+    const passendUur = opname.responsbron !== "statisch" && Array.isArray(uurRubrieken?.items) &&
+      Number.isFinite(uurGen) && uurGen <= nu && uurGen <= gen && leesMeettijd(uurRubrieken.gegenereerd) === uurGen;
+    const frontendRubrieken = new Map<string, string | null>();
+    for (const item of zichtbaar) {
+      const id = bewaarId(item);
+      frontendRubrieken.set(id, frontendRubrieken.has(id) && frontendRubrieken.get(id) !== item.cat ? null : item.cat);
+    }
+    const rubrieken = meetRubriekDag(rubriekKaarten, frontendRubrieken,
+      passendUur ? uurRubrieken.items.filter((i: unknown) => i && typeof i === "object") : null);
     const dagfeed = kaarten.filter((k) => k.status === "dagfeed").map((k) => k.item!);
     const heeftSelectie = Array.isArray(data.hoofdselectie?.items);
     const api: Item[] = heeftSelectie ? data.hoofdselectie.items.filter((i: any) => i && typeof i.kop === "string").map((i: any) => ({ ai: "", samenvatting: "", bronnen: [], ...i })) : [];
@@ -254,7 +272,7 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, his
 
     return {
       ...basis,
-      samenvoeging, vandaag, render,
+      samenvoeging, vandaag, render, rubrieken,
       oordeel: redenen.length ? "onbekend" : kanttekeningen.length ? `gemeten met ${kanttekeningen.join(" en ")}` : "gemeten",
       redenen, ontbrekend,
       generatie: { gegenereerd: data.gegenereerd, amsterdam: amsterdam(gen), ouderdomMinuten: Math.round((nu - gen) / 60e3), model: data.uur?.model ?? "onbekend", aiStand: data.uur?.ai ?? "onbekend" },
@@ -302,6 +320,7 @@ export function rapportTekst(r: Dagrapport): string {
   const lijst = (x: string[]) => x.join(", ") || "-";
   for (const o of r.opnamen) {
     uit.push("", `== ${o.naam}: ${o.tijd} (${o.tijdUtc}), commit ${o.commit}`, `Oordeel: ${o.oordeel}${o.redenen.length ? ` (${o.redenen.join("; ")})` : ""}`, `Ontbrekende invoer: ${lijst(o.ontbrekend)}`);
+    uit.push(...(o.rubrieken ? rubriekRegels(o.rubrieken) : ["Rubriekmeting (#1620): onbekend (geen bruikbare respons)"]));
     if (!("oppervlakken" in o)) {
       uit.push("Controle op samenvoegingen (#1618): onbekend (geen bruikbare respons)", "Controle Vandaag (#1619): onbekend (geen bruikbare respons)");
       continue;

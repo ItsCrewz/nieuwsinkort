@@ -1,0 +1,2 @@
+- Voeg een offline rubriektoets toe aan het dagrapport met automatische referenties, dekking, onbekenden en verschillen tussen Worker, API en frontend.
+- Maak de controles van #1599 herhaalbaar vóór en na #1579 en in een ondiepe checkout.

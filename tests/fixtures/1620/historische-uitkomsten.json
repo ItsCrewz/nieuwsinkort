@@ -1,0 +1,1318 @@
+{
+  "invoerSha256": "f61af5e63d1985d26ed7f3182f5fbc48df5c3659d973def508d570c0ede45aec",
+  "ids": [
+    "a1-auto",
+    "a1-nl",
+    "a2-auto",
+    "a2-nl",
+    "a3-auto",
+    "a3-nl",
+    "a4-auto",
+    "a4-nl",
+    "a5-auto",
+    "a5-nl",
+    "a6-auto",
+    "a6-nl",
+    "a7-auto",
+    "a7-nl",
+    "a8-auto",
+    "a8-nl",
+    "a9-auto",
+    "a9-nl",
+    "i1-auto",
+    "i1-nl",
+    "i2-auto",
+    "i2-nl",
+    "i3-auto",
+    "i3-nl",
+    "i4-auto",
+    "i4-nl",
+    "i5-auto",
+    "i5-nl",
+    "i6-auto",
+    "i6-nl",
+    "i7-auto",
+    "i7-nl",
+    "i8-auto",
+    "i8-nl",
+    "i9-auto",
+    "i9-nl",
+    "i10-auto",
+    "i10-nl",
+    "i11-auto",
+    "i11-nl",
+    "i12-auto",
+    "i12-nl",
+    "n1-nl",
+    "n2-nl",
+    "n3-nl",
+    "n4-nl",
+    "n5-nl",
+    "n6-nl",
+    "n7-nl",
+    "n8-nl",
+    "n9-nl",
+    "n10-nl",
+    "p1-nl",
+    "p2-nl",
+    "p3-nl",
+    "p4-nl",
+    "p5-nl",
+    "p6-nl",
+    "p7-nl",
+    "p8-nl",
+    "p9-nl",
+    "p10-nl",
+    "p11-nl",
+    "r1-sam",
+    "r1-ai",
+    "r2-sam",
+    "r2-ai",
+    "r3-sam",
+    "r3-ai",
+    "r4-sam",
+    "r4-ai",
+    "r5-sam",
+    "r5-ai",
+    "r6-sam",
+    "r6-ai",
+    "r7-sam",
+    "r7-ai",
+    "89dgmw7q",
+    "2p5x7mrd",
+    "29h8whij",
+    "0mnom7f4"
+  ],
+  "versies": {
+    "voor": {
+      "commit": "a192907566a830ff9274e5aa1a191977c6a3d58a",
+      "resultaten": [
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "nl",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "nl",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "auto",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "nl",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "nl",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        }
+      ]
+    },
+    "na": {
+      "commit": "7aaf500f791dcd51a6e4f73d20167e5faf04dec5",
+      "resultaten": [
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        }
+      ]
+    },
+    "main": {
+      "commit": "4488ad7afee7daec9153f3278e34a78c199e9189",
+      "resultaten": [
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "auto",
+          "api": "auto",
+          "frontend": "auto"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "nl",
+          "api": "nl",
+          "frontend": "nl"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "buitenland",
+          "api": "buitenland",
+          "frontend": "buitenland"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        },
+        {
+          "worker": "uitgesloten",
+          "api": "uitgesloten",
+          "frontend": "uitgesloten"
+        }
+      ]
+    }
+  }
+}

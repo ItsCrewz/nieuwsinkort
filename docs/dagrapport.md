@@ -83,3 +83,7 @@ De extra sectie vergelijkt de volledige publieke `items` met de volledige lijst 
 | 30 december 00.22, openbaar | 163 / 0 | onbekend | onbekend | De respons bevat 163 kaarten van 29 december. Het expliciete Vandaag-filter geeft nul kaarten. Home koos in het model ‘Alles’. |
 
 De metingen bevatten geen passende KV-invoer van vóór selectie of opnamen om 12.00 en 21.00. Voor de openbare opname is ook de statische asset onderzocht. Die is van 28 oktober 2026. De reeks toont de waargenomen verliezen en laat de oorzaak van de onverklaarde verschillen open.
+
+## Rubrieken toetsen (#1620)
+
+Elke opname krijgt een rubriekmeting over de unieke kaarten van de volledige publieke respons. Het rapport toont de overeenstemming tussen twee automatische referenties, juistheid bij overeenstemming, de ondergrens over alle kaarten en de onbekenden. De Worker-uitvoer is vergelijkbaar met API en frontend als het manifest onder `kv.uur` een export van de bijbehorende uurgeneratie aanwijst. Methoden en historische resultaten staan bij de [rubriekmeting](rubriekmeting.md).

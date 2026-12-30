@@ -62,6 +62,25 @@ try {
     assert.deepEqual([a.kv["data-vooraf"].status, a.kv["data-vooraf"].zelfdeGeneratie, a.kv["data-vooraf"].alleenKv], ["gelezen", true, []]);
     assert.equal(b.oordeel, "onbekend");
     assert.equal(b.oppervlakken, undefined);
+    assert.equal(b.rubrieken, null);
+    assert.equal(o.rubrieken.lagen.worker.doel98, "onbekend");
+    assert.equal(o.rubrieken.lagen.api.totaal, o.verantwoording.invoer);
+  });
+
+  t("rubrieken koppelen Worker en frontend alleen bij passende uuruitvoer", () => {
+    const later = "2026-12-29T17:46:00+01:00";
+    const [item] = basis.items;
+    schrijf("rubriek-respons.json", basis);
+    schrijf("rubriek-uur.json", { gegenereerd: basis.uur.gegenereerd, items: [{ ...item, cat: item.cat === "nl" ? "tech" : "nl" }] });
+    schrijf("rubriek-andere-generatie.json", { gegenereerd: "2026-12-29T15:00:00Z", items: [item] });
+    const [a, b] = rapport(manifest("rubriek.json", [
+      { naam: "passend", tijd: later, respons: "rubriek-respons.json", kv: { uur: "rubriek-uur.json" } },
+      { naam: "andere generatie", tijd: "2026-12-29T17:47:00+01:00", respons: "rubriek-respons.json", kv: { uur: "rubriek-andere-generatie.json" } },
+    ])).opnamen;
+    const p = a.rubrieken.laagverschillen.workerFrontend;
+    assert.deepEqual([p.vergeleken, p.verschillend, p.ids], [1, 1, [item.id]]);
+    assert.equal(b.rubrieken.laagverschillen.workerFrontend.vergeleken, 0);
+    assert.equal(b.rubrieken.lagen.worker.doel98, "onbekend");
   });
 
   t("Home volledig telt de bankuitval die na de eerste 15 staat", () => {
