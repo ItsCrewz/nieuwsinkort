@@ -144,6 +144,11 @@ export function doelTop(groepen: string[][], top: string[]) {
   return { dubbel, doel: (!top.length ? "onbekend" : dubbel.length ? "niet gehaald" : "gehaald") as Doel };
 }
 
+/** Bronlinks zijn de koppeling tussen een kaart en haar oorspronkelijke leden. */
+export function bronlinksVan(i: { bronnen?: unknown }): string[] {
+  return Array.isArray(i.bronnen) ? i.bronnen.flatMap((b) => typeof b?.href === "string" && b.href ? [b.href] : []) : [];
+}
+
 const beeldenVan = (i: { beeld?: unknown; beelden?: unknown }) => [...(Array.isArray(i.beelden) ? i.beelden : []), i.beeld].filter((b): b is string => typeof b === "string" && !!b);
 
 /** Staat elke bronlink en elk beeld van de invoerkaarten nog op de uitvoerkaart? Zonder invoer in de noemer is het onbekend. */
@@ -157,7 +162,7 @@ export function controleerBehoud(paren: { voor: any[]; na: any }[]) {
     }
     return { totaal, verdwenen, uitkomst: (!totaal ? "onbekend" : verdwenen.length ? "niet gehaald" : "gehaald") as Doel };
   };
-  return { links: tel((i) => (i.bronnen ?? []).map((b: { href: string }) => b.href)), beelden: tel(beeldenVan) };
+  return { links: tel(bronlinksVan), beelden: tel(beeldenVan) };
 }
 
 export function clusterRegels(r: ReturnType<typeof controleerKaarten>, doel: Doel = doelFout(r.meting)): string[] {

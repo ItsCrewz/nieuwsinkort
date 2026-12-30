@@ -1,6 +1,7 @@
 // Offline dagrapport (#1616): dagfeed, API-hoofdselectie, standaard-Home en rubriek Nederland per opgeslagen meetmoment.
 // Alleen voor scripts/dagrapport.mjs en de tests; niet door de site geïmporteerd. Geen netwerk, rekenmoment = meettijd uit het manifest.
 import { renderToStaticMarkup } from "react-dom/server";
+import { officieelToegelaten } from "./aparte-kaart";
 import Redactie from "./redactie";
 import { bewaarId } from "./bewaard";
 import { meetDubbels } from "./dubbelmeting";
@@ -13,6 +14,7 @@ import type { Data, Item } from "./types";
 import { bronSleutel } from "./uitgever";
 import { valideer } from "./valideer";
 import { alleenVandaag, dataVerouderd } from "./vandaag";
+import { leesMeettijd, meetVandaag, vandaagRegels, type Responsbron, type VandaagHistorie } from "./vandaagmeting";
 
 export type Opname = {
   naam: string; tijd: string; respons: string; commit?: string;
@@ -20,16 +22,17 @@ export type Opname = {
   onbekendeVelden?: Kaartveld[];
   kv?: { uur?: string | null; "data-vooraf"?: string | null };
   browseropname?: string | null;
+  statisch?: string | null;
+  responsbron?: Responsbron;
 };
 export type Manifest = { versie: 1; dedup1608?: string | null; opnamen: Opname[] };
 /** Bestandsinhoud per opname; `null` = niet opgegeven of niet gevonden. */
-export type Invoer = { respons: string | null; sha256: string | null; kv: Record<string, string | null>; browseropname: string | null };
+export type Invoer = { respons: string | null; sha256: string | null; kv: Record<string, string | null>; browseropname: string | null; statisch?: string | null };
 export type Dedup1608 = { versie: string; opnamen: Record<string, { groepen: string[][] }> };
 export type Browseropname = { responsSha256: string; tijd: string; hoe: string; mobiel: string[]; desktop: string[] };
 
 export const HOME_PLAATSEN = 15;
 const LABELS: Record<string, string> = { homeMobiel: `Home eerste ${HOME_PLAATSEN} mobiel`, homeDesktop: `Home eerste ${HOME_PLAATSEN} desktop`, homeVolledigMobiel: "Home volledig mobiel", homeVolledigDesktop: "Home volledig desktop" };
-const TIJDZONE_ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/;
 const KV_NAMEN = ["uur", "data-vooraf"] as const;
 type Kaartveld = "ruw" | "alleenLink" | "geverifieerd";
 const vergelijk = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -41,7 +44,8 @@ export function controleerManifest(m: unknown): Manifest {
   const namen = new Set<string>();
   for (const o of x.opnamen) {
     if (!o?.naam || namen.has(o.naam) || typeof o.respons !== "string" || !o.respons) throw new TypeError("Manifest: elke opname heeft een unieke naam en een responsbestand");
-    if (typeof o.tijd !== "string" || !TIJDZONE_ISO.test(o.tijd) || !Number.isFinite(Date.parse(o.tijd))) throw new TypeError(`Manifest: tijd met tijdzone verwacht bij ${o.naam}`);
+    if (!Number.isFinite(leesMeettijd(o.tijd))) throw new TypeError(`Manifest: tijd met tijdzone verwacht bij ${o.naam}`);
+    if (o.responsbron !== undefined && !["statisch", "uurmerge", "data-vooraf"].includes(o.responsbron)) throw new TypeError(`Manifest: ongeldige responsbron bij ${o.naam}`);
     namen.add(o.naam);
   }
   return x;
@@ -74,9 +78,11 @@ function verwerk(data: any, nu: number) {
     const item: Item | undefined = geldig.length ? (schoon({ ...leeg, items: geldig }) as Data).items[0] : undefined;
     const id = bewaarId((item ?? { kop: String(ruwItem?.kop ?? ""), bronnen: [], ...(ruwItem?.id ? { id: ruwItem.id } : {}) }) as Item);
     let status: Kaartstatus = !geldig.length ? "afgewezen" : !item ? "verborgen" : "dagfeed";
+    const uitsluiting = !geldig.length ? "clientvalidatie wijst de kaart af" : item ? undefined
+      : officieelToegelaten(geldig[0]) ? "client verbergt afgebroken tekst" : "client verbergt de kaart volgens de regel voor officiële bronnen";
     if (item && !alleenVandaag({ ...leeg, items: [item] }, nu).items.length) status = "niet-vandaag";
     if (status === "dagfeed") { if (gezien.has(id)) status = "dubbele-id"; else gezien.add(id); }
-    return { id, kop: String(ruwItem?.kop ?? ""), status, item };
+    return { id, kop: String(ruwItem?.kop ?? ""), status, item, uitsluiting };
   });
 }
 
@@ -156,7 +162,7 @@ function leesJson(tekst: string | null): any {
 function leesKv(tekst: string | null, ids: Set<string>, generatie: string | undefined) {
   if (tekst === null) return { status: "ontbreekt" as const };
   const data = leesJson(tekst.startsWith("{") ? tekst : tekst.split("\n").slice(2).join("\n"));
-  if (!data || !Array.isArray(data.items)) return { status: "onleesbaar" as const };
+  if (!data || !Array.isArray(data.items) || !Number.isFinite(leesMeettijd(data.gegenereerd))) return { status: "onleesbaar" as const };
   const kv = new Set<string>(data.items.filter((i: any) => i && typeof i.kop === "string").map((i: any) => bewaarId({ ...i, bronnen: i.bronnen ?? [] })));
   return {
     status: "gelezen" as const, gegenereerd: data.gegenereerd ?? null, items: data.items.length, zelfdeGeneratie: data.gegenereerd === generatie,
@@ -178,12 +184,12 @@ function vergelijkBrowser(tekst: string | null, sha: string | null, nu: number, 
   const per = (naam: "mobiel" | "desktop") => {
     const gezien = b[naam], verwacht = model[naam];
     const afwijkingen = Array.from({ length: Math.max(gezien.length, verwacht.length) }, (_, n) => ({ plaats: n + 1, model: verwacht[n] ?? null, browser: gezien[n] ?? null })).filter((x) => x.model !== x.browser);
-    return { vergeleken: Math.max(gezien.length, verwacht.length), afwijkingen };
+    return { vergeleken: Math.max(gezien.length, verwacht.length), gezien: gezien.length, afwijkingen };
   };
   return { status: "vergeleken" as const, hoe: b.hoe, mobiel: per("mobiel"), desktop: per("desktop") };
 }
 
-function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
+function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, historie: VandaagHistorie) {
   const nu = Date.parse(opname.tijd);
   const basis = { naam: opname.naam, tijd: amsterdam(nu), tijdUtc: new Date(nu).toISOString(), commit: opname.commit ?? "onbekend", responsSha256: invoer.sha256 };
   const ontbrekend: string[] = [];
@@ -191,12 +197,12 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
   if (dedup === null) ontbrekend.push("#1608-uitkomst");
   else if (!Array.isArray(dedup.opnamen?.[opname.naam]?.groepen)) ontbrekend.push("#1608-uitkomst (niet voor deze opname)");
   const data0 = leesJson(invoer.respons);
-  if (!data0 || !Array.isArray(data0.items) || typeof data0.gegenereerd !== "string" || !Number.isFinite(Date.parse(data0.gegenereerd))) {
+  const gen = leesMeettijd(data0?.gegenereerd);
+  if (!data0 || !Array.isArray(data0.items) || !Number.isFinite(gen)) {
     return { ...basis, oordeel: "onbekend", redenen: [data0 === undefined ? "respons ontbreekt" : "respons onleesbaar of zonder items en generatietijd"], ontbrekend };
   }
   return opTijd(nu, () => {
     const { data, aangevuld } = vulAan(data0);
-    const gen = Date.parse(data.gegenereerd);
     const kaarten = verwerk(data, nu);
     const client = schoon(valideer(data).data) as Data;
     const zichtbaar = client.items ?? [];
@@ -232,12 +238,23 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null) {
       ...(browser.status === "vergeleken" && browser.mobiel.afwijkingen.length + browser.desktop.afwijkingen.length ? ["browserafwijkingen"] : []),
     ];
 
+    const volledigVandaag = filterNieuws(zichtbaar, { ...STANDAARD, tijd: "vandaag" }, 0, data.gegenereerd, true).items;
+    const clientRedenen = new Map(kaarten.flatMap((k) => k.status === "verborgen" && k.uitsluiting ? [[k.id, k.uitsluiting]] : []));
+    const vandaag = meetVandaag(
+      opname.naam, nu, data0, { ...invoer.kv, statisch: invoer.statisch ?? null }, volledigVandaag, historie, clientRedenen, opname.responsbron,
+      { uitsluitingen: kaarten.map((k) => k.uitsluiting), voorDagfilter: zichtbaar },
+    );
+    const render = {
+      homeFilter: homeFilter.tijd, kandidaten: new Set(homeFilter.items.map(bewaarId)).size,
+      model: { mobiel: home.mobiel.length, desktop: home.desktop.length },
+      browser: browser.status === "vergeleken" ? { mobiel: browser.mobiel.gezien, desktop: browser.desktop.gezien } : null,
+    };
     const dagPaar = kaarten.flatMap((k, n) => (k.status === "dagfeed" ? [{ raw: data.items[n], item: k.item! }] : []));
     const samenvoeging = samenvoegSectie(dagPaar, oppervlakken.dagfeed.dubbeleFeiten?.groepen ?? [], { mobiel: lidVan.homeMobiel, desktop: lidVan.homeDesktop }, new Map(kaarten.map((k) => [k.id, k.kop])), !redenen.length);
 
     return {
       ...basis,
-      samenvoeging,
+      samenvoeging, vandaag, render,
       oordeel: redenen.length ? "onbekend" : kanttekeningen.length ? `gemeten met ${kanttekeningen.join(" en ")}` : "gemeten",
       redenen, ontbrekend,
       generatie: { gegenereerd: data.gegenereerd, amsterdam: amsterdam(gen), ouderdomMinuten: Math.round((nu - gen) / 60e3), model: data.uur?.model ?? "onbekend", aiStand: data.uur?.ai ?? "onbekend" },
@@ -268,10 +285,11 @@ export function maakDagrapport(manifest: unknown, invoer: Record<string, Invoer>
     else gezien.set(t, o.naam);
     return eerder === undefined;
   });
+  const historie: VandaagHistorie = [];
   return {
     dedup1608: dedup ? dedup.versie : "niet beschikbaar",
     overgeslagen,
-    opnamen: opnamen.map((o) => meetOpname(o, invoer[o.naam], dedup)),
+    opnamen: opnamen.map((o) => meetOpname(o, invoer[o.naam], dedup, historie)),
   };
 }
 
@@ -284,7 +302,13 @@ export function rapportTekst(r: Dagrapport): string {
   const lijst = (x: string[]) => x.join(", ") || "-";
   for (const o of r.opnamen) {
     uit.push("", `== ${o.naam}: ${o.tijd} (${o.tijdUtc}), commit ${o.commit}`, `Oordeel: ${o.oordeel}${o.redenen.length ? ` (${o.redenen.join("; ")})` : ""}`, `Ontbrekende invoer: ${lijst(o.ontbrekend)}`);
-    if (!("oppervlakken" in o)) { uit.push("Controle op samenvoegingen (#1618): onbekend (geen bruikbare respons)"); continue; }
+    if (!("oppervlakken" in o)) {
+      uit.push("Controle op samenvoegingen (#1618): onbekend (geen bruikbare respons)", "Controle Vandaag (#1619): onbekend (geen bruikbare respons)");
+      continue;
+    }
+    uit.push(...vandaagRegels(o.vandaag));
+    const weergave = (x: typeof o.render.model | null) => x ? `${x.mobiel}/${x.desktop}` : "onbekend";
+    uit.push(`Render apart (Home ${o.render.homeFilter}): ${o.render.kandidaten} kandidaten; model mobiel/desktop ${weergave(o.render.model)}; browser ${weergave(o.render.browser)}`);
     const s = o.verantwoording.statussen;
     uit.push(
       `Generatie: ${o.generatie.amsterdam}, ${o.generatie.ouderdomMinuten} min oud, model ${o.generatie.model}, AI ${o.generatie.aiStand}`,
