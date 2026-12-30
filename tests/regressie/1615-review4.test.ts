@@ -20,7 +20,7 @@ const nos = { ...afm, site: "NOS", href: "https://nos.nl/artikel/1", t: "Toetsre
 const rtl = { ...afm, site: "RTL Nieuws", href: "https://www.rtl.nl/nieuws/economie/artikel/1" };
 const link = (b: { href: string }) => normLink(b.href);
 const bronId = (b: { href: string }) => tekstHash(link(b));
-const som = { kop: "Toetsrente voor hypotheken blijft gelijk", ai: "De AFM houdt voor het eerste kwartaal van 2027 een toetsrente van 5 procent aan.",
+const som = { kop: "Toetsrente voor hypotheken blijft gelijk", ai: "De AFM houdt de toetsrente op 5 procent bij rentevaste periodes korter dan tien jaar.",
   samenvatting: "De toetsrente geldt alleen voor hypotheken met een rentevastperiode korter dan tien jaar.", punten: [] };
 const cache = (bron: typeof rtl) => ({ ...som, at: now - 3600e3, geverifieerd: verificatieMerk(som),
   bronVersie: { rss: { [bronId(bron)]: bronTekstKern(bron.t + "\n" + bron.s) }, art: {} as Record<string, string> } });

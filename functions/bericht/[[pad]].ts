@@ -76,7 +76,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (pad.dag < gisteren || (pad.dag === gisteren && nu.h >= 6)) return redirect(301, `/${u.search}`, "public, max-age=86400");
   const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
   // Oude cache-items kunnen een onbeperkte stale-periode bevatten.
-  const sleutel = new Request(`${u.origin}${u.pathname}?versie=2812b`);
+  const sleutel = new Request(`${u.origin}${u.pathname}?versie=1621`);
   const bestaand = await cache?.match(sleutel).catch(() => undefined); // cachefout mag de pagina niet breken
   if (bestaand && nogGeldig(bestaand, Date.now())) {
     const hit = cacheHit(bestaand, Date.now());
