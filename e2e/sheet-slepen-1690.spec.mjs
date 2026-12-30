@@ -37,6 +37,33 @@ for (const reducedMotion of ["no-preference", "reduce"]) {
 test.describe("bronblad met aanraking", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+  test("de greep volgt de vinger al tijdens het openen", async ({ page }) => {
+    await page.goto("#/");
+    await page.locator(".leesinstellingen summary").tap();
+    await page.evaluate(() => document.addEventListener("animationstart", (e) => {
+      if (e.animationName !== "shu") return;
+      const open = e.target.getAnimations()[0];
+      open.pause();
+      open.currentTime = 120;
+    }));
+    await page.getByRole("button", { name: "Bronnen", exact: true }).tap();
+    const panel = page.getByRole("dialog", { name: "Bronnen" }).locator(".sheet");
+    const boven = () => panel.evaluate((el) => el.getBoundingClientRect().top);
+    await expect.poll(() => panel.evaluate((el) => el.getAnimations().some((a) => a.playState === "paused"))).toBe(true);
+    const begin = await boven();
+    const { x, y, width, height } = await panel.locator(".grab").boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const raak = (type, dy) => cdp.send("Input.dispatchTouchEvent", {
+      type, touchPoints: dy === undefined ? [] : [{ x: Math.round(x + width / 2), y: Math.round(y + height / 2 + dy) }],
+    });
+    await raak("touchStart", 0);
+    expect(await boven()).toBeCloseTo(begin, 0);
+    await raak("touchMove", 48);
+    await expect.poll(boven).toBeCloseTo(begin + 48, 0);
+    await raak("touchEnd");
+    await expect.poll(boven).toBeLessThan(begin);
+  });
+
   test("de greep volgt de vinger bij opnieuw pakken tijdens het terugveren", async ({ page }) => {
     await page.goto("#/");
     await page.locator(".leesinstellingen summary").tap();

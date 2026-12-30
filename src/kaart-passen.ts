@@ -1,38 +1,73 @@
+const wacht = new Set<HTMLElement>();
+
 export function fitCard(el: HTMLElement) {
-  const sum = el.querySelector<HTMLElement>(".nc-sum");
-  el.classList.remove("fit-imgsm", "fit-imgxs", "fit-noimg", "fit-nopts", "fit-scroll");
-  el.querySelectorAll<HTMLElement>(".nc-pts li").forEach((li) => (li.hidden = false));
-  if (sum) {
-    sum.classList.remove("clamp");
-    sum.style.removeProperty("--sum-lines");
-  }
-  const over = () => el.scrollHeight - el.clientHeight > 1;
-  if (!el.clientHeight || !over()) return;
-  // eerst de foto kleiner, dan de punten en samenvatting, als laatste de foto weg
-  el.classList.add("fit-imgsm");
-  if (!over()) return;
-  // punten één voor één van achteren weghalen; pas als er geen meer past, de hele lijst weg
-  const pts = [...el.querySelectorAll<HTMLElement>(".nc-pts li")];
-  for (let k = pts.length - 1; k >= 0 && over(); k--) pts[k].hidden = true;
-  if (pts.length && !over()) return;
-  if (pts.length) el.classList.add("fit-nopts");
-  if (sum) {
-    const lh = parseFloat(getComputedStyle(sum).lineHeight) || 26;
-    const lines = Math.round(sum.getBoundingClientRect().height / lh);
-    let keep = lines - Math.ceil((el.scrollHeight - el.clientHeight) / lh);
-    sum.classList.add("clamp");
-    for (keep = Math.max(2, Math.min(keep, lines)); ; keep--) {
-      sum.style.setProperty("--sum-lines", String(keep));
-      if (!over() || keep <= 2) break;
-    }
-    if (!over()) return;
-  }
-  if (el.querySelector(".nc-img")) {
-    el.classList.add("fit-imgxs");
-    if (!over()) return;
-    el.classList.add("fit-noimg");
-    if (!over()) return;
-  }
-  el.classList.add("fit-scroll");
+  if (!wacht.size) requestAnimationFrame(pasKaarten);
+  wacht.add(el);
 }
 
+function pasKaarten() {
+  // Lees alle natuurlijke maten vóór de eerste DOM-wijziging.
+  const pas = [...wacht].map((el) => el.classList.contains("fit-imgsm") ? () => herstel(el) : meetKaart(el));
+  wacht.clear();
+  for (const schrijf of pas) schrijf?.();
+}
+
+function herstel(el: HTMLElement) {
+  if (!el.isConnected) return;
+  el.classList.remove("fit-imgsm", "fit-imgxs", "fit-noimg", "fit-nopts", "fit-scroll");
+  el.querySelectorAll<HTMLElement>(".nc-pts li").forEach((li) => (li.hidden = false));
+  el.querySelector(".nc-sum")?.classList.remove("clamp");
+  fitCard(el);
+}
+
+function meetKaart(el: HTMLElement) {
+  const ruimte = el.clientHeight;
+  const body = el.querySelector<HTMLElement>(".nc-body");
+  if (!ruimte || !body) return;
+  const css = getComputedStyle(el);
+  let over = body.offsetHeight + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) - ruimte;
+  if (over <= 1) return;
+
+  const img = el.querySelector<HTMLElement>(".nc-img");
+  const foto = img?.offsetHeight ?? 0;
+  // De maximale fotohoogten zijn 38, 24 en 16 cqh (index.css).
+  const maxFoto = img ? parseFloat(getComputedStyle(img).maxHeight) : 0;
+  const klein = Math.min(foto, maxFoto * 24 / 38);
+  over -= foto - klein;
+  const punten = [...el.querySelectorAll<HTMLElement>(".nc-pts li")];
+  const lijst = punten[0]?.parentElement;
+  const gat = lijst ? parseFloat(getComputedStyle(lijst).rowGap) : 0;
+  const tussenruimte = parseFloat(getComputedStyle(body).rowGap);
+  let zichtbaar = punten.length;
+  while (over > 1 && zichtbaar) {
+    over -= punten[--zichtbaar].offsetHeight + (zichtbaar ? gat : 0);
+  }
+  const geenPunten = over > 1 && !!lijst;
+  if (geenPunten) over -= tussenruimte;
+
+  const sum = el.querySelector<HTMLElement>(".nc-sum");
+  let regels = 0;
+  if (over > 1 && sum) {
+    const regelhoogte = parseFloat(getComputedStyle(sum).lineHeight);
+    const hoogte = sum.offsetHeight;
+    regels = Math.max(2, Math.floor((hoogte - over + 1) / regelhoogte));
+    over -= Math.max(0, hoogte - regels * regelhoogte);
+  }
+  const extraKlein = over > 1 && !!img;
+  const xs = Math.min(klein, maxFoto * 16 / 38);
+  if (extraKlein) over -= klein - xs;
+  const geenFoto = over > 1 && !!img;
+  if (geenFoto) over -= xs + tussenruimte;
+  return () => {
+    el.classList.add("fit-imgsm");
+    for (const punt of punten.slice(zichtbaar)) punt.hidden = true;
+    if (geenPunten) el.classList.add("fit-nopts");
+    if (regels && sum) {
+      sum.style.setProperty("--sum-lines", String(regels));
+      sum.classList.add("clamp");
+    }
+    if (extraKlein) el.classList.add("fit-imgxs");
+    if (geenFoto) el.classList.add("fit-noimg");
+    if (over > 1) el.classList.add("fit-scroll");
+  };
+}

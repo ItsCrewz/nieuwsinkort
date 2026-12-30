@@ -72,8 +72,7 @@ export function SourcesSheet({
   const sluiting = useRef<{ bezig: boolean; klaar: boolean; timer?: number }>({ bezig: false, klaar: false });
   const trek = useRef<{ id: number; begin: number; start: number; afstand: number; getoond: number; frame: number } | null>(null);
   const terugveer = useRef<Animation | null>(null);
-  const pakTerugveer = (el: HTMLElement) => {
-    const animatie = terugveer.current;
+  const pakAnimatie = (el: HTMLElement, animatie = terugveer.current) => {
     if (!animatie) return 0;
     const transform = getComputedStyle(el).transform;
     animatie.cancel();
@@ -91,7 +90,7 @@ export function SourcesSheet({
     sluiting.current.bezig = true;
     const t = trek.current, el = panel.current;
     if (el && (t || terugveer.current)) {
-      const getoond = t?.getoond ?? pakTerugveer(el);
+      const getoond = t?.getoond ?? pakAnimatie(el);
       trek.current = null;
       if (t?.frame) cancelAnimationFrame(t.frame);
       el.style.removeProperty("transform");
@@ -104,7 +103,7 @@ export function SourcesSheet({
   const beginTrek = (e: PointerEvent<HTMLSpanElement>) => {
     const el = panel.current;
     if (!el || trek.current || !e.isPrimary || e.button !== 0 || sluiting.current.bezig) return;
-    const start = pakTerugveer(el);
+    const start = pakAnimatie(el, terugveer.current ?? el.getAnimations?.()[0]);
     if (start) el.style.transform = `translateY(${start}px)`;
     e.currentTarget.setPointerCapture(e.pointerId);
     trek.current = { id: e.pointerId, begin: e.clientY, start, afstand: start, getoond: start, frame: 0 };
