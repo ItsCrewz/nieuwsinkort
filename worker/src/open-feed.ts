@@ -49,13 +49,17 @@ export async function haalOpenFeed(url: string, t0 = Date.now()): Promise<Res> {
   const now = Date.now();
   const signalen = { uitgeslotenLinks: [] as string[], ingetrokkenLinks: [] as string[], ingetrokkenRefs: [] as string[] };
   const all = parseOpenFeed(body, url, now, signalen);
+  const afwijkendeDatumLinks: string[] = [];
   const entries = url === PRORAIL_SITEMAP ? all : all.flatMap((e) => {
     const d = publicatieTijd(e.d, now);
-    return d != null && vanVandaag(d, now) ? [{ ...e, d }] : [];
+    if (d != null && vanVandaag(d, now)) return [{ ...e, d }];
+    if (afwijkendeDatumLinks.length < 500) afwijkendeDatumLinks.push(e.l);
+    return [];
   });
   const newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
   return { url, ok: true, status: r.status, ms: Date.now() - t0, total: all.length, newest, entries,
     ...(signalen.uitgeslotenLinks.length ? { uitgeslotenLinks: signalen.uitgeslotenLinks.slice(0, 500) } : {}),
+    ...(afwijkendeDatumLinks.length ? { afwijkendeDatumLinks } : {}),
     ...(signalen.ingetrokkenLinks.length ? { ingetrokkenLinks: signalen.ingetrokkenLinks } : {}),
     ...(signalen.ingetrokkenRefs.length ? { ingetrokkenRefs: signalen.ingetrokkenRefs } : {}),
   };

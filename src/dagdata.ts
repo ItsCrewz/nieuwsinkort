@@ -16,6 +16,7 @@ import { magPubliceren, schoonPubItem } from "./publicatie";
 import { veiligePublicatie, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
+import { tekstHash } from "./teksthash";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs, volgende6, dataVerouderd } from "./vandaag";
 import { herstelDag, schoon } from "./schoon";
 import { youtubeId } from "./slug";
@@ -108,7 +109,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, ingetrokkenBronmerken, ...rest } = d;
   if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   const zonderFeedtekst = (i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i;
@@ -146,10 +147,23 @@ export function merge(S: any, H: any) {
     return !id || !geblokkeerd.has(id);
   };
   const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
-  const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
+  const links = (i: any): string[] => (Array.isArray(i?.bronnen) ? i.bronnen : []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
+  const bronmerken = new Set(Array.isArray(H.ingetrokkenBronmerken) ? H.ingetrokkenBronmerken : []);
+  const ingetrokken: unknown[] = [S, H].flatMap((d) => [...(Array.isArray(d?.ingetrokken) ? d.ingetrokken : []), ...itemIntrekkingen(d)]);
+  const ingetrokkenIds = new Set([...INGETROKKEN_BERICHTEN, ...ingetrokken].filter((v) => typeof v === "string"));
+  const intrekkingenMetDag = [...INGETROKKEN_BERICHTEN, ...ingetrokken].filter((v) => typeof v === "object" && v !== null);
+  const opBronIngetrokken = (i: any) => bronmerken.size > 0 && links(i).some((l) => bronmerken.has(tekstHash(l)));
+  const actief = (i: any) => {
+    if (i?.ingetrokken || opBronIngetrokken(i)) return false;
+    if (!ingetrokkenIds.size && !intrekkingenMetDag.length) return true;
+    const id = artikelId(i);
+    return !ingetrokkenIds.has(id) && !intrekkingenMetDag.some((v) => pastBij(v, id, vandaag));
+  };
+  // Verwijder ingetrokken kaarten vóór bronnen of tekst kunnen overgaan op een andere kaart.
+  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).filter(actief).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
+  const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).filter(actief).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
+  const bronIds = bronmerken.size ? [...(base.items || []), ...(H.items || [])].filter(opBronIngetrokken).map(artikelId).filter(Boolean) : [];
   const nieuw = uurItems.filter((i: any) => {
     if (officieleKaart(i)) return true;
     const uurLinks = links(i);
@@ -236,7 +250,7 @@ export function merge(S: any, H: any) {
   const weer = weerSamen.nu || weerSamen.dagen ? weerSamen : undefined;
   return {
     ...base,
-    ...((Array.isArray(S?.ingetrokken) || Array.isArray(H.ingetrokken) || itemIntrekkingen(S).length || itemIntrekkingen(H).length) ? { ingetrokken: [...(Array.isArray(S?.ingetrokken) ? S.ingetrokken : []), ...(Array.isArray(H.ingetrokken) ? H.ingetrokken : []), ...itemIntrekkingen(S), ...itemIntrekkingen(H)] } : {}),
+    ...(ingetrokken.length || bronIds.length ? { ingetrokken: [...new Set([...ingetrokken, ...bronIds])] } : {}),
     ...((Array.isArray(S?.bewaardeCorrecties) || Array.isArray(H.bewaardeCorrecties)) ? { bewaardeCorrecties: (hNieuwer ? [S, H] : [H, S]).flatMap((d: any) => Array.isArray(d?.bewaardeCorrecties) ? d.bewaardeCorrecties : []) } : {}),
     datum: H.datum || base.datum,
     weer: weer ? { ...weer, verwachting: weer.verwachting || "" } : undefined,

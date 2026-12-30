@@ -10,12 +10,14 @@ import { zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { vanVandaag } from "../../src/vandaag";
 import type { Item, Meer } from "../../src/types";
 import { artikelTekstCache } from "./artikel-verversen";
+import { haalArtikelBatches } from "./ophalen";
 import { heeftNieuwswaarde } from "./primair-regels";
 import { openNieuwswaardig } from "./open-regels";
 import { DEEL_MAX } from "./opslag";
 import type { Entry } from "./parse";
 import type { RunCtx } from "./run-ctx";
 import { bronTekstKern, tekstHash, verificatieMerk } from "./verificatie";
+import { externeUrl } from "./url";
 
 export const DAGKAARTEN = "dagkaarten";
 export const MAX_DAGKAARTEN = 800;
@@ -23,7 +25,7 @@ const DAGKAART_BYTES = Math.min(1_200_000, DEEL_MAX);
 type Kaart = Item & DagKaart;
 type Bronstand = { feed: string; merk: string; extra?: string; id?: string };
 type BewaardeKaart = { kaart: Kaart; meer?: Meer; rss: Record<string, Bronstand[]>; art: Record<string, string> };
-export type Dagstand = { dag: string; kaarten: BewaardeKaart[]; ingetrokken: string[]; links: string[] };
+export type Dagstand = { dag: string; kaarten: BewaardeKaart[]; ingetrokken: string[]; links: string[]; statusCursor?: string };
 export type DagkaartenRun = { vorige?: Dagstand; veilig: BewaardeKaart[]; volgende: Dagstand };
 
 function feedStand(feed: string, e: Entry): Bronstand {
@@ -64,32 +66,50 @@ function bundel(hoofd: Kaart, leden: Kaart[]): Kaart {
 }
 
 export function voegDagkaartenToe(vers: Kaart[], bewaard: Kaart[]): Kaart[] {
-  if (!bewaard.length) return vers;
-  const versOpLink = new Map<string, Kaart>();
-  for (const i of vers) for (const b of i.bronnen) versOpLink.set(normLink(b.href), i);
+  if (!bewaard.length && !vers.some((i) => i.alleenLink)) return vers;
+  const versOpLink = new Map<string, Kaart[]>();
+  const versOpId = new Map(vers.map((i) => [artikelId(i), i]));
+  for (const i of vers) for (const b of i.bronnen) {
+    const l = normLink(b.href);
+    const kaarten = versOpLink.get(l);
+    if (kaarten) kaarten.push(i); else versOpLink.set(l, [i]);
+  }
+  const vergelijk = dagVergelijker([...vers, ...bewaard]);
   const aanvullingen = new Map<Kaart, Kaart[]>();
+  const verwant = new Map<Kaart, Set<Kaart>>();
   const los = bewaard.filter((i) => {
-    const matches = new Set(i.bronnen.map((b) => versOpLink.get(normLink(b.href))).filter((v) => v !== undefined));
-    if (!matches.size) return !vers.some((v) => artikelId(v) === artikelId(i));
-    if (matches.size === 1) {
-      const match = [...matches][0];
-      if (!match.alleenLink) aanvullingen.set(match, [...(aanvullingen.get(match) || []), i]);
+    const zelfdeId = versOpId.get(artikelId(i));
+    const matches = new Set(i.bronnen.flatMap((b) => versOpLink.get(normLink(b.href)) || []));
+    if (zelfdeId) matches.add(zelfdeId);
+    if (!matches.size) return true;
+    for (const a of matches) for (const b of matches) {
+      if (a === b) continue;
+      if (!verwant.has(a)) verwant.set(a, new Set());
+      verwant.get(a)!.add(b);
     }
+    // Een eerdere bundel kan overlappen met een apart vervolg. Kies de beste
+    // drager voor de oude links en toets de verse kaarten onderling op hetzelfde feit.
+    const match = zelfdeId || [...matches].sort((a, b) => vergelijk(i, b) - vergelijk(i, a))[0];
+    aanvullingen.set(match, [...(aanvullingen.get(match) || []), i]);
     return false;
   });
-  if (!los.length) return vers.map((i) => bundel(i, [i, ...(aanvullingen.get(i) || [])]));
   const lijst = [...vers, ...los];
   const versSet = new Set(vers);
-  const vergelijk = dagVergelijker(lijst);
   const verhaal = (i: Kaart) => ({ kop: i.kop, tekst: `${i.ai} ${i.samenvatting}`, tijd: i.t || 0 });
   const apart = new Set(lijst.filter((i) => aparteKaart(i) || i.bronnen.some((b) => openBron(b.href))));
   const groepen = dagGroepen(lijst, (a: Kaart, b: Kaart) => {
-    if (versSet.has(a) === versSet.has(b)) return 0;
+    const linkTerugval = (a.alleenLink && b.geverifieerd === true) || (b.alleenLink && a.geverifieerd === true);
+    if (versSet.has(a) === versSet.has(b) && !verwant.get(a)?.has(b) && !linkTerugval) return 0;
     const score = vergelijk(a, b);
     if (score >= 0.9 || apart.has(a) || apart.has(b) || a.dagDelen?.length || b.dagDelen?.length) return score;
     return zelfdeVerhaal(verhaal(a), verhaal(b)) && !dagFeitenBotsen(a, b) ? 0.9 : score;
   });
-  return groepen.map(([eerste, ...rest]) => bundel(eerste, [eerste, ...rest, ...(aanvullingen.get(eerste) || [])]))
+  return groepen.map((groep) => {
+    const leden = [...groep, ...groep.flatMap((i) => aanvullingen.get(i) || [])];
+    const gecontroleerd = leden.filter((i) => i.geverifieerd === true && !i.alleenLink);
+    const hoofd = gecontroleerd.find((i) => aanvullingen.get(i)?.some((oud) => artikelId(oud) === artikelId(i))) || gecontroleerd[0] || leden[0];
+    return bundel(hoofd, [hoofd, ...leden.filter((i) => i !== hoofd)]);
+  })
     .sort((a, b) => (b.t || 0) - (a.t || 0));
 }
 
@@ -99,6 +119,30 @@ function statIntrekkingen(c: RunCtx): Intrekking[] {
     ...(Array.isArray(c.stat?.ingetrokken) ? c.stat.ingetrokken : []),
     ...(Array.isArray(c.stat?.items) ? c.stat.items.filter((i: Item) => i.ingetrokken).map(artikelId).filter(Boolean) : []),
   ];
+}
+
+// Eén Fetcher-aanroep per run, met hooguit 16 × 3 subrequests inclusief redirects.
+const STATUS_BATCH = 16;
+async function controleerDaglinks(c: RunCtx, oud: Dagstand | undefined, ingetrokken: Set<string>) {
+  if (!oud?.kaarten.length || !c.env?.FETCHER) return oud?.statusCursor;
+  const kandidaten = new Map<string, string>();
+  for (const { kaart } of oud.kaarten) for (const { href } of kaart.bronnen) {
+    const url = externeUrl(href), link = normLink(href);
+    if (url && !ingetrokken.has(tekstHash(link))) kandidaten.set(link, url);
+  }
+  const volgorde = [...kandidaten.keys()].sort();
+  if (!volgorde.length) return undefined;
+  const begin = volgorde.findIndex((l) => l > (oud.statusCursor || ""));
+  const vanaf = Math.max(0, begin);
+  const batch = [...volgorde.slice(vanaf), ...volgorde.slice(0, vanaf)].slice(0, STATUS_BATCH);
+  const gevraagd = new Set(batch);
+  const { uit, mislukt } = await haalArtikelBatches(c.env, "artstatus",
+    [batch.map((l) => ({ url: kandidaten.get(l)!, kind: "artstatus" }))], c.since, 25_000);
+  for (const r of uit) {
+    const link = normLink(r.url);
+    if (r.status === 410 && gevraagd.has(link)) ingetrokken.add(tekstHash(link));
+  }
+  return volgorde.length <= STATUS_BATCH ? undefined : mislukt.length ? oud.statusCursor : batch.at(-1);
 }
 
 /** Na alle AI-fases: bewaarde kaarten hebben hun tekst, verificatie en beeld al. */
@@ -111,11 +155,14 @@ export async function herstelDagkaarten(c: RunCtx) {
   const links = new Set<string>(oud?.links);
   for (const link of c.ingetrokkenArtikelLinks || []) links.add(tekstHash(link));
   const ids = new Set<string>(oud?.ingetrokken);
-  const teVolgen = new Set([...vers, ...(oud?.kaarten || []).map((b) => b.kaart)].flatMap((i) => i.bronnen.map((b) => normLink(b.href))));
+  const routine: Kaart[] = Array.isArray(c.stat?.items) ? c.stat.items : [];
+  const bekendeKaarten = [...vers, ...(oud?.kaarten || []).map((b) => b.kaart), ...routine];
+  const teVolgen = new Set(bekendeKaarten.flatMap((i) => (i?.bronnen || []).map((b) => normLink(b.href))));
   const feeds = new Set(c.srcFeeds.flatMap((f) => f.urls));
   const sites = new Set(c.srcFeeds.map((f) => f.s.naam));
   const inFeed = new Map<string, Bronstand[]>();
   const geweerd = new Set<string>();
+  const afwijkendeDatum = new Set<string>();
   const verwijzingen = new Map<string, Set<string>>();
   for (const feed of feeds) {
     const r = c.R.get(feed);
@@ -129,6 +176,7 @@ export async function herstelDagkaarten(c: RunCtx) {
       inFeed.set(l, standen);
     }
     for (const l of r?.uitgeslotenLinks || []) geweerd.add(normLink(l));
+    for (const l of r?.afwijkendeDatumLinks || []) afwijkendeDatum.add(normLink(l));
     for (const l of r?.ingetrokkenLinks || []) if (teVolgen.has(normLink(l))) links.add(tekstHash(normLink(l)));
     if (r?.ingetrokkenRefs?.length) verwijzingen.set(feed, new Set(r.ingetrokkenRefs));
   }
@@ -145,16 +193,18 @@ export async function herstelDagkaarten(c: RunCtx) {
   for (const [l, standen] of inFeed) {
     if (standen.some((v) => v.id && verwijzingen.get(v.feed)?.has(v.id))) links.add(tekstHash(l));
   }
-  for (const i of [...vers, ...(oud?.kaarten || []).map((b) => b.kaart)]) {
+  const statusCursor = await controleerDaglinks(c, oud, links);
+  for (const i of bekendeKaarten) {
     if (ingetrokken(i)) ids.add(artikelId(i));
   }
+  const uitgesloten = (l: string) => geweerd.has(l) || (afwijkendeDatum.has(l) && !inFeed.has(l));
   const veilig: BewaardeKaart[] = [];
   const verouderd = new Set<string>();
   const ongeldig = (b: BewaardeKaart) => b.kaart.bronnen.some((bron) => {
     const l = normLink(bron.href), standen = b.rss[l] || [];
     const som = c.st.sums[c.st.links[l]];
     const artikelGeweigerd = !!openBron(bron.href) && c.st.art?.[l]?.length === 0;
-    if (geweerd.has(l) || som?.geenNieuws || artikelGeweigerd || (standen.length ? !standen.some((v) => feeds.has(v.feed)) : !sites.has(bron.site))) return true;
+    if (uitgesloten(l) || som?.geenNieuws || artikelGeweigerd || (standen.length ? !standen.some((v) => feeds.has(v.feed)) : !sites.has(bron.site))) return true;
     if ((inFeed.get(l) || []).some((v) => standen.some((o) => v.feed === o.feed && (v.merk !== o.merk || (v.extra && o.extra && v.extra !== o.extra))))) return true;
     const art = bronKern(l);
     return !!(art && b.art[l] && art !== b.art[l]);
@@ -164,7 +214,7 @@ export async function herstelDagkaarten(c: RunCtx) {
     if (ongeldig(b)) { verouderd.add(verificatieMerk(b.kaart)); continue; }
     veilig.push(b);
   }
-  const bruikbaar = vers.filter((i) => !ingetrokken(i) && !i.bronnen.some((b) => { const l = normLink(b.href); return geweerd.has(l) && !inFeed.has(l); })
+  const bruikbaar = vers.filter((i) => !ingetrokken(i) && !i.bronnen.some((b) => uitgesloten(normLink(b.href)))
     && (i.alleenLink || !verouderd.has(verificatieMerk(i)) || i.bronnen.some((b) => c.st.sums[c.st.links[normLink(b.href)]]?.at === c.now)));
   const kaarten = voegDagkaartenToe(bruikbaar, veilig.map(({ kaart }) => corrigeerItem(kaart)));
   c.items = kaarten;
@@ -177,7 +227,7 @@ export async function herstelDagkaarten(c: RunCtx) {
   c.meerKeys = Object.keys(c.meer);
   const historisch = new Map(veilig.flatMap((b) => b.kaart.bronnen.map((bron) => [normLink(bron.href), b] as const)));
   const volgende = begrensDagstand({
-    dag, ingetrokken: [...ids].filter(Boolean), links: [...links].filter(Boolean),
+    dag, ingetrokken: [...ids].filter(Boolean), links: [...links].filter(Boolean), ...(statusCursor ? { statusCursor } : {}),
     kaarten: kaarten.filter((i) => kaartGeschikt(i, c.now)).map((kaart) => {
       const rss: BewaardeKaart["rss"] = {}, art: BewaardeKaart["art"] = {};
       for (const b of kaart.bronnen) {

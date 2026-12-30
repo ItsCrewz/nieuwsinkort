@@ -85,12 +85,16 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
 
   const verwerk = (jobs: Job[], rs: Res[]): string[] => {
     const gevraagd = new Set(jobs.map((j) => normLink(j.url)));
+    const directGevraagd = new Set(jobs.filter((j) => j.kind === "art").map((j) => normLink(j.url)));
     const gelukt = new Set<string>();
     for (const j of jobs) st.artAt![normLink(j.url)] = now;
     for (const r of rs) {
       if (!r || typeof r.url !== "string") continue;
       const l = normLink(r.url);
-      if (gevraagd.has(l) && r.status === 410) (c.ingetrokkenArtikelLinks ||= new Set()).add(l);
+      if (directGevraagd.has(l) && r.status === 410) {
+        (c.ingetrokkenArtikelLinks ||= new Set()).add(l);
+        gelukt.add(l);
+      }
       if (!gevraagd.has(l) || r.ok === false || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
       if (al.join(" ").length < 300) continue;

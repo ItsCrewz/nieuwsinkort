@@ -1,1 +1,2 @@
 - Gecontroleerde nieuwskaarten blijven tot Amsterdamse middernacht beschikbaar als ze uit een bronfeed schuiven. Correcties, expliciete intrekkingen en samenvoegingen blijven van kracht.
+- Bij samenvoeging blijven gecontroleerde teksten en bronlinks behouden. Een afwijkende feeddatum kan door een andere feed worden bevestigd. Intrekkingen gelden ook voor routinekaarten en bewaarde bronlinks worden roulerend op HTTP 410 gecontroleerd.

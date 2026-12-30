@@ -25,11 +25,11 @@ import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
 import { DurableObject } from "cloudflare:workers";
 
 // ---------------------------------------------------------------- fetcher-DO
-export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
+export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "artstatus" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { auteursrecht?: true; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; uitgeslotenLinks?: string[]; ingetrokkenLinks?: string[]; ingetrokkenRefs?: string[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { auteursrecht?: true; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; uitgeslotenLinks?: string[]; afwijkendeDatumLinks?: string[]; ingetrokkenLinks?: string[]; ingetrokkenRefs?: string[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
-export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number, timeout = 180000): Promise<{ uit: Res[]; mislukt: number[] }> {
+export async function haalArtikelBatches(env: Env, fase: "og" | "art" | "artstatus", batches: Job[][], since: number, timeout = 180000): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
   const resultaten = await Promise.all(batches.map(async (jobs, i) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -274,6 +274,14 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     }
     if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
+    if (j.kind === "artstatus") {
+      let redirects = 0;
+      const open = openBron(j.url);
+      const r = await haal(j.url, { ua: BR_UA, ...(open ? { method: "HEAD" } : {}), timeout: 5000, extern: true,
+        weigerRedirect: (url) => ++redirects > 2 || (!!open && openBron(url)?.id !== open.id) });
+      await r.body?.cancel().catch(() => {}); // Alleen de status telt.
+      return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0 };
+    }
     if (j.kind === "art") return await runArt(j, t0);
     if (j.kind === "artj") return jinaHostToegestaan(j.url) ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "x") return await runX(j, since, t0);
@@ -313,8 +321,12 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
           continue;
         }
         const d = publicatieTijd(e.d, now);
-        if (d == null || !vanVandaag(d, now) || isPromotie(e.t, e.l, e.s)) {
+        if (isPromotie(e.t, e.l, e.s)) {
           if (e.l) uitgeslotenLinks.push(e.l);
+          continue;
+        }
+        if (d == null || !vanVandaag(d, now)) {
+          if (e.l && (base.afwijkendeDatumLinks?.length || 0) < 500) (base.afwijkendeDatumLinks ||= []).push(e.l);
           continue;
         }
         base.entries.push({ ...e, d });
