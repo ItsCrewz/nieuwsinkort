@@ -85,20 +85,26 @@
 @keyframes tbl{from{transform:scaleX(0)}}
 @keyframes svup{from{transform:translate3d(0,24px,0);opacity:.6}to{transform:none;opacity:1}}
 @keyframes svs{to{transform:rotate(360deg)}}
+/* Artikel openen/sluiten: de pagina wijkt en keert terug; wat reist (foto, kop) staat in kaartreis-stijl.ts. */
 @keyframes voo{to{opacity:0;transform:scale(.98)}}
-@keyframes von{from{opacity:0;transform:translateX(24px)}}
-@keyframes vtn{from{opacity:.6;transform:translateX(-24px)}}
+@keyframes von{from{opacity:0}}
+@keyframes vtn{from{opacity:0;transform:scale(.98)}}
 html[data-overgang] .topbar{view-transition-name:topbalk}
 html[data-overgang="thema"] .topbar{view-transition-name:none}
 html[data-overgang]::view-transition-old(topbalk),html[data-overgang]::view-transition-new(topbalk){animation:none;mix-blend-mode:normal}
 html[data-overgang="thema"]::view-transition-old(root),html[data-overgang="thema"]::view-transition-new(root){animation-duration:var(--dur-2);animation-timing-function:var(--ease-standaard);mix-blend-mode:normal}
-html[data-overgang="open"]::view-transition-old(root){animation:voo var(--dur-2) var(--eo) both}
-html[data-overgang="open"]::view-transition-new(root){animation:von var(--dur-3) var(--ease-in) both}
-html[data-overgang="terug"]::view-transition-old(root){animation:glans var(--dur-3) var(--eo) both;z-index:2}
-html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3) var(--eo) both}
+html[data-overgang]::view-transition{background:var(--p)}
+html[data-overgang="open"]::view-transition-old(root){animation:voo var(--dur-2) var(--ease-standaard) both;mix-blend-mode:normal}
+html[data-overgang="open"]::view-transition-new(root){animation:von var(--dur-3) var(--ease-standaard) 100ms both;mix-blend-mode:normal}
+html[data-overgang="terug"]::view-transition-old(root){animation:fadeout var(--dur-1) var(--ease-standaard) both;mix-blend-mode:normal}
+html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4) var(--ease-in) 40ms both;mix-blend-mode:normal}
+/* Direct voelbaar: de kaart geeft mee zodra je hem indrukt. */
+.verhaal{transition:transform var(--dur-3) var(--ease-standaard)}
+.verhaal:has(> .verhaal-link:active){transform:scale(.985);transition-duration:var(--dur-1)}
 @media (prefers-reduced-motion:reduce){
   .btn:active,.iconbtn:active,.srcbtn:active,.chip:active,.fpill:active,.fchip:active,.textbtn:active,.f-btn:active,.nf-btn:active,.f-icon:active,.tab:active,.back:active,.zoek-knop:active,.deel-knop:active,.vseg button:active{transform:none}
-  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important}
+  .verhaal:has(> .verhaal-link:active){transform:none}
+  ::view-transition-group(*),::view-transition-image-pair(*),::view-transition-old(*),::view-transition-new(*){animation:none !important}
 }
 
 /* ---------- Video ---------- */
@@ -314,7 +320,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-3
 .topbar,.nf-tabs{transition:transform var(--dur-3) var(--ease-standaard)}
 .zweef button{transition:background-color var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard),transform var(--dur-1) var(--ease-standaard)}
 .zweef button:active{transform:scale(.97)}
-.rij,.kaart{transition:background-color var(--dur-2) var(--ease-standaard)}
+.rij,.kaart{transition:background-color var(--dur-2) var(--ease-standaard),transform var(--dur-3) var(--ease-standaard)}
 @media (hover:hover){.rij:hover{background:var(--h)}}
 /* Hover-regels (geen eerste paint nodig); .tab:hover blijft in index.css vanwege de volgorde met de actieve tab. */
 @media (hover:hover){.brand:hover .mark{transform:rotate(-6deg)}}

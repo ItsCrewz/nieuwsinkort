@@ -1,0 +1,1 @@
+- Nieuwe animatie bij het aanklikken van een artikel: de foto van de kaart groeit door tot de foto van het artikel en keert bij Terug naar de kaart terug; zonder foto reist de kop mee. "In het kort" rolt daarna uit langs de rode lijn. Kaarten geven mee bij indrukken. Verminderde beweging en browsers zonder View Transitions houden het bestaande gedrag.

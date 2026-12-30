@@ -6,7 +6,7 @@ import { stuurOudeBerichtlinkDoor } from "./berichtnavigatie";
 import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
 import { wisselRichting } from "./tabs";
-import { laadDetail } from "./app-detail";
+import { kaartReis, laadDetail } from "./app-detail";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
 export function huidigeRoute(): AppRoute {
@@ -74,7 +74,8 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         setRoute(next);
       };
       if (kanOvergang(prev, next, veeg)) {
-        void metOvergang(() => flushSync(update), openen ? "open" : "terug");
+        const reis = kaartReis(next.selected ?? back, openen);
+        void metOvergang(() => { flushSync(update); reis?.na(); }, openen ? "open" : "terug").finally(reis?.klaar);
       }
       else {
         if (sluiten && (veeg || !video)) {
