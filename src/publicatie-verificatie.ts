@@ -1,5 +1,4 @@
 import { maakControleTerugval } from "./controle-terugval";
-import { voorwaardeFout } from "./feitcontrole";
 import { normLink } from "./linknorm";
 import { overzichtGecontroleerd } from "./overzicht-merk";
 
@@ -9,18 +8,12 @@ const onveilig = (i: any) => obj(i) && i.geverifieerd !== true && i.alleenLink !
 
 /** Oude gepubliceerde data zonder verificatiemarkering wordt een verwijzing naar de uitgever. */
 export function veiligGepubliceerdItem<T>(item: T): T {
-  if (!obj(item)) return item;
+  if (!onveilig(item)) return item;
   const i = item as any;
   const bronnen = lijst(i.bronnen).filter(obj);
-  const vervuildeLink = i.alleenLink === true && (typeof i.ai !== "string" || !i.ai.startsWith("Lees bij ") ||
-    !!i.samenvatting || !!i.meer || lijst(i.punten).length > 0 || lijst(i.aanvulling).length > 0);
-  // Alleen expliciet bronbewijs kan aantonen dat een voorwaarde in de gepubliceerde tekst ontbreekt.
-  const bron = bronnen.flatMap((b) => [b.ft, b.fd]).filter((s) => typeof s === "string" && s.trim()).join("\n");
-  if (!onveilig(i) && !vervuildeLink && (i.alleenLink || !bron || !voorwaardeFout(i, bron))) return item;
   const titel = bronnen.find((b: any) => typeof b.ft === "string" && b.ft.trim())?.ft;
   const uit: any = maakControleTerugval({ ...i, bronnen }, titel);
   delete uit.meer;
-  delete uit.aanvulling;
   delete uit.bijgewerkt;
   delete uit.dagDelen;
   delete uit.geverifieerd;
@@ -84,16 +77,12 @@ export function veiligePublicatie<T>(data0: T): T {
   const d: any = metOorspronkelijkeKoppen(data0);
   if (!obj(d)) return data0;
   let uit = d;
-  const teruggevallen = new Set<string>();
   if (Array.isArray(d.items)) {
     const items = d.items.map(veiligGepubliceerdItem);
-    for (const [n, i] of items.entries()) {
-      if (i !== d.items[n] && i?.alleenLink && typeof i.id === "string" && i.id) teruggevallen.add(i.id);
-    }
     if (items.some((x: any, n: number) => x !== d.items[n])) uit = { ...uit, items };
   }
   if (d.hoofdselectie) {
-    const veilig = (i: any) => i?.geverifieerd === true && !i?.alleenLink && !teruggevallen.has(i.id) && veiligGepubliceerdItem(i) === i;
+    const veilig = (i: any) => i?.geverifieerd === true && !i?.alleenLink;
     if (Array.isArray(d.hoofdselectie)) {
       const h = d.hoofdselectie.filter(veilig);
       if (h.length !== d.hoofdselectie.length) uit = { ...uit, hoofdselectie: h };

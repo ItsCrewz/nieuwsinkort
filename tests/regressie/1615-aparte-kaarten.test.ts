@@ -64,8 +64,7 @@ const env = {
     const prompt = aanvraag.messages[1].content;
     const controle = prompt.startsWith("Controleer");
     if (modus === "nieuws") {
-      assert.doesNotMatch(prompt, /standpunt|Actuele officiële/);
-      assert.match(prompt, /essentiële voorwaarden/);
+      assert.doesNotMatch(prompt, /essentiële voorwaarde|standpunt|Actuele officiële/);
       assert.match(prompt, /NOS/);
     } else {
       assert.doesNotMatch(prompt, /"NOS"/);
