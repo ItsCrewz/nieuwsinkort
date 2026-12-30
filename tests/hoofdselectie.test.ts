@@ -103,6 +103,7 @@ const afwijzingen: [ReturnType<typeof ruisredenen>[number], RuisKaart][] = [
   ["promotie", { kop: "Word abonnee en lees gratis" }],
   ["promotie", { bronnen: [bron("https://example.nl/advertorial/123")] }],
   ["puzzel", { bronnen: [puzzelbron] }],
+  ["social", { bronnen: [bron("https://x.com/partij/status/12345"), bron("https://example.nl/post/123", "[Socialpost] Wij vragen steun")] }],
   ["gelijkeTekst", { kop: " KOP ", ai: "kop", samenvatting: "Kop" }],
   ["zonderBron", { bronnen: [{ site: "x", href: "javascript:alert(1)" }] }],
 ];
@@ -120,6 +121,8 @@ const nieuws = [
   { kop: "Campagne vraagt aandacht voor vaccinatie", bronnen: [bron("https://example.nl/nieuws/campagne-over-vaccinatie")] },
   { kop: "Lezerscampagne van de uitgever leidt tot debat", bronnen: [bron("https://example.nl/nieuws/reclamecampagne")] },
   { kop: "Rechter beslist over auteursrecht op puzzel", bronnen: [puzzelbron, nieuwsbron] },
+  { kop: "Opinie-onderzoek laat daling van vertrouwen in kabinet zien" },
+  { kop: "Column-schrijver wint prijs voor haar boek" },
   { kop: "Bel alleen 112 bij acuut gevaar", ai: "De brandweer deelt een waarschuwing bij storm.", samenvatting: "Bij schade zonder acuut gevaar geldt een ander nummer." },
   { kop: "Onderzoekers vinden effect bij een specifieke doelgroep", ai: "De bevinding geldt voor volwassenen in het onderzoek.", samenvatting: "De onderzoekers weten nog niet of het resultaat geldt voor kinderen." },
   { kop: "Gemeente vergoedt kosten onder voorwaarden", ai: "De gemeente geeft maximaal 100 euro.", samenvatting: "De vergoeding geldt alleen voor wie vóór juli een aanvraag doet." },

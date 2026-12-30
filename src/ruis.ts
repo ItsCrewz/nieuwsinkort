@@ -16,7 +16,7 @@ function vormlabel(label: string) {
   const naam = `(?:${label})`;
   const haakjes = `(?:\\(\\s*${naam}\\s*\\)|\\[\\s*${naam}\\s*\\])`;
   return new RegExp(
-    `^${naam}\\s*[:|–—-]|[:|–—-]\\s*${naam}$|^${haakjes}(?:\\s|[:|–—-]|$)|(?:^|\\s)${haakjes}$`, "iu",
+    `^${naam}\\s*[:|–—]|^${naam}\\s+-\\s+|[:|–—]\\s*${naam}$|\\s-\\s*${naam}$|^${haakjes}(?:\\s|[:|–—-]|$)|(?:^|\\s)${haakjes}$`, "iu",
   );
 }
 const COLUMN = vormlabel("column");
@@ -54,11 +54,10 @@ export function ruisredenen(i: RuisKaart): Ruisreden[] {
   });
   if (!bronnen.length) redenen.push("zonderBron");
   const alleBronnen = (test: (b: (typeof bronnen)[number]) => boolean) => bronnen.length > 0 && bronnen.every(test);
-  const alleSocial = alleBronnen(({ url }) => isSocialPost(url));
   // De Worker gebruikt de rubriek Politiek voor partijaccounts. Een nieuwsbron kan een post als extra bron hebben.
   if (PARTIJPOST.test(kop) || alleBronnen(({ bron }) => PARTIJPOST.test(tekst(bron.ft))) ||
       (i.cat === "politiek" && alleBronnen(({ url, bron }) => isSocialPost(url) || /\s\(YouTube\)$/iu.test(tekst(bron.site))))) redenen.push("politiek");
-  if (SOCIALPOST.test(kop) || alleSocial || alleBronnen(({ bron }) => SOCIALPOST.test(tekst(bron.ft)))) redenen.push("social");
+  if (SOCIALPOST.test(kop) || alleBronnen(({ url, bron }) => isSocialPost(url) || SOCIALPOST.test(tekst(bron.ft)))) redenen.push("social");
   if (COLUMN.test(kop) || alleBronnen(({ bron, url }) => COLUMN.test(tekst(bron.ft)) || /^\/columns?\//iu.test(url.pathname))) redenen.push("column");
   if (OPINIE.test(kop) || alleBronnen(({ bron, url }) => OPINIE.test(tekst(bron.ft)) || /^\/(?:opinie|opinions?)\//iu.test(url.pathname))) redenen.push("opinie");
 
