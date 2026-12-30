@@ -34,21 +34,31 @@ export function achternamen(kop: string): string[] {
 }
 
 type Item = { cat: string; kop?: string; t?: number; bronnen?: { site: string; href: string }[]; beelden?: string[]; [k: string]: any };
-const sleutel = (i: Item) => {
+const sportSleutel = (i: Item) => {
+  if (i.cat !== "sport" || openKaart(i) || aparteKaart(i)) return "";
   const a = afstanden(i.kop || ""), n = achternamen(i.kop || "");
   return a && a.length && n.length ? `${n.join("+")}|${a.join("+")}` : "";
 };
+const binnenSportVenster = (a: Item, b: Item) => Math.abs((a.t || 0) - (b.t || 0)) <= 12 * 3600e3;
+
+export function sportVergelijker<T extends Item>(items: T[]): (a: T, b: T) => boolean {
+  const sleutels = new Map(items.map((i) => [i, sportSleutel(i)]));
+  return (a, b) => {
+    const sleutel = sleutels.get(a);
+    return !!sleutel && sleutel === sleutels.get(b) && binnenSportVenster(a, b);
+  };
+}
 
 /** voegt sportitems met dezelfde namen en afstand samen: meest complete (meeste bronnen, dan nieuwste) blijft, bronnen unie; behoudt de volgorde */
 export function ontdubbelSport<T extends Item>(items: T[], basis?: ReadonlySet<T>): { items: T[]; samengevoegd: number } {
   const groepen: T[][] = [];
   const sl = new Map<T, string>();
   for (const i of items) {
-    const s = i.cat === "sport" && !openKaart(i) && !aparteKaart(i) ? sleutel(i) : "";
+    const s = sportSleutel(i);
     sl.set(i, s);
     const g = s && groepen.find((g) => sl.get(g[0]) === s &&
       !(basis?.has(i) && g.some((x) => basis.has(x))) &&
-      g.some((x) => Math.abs((x.t || 0) - (i.t || 0)) <= 12 * 3600e3));
+      g.some((x) => binnenSportVenster(x, i)));
     if (g) g.push(i); else groepen.push([i]);
   }
   let samengevoegd = 0;

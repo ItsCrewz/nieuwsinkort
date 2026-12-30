@@ -1,1 +1,1 @@
-- Bekende duplicaten en paren zonder samenvoegoordeel houden extra cachekaarten ook via tussenliggende kaarten tegen. Een gewone kaart krijgt voorrang. Zonder gewone kaart verschijnt per groep hoogstens één kaart. Dit kost geen extra AI-aanroepen.
+- Bekende duplicaten, paren zonder samenvoegoordeel en mogelijke dubbele sportkaarten houden extra cachekaarten ook via tussenliggende kaarten tegen. Een gewone kaart krijgt voorrang. Zonder gewone kaart verschijnt per groep hoogstens één kaart. Dit kost geen extra AI-aanroepen.

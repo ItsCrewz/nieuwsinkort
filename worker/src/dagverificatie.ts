@@ -83,6 +83,8 @@ type Opties = {
   nu?: number;
   /** Bij extra cachekaarten blijft de gewone selectie leidend en blokkeert een onbekend paar. */
   basis?: ReadonlySet<DagKaart>;
+  /** Mogelijke dubbelen tellen bij extra cachekaarten mee als blokkade. */
+  mogelijkDubbel?: (a: DagKaart, b: DagKaart) => boolean;
 };
 
 /** Hooguit drie batches per run, met begrensde invoer. Alleen bevestigde paren
@@ -152,6 +154,7 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
     if ((gewone[a] && gewone[b]) || buren[a].has(b)) continue;
     const score = samenvoegscore(items[a], items[b]);
     if (score >= 0.9) verbind(a, b, score);
+    else if (opties.mogelijkDubbel?.(items[a], items[b])) verbind(a, b, 0);
   }
 
   // Ook kaarten die straks wegvallen geven blokkades door aan hun buren.

@@ -16,7 +16,7 @@ import { eenPerUitgever, normLink, type Cluster } from "./cluster";
 import { Job, Res, haalArtikelBatches } from "./ophalen";
 import { ogVers, ruimOg, type OgCache } from "./opslag";
 import { sportCatItem } from "./sportcat";
-import { ontdubbelSport } from "./sportdubbel";
+import { ontdubbelSport, sportVergelijker } from "./sportdubbel";
 import { ytControleMag } from "./tier";
 import { externeUrl } from "./url";
 import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
@@ -176,6 +176,6 @@ export async function voegCachekaartenToe(c: RunCtx) {
   if (!c.cacheItems?.length) return;
   const basis = new Set(c.items);
   const items = [...c.items, ...c.cacheItems].sort((a, b) => b.t - a.t);
-  const dag = await verifieerDag(items, { basis, cache: c.st.dagOordelen, nu: c.now });
-  if (dag.some((i) => !basis.has(i))) c.items = ontdubbelSport(dag, basis).items;
+  const dag = await verifieerDag(items, { basis, cache: c.st.dagOordelen, nu: c.now, mogelijkDubbel: sportVergelijker(items) });
+  if (dag.some((i) => !basis.has(i))) c.items = dag;
 }

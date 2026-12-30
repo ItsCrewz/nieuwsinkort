@@ -363,6 +363,41 @@ await verifieerDag(los, {
 assert.deepEqual(await cacheToevoegen([finland], [beren], losOordeel), los, "een bekend nee laat de extra kaart toe");
 assert.deepEqual(await cacheToevoegen([], los, losOordeel), los, "twee cachekaarten met een bekend nee blijven los");
 
+await test("#1657: een sportmatch via een cachekaart houdt beide cachekaarten tegen", async (test) => {
+  const fixture: { kop: string; cat: string; ai: string; t: number; bronnen: { site: string; href: string }[] }[] =
+    JSON.parse(readFileSync("tests/fixtures/sport-dubbel-31-10.json", "utf8"));
+  const sport = fixture.map((i) => ({ ...i, geverifieerd: true }));
+  const gewoon = sport.find((i) => i.kop === "Kjeld Nuis wint 1500 meter in Thialf" && i.bronnen.length === 1)!;
+  const brug = sport.find((i) => i.kop === "Nuis wint 1.500 meter na griep")!;
+  const nieuw = {
+    ...brug, kop: "Na griep is teruggekeerde schaatser de snelste", t: brug.t + 1000,
+    ai: "Ondanks de griep won de sporter de race en plaatste hij zich zo voor de wereldbeker.",
+    bronnen: [{ site: "AD", href: "https://www.ad.nl/schaatsen/teruggekeerde-schaatser-de-snelste/" }],
+  };
+  const los = sport.find((i) => i.kop.startsWith("Pogacar"))!;
+  const nu = Math.max(gewoon.t, nieuw.t, los.t);
+  const dagOordelen: DagCache = {};
+  await verifieerDag([nieuw, brug], {
+    cache: dagOordelen, nu, vraag: async () => '{"paren":[{"id":"0:1","zelfde":true}]}',
+  });
+  assert.equal(Object.keys(dagOordelen).length, 1, "de twee extra kaarten hebben een gecachet ja");
+
+  const run = test.mock.fn(async () => { throw new Error("Onverwachte AI-aanroep"); });
+  const c = { items: [gewoon], cacheItems: [brug, nieuw, los], st: { dagOordelen }, now: nu, env: { AI: { run } } } as unknown as RunCtx;
+  const origineel = structuredClone(gewoon);
+  await voegCachekaartenToe(c);
+  test.mock.method(Date, "now", () => nu);
+  const publiek = merge(null, { items: c.items, gegenereerd: new Date(nu).toISOString() });
+  assert.deepEqual(publiek.items.map((i: { kop: string }) => i.kop).sort(), [gewoon.kop, los.kop].sort());
+  assert.strictEqual(c.items.find((i) => i.kop === gewoon.kop), gewoon);
+  assert.deepEqual(gewoon, origineel);
+
+  const alleenCache = { ...c, items: [], cacheItems: [gewoon, brug] };
+  await voegCachekaartenToe(alleenCache);
+  assert.deepEqual(alleenCache.items, [brug], "een sportmatch zonder dagoordeel bundelt geen bronnen");
+  assert.equal(run.mock.callCount(), 0);
+});
+
 test("een transferkaart behoudt vijf bronnen onder de feedlimiet", async () => {
   const transfer = moment.items.find((i: { id: string }) => i.id === "5s4fjosb");
   const transferSom = { kop: transfer.kop, ai: transfer.ai, samenvatting: transfer.samenvatting, punten: transfer.punten };
