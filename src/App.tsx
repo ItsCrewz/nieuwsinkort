@@ -36,7 +36,6 @@ import { maakFeedNavigatie } from "./feedsluiten";
 import { itemKey } from "./nieuws-hulp";
 import { Tabs } from "./app-tabs";
 import { ArtikelDetail, DetailView } from "./app-detail";
-import { vindKaart, type KaartVariant } from "./kaartdoel";
 import { appStatus, Footer, Frame, PaginaIn, RubriekenBalk } from "./app-frame";
 
 export { useData } from "./app-data";
@@ -123,7 +122,7 @@ export default function App() {
 
   // Scroll na het wisselen van pagina: naar boven bij detail en bij een andere rubriek, bij "terug" naar de eerdere
   // lijstpositie (#2612). De lijst scrolt met het venster, dus onthouden we scrollY zolang er geen artikel openstaat.
-  const vorigeRoute = useRef(route);
+  const prevSel = useRef(route.selected);
   const lijstPlek = useRef({ view: route.view, y: 0 });
   const selRef = useRef(route.selected);
   selRef.current = route.selected;
@@ -133,14 +132,14 @@ export default function App() {
     return () => window.removeEventListener("scroll", volg);
   }, []);
   useLayoutEffect(() => {
-    const { selected: was, kaartVariant } = vorigeRoute.current;
-    vorigeRoute.current = route;
+    const was = prevSel.current;
+    prevSel.current = route.selected;
     const plek = lijstPlek.current;
     if (!route.selected && !was && plek.view !== route.view) { plek.view = route.view; plek.y = 0; window.scrollTo(0, 0); return; }
     if (was === route.selected) return;
     if (route.selected) window.scrollTo(0, 0);
     else if (was) {
-      const n = vindKaart(was, kaartVariant);
+      const n = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].find((el) => el.getClientRects().length > 0);
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
       const y = plek.y; // zelfde rubriek: de oude positie, ook als de kaart zelf (nog) niet in de DOM staat
       if (n) {
@@ -159,7 +158,7 @@ export default function App() {
         (document.querySelector<HTMLElement>('.zoek-knop[aria-expanded="true"]') ?? document.querySelector<HTMLElement>("main#top"))?.focus({ preventScroll: true });
       }
     }
-  }, [route]);
+  }, [route.selected, route.view]);
   useLayoutEffect(() => {
     if (focusZoekenNaRoute.current && !route.selected && !route.bewaard && !isStatisch) {
       focusZoekenNaRoute.current = false;
@@ -245,11 +244,10 @@ export default function App() {
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
   const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
   const zoekt = zoekcontext && !route.bewaard;
-  const open = useCallback((key: string, kaartVariant?: KaartVariant) => {
+  const open = useCallback((key: string) => {
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
-    lijstPlek.current.y = window.scrollY;
     markeerFeed(key);
-    openBericht(key, { binnen: true, zoekfilters, kaartVariant });
+    openBericht(key, { binnen: true, zoekfilters });
   }, [bewaarZoekopdracht, zoekt]);
   const naarZoekresultaten = () => {
     const zoekfilters = bewaarZoekopdracht();

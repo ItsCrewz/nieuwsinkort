@@ -16,14 +16,13 @@ import { veiligeBronlink, veiligeUrl } from "./url";
 import { voorlaadMeer, prefetchMeer } from "./meer";
 import { markeerDelen, zoekFragment } from "./zoek";
 import { laadDetail } from "./app-detail";
-import type { KaartVariant } from "./kaartdoel";
 
-export type OpenFn = (k: string, variant?: KaartVariant) => void;
-export function useOpen(key: string, onOpen: OpenFn, variant?: KaartVariant) {
+export type OpenFn = (k: string) => void;
+export function useOpen(key: string, onOpen: OpenFn) {
   return (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    onOpen(key, variant);
+    onOpen(key);
   };
 }
 

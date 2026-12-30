@@ -45,7 +45,7 @@ export function heroTekstInhoud(item: Pick<Item, "ai" | "samenvatting" | "punten
 
 function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", heleWoorden = false, herhaal = false, gemengd = false, bewaard }: { item: Item; hero?: boolean; compact?: boolean; rij?: boolean; bionic: boolean; dag: string; onOpen: OpenFn; query?: string; heleWoorden?: boolean; herhaal?: boolean; gemengd?: boolean; bewaard?: BewaardBericht }) {
   const id = bewaard ? bewaardSleutel(bewaard) : bewaarId(item);
-  const click = useOpen(id, onOpen, herhaal ? "besproken-herhaal" : compact ? "kort" : undefined);
+  const click = useOpen(id, onOpen);
   const verborgen = !!bewaard && (bewaard.status === "ingetrokken" || !!bewaard.ontbreekt);
   const fotoUrls = fotos(item);
   const [beeldWeg, setBeeldWeg] = useState(false);

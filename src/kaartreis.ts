@@ -2,7 +2,6 @@
 // (niet bij terug: dan schuift tekst over tekst). Bij terug klapt bovendien het hele artikel in tot de kaart, ook als de foto uit beeld is.
 // Dit bestand wijst alleen aan wat reist (data-reis) en meet begin en eind; de beweging zelf staat in kaartreis-stijl.ts.
 import { REIS_CSS } from "./kaartreis-stijl";
-import { vindKaart, type KaartVariant } from "./kaartdoel";
 
 const VARS = ["--kr", "--kx", "--ky", "--ks", "--bt", "--bb", "--bh", "--bi", "--bo", "--et", "--eb", "--eh"];
 let laatste: object | null = null;
@@ -25,9 +24,11 @@ const maat = (el: HTMLElement | null) => {
   return { x: r.left, y: r.top, letter: parseFloat(getComputedStyle(el).fontSize) || 1 };
 };
 
-function meetKaart(id: string, variant?: KaartVariant) {
-  const el = vindKaart(id, variant);
-  if (!el || !inBeeld(el)) return null;
+/** De kaart van dit bericht. Een bericht kan twee keer op de voorpagina staan: de aangeklikte (focus) gaat voor, anders de eerste in beeld. */
+function meetKaart(id: string) {
+  const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].filter(inBeeld);
+  const el = kaarten.find((k) => k.contains(document.activeElement)) ?? kaarten[0];
+  if (!el) return null;
   const foto = el.querySelector<HTMLElement>(".row-img, .held-beeld, .nc-img");
   const hoek = foto ? getComputedStyle(foto).borderTopLeftRadius : "";
   return {
@@ -61,7 +62,7 @@ function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top }: { vak: DOMRec
 }
 
 /** Aanroepen vlak vóór de overgang; `na` direct na de DOM-wissel, `klaar` als de overgang voorbij is. */
-export function kaartReis(id: string, openen: boolean, variant?: KaartVariant) {
+export function kaartReis(id: string, openen: boolean) {
   zetStijl();
   const root = document.documentElement;
   const eigen = (laatste = {});
@@ -71,7 +72,7 @@ export function kaartReis(id: string, openen: boolean, variant?: KaartVariant) {
     delete root.dataset.vouw;
   };
   wis(); // een ingehaalde reis laat zo nooit een dubbele view-transition-name achter
-  let kaart = openen ? meetKaart(id, variant) : null;
+  let kaart = openen ? meetKaart(id) : null;
   let artikel = openen ? null : meetArtikel();
   // Terug: alleen laten reizen wat je ook ziet, en geen doorgeveegde carrousel (die toont een andere foto dan de kaart).
   const foto = openen ? !!kaart?.foto : inBeeld(artikel?.foto) && !artikel?.foto?.querySelector(".bl-track")?.scrollLeft;
@@ -81,7 +82,7 @@ export function kaartReis(id: string, openen: boolean, variant?: KaartVariant) {
   return {
     na() {
       if (laatste !== eigen) return;
-      if (openen) artikel = soort ? meetArtikel() : null; else kaart = meetKaart(id, variant);
+      if (openen) artikel = soort ? meetArtikel() : null; else kaart = meetKaart(id);
       if (!kaart || !artikel) return;
       if (!openen) vouwNaar(root, kaart.el.getBoundingClientRect(), artikel);
       if (!soort) return;

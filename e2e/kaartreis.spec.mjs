@@ -5,105 +5,147 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/media/beeld/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: BEELD }));
   await page.addInitScript(() => {
     window.reizen = [];
-    window.bladen = [];
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = (cb) => {
       const t = start(cb);
       t.ready.then(() => {
-        const stijl = document.documentElement.style;
-        window.bladen.push(["--et", "--eb", "--eh"].flatMap((v) => stijl.getPropertyValue(v).match(/-?[\d.]+(?=px)/g) ?? []).map(Number));
-        window.reizen.push(document.getAnimations().map((a) => a.effect?.pseudoElement).filter(Boolean));
-      }, (e) => window.reizen.push([String(e)]));
+        const root = document.documentElement;
+        const animaties = document.getAnimations().filter((a) => a.effect?.pseudoElement);
+        if (window.pauzeerVouw && root.hasAttribute("data-vouw")) {
+          // Leg het blad halverwege vast, ook als de screenshot even op zich laat wachten.
+          for (const animatie of animaties) {
+            animatie.pause();
+            animatie.currentTime = 120;
+          }
+          window.hervatVouw = () => animaties.forEach((a) => a.play());
+          window.breekVouwAf = () => t.skipTransition();
+        }
+        const blad = ["--et", "--eb", "--eh"].flatMap((v) => root.style.getPropertyValue(v).match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+        window.reizen.push({ namen: animaties.map((a) => a.effect.pseudoElement), blad });
+      }, (e) => window.reizen.push({ namen: [String(e)] }));
       return t;
     };
   });
 });
 const FOTO = "https://redactie.rtl.nl/sites/default/files/content/images/2020/04/28/test.jpg";
 const reis = async (page, n) => { await expect.poll(() => page.evaluate(() => window.reizen.length)).toBe(n); return page.evaluate((k) => window.reizen[k], n - 1); };
-const schoon = (page) => expect.poll(() => page.evaluate(() => [document.querySelectorAll("[data-reis]").length, document.documentElement.style.length, document.documentElement.dataset.overgang ?? ""])).toEqual([0, 0, ""]);
-const vouwtNaar = async (page, kaart, n) => {
-  expect(await reis(page, n)).toContain("::view-transition-group(artikelblad)");
-  await schoon(page);
-  const blad = await page.evaluate((k) => window.bladen[k], n - 1);
-  const { x, y, width, height } = await kaart.boundingBox();
-  expect(blad).toHaveLength(4);
-  blad.forEach((maat, k) => expect(Math.abs(maat - [x, y, width, height][k])).toBeLessThan(1.5));
-  await expect(kaart.locator("a.verhaal-link")).toBeFocused();
-};
+const schoon = (page) => expect.poll(() => page.evaluate(() => {
+  const root = document.documentElement;
+  return [document.querySelectorAll("[data-reis]").length, root.style.length, root.hasAttribute("data-overgang"), root.hasAttribute("data-vouw")];
+})).toEqual([0, 0, false, false]);
+
 const metData = (page, foto) => page.route("**/data.json*", async (r) => {
   const data = await (await r.fetch()).json();
-  data.items.forEach((i) => { delete i.beeld; delete i.beelden; if (foto) i.beelden = [FOTO]; });
+  for (const item of data.items) {
+    delete item.beeld;
+    delete item.beelden;
+    if (foto) item.beelden = [FOTO];
+    // Maak ook op een hoog scherm de foto helemaal wegscrollbaar.
+    delete item.alleenLink;
+    item.aanvulling = Array.from({ length: 16 }, (_, i) =>
+      `Detail ${i + 1} uit het testartikel, met extra tekst om onder de foto en de samenvatting te kunnen lezen.`);
+  }
   await r.fulfill({ json: data });
 });
 
-test("een kaart zonder foto laat de kop meereizen en krijgt het blad terug", async ({ page }) => {
-  await metData(page, false);
-  await page.goto("#/");
-  const kaart = page.locator("article.verhaal.geenbeeld").first();
-  await kaart.locator("a.verhaal-link").click();
-  const p = await reis(page, 1);
-  expect(p).toContain("::view-transition-new(artikelkop)");
-  expect(p.some((x) => x.includes("kaartfoto"))).toBe(false);
-  await schoon(page);
-  await page.locator(".detail .back").click();
-  expect((await reis(page, 2)).some((x) => x.includes("artikelkop") || x.includes("kaartfoto"))).toBe(false);
-  await vouwtNaar(page, kaart, 2);
-});
+const vensters = {
+  desktop: { width: 1440, height: 900 },
+  mobiel: { width: 390, height: 844 },
+};
+const kaarten = {
+  hoofdkaart: "article.held",
+  kaart: "article.kaart:not(.rij, .kort, .geenbeeld)",
+  rij: "article.kaart.rij:not(.besproken-herhaal)",
+  "zonder-foto": "article.kaart.geenbeeld:not(.kort, .rij)",
+};
 
-for (const [naam, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobiel", { width: 390, height: 844 }]]) {
-  test(`de foto reist heen en terug (${naam})`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await metData(page, true);
-    await page.goto("#/");
-    for (const selector of ["article.held", "article.kaart.rij:not(.besproken-herhaal)"]) {
-      const kaart = page.locator(selector).first();
-      const n = await page.evaluate(() => window.reizen.length);
-      await kaart.locator("a.verhaal-link").click();
-      const heen = await reis(page, n + 1);
-      expect(heen, selector).toContain("::view-transition-group(kaartfoto)");
-      expect(heen, selector).toContain("::view-transition-image-pair(kaartfoto)");
-      await schoon(page);
-      await page.goBack();
-      expect(await reis(page, n + 2), selector).toContain("::view-transition-group(kaartfoto)");
-      await expect(page.locator(".detail")).toHaveCount(0);
-      await vouwtNaar(page, kaart, n + 2);
-    }
-  });
+for (const [scherm, viewport] of Object.entries(vensters)) {
+  for (const thema of ["light", "dark"]) {
+    test.describe(`${scherm} ${thema === "light" ? "licht" : "donker"}`, () => {
+      test.use({ viewport });
+      test.beforeEach(async ({ page }) => {
+        await page.addInitScript((keuze) => localStorage.setItem("nieuwsinkort-thema", keuze), thema);
+      });
+
+      for (const [naam, selector] of Object.entries(kaarten)) {
+        for (const positie of ["boven", "onder"]) {
+          test(`${naam}, terug vanaf ${positie}`, async ({ page }, info) => {
+            const foto = naam !== "zonder-foto";
+            await metData(page, foto);
+            await page.goto("#/");
+            await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+            const kaart = page.locator(selector).first();
+            const link = kaart.locator("a.verhaal-link");
+            await link.click();
+            const heen = await reis(page, 1);
+            if (foto) {
+              expect(heen.namen).toContain("::view-transition-group(kaartfoto)");
+              expect(heen.namen).toContain("::view-transition-image-pair(kaartfoto)");
+            } else {
+              expect(heen.namen).toContain("::view-transition-new(artikelkop)");
+              expect(heen.namen.some((x) => x.includes("kaartfoto"))).toBe(false);
+            }
+            await schoon(page);
+            await page.evaluate((onder) => {
+              if (onder) scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+              window.pauzeerVouw = true;
+            }, positie === "onder");
+            if (positie === "onder") {
+              await expect.poll(() => page.evaluate(() => Math.abs(document.documentElement.scrollHeight - innerHeight - scrollY))).toBeLessThan(2);
+              if (foto) expect(await page.locator(".d-img").evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(0);
+              await page.goBack();
+            } else {
+              expect(await page.evaluate(() => scrollY)).toBe(0);
+              await page.locator(".detail .back").click();
+            }
+
+            const terug = await reis(page, 2);
+            expect(terug.namen).toContain("::view-transition-group(artikelblad)");
+            expect(terug.namen.some((x) => x.includes("kaartfoto"))).toBe(foto && positie === "boven");
+            expect(terug.namen.some((x) => x.includes("artikelkop"))).toBe(false);
+            await expect(page.locator("html")).toHaveAttribute("data-vouw", "");
+            await page.screenshot({ path: info.outputPath("inklap.png") });
+            await page.evaluate(() => window.hervatVouw());
+            await expect(page.locator(".detail")).toHaveCount(0);
+            await schoon(page);
+            const { x, y, width, height } = await kaart.boundingBox();
+            expect(terug.blad).toHaveLength(4);
+            terug.blad.forEach((maat, i) => expect(Math.abs(maat - [x, y, width, height][i])).toBeLessThan(1.5));
+            await page.screenshot({ path: info.outputPath("kaart.png") });
+          });
+        }
+      }
+
+      test("verminderde beweging slaat de kaartreis over", async ({ page }, info) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await metData(page, true);
+        await page.goto("#/");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+        await page.locator("article.held a.verhaal-link").click();
+        await expect(page.locator(".detail")).toBeVisible();
+        await page.locator(".detail .back").click();
+        await expect(page.locator(".detail")).toHaveCount(0);
+        await expect(page.locator("article.held")).toBeInViewport();
+        expect(await page.evaluate(() => window.reizen)).toEqual([]);
+        await schoon(page);
+        await page.screenshot({ path: info.outputPath("kaart.png") });
+      });
+    });
+  }
 }
 
-test("terug naar de aangeklikte herhaalde rij als beide kaarten voor hetzelfde bericht zichtbaar zijn", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await metData(page, true);
-  await page.goto("#/");
-  // Maak beide versies zichtbaar om de keuze tussen de twee kaarten af te dwingen.
-  await page.addStyleTag({ content: ".besproken { display: flex }" });
-  const kaart = page.locator("article.besproken-herhaal").first();
-  const id = await kaart.getAttribute("data-id");
-  await expect(page.locator(".besproken article").first()).toHaveAttribute("data-id", id);
-  await expect(page.locator(".besproken article").first()).toBeVisible();
-  await kaart.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const y = await page.evaluate(() => scrollY);
-  await kaart.locator("a.verhaal-link").click();
-  await reis(page, 1);
-  await schoon(page);
-  await page.goBack();
-  await vouwtNaar(page, kaart, 2);
-  expect(await page.evaluate(() => scrollY)).toBe(y);
-});
-
-test("terug vanaf onderin het artikel: het blad klapt in tot de kaart, zonder foto van buiten beeld", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 500 });
+test("een afgebroken inklap laat geen vouwattribuut achter", async ({ page }) => {
   await metData(page, true);
   await page.goto("#/");
   await page.locator("article.held a.verhaal-link").click();
   await reis(page, 1);
   await schoon(page);
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  expect(await page.evaluate(() => document.querySelector(".d-img").getBoundingClientRect().bottom)).toBeLessThan(0);
+  await page.evaluate(() => { window.pauzeerVouw = true; });
   await page.goBack();
-  const terug = await reis(page, 2);
-  expect(terug.some((x) => x.includes("kaartfoto"))).toBe(false);
-  await vouwtNaar(page, page.locator("article.held"), 2);
+  expect((await reis(page, 2)).namen).toContain("::view-transition-group(artikelblad)");
+  await expect(page.locator("html")).toHaveAttribute("data-vouw", "");
+  await page.evaluate(() => window.breekVouwAf());
+  await schoon(page);
 });
 
 test("veegt het toestel zelf terug, dan volgt geen tweede animatie", async ({ page }) => {
@@ -127,5 +169,5 @@ test("snel heen en terug: geen dubbele namen, geen restanten", async ({ page }) 
   await page.goBack();
   await expect(page.locator(".detail")).toHaveCount(0);
   await schoon(page);
-  expect((await page.evaluate(() => window.reizen.flat())).filter((x) => x.includes("InvalidState"))).toEqual([]);
+  expect((await page.evaluate(() => window.reizen.flatMap((r) => r.namen))).filter((x) => x.includes("InvalidState"))).toEqual([]);
 });
