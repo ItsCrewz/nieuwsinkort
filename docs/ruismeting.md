@@ -1,9 +1,9 @@
-# Ruismeting (#1469)
+# Automatische ruismeting (#1469, #1623)
 
-`node scripts/meet-ruis.mjs <respons.json> <ISO-meettijdstip-met-tijdzone>` telt in een opgeslagen datarespons (met `items`) de berichten volgens dezelfde dagfilter als de productiefeed, inclusief geldige `tijd` zonder `t`. De respons moet een geldige `gegenereerd` op de Amsterdamse dag van het meettijdstip bevatten. De tool doet geen netwerkverzoeken en gebruikt de systeemklok niet.
+`node scripts/meet-ruis.mjs <respons.json> <ISO-meettijdstip-met-tijdzone>` telt de kaarten in een opgeslagen datarespons volgens de dagfilter van de productiefeed, inclusief geldige `tijd` zonder `t`. De respons moet een geldige `gegenereerd` op de Amsterdamse dag van het meettijdstip bevatten. De tool werkt offline met het opgegeven tijdstip.
 
-Geteld wordt per bericht: letterlijke feedtekst (`ruw`), partijposts (`cat: politiek`), koppen die met `column:` beginnen, en kop, kern en samenvatting die gelijk zijn. `ruis` telt elk bericht één keer, ook als het meerdere kenmerken heeft; `aandeel` is `ruis` gedeeld door `totaal` (onbekend bij een lege dag). `selectie` telt de opgeslagen hoofdselectie in de respons; ontbreekt die, dan is de telling leeg en het aandeel onbekend.
+De hoofdselectie gebruikt dezelfde regels. De meting telt alleen-linkkaarten, ruwe tekst, ontbrekende verificatie, lege tekst, expliciete kenmerken van losse partij- en socialposts, columns, opinie, promotie, NRC-puzzels, kop gelijk aan kern en samenvatting, en kaarten zonder bruikbare bron-URL. De bestaande promotieregels herkennen ook andere spelkaarten. Journalistieke berichten over die onderwerpen kunnen gewoon door. Een bronlabel weegt alleen mee als alle bruikbare links dat soort bron betreffen.
 
-Beperkingen: ongemarkeerde columns en social posts zonder `ruw`- of politiekkenmerk worden niet herkend, dus 0% is hiermee niet aangetoond. Een momentopname zegt niets over andere dagen; bewaar respons en meettijdstip en herhaal de meting.
+`ruis` telt een kaart met ten minste één reden eenmaal. `selectie` meet de opgeslagen hoofdselectie uit de respons. Bij een lege of ontbrekende lijst is het aandeel onbekend. Een oude opname zonder verificatiemarkeringen kan daardoor een lege hoofdselectie opleveren wanneer je de selectie opnieuw berekent.
 
-Ook een expliciet afsluitend label `| Column`, `– Column` of `— Column` in de kop wordt als column herkend en uit de hoofdselectie geweerd. Nieuws over een column blijft behouden; ongemarkeerde columns blijven buiten deze herkenning.
+`node scripts/meet-handmatige-ruis.mjs --automatisch <respons.json>` controleert elke unieke ID in de opgeslagen selectie met dezelfde regels. Ongemarkeerde opinie, partijposts en reclame kunnen buiten de automatische herkenning vallen. Een kaart zonder gevonden redenen heeft voor die controle de status onbekend. Bewaar bij een vergelijking de respons en het meettijdstip, zodat dezelfde selectie opnieuw te meten is.

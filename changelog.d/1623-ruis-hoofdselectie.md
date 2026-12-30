@@ -1,0 +1,1 @@
+- Houd alleen gecontroleerde nieuwsberichten in de hoofdselectie. De selectie en de automatische ruismeting gebruiken dezelfde regels voor onder meer partijposts, opinie, promotie en puzzels.
