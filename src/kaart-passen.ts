@@ -12,7 +12,10 @@ function bereidKaartenVoor() {
   const kaarten = [...wacht].flatMap((el) => {
     const body = el.querySelector<HTMLElement>(".nc-body");
     if (!el.isConnected || !body) return [];
-    if (!el.classList.contains("fit-imgsm")) return [{ el, body, meetvak: body }];
+    // Bij een fotowissel kan React de kaartklassen vervangen terwijl de tekst nog is ingekort.
+    if (!el.classList.contains("fit-imgsm") && !body.querySelector(".nc-sum.clamp, .nc-pts li[hidden]")) {
+      return [{ el, body, meetvak: body }];
+    }
 
     // Meet een kopie zodat een gepaste kaart tijdens het herpassen de leespositie behoudt.
     const meetvak = body.cloneNode() as HTMLElement;
