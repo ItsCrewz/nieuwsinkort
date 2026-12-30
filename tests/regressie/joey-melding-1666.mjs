@@ -25,26 +25,39 @@ for (const [width, height] of [[375, 667], [768, 1024], [1280, 800]]) {
           await route.continue();
         });
         const melding = page.locator(".melding[role=status][aria-live=polite]");
+        const knop = page.getByRole("button", { name: `Bewaar bericht: ${voorbeeld.kop}` }).first();
         try {
           await page.goto("/#/", { waitUntil: "domcontentloaded" });
           await aangevraagd.promise;
           await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
           await expect(melding).toBeEmpty();
           await expect(melding).toHaveCSS("opacity", "0");
+
+          await expect(knop).toBeVisible();
+          for (let i = 0; i < 50 && !await knop.evaluate((el) => el === document.activeElement); i++) {
+            await page.keyboard.press("Tab");
+          }
+          await expect(knop).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(melding).toHaveText("Bewaard voor later");
+          await expect(melding).toHaveCSS("opacity", "1");
+          await expect(melding).toHaveCSS("position", "fixed");
+          await expect(melding).toBeInViewport();
+          await expect(melding).toBeEmpty();
+          await expect(melding).toHaveCSS("opacity", "0");
         } finally {
           vrijgave.resolve();
         }
-        await expect(melding).toHaveCSS("position", "fixed");
-        await expect(melding).toHaveCSS("opacity", "0");
 
-        const knop = page.getByRole("button", { name: `Bewaar bericht: ${voorbeeld.kop}` }).first();
-        await expect(knop).toBeVisible();
-        for (let i = 0; i < 50 && !await knop.evaluate((el) => el === document.activeElement); i++) {
-          await page.keyboard.press("Tab");
+        await expect(melding).toHaveCSS("transition-property", "opacity, transform");
+        await expect(melding).toHaveCSS("opacity", "0");
+        if (reducedMotion === "reduce") {
+          const duur = await melding.evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration));
+          expect(duur).toBeLessThan(0.001);
         }
-        await expect(knop).toBeFocused();
+        await expect(page.getByRole("button", { name: `Verwijder bewaard bericht: ${voorbeeld.kop}` }).first()).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(melding).toHaveText("Bewaard voor later");
+        await expect(melding).toHaveText("Verwijderd uit bewaard");
         await expect(melding).toHaveCSS("opacity", "1");
       });
     }
