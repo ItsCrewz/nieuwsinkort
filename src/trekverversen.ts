@@ -15,7 +15,8 @@ export function useTrekverversen(ref: RefObject<HTMLElement>, actief: boolean, v
     const el = ref.current;
     if (!el || !actief) return;
     let start: { x: number; y: number } | null = null;
-    let afstandNu = 0;
+    let afstandNu = 0, frame = 0;
+    const stopFrame = () => { cancelAnimationFrame(frame); frame = 0; };
     let timer: ReturnType<typeof setTimeout> | undefined;
     let geldig = true;
     const begin = (e: TouchEvent) => {
@@ -23,20 +24,27 @@ export function useTrekverversen(ref: RefObject<HTMLElement>, actief: boolean, v
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       afstandNu = 0;
     };
+    const stop = () => { start = null; stopFrame(); setAfstand(0); setTrekt(false); };
     const beweeg = (e: TouchEvent) => {
-      if (!start || e.touches.length !== 1) return;
+      if (!start) return;
+      if (e.touches.length !== 1) { stop(); return; }
       const dx = e.touches[0].clientX - start.x;
       const dy = e.touches[0].clientY - start.y;
-      if (dy < 0 || Math.abs(dx) > Math.abs(dy) || el.scrollTop !== 0) { start = null; setAfstand(0); setTrekt(false); return; }
+      if (dy < 0 || Math.abs(dx) > Math.abs(dy)) { stop(); return; }
       afstandNu = trekAfstand(dy);
-      setTrekt(true);
-      setAfstand(afstandNu);
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (el.scrollTop !== 0) { stop(); return; }
+        setTrekt(true);
+        setAfstand(afstandNu);
+      });
     };
     const einde = async (e: TouchEvent) => {
       if (!start) return;
       start = null;
+      stopFrame();
       setTrekt(false);
-      if (e.type === "touchcancel" || afstandNu < TREK_DREMPEL) { setAfstand(0); return; }
+      if (e.type === "touchcancel" || el.scrollTop !== 0 || afstandNu < TREK_DREMPEL) { setAfstand(0); return; }
       bezig.current = true;
       setAfstand(TREK_DREMPEL);
       let tekst = "Je bent bij";
@@ -56,6 +64,7 @@ export function useTrekverversen(ref: RefObject<HTMLElement>, actief: boolean, v
     el.addEventListener("touchcancel", einde, { passive: true });
     return () => {
       geldig = false;
+      stopFrame();
       clearTimeout(timer);
       bezig.current = false;
       el.removeEventListener("touchstart", begin);

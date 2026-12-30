@@ -31,7 +31,8 @@ export function NewsFeed({ footer, tab, items, nieuwsdata, bionic, focusKey, onO
   const telRichting = useRef("");
   if (telVorig.current !== idx) { telRichting.current = idx > telVorig.current ? "nf-op" : "nf-neer"; telVorig.current = idx; }
   const total = sorted.length;
-  const positie = useRef<Nieuwspositie | null>(leesNieuwspositie(tab));
+  const [beginPositie] = useState(() => leesNieuwspositie(tab));
+  const positie = useRef<Nieuwspositie | null>(beginPositie);
   const [nieuw, setNieuw] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -62,35 +63,51 @@ export function NewsFeed({ footer, tab, items, nieuwsdata, bionic, focusKey, onO
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let raf = 0;
-    let opgeslagen = positie.current;
-    const read = () => {
-      raf = 0;
-      const cards = el.querySelectorAll<HTMLElement>(".nc");
-      const y = el.scrollTop + el.clientHeight * 0.4;
-      let cur = -1;
-      for (let k = 0; k < cards.length; k++) if (cards[k].offsetTop <= y) cur = k;
-      if (cur !== idxRef.current) setIdx(cur);
-      const boven = Array.from(cards).reverse().find((c) => c.offsetTop <= el.scrollTop + 1);
-      const opTop = el.scrollTop < 60;
-      const p = positie.current;
-      if (p) {
-        const id = boven?.dataset.id ?? null;
-        positie.current = { ...p, id, offset: boven ? el.scrollTop - boven.offsetTop : 0, nieuw: opTop ? [] : p.nieuw };
-        if (opTop && p.nieuw.length) setNieuw(0);
-        if (id !== p.id || (opTop && p.nieuw.length)) {
-          bewaarNieuwspositie(tab, positie.current);
-          opgeslagen = positie.current;
-        }
+    let raf = 0, bewaren = false;
+    const positieBijStart = positie.current;
+    const kaarten = el.querySelectorAll<HTMLElement>(".nc");
+    const boven = (y: number) => {
+      let laag = 0, hoog = kaarten.length;
+      while (laag < hoog) {
+        const midden = (laag + hoog) >>> 1;
+        if (kaarten[midden].offsetTop <= y) laag = midden + 1;
+        else hoog = midden;
       }
-      const max = el.scrollHeight - el.clientHeight;
-      if (railRef.current) railRef.current.style.transform = `scaleY(${max > 0 ? Math.min(1, el.scrollTop / max) : 0})`;
+      return laag - 1;
     };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(read);
+    const lees = () => {
+      raf = 0;
+      const top = el.scrollTop, hoogte = el.clientHeight;
+      const cur = boven(top + hoogte * 0.4);
+      const kaart = kaarten[boven(top + 1)];
+      const offset = kaart ? top - kaart.offsetTop : 0;
+      const max = el.scrollHeight - hoogte;
+      const opTop = top < 60;
+      const p = positie.current;
+      if (p && p === positieBijStart) {
+        p.id = kaart?.dataset.id ?? null;
+        p.offset = offset;
+        if (opTop && p.nieuw.length) { p.nieuw = []; setNieuw(0); }
+      }
+      if (cur !== idxRef.current) setIdx(cur);
+      if (railRef.current) railRef.current.style.transform = `scaleY(${max > 0 ? Math.min(1, top / max) : 0})`;
     };
+    const bewaar = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        if (el.isConnected && positie.current === positieBijStart) lees();
+      }
+      if (bewaren && positieBijStart && positie.current === positieBijStart) {
+        bewaarNieuwspositie(tab, positieBijStart);
+        bewaren = false;
+      }
+    };
+    const onScroll = () => { bewaren = true; if (!raf) raf = requestAnimationFrame(lees); };
     el.addEventListener("scroll", onScroll, { passive: true });
-    read();
+    el.addEventListener("scrollend", bewaar);
+    window.addEventListener("pagehide", bewaar);
+    raf = requestAnimationFrame(lees);
     // Kaart-entree (DOM-klassen, geen React-render): kaarten die bij het mounten buiten beeld liggen krijgen 'wacht' en spelen eenmalig 'in' af als ze in beeld komen.
     // Kaarten die al in beeld staan (eerste kaart, LCP) of die bij terug-uit-artikel horen, en alles bij reduced motion, krijgen niets.
     const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(
@@ -102,7 +119,7 @@ export function NewsFeed({ footer, tab, items, nieuwsdata, bionic, focusKey, onO
       }),
       { root: el, threshold: 0.35 }
     );
-    const cards = io ? Array.from(el.querySelectorAll<HTMLElement>(".nc")) : [];
+    const cards = io ? Array.from(kaarten) : [];
     const nieuw = cards.filter((c) => !c.dataset.b); // bij een herrun (nieuwe data) alleen nieuwe kaarten beoordelen
     const vr = el.getBoundingClientRect();
     const rects = nieuw.map((c) => c.getBoundingClientRect()); // eerst alles meten, dan schrijven
@@ -113,8 +130,9 @@ export function NewsFeed({ footer, tab, items, nieuwsdata, bionic, focusKey, onO
     cards.forEach((c) => c.classList.contains("wacht") && io?.observe(c));
     return () => {
       el.removeEventListener("scroll", onScroll);
-      if (raf) { cancelAnimationFrame(raf); read(); }
-      if (positie.current && positie.current !== opgeslagen) bewaarNieuwspositie(tab, positie.current);
+      el.removeEventListener("scrollend", bewaar);
+      window.removeEventListener("pagehide", bewaar);
+      bewaar();
       io?.disconnect();
     };
   }, [sorted, tab]);

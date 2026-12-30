@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { frames, layoutStil } from "./hulp.mjs";
 // Kaartreis: de foto van de kaart reist naar het artikel en terug. View Transitions bestaan alleen in Chromium: alleen het chromium-project.
 const BEELD = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576"><rect width="1024" height="576" fill="#456"/></svg>'; // te kleine plaatjes weigert de site
 test.beforeEach(async ({ page }) => {
@@ -21,7 +22,12 @@ test.beforeEach(async ({ page }) => {
           window.breekVouwAf = () => t.skipTransition();
         }
         const blad = ["--et", "--eb", "--eh"].flatMap((v) => root.style.getPropertyValue(v).match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
-        window.reizen.push({ namen: animaties.map((a) => a.effect.pseudoElement), blad });
+        const kaders = (a) => a.effect.getKeyframes();
+        const eigenschappen = [...new Set(animaties.flatMap((a) => kaders(a).flatMap(Object.keys)))]
+          .filter((k) => !["offset", "computedOffset", "easing", "composite", "mixBlendMode"].includes(k));
+        const foto = animaties.find((a) => a.effect.pseudoElement === "::view-transition-group(kaartfoto)");
+        const schalen = (foto ? kaders(foto) : []).map(({ transform }) => { const x = new DOMMatrixReadOnly(transform); return [x.a, x.d]; });
+        window.reizen.push({ namen: animaties.map((a) => a.effect.pseudoElement), blad, eigenschappen, schalen });
       }, (e) => window.reizen.push({ namen: [String(e)] }));
       return t;
     };
@@ -34,6 +40,11 @@ const schoon = (page) => expect.poll(() => page.evaluate(() => {
   return [document.querySelectorAll("[data-reis]").length, root.style.length, root.hasAttribute("data-overgang"), root.hasAttribute("data-vouw")];
 })).toEqual([0, 0, false, false]);
 
+const toegestaan = (r) => expect(r.eigenschappen.filter((k) => !["transform", "opacity", "clipPath"].includes(k))).toEqual([]);
+const uniformeFoto = (r) => {
+  expect(r.schalen).toHaveLength(2);
+  for (const [x, y] of r.schalen) expect(x).toBeCloseTo(y, 5);
+};
 const metData = (page, foto) => page.route("**/data.json*", async (r) => {
   const data = await (await r.fetch()).json();
   for (const item of data.items) {
@@ -88,6 +99,8 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
             const lijstY = naam === "herhaalrij" ? await page.evaluate(() => scrollY) : null;
             await link.click();
             const heen = await reis(page, 1);
+            toegestaan(heen);
+            if (foto) uniformeFoto(heen);
             if (foto) {
               expect(heen.namen).toContain("::view-transition-group(kaartfoto)");
               expect(heen.namen).toContain("::view-transition-image-pair(kaartfoto)");
@@ -110,6 +123,8 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
             }
 
             const terug = await reis(page, 2);
+            toegestaan(terug);
+            if (foto && positie === "boven") uniformeFoto(terug);
             expect(terug.namen).toContain("::view-transition-group(artikelblad)");
             expect(terug.namen.some((x) => x.includes("kaartfoto"))).toBe(foto && positie === "boven");
             expect(terug.namen.some((x) => x.includes("artikelkop"))).toBe(false);
@@ -146,6 +161,125 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
       });
     });
   }
+}
+
+test("het artikelblad bereikt de volle breedte van een bredere hoofdkaart", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await metData(page, true);
+  await page.goto("#/");
+  const kaart = page.locator("article.held");
+  await kaart.locator("a.verhaal-link").click();
+  await reis(page, 1);
+  await schoon(page);
+  await page.evaluate(() => { window.pauzeerVouw = true; });
+  await page.locator(".detail .back").click();
+  await reis(page, 2);
+  const { width } = await kaart.boundingBox();
+  const maten = await page.evaluate(() => {
+    const root = document.documentElement;
+    const groep = "::view-transition-group(artikelblad)";
+    const blad = document.getAnimations().find((a) => a.animationName === "kr-blad");
+    const kaders = blad.effect.getKeyframes();
+    return {
+      groep: parseFloat(getComputedStyle(root, groep).width),
+      paar: parseFloat(getComputedStyle(root, "::view-transition-image-pair(artikelblad)").width),
+      begin: kaders[0].clipPath,
+      eind: kaders[1].clipPath,
+    };
+  });
+  expect(maten.paar).toBeLessThan(width);
+  expect(maten.groep).toBeCloseTo(width);
+  expect(maten.begin).toContain(`0px ${width - maten.paar}px`);
+  expect(maten.eind).toMatch(/^inset\(0px(?: 0px [\d.]+px)? round 20px\)$/);
+  await page.evaluate(() => window.hervatVouw());
+  await schoon(page);
+});
+
+test("Terug klapt in naar de aangeklikte herhaalrij als ook Meest besproken in beeld staat", async ({ page }) => {
+  // Zo hoog dat beide exemplaren tegelijk in beeld staan.
+  await page.setViewportSize({ width: 390, height: 6000 });
+  await metData(page, true);
+  await page.goto("#/");
+  await page.addStyleTag({ content: ".besproken { display: flex !important; }" });
+  const kaart = page.locator("article.kaart.rij.besproken-herhaal").first();
+  const id = await kaart.getAttribute("data-id");
+  await expect(page.locator(`.besproken article[data-id="${id}"]`)).toBeInViewport();
+  await expect(kaart).toBeInViewport();
+  await kaart.locator("a.verhaal-link").click();
+  await reis(page, 1);
+  await schoon(page);
+  await page.locator(".detail .back").click();
+  const terug = await reis(page, 2);
+  await schoon(page);
+  const { x, y, width, height } = await kaart.boundingBox();
+  expect(terug.blad).toHaveLength(4);
+  terug.blad.forEach((maat, i) => expect(Math.abs(maat - [x, y, width, height][i])).toBeLessThan(1.5));
+});
+
+test("Home slaat complete kaarten buiten beeld over en bewaart de ruimte", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await metData(page, true);
+  await page.goto("#/");
+  await page.evaluate(() => document.fonts.ready);
+  const kaart = page.locator(".redactie-raster .verhaal").last();
+  await expect(kaart).toHaveCSS("content-visibility", "auto");
+  const kopZichtbaar = () => kaart.locator(".kop").evaluate((kop) => kop.checkVisibility({ contentVisibilityAuto: true }));
+  await expect.poll(kopZichtbaar).toBe(false);
+  const hoogte = await kaart.evaluate((el) => el.getBoundingClientRect().height);
+  await kaart.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect.poll(kopZichtbaar).toBe(true);
+  await layoutStil(page);
+  expect(await kaart.evaluate((el) => el.getBoundingClientRect().height)).toBeCloseTo(hoogte, 0);
+});
+
+for (const thema of ["light", "dark"]) {
+  for (const width of [390, 1440]) {
+    test(`de focusring past in de compacte Home-kaart (${width}px, ${thema})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript((kleur) => localStorage.setItem("nieuwsinkort-thema", kleur), thema);
+      await metData(page, true);
+      await page.goto("#/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+      const rijen = page.locator(".redactie-raster > .rij:not(.besproken-herhaal)");
+      const rij = rijen.nth(1);
+      await expect(rij).toHaveCSS("content-visibility", "auto");
+      const link = rij.locator(".verhaal-link");
+      await rijen.first().locator(".bewaar").focus();
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+      expect(await link.evaluate((el) => {
+        const stijl = getComputedStyle(el);
+        const buiten = parseFloat(stijl.outlineWidth) + parseFloat(stijl.outlineOffset);
+        const a = el.getBoundingClientRect(), b = el.closest(".rij").getBoundingClientRect();
+        return el.matches(":focus-visible") && stijl.outlineStyle === "solid"
+          && parseFloat(stijl.outlineWidth) > 0 && a.left - buiten >= b.left
+          && a.right + buiten <= b.right && a.top - buiten >= b.top && a.bottom + buiten <= b.bottom;
+      })).toBe(true);
+    });
+  }
+
+  test(`de kopbalk verschijnt weer na een rondgang via desktop (${thema})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((kleur) => localStorage.setItem("nieuwsinkort-thema", kleur), thema);
+    await metData(page, true);
+    await page.goto("#/");
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("data-theme", thema);
+    await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
+    await page.evaluate(() => scrollTo(0, 500));
+    await expect(html).toHaveAttribute("data-balk", "weg");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await frames(page);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await frames(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frames(page);
+    await expect(html).not.toHaveAttribute("data-balk");
+    await expect.poll(() => page.locator(".topbar").evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
+    await page.evaluate(() => scrollTo(0, 500));
+    await expect(html).toHaveAttribute("data-balk", "weg");
+  });
 }
 
 test("een afgebroken inklap laat geen vouwattribuut achter", async ({ page }) => {

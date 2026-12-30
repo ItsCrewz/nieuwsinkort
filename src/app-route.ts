@@ -34,7 +34,7 @@ export function markeerFeed(id: string) {
   else if (st && "feed" in st) { const { feed: _weg, ...rest } = st; window.history.replaceState(rest, ""); }
 }
 
-export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void) {
+export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void, bewaarLijstPlek: () => void, meetVoorScroll: { current: ((dy: number, doelkaart?: HTMLElement) => void) | undefined }) {
   const routeRef = useRef(route);
   routeRef.current = route;
 
@@ -62,6 +62,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       const veeg = geveegd.current;
       geveegd.current = false;
       const openen = !prev.selected && !!next.selected;
+      if (openen) bewaarLijstPlek();
       const sluiten = !!back;
       const video = [prev.view, next.view].some((v) => v === "filmpjes");
       if (openen && !video) {
@@ -76,7 +77,11 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       if (alGeanimeerd && (openen || sluiten)) flushSync(update);
       else if (kanOvergang(prev, next, veeg)) {
         const reis = kaartReis(next.selected ?? back, openen);
-        void metOvergang(() => { flushSync(update); reis?.na(); }, openen ? "open" : "terug").finally(reis?.klaar);
+        void metOvergang(() => {
+          meetVoorScroll.current = reis?.na;
+          try { flushSync(update); }
+          finally { meetVoorScroll.current = undefined; }
+        }, openen ? "open" : "terug").finally(reis?.klaar);
       }
       else {
         if (sluiten && (veeg || !video)) {
@@ -99,7 +104,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       window.removeEventListener("popstate", onPop);
       window.removeEventListener("hashchange", onHash);
     };
-  }, [setFocusKey, setRoute, volgZoekroute]);
+  }, [setFocusKey, setRoute, volgZoekroute, bewaarLijstPlek, meetVoorScroll]);
 
   return geveegd;
 }

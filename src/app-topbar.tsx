@@ -6,19 +6,27 @@ import { Icon } from "./icons";
 function useKopVerberg() {
   useEffect(() => {
     const el = document.documentElement;
+    const mobiel = window.matchMedia("(max-width: 1020px)");
     let y0 = window.scrollY, wacht = 0;
     const loop = () => {
       wacht = 0;
       const y = Math.max(0, window.scrollY), d = y - y0;
-      if (y < 80 || d < -6 || document.querySelector(".leesinstellingen[open],.wx[data-open]")) delete el.dataset.balk;
-      else if (d > 6) el.dataset.balk = "weg";
+      if (y < 80 || d < -6) {
+        if (el.dataset.balk) delete el.dataset.balk;
+      } else if (d > 6 && !el.dataset.balk && !document.querySelector(".leesinstellingen[open],.wx[data-open]")) el.dataset.balk = "weg";
       if (Math.abs(d) > 6) y0 = y;
     };
-    const scroll = () => { wacht ||= requestAnimationFrame(loop); };
+    const scroll = () => { if (mobiel.matches) wacht ||= requestAnimationFrame(loop); };
     const toon = (e: Event) => { if ((e.target as Element).closest?.(".topbar,.nf-tabs")) delete el.dataset.balk; };
-    const reset = () => { delete el.dataset.balk; y0 = window.scrollY; };
+    const reset = () => {
+      cancelAnimationFrame(wacht);
+      wacht = 0;
+      delete el.dataset.balk;
+      y0 = window.scrollY;
+    };
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("hashchange", reset);
+    mobiel.addEventListener("change", reset);
     document.addEventListener("focusin", toon);
     // Een open leesmenu sluit bij een tik ernaast (anders blijft de kopbalk eeuwig staan).
     const buiten = (e: PointerEvent) => { const d = document.querySelector<HTMLDetailsElement>(".leesinstellingen[open]"); if (d && !d.contains(e.target as Node)) d.open = false; };
@@ -27,9 +35,9 @@ function useKopVerberg() {
       document.removeEventListener("pointerdown", buiten);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("hashchange", reset);
+      mobiel.removeEventListener("change", reset);
       document.removeEventListener("focusin", toon);
-      cancelAnimationFrame(wacht);
-      delete el.dataset.balk;
+      reset();
     };
   }, []);
 }

@@ -7,9 +7,8 @@
 .srcbtn{transition:transform var(--dur-2) var(--ease-standaard)}
 .sw::before{transition:opacity var(--bs) var(--e)}
 .sw-k{transition:transform 240ms cubic-bezier(.3,1.4,.5,1)}
-.tab,.tab-m{transition:color var(--f) var(--e),transform var(--f) var(--e)}
+.tab,.tab-m{transition:transform var(--f) var(--e)}
 .more-btn .ic{transition:transform var(--bs) var(--e)}
-.seg-ind{transition:transform var(--dur-3) var(--ease-in)}
 .ptr{transition:transform var(--dur-3) var(--ease-uit)}
 .ptr.trekt{transition:none}
 .menu{animation:mni 160ms var(--e) both}
@@ -23,7 +22,7 @@
 .back .ic{transition:transform var(--f) var(--e)}
 .feed{animation:fadein 240ms var(--e) backwards}
 .feed.out{animation:fadeout 180ms var(--eo) both}
-.f-poster{transition:opacity 160ms ease,visibility 0s linear 160ms}
+.f-poster{transition:opacity 160ms ease}
 .fstate{animation:pop 160ms var(--e) both}
 .f-btn{transition:opacity var(--f) var(--e)}
 .f-bar{transition:transform 160ms var(--e)}
@@ -32,14 +31,13 @@
 .fjump{animation:jump 600ms var(--e) both}
 .f-icon{transition:opacity var(--f) var(--e),transform var(--f) var(--e)}
 .scrim{animation:fadein var(--pg) var(--e) both}
-.sheet{animation:sli 300ms cubic-bezier(.2,.9,.3,1) both}
+.sheet{animation:sli 300ms cubic-bezier(.2,.9,.3,1) backwards}
 .sheet-root.out .scrim{animation:fadeout 200ms var(--eo) both}
 .sheet-root.out .sheet{animation:slo 200ms var(--eo) both}
 .skel::after,.d-meer-laden span::after{animation:glans 1.4s var(--ease-standaard) 300ms infinite}
 .nc-title a{transition:opacity var(--f) var(--e)}
-.nf-btn{transition:transform var(--f) var(--e),color var(--f) var(--e)}
-.vseg button{transition:background-color var(--f) var(--e),color var(--f) var(--e),transform var(--f) var(--e)}
-.f-tab{transition:color var(--f) var(--e)}
+.nf-btn{transition:transform var(--f) var(--e)}
+.vseg button{transition:transform var(--f) var(--e)}
 .f-tab[aria-selected="true"]::after{animation:tbl var(--dur-2) var(--ease-standaard) both}
 .feed-scroll.g0,.feed-scroll.g1{animation:fadein 180ms var(--e) backwards}
 .bl-slide img{transition:opacity 260ms var(--e)}
@@ -57,8 +55,8 @@
 .fpill,.fchip,.zoek-knop,.deel-knop{transition:transform var(--dur-2) var(--ease-standaard)}
 .deel-knop:active{transform:scale(.9);transition-duration:var(--dur-1)}
 .deel-knop .ic{transition:opacity var(--dur-2) var(--ease-veer),transform var(--dur-2) var(--ease-veer)}
-.deel-melding{transition:opacity var(--dur-2) var(--ease-standaard),transform var(--dur-2) var(--ease-standaard),visibility 0s linear var(--dur-2)}
-.deel-melding.toon{transition:opacity var(--dur-3) var(--ease-in),transform var(--dur-3) var(--ease-in),visibility 0s}
+.deel-melding{transition:opacity var(--dur-2) var(--ease-standaard),transform var(--dur-2) var(--ease-standaard)}
+.deel-melding.toon{transition:opacity var(--dur-3) var(--ease-in),transform var(--dur-3) var(--ease-in)}
 .tema .ic{transition:opacity var(--dur-2) var(--ease-veer),transform var(--dur-2) var(--ease-veer)}
 .nf-op{animation:tel-op var(--dur-2) var(--ease-in) both}.nf-neer{animation:tel-neer var(--dur-2) var(--ease-in) both}
 .badge.pop{animation:badge-pop var(--dur-2) var(--ease-veer) both}
@@ -79,7 +77,7 @@
 @keyframes sli{from{transform:translate3d(calc(100% + 20px),0,0)}}
 @keyframes slo{to{transform:translate3d(calc(100% + 20px),0,0)}}
 @keyframes shu{from{transform:translate3d(0,100%,0)}}
-@keyframes shd{to{transform:translate3d(0,100%,0)}}
+@keyframes shd{from{transform:translateY(var(--sh-trek,0))}to{transform:translate3d(0,100%,0)}}
 @keyframes glans{to{transform:translateX(100%)}}
 @keyframes nfs{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translateX(-50%)}}
 @keyframes tbl{from{transform:scaleX(0)}}
@@ -92,6 +90,9 @@
 html[data-overgang] .topbar{view-transition-name:topbalk}
 html[data-overgang="thema"] .topbar{view-transition-name:none}
 html[data-overgang]::view-transition-old(topbalk),html[data-overgang]::view-transition-new(topbalk){animation:none;mix-blend-mode:normal}
+/* De standaardgroep interpoleert breedte en hoogte: uit, wat reist heeft een eigen animatie (kaartreis-stijl.ts). */
+html[data-overgang]::view-transition-group(*){animation:none}
+html[data-overgang]::view-transition-old(topbalk):not(:only-child){opacity:0}
 html[data-overgang="thema"]::view-transition-old(root),html[data-overgang="thema"]::view-transition-new(root){animation-duration:var(--dur-2);animation-timing-function:var(--ease-standaard);mix-blend-mode:normal}
 html[data-overgang]::view-transition{background:var(--p)}
 html[data-overgang="open"]::view-transition-old(root){animation:voo var(--dur-2) var(--ease-standaard) both;mix-blend-mode:normal}
@@ -160,7 +161,8 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
   .sheet-root{align-items:flex-end}
   .sheet{width:100%;height:auto;max-height:88vh;margin:0;border-radius:20px 20px 0 0}
   .sh-head{padding:8px 20px 0}
-  .grab{display:block;width:36px;height:4px;border-radius:2px;background:var(--rl);margin:0 auto 8px}
+  .grab{display:block;width:64px;height:20px;margin:-8px auto 0;touch-action:none;cursor:grab}
+  .grab::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--rl);margin:auto;transform:translateY(8px)}
   .sh-body{padding:4px 20px calc(32px + env(safe-area-inset-bottom))}
 }
 
@@ -316,11 +318,11 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 /* Een geselecteerde pil wisselt tekst en achtergrond tegelijk, ook bij snelle tabwissels. */
 .tabs.horizontaal .tab{transition-property:transform}
 
-/* Fase 3/4: kopbalk, rubriekbalk en onderste navigatie bewegen met transform/kleur; prefers-reduced-motion nult de --dur-tokens. */
+/* Fase 3/4: kopbalk, rubriekbalk en onderste navigatie bewegen met transform; prefers-reduced-motion nult de --dur-tokens. */
 .topbar,.nf-tabs{transition:transform var(--dur-3) var(--ease-standaard)}
-.zweef button{transition:background-color var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard),transform var(--dur-1) var(--ease-standaard)}
+.zweef button{transition:transform var(--dur-1) var(--ease-standaard)}
 .zweef button:active{transform:scale(.97)}
-.rij,.kaart{transition:background-color var(--dur-2) var(--ease-standaard),transform var(--dur-3) var(--ease-standaard)}
+.rij,.kaart{transition:transform var(--dur-3) var(--ease-standaard)}
 @media (hover:hover){.rij:hover{background:var(--h)}}
 /* Hover-regels (geen eerste paint nodig); .tab:hover blijft in index.css vanwege de volgorde met de actieve tab. */
 @media (hover:hover){.brand:hover .mark{transform:rotate(-6deg)}}
@@ -352,7 +354,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 .rub-pagina{max-width:720px;display:flex;flex-direction:column;gap:var(--sp4)}
 .rub-intro{color:var(--muted);max-width:46ch}
 .rub-seg{display:flex;gap:2px;padding:var(--sp1);border-radius:var(--rad3);background:var(--seg)}
-.rub-seg button{flex:1;min-height:44px;padding:0 var(--sp2);border-radius:var(--rad2);font-size:.875rem;font-weight:600;line-height:1.2;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;text-wrap:balance;transition:background-color var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard)}
+.rub-seg button{flex:1;min-height:44px;padding:0 var(--sp2);border-radius:var(--rad2);font-size:.875rem;font-weight:600;line-height:1.2;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;text-wrap:balance}
 .rub-seg [aria-selected="true"]{background:var(--seg-on);color:var(--ink);box-shadow:var(--ss)}
 .rub-teller{min-width:20px;padding:0 6px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-size:.75rem}
 .rub-kop{display:flex;align-items:center;justify-content:space-between;gap:var(--sp3);margin-top:var(--sp2)}
@@ -411,7 +413,7 @@ html .topbar:has(.zoek-formulier){background:var(--p);backdrop-filter:none;trans
 .zoek-scope.zoek-telling{flex:0 0 auto}
 .zoek-filters{flex:1 0 100%}.zoek-filters-knop{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp2);font-size:.875rem;font-weight:500;cursor:pointer}
 .ctrls:has(.zoek-formulier){display:contents}.bar:has(.zoek-formulier){flex-wrap:wrap;height:auto;min-height:var(--hh)}.zoek-container:has(.zoek-formulier){flex:1 0 100%;order:9}
-.zoek-invoer{min-height:48px;padding:0 var(--sp4);border:1px solid var(--top);border-radius:var(--rad2);background:var(--card);transition:border-color var(--dur-2) var(--ease-standaard)}
+.zoek-invoer{min-height:48px;padding:0 var(--sp4);border:1px solid var(--top);border-radius:var(--rad2);background:var(--card)}
 .zoek-filters:not([open]){flex:0 0 auto;margin-left:auto}
 .zoek-sluit{font-size:.9375rem;font-weight:500;color:var(--ink)}
 .zoek-scope{line-height:1.45}
@@ -453,12 +455,12 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .leesmenu .focus-label{font-weight:400}
 .leesmenu > .focus{border-top:1px solid var(--rl);border-bottom:1px solid var(--rl);border-radius:0}
 .leesmenu .srcbtn .ic{color:var(--i2)}
-.leesinstellingen summary{color:var(--i2);transition:background-color var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard),transform var(--dur-1) var(--ease-standaard)}
+.leesinstellingen summary{color:var(--i2);transition:transform var(--dur-1) var(--ease-standaard)}
 .leesinstellingen summary:active{transform:scale(.95)}
 .leesinstellingen[open] summary{background:var(--h);color:var(--ink)}
 @media (hover:hover){.leesinstellingen summary:hover{background:var(--h);color:var(--ink)}}
 /* Bewaren: de bladwijzer veert één keer kort op na een klik; pressed-staat voor touch. */
-.bewaar svg{transition:transform var(--dur-2) var(--ease-standaard),color var(--dur-2) var(--ease-standaard)}
+.bewaar svg{transition:transform var(--dur-2) var(--ease-standaard)}
 .bewaar:active svg{transform:scale(.86)}
 .bewaar.pop svg{animation:bwpop var(--dur-3) var(--ease-veer) both}
 @keyframes bwpop{from{transform:scale(.72)}}

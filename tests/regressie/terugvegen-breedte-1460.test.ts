@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { luisterTerugvegen } from "../../src/terugvegen";
 
+// Voor deze gebarentest wordt elk frame direct verwerkt.
+globalThis.requestAnimationFrame = (f) => { f(0); return 0; };
+
 const handlers = new Map<string, (ev: TouchEvent) => void>();
 const win = new Map<string, () => void>();
 const klassen = new Set<string>();

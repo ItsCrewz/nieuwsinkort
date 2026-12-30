@@ -31,6 +31,10 @@ g.setTimeout = (fn: () => void, ms?: number, ...r: unknown[]) => {
   return teller;
 };
 g.clearTimeout = (id: number) => (timers.delete(id) ? undefined : echtClear(id));
+const frames = new Map<number, () => void>();
+g.requestAnimationFrame = (f: () => void) => { frames.set(++teller, f); return teller; };
+g.cancelAnimationFrame = (id: number) => frames.delete(id);
+const renderFrame = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach((f) => f()); };
 const loop = () => { const l = [...timers.values()]; timers = new Map(); l.forEach((f) => f()); };
 
 const { createRoot } = await import("react-dom/client");
@@ -52,13 +56,25 @@ const maak = async (terug: () => void, breedte?: number, links?: number) => {
 };
 const touch = (type: string, punten: [number, number][], ts = 0) =>
   handlers.get(type)!({ type, touches: punten.map(([clientX, clientY]) => ({ clientX, clientY })), target: doel, timeStamp: ts, cancelable: true, preventDefault: noop });
-const veeg = (x: number) => { touch("touchstart", [[100, 100]], 0); touch("touchmove", [[100 + x, 100]], 10); };
+const veeg = (x: number) => { touch("touchstart", [[100, 100]], 0); touch("touchmove", [[100 + x, 100]], 10); renderFrame(); };
 
 const t = async (naam: string, fn: () => Promise<void>) => {
   rustigAan = false; selectieAan = false; body.style.overflowX = "scroll"; timers = new Map();
   try { await fn(); } catch (e) { console.error(`mislukt: ${naam}`); throw e; }
   console.log("✓", naam);
 };
+
+await t("terugvegen-hook: meerdere moves schrijven alleen de nieuwste positie per frame", async () => {
+  const h = await maak(() => {});
+  touch("touchstart", [[100, 100]]);
+  touch("touchmove", [[120, 100]], 10);
+  touch("touchmove", [[145, 100]], 12);
+  assert.equal(frames.size, 1);
+  assert.equal(h.art.style.transform, "");
+  renderFrame();
+  assert.equal(h.art.style.transform, "translateX(45px)");
+  await h.unmount();
+});
 
 await t("terugvegen-hook: tweede vinger midden in een veeg herstelt stijl en body-overflow, geen onBack", async () => {
   let n = 0;
