@@ -4,7 +4,8 @@ import { hoofdselectie } from "./hoofdselectie";
 import { heeftNlAnker } from "./regio-woorden";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import type { Item } from "./types";
-import { bronSleutel, eenPerUitgever } from "./uitgever";
+import { bronSleutel } from "./uitgever";
+import { veiligeUrl } from "./url";
 import { vanVandaag } from "./vandaag";
 import { ontdubbelVerhalen } from "./verhaaldubbel";
 
@@ -33,8 +34,8 @@ const PRIMAIR = /^https?:\/\/(?:[a-z0-9.-]*\.)?(?:haarlem\.nl|rijksoverheid\.nl|
 const tekst = (w: unknown) => typeof w === "string" ? w : "";
 const kaartId = (i: RangKaart) => bewaarId(i as Item);
 const vergelijkId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const uitgeverlinks = (i: RangKaart) => eenPerUitgever((Array.isArray(i.bronnen) ? i.bronnen : [])
-  .filter((b): b is RangBron => typeof b?.site === "string" && typeof b.href === "string"));
+const bronlinks = (i: RangKaart) => (Array.isArray(i.bronnen) ? i.bronnen : [])
+  .filter((b): b is RangBron => typeof b?.site === "string" && typeof b.href === "string");
 export const woordenVan = (i: { kop?: string; ai?: string; samenvatting?: string }) =>
   `${tekst(i.kop)} ${tekst(i.ai)} ${tekst(i.samenvatting)}`.trim().split(/\s+/u).filter(Boolean).length;
 
@@ -53,7 +54,7 @@ export function scoor(i: RangKaart, nu: number): Score {
   else { belang = 0.5; ontbrekend.push(cat ? `rubriek ${cat} zonder vast belang` : "rubriek"); }
   uitleg.push(`belang ${belang} (${cat || "geen rubriek"})`);
 
-  const bronnen = uitgeverlinks(i);
+  const bronnen = bronlinks(i).filter((b) => veiligeUrl(b.href));
   const zinnen = [i.kop, i.ai, i.samenvatting].flatMap((veld) => tekst(veld).split(/(?<=[.!?])\s+/u));
   const nlZinnen = zinnen.filter((zin) => NL_CONTEXT.test(zin) || heeftNlAnker(zin));
   const concreet = nlZinnen.some((zin) => GEVOLG.test(zin));
@@ -62,7 +63,7 @@ export function scoor(i: RangKaart, nu: number): Score {
 
   // Extra links van dezelfde uitgever tellen niet als extra bevestiging.
   const uitgevers = new Set(bronnen.map((b) => bronSleutel(tekst(b.site))).filter(Boolean)).size;
-  const officieel = i.officieel === true || bronnen.some((b) => officieleUrl(tekst(b.href)) || PRIMAIR.test(tekst(b.href)));
+  const officieel = i.officieel === true || bronnen.some((b) => officieleUrl(b.href.trim()) || PRIMAIR.test(b.href.trim()));
   if (!bronnen.length) ontbrekend.push("bronnen");
   let bevestiging = uitgevers >= 3 ? 1 : uitgevers === 2 ? 0.7 : uitgevers === 1 ? 0.3 : 0;
   // Belangrijk nieuws uit één officiële bron wordt niet lager gewaardeerd dan twee uitgevers.
@@ -83,12 +84,11 @@ export function scoor(i: RangKaart, nu: number): Score {
   return { id: kaartId(i), score, delen, uitgevers, officieel, ontbrekend, uitleg };
 }
 
-type Kandidaat<T> = { item: T; score: Score };
+type Kandidaat<T> = { item: T; score: Score; woorden: number; kortste: { id: string; woorden: number } };
 
 function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]): Kandidaat<T>[] {
-  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu))
-    .map((i) => ({ ...i, bronnen: uitgeverlinks(i) }))
-    .filter((i) => ruisredenen(i).length === 0)
+  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu) && ruisredenen(i).length === 0)
+    .map((i) => ({ ...i, bronnen: bronlinks(i) }))
     .map((i) => ({ ...i, id: kaartId(i) }))
     .sort((a, b) => vergelijkId(a.id, b.id) || vergelijkId(JSON.stringify(a), JSON.stringify(b)));
   // Verbind de werkelijke leden, ook als de ontdubbeling hun ID of bronlinks niet bewaart.
@@ -117,27 +117,49 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
   }
   return [...perGroep.values()].map((leden) => {
     const item = { ...leden[0], bronnen: leden.flatMap((i) => i.bronnen), officieel: leden.some((i) => i.officieel === true) };
-    return { item, score: scoor(item, nu) };
+    const woorden = woordenVan(item);
+    // Bij even lange teksten wint het eerste lid in de vaste kaartvolgorde.
+    let kortste = { id: item.id, woorden };
+    for (const lid of leden.slice(1)) {
+      const aantal = woordenVan(lid);
+      if (aantal < kortste.woorden) kortste = { id: lid.id, woorden: aantal };
+    }
+    return { item, score: scoor(item, nu), woorden, kortste };
   });
 }
 
-function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
-  const aantallen = volgorde.map(({ item }) => woordenVan(item));
+function minimumWoorden(aantallen: number[]) {
   // Per restlijst het kleinste aantal woorden waarmee elk haalbaar minimum past.
   const minsteWoorden = [Array.from({ length: MIN_KAARTEN + 1 }, (_, n) => n ? Infinity : 0)];
   for (let n = aantallen.length - 1; n >= 0; n--) {
     const rest = minsteWoorden.at(-1)!;
     minsteWoorden.push(rest.map((woorden, k) => k ? Math.min(woorden, aantallen[n] + rest[k - 1]) : 0));
   }
+  return minsteWoorden;
+}
+
+function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
+  const standaard = minimumWoorden(volgorde.map((k) => k.woorden));
+  const kort = standaard.at(-1)![MIN_KAARTEN] > MAX_WOORDEN
+    ? minimumWoorden(volgorde.map((k) => k.kortste.woorden)) : standaard;
+  const magInkorten = kort !== standaard && kort.at(-1)![MIN_KAARTEN] <= MAX_WOORDEN;
+  const minsteWoorden = magInkorten ? kort : standaard;
   const doel = minsteWoorden.at(-1)!.reduce((haalbaar, woorden, n) => woorden <= MAX_WOORDEN ? n : haalbaar, 0);
   const gekozen: Kandidaat<T>[] = [], overgeslagen: { id: string; reden: string }[] = [];
+  const tekstwissels: { id: string; tekstId: string; reden: string }[] = [];
   let woorden = 0;
   for (const [n, k] of volgorde.entries()) {
     if (gekozen.length === MAX_KAARTEN) { overgeslagen.push({ id: k.score.id, reden: `maximum van ${MAX_KAARTEN} kaarten bereikt` }); continue; }
-    const aantal = aantallen[n];
-    if (woorden + aantal > MAX_WOORDEN) { overgeslagen.push({ id: k.score.id, reden: `past niet binnen ${MAX_WOORDEN} woorden (${woorden} + ${aantal})` }); continue; }
     const nodig = Math.max(0, doel - gekozen.length - 1);
-    if (woorden + aantal + minsteWoorden[volgorde.length - n - 1][nodig] > MAX_WOORDEN) {
+    const ruimte = MAX_WOORDEN - woorden - minsteWoorden[volgorde.length - n - 1][nodig];
+    let aantal = k.woorden;
+    if (magInkorten && gekozen.length < doel && aantal > ruimte && k.kortste.woorden <= ruimte) {
+      aantal = k.kortste.woorden;
+      tekstwissels.push({ id: k.score.id, tekstId: k.kortste.id,
+        reden: `kortere tekst (${aantal} in plaats van ${k.woorden} woorden) om ${doel} geschikte kaarten te laten passen` });
+    }
+    if (woorden + aantal > MAX_WOORDEN) { overgeslagen.push({ id: k.score.id, reden: `past niet binnen ${MAX_WOORDEN} woorden (${woorden} + ${aantal})` }); continue; }
+    if (aantal > ruimte) {
       overgeslagen.push({ id: k.score.id, reden: `overgeslagen om ${doel} geschikte kaarten binnen ${MAX_WOORDEN} woorden te laten passen` });
       continue;
     }
@@ -148,7 +170,7 @@ function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
     ids: gekozen.map((k) => k.score.id), woorden, leestijdMinuten: Math.round(woorden / 230 * 100) / 100, tekort,
     tekortUitleg: tekort ? `${tekort} kaart(en) minder dan ${MIN_KAARTEN}: ${volgorde.length} geschikte kandidaten${volgorde.length > gekozen.length ? ", woordbudget bereikt" : ""}, geen opvulling` : null,
     laatsteId: gekozen.length ? gekozen[gekozen.length - 1].score.id : null,
-    overgeslagen,
+    overgeslagen, tekstwissels,
   };
 }
 

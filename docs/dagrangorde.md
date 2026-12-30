@@ -4,9 +4,9 @@
 
 Draai `node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]]`. Zonder `--tijd` geldt `gegenereerd` uit de respons. Geef met `--opname` de exacte sleutel onder `opnamen` uit het groepenbestand op. Zonder `--opname` moet precies één sleutel beginnen met de Amsterdamse datum van het meettijdstip in de vorm `JJJJ-MM-DD`. Bij nul of meerdere passende opnamen stopt het script met een foutmelding. In de uitvoer staat de gekozen sleutel in `opname1608`.
 
-De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. De offline vergelijking gebruikt per kaart de eerste link van elke genormaliseerde uitgever. Het lid met het kleinste artikel-ID levert de tekst, rubriek en actualiteit. Bij gelijke IDs beslist de vaste tekstuele volgorde van de kaartgegevens. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
+De toelatingsregels beoordelen alle oorspronkelijke bronlinks, zoals bij de huidige hoofdselectie. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score, de rubriek en de actualiteit. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
 
-De bevestiging gebruikt alle leden en telt elke uitgever eenmaal. Voor officiële bevestiging telt een expliciete markering op een van de leden of de eerste link van een uitgever in de vaste kaartvolgorde. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
+De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige officiële bronlink. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
 
 ## Score
 
@@ -28,6 +28,8 @@ Ontbrekende signalen staan per kaart in `ontbrekend`: geen rubriek of een rubrie
 Kandidaten zijn unieke gebeurtenissen met geschikte kaarten van vandaag volgens `src/ruis.ts`. De selecties op score en tijd nemen hoogstens 15 kaarten en hoogstens 1.150 woorden (kop + kern + samenvatting), dus hoogstens 5 minuten bij 230 woorden per minuut.
 
 Eerst wordt berekend hoeveel kaarten binnen het woordbudget passen, tot het minimumdoel van 10. Daarna volgt de selectie de rangorde. Ze slaat een kaart over als de resterende ruimte door die keuze te klein zou zijn om het haalbare minimum te halen. Vanaf dat minimum vult de selectie de resterende ruimte met geschikte kaarten in rangorde, tot maximaal 15. Als minder dan 10 kaarten passen, kiest de selectie het grootste haalbare aantal zonder opvulling. `overgeslagen` geeft per kaart de reden, `tekortUitleg` vermeldt hoeveel geschikte kandidaten er waren en of het woordbudget het aantal verder beperkte. `laatsteId` legt het laatste gekozen ID vast.
+
+Als tien kaarten alleen passen met kortere teksten, mag de selectie vóór het minimum de kortste geschikte tekst van dezelfde gebeurtenis gebruiken zodra de standaardtekst te weinig ruimte laat om tien kaarten te halen. Bij een gelijk woordenaantal wint het eerste lid in de vaste kaartvolgorde. De kaart behoudt haar ID en score. `tekstwissels` vermeldt per wissel het kaart-ID, het ID van de gebruikte tekstversie en de reden met beide woordenaantallen.
 
 ## Beperkingen
 

@@ -21,6 +21,14 @@ assert.equal(een.uitgevers, 1);
 assert.equal(twee.uitgevers, 2);
 assert.ok(twee.delen.bevestiging > een.delen.bevestiging);
 
+// Lege, kapotte en onveilige links leveren geen onafhankelijke bevestiging.
+const ongeldigeBronnen = [bron("AD", ""), bron("Trouw", "https:///artikel"), bron("RTL Nieuws", "javascript:void(0)")];
+const metOngeldigeBronnen = kaart({ bronnen: [bron("NOS"), ...ongeldigeBronnen] });
+for (const score of [scoor(metOngeldigeBronnen, nu), vergelijkDagrangorde([metOngeldigeBronnen], nu).rangorde[0]]) {
+  assert.equal(score.uitgevers, 1);
+  assert.equal(score.delen.bevestiging, 0.3);
+}
+
 // Belangrijk nieuws uit één officiële bron telt als bevestigd als twee uitgevers.
 const officieel = scoor(kaart({ bronnen: [bron("CBS", "https://www.cbs.nl/nl-nl/nieuws/1")] }), nu);
 assert.equal(officieel.officieel, true);
@@ -92,9 +100,56 @@ assert.equal(haalbaarTekort.ids.length, 9);
 assert.equal(haalbaarTekort.tekort, 1);
 assert.match(haalbaarTekort.tekortUitleg ?? "", /10 geschikte kandidaten, woordbudget bereikt/);
 
+// Een kortere geschikte tekst uit dezelfde #1608-groep maakt tien unieke kaarten haalbaar.
+const kortLid = { ...kaart({
+  kop: "Stremming op het spoor", ai: "Treinen vallen uit.", samenvatting: "Reizigers nemen bussen.",
+}), id: "kort0001" };
+const langLid = { ...langste, id: "eerste01" };
+const overigeKaarten = onderwerpen.slice(1, 10).map((onderwerp) => {
+  const item = kaart({ kop: onderwerp, samenvatting: "" });
+  return { ...item, samenvatting: Array(11 - woordenVan(item)).fill("woord").join(" ") };
+});
+const leden1608 = [langLid, kortLid, { ...kortLid, id: "kort0002" }];
+const groep1608 = leden1608.map((item) => item.id);
+const metTekstwissel = vergelijkDagrangorde([...leden1608, ...overigeKaarten], nu, [groep1608]);
+assert.equal(metTekstwissel.kandidaten, 10);
+const omgekeerd = vergelijkDagrangorde([...overigeKaarten, ...leden1608].reverse(), nu, [[...groep1608].reverse()]);
+assert.deepEqual(metTekstwissel.score, omgekeerd.score);
+assert.deepEqual(metTekstwissel.tijdvolgorde, omgekeerd.tijdvolgorde);
+assert.deepEqual(metTekstwissel.rangorde[0].delen, scoor(langLid, nu).delen);
+for (const selectie of [metTekstwissel.score, metTekstwissel.tijdvolgorde]) {
+  assert.equal(selectie.tekort, 0);
+  assert.equal(selectie.woorden, 109);
+  assert.equal(new Set(selectie.ids).size, 10);
+  assert.ok(selectie.ids.includes(langLid.id));
+  assert.ok(!selectie.ids.includes(kortLid.id));
+  assert.deepEqual(selectie.tekstwissels, [{
+    id: langLid.id, tekstId: kortLid.id,
+    reden: "kortere tekst (10 in plaats van 1146 woorden) om 10 geschikte kaarten te laten passen",
+  }]);
+}
+const ruimeTekst = { ...langLid, samenvatting: Array(1000).fill("woord").join(" ") };
+const zonderTekstwissel = vergelijkDagrangorde([ruimeTekst, kortLid, ...overigeKaarten], nu, [groep1608]);
+for (const selectie of [zonderTekstwissel.score, zonderTekstwissel.tijdvolgorde]) {
+  assert.equal(selectie.tekort, 0);
+  assert.equal(selectie.woorden, woordenVan(ruimeTekst) + 99);
+  assert.deepEqual(selectie.tekstwissels, []);
+}
+
 // Ruis blijft buiten de kandidaten, net als in de hoofdselectie.
 const ruis = vergelijkDagrangorde([kaart(), kaart({ geverifieerd: false }), kaart({ alleenLink: true })], nu);
 assert.equal(ruis.kandidaten, 1);
+
+// Een NOS-post naast het NOS-artikel maakt de kaart in geen van beide linkvolgordes tot ruis.
+const artikel = bron("NOS", "https://nos.nl/artikel/12345");
+const post = bron("NOS", "https://x.com/NOS/status/12345");
+for (const bronnen of [[post, artikel], [artikel, post]]) {
+  const item = kaart({ bronnen });
+  const uit = vergelijkDagrangorde([item], nu);
+  assert.equal(uit.kandidaten, 1);
+  assert.equal(uit.rangorde[0].uitgevers, 1);
+  assert.deepEqual(uit.score.ids, uit.huidigeHoofdselectie.ids);
+}
 
 // De groep gebruikt ook de leden die al opgingen in een andere kaart.
 const vroeg = kaart({
