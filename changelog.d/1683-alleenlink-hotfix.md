@@ -1,3 +1,3 @@
 - Lijst en artikeldetail houden kop, gecontroleerde samenvatting en foto's van dezelfde artikelversie. De detailpagina opent met de dagdata waarmee de server haar heeft opgebouwd.
 - Vóór 06:00 blijven de artikelen van gisteren beschikbaar. Geverifieerde politieke artikelen tonen ook hun tekst op de serverpagina.
-- Artikelen zonder goedgekeurde samenvatting verwijzen naar de uitgever. De publicatiecontrole blijft ook gelden voor opgeslagen artikelen met aantoonbaar ontbrekende voorwaarden.
+- Artikelen zonder goedgekeurde samenvatting verwijzen naar de uitgever.

@@ -64,7 +64,7 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   // De voorbewerkte respons moet ook dezelfde selectieregels hebben als Pages.
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=6 rubriek=3 selectie=2\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=7 rubriek=3 selectie=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -271,11 +271,11 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
       const vooraf = await begrens(env.NIEUWS.get("data-vooraf", kvOpt("text")), wacht.kv);
       if (vooraf && (vooraf.slice(0, 10) === dag() || (ams().h < 6 && vooraf.slice(0, 10) === vorigeDag())) && vooraf[10] === "\n") {
         const einde = vooraf.indexOf("\n", 11);
-        // V4 kan tekst kwijt zijn, v5 omzeilde de voorwaardencontrole. Lees hun oorspronkelijke uurdata.
-        if (einde > 11 && !/ v=[45] rubriek=3 selectie=2$/.test(vooraf.slice(11, einde))) {
+        // V4 t/m v6 kunnen onterecht op alleen link staan of tekst kwijt zijn (#1683). Lees hun oorspronkelijke uurdata.
+        if (einde > 11 && !/ v=[456] rubriek=3 selectie=2$/.test(vooraf.slice(11, einde))) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=6 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=7 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -391,7 +391,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v1683-verif6-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=r1683-verif7-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

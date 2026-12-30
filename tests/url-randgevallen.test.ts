@@ -109,7 +109,7 @@ for (const teken of ["😀", "𐐷"]) {
     assert.ok(json.description.isWellFormed());
     assert.ok(!inhoud.includes("</script>"));
     assert.ok(html.includes(`<h1>${"a".repeat(lengte)}${teken}&lt;/script&gt; &amp; &quot;nieuws&quot;</h1>`));
-    assert.ok(html.includes(`name="description" content="${"a".repeat(lengte)}${teken}&lt;/script&gt; &amp; &quot;nieuws&quot;"`));
+    assert.ok(html.includes(`name="description" content="${"b".repeat(153)}…"`));
   }
 }
 assert.ok(beschrijving("Nederlandse tekst ".repeat(20)).length <= 155);

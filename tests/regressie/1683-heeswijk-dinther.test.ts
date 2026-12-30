@@ -24,7 +24,7 @@ Object.defineProperty(globalThis, "caches", { configurable: true, value: { defau
 const datum = "2026-12-30T08:55:00Z";
 const uur = { gegenereerd: datum, items: [item] };
 const oudeBody = JSON.stringify({ ...uur, items: [leeg] });
-let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=6 ", " v=4 ");
+let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=7 ", " v=4 ");
 const sjabloon = readFileSync("index.html", "utf8");
 const env = {
   ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
@@ -91,7 +91,7 @@ try {
     assert.deepEqual(samengevoegd[veld], herzieneVersie[veld], veld);
   }
   // De vorige dag blijft vóór 06:00 bruikbaar ondanks de oude voorbereide respons.
-  vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=6 ", " v=4 ");
+  vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=7 ", " v=4 ");
   nu = Date.parse("2026-12-31T02:00:00Z");
   const nacht = await lijst(context("/data.json"));
   assert.equal(nacht.headers.get("X-Data-Verouderd"), null);

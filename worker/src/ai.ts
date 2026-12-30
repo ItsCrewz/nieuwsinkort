@@ -3,7 +3,7 @@ import { isDagQuota, meetChat, meetFout, schatTokens, type Meting } from "../../
 import { openBron } from "../../src/open-bronnen";
 import { openPrompt, pasOpenToe } from "./open-regels";
 import { controleerSom, vageKop } from "./somcheck";
-import { verifieerSommen, VOORWAARDEN_INSTRUCTIE } from "./verificatie";
+import { verifieerSommen } from "./verificatie";
 import { stripBronvermelding } from "../../src/bronvermelding";
 import { heleTekst, kapOpZin, puntKlaar } from "../../src/afkap";
 
@@ -18,7 +18,7 @@ export { RATES };
 export type AiBron = "cloudflare" | "groq" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { officieleRuimte?: () => number; laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; magCloudflare?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { officieleRuimte?: () => number; laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -92,7 +92,7 @@ export async function chat(ai: Ai, model: string, sys: string, user: string, max
   let txt: string;
   let cloudflareFout = u.llm?.cloudflareFout;
   try {
-    if (alleenExtern || u.llm?.groqEerst && u.llm.sleutel || u.llm?.cloudflare === false || u.magCloudflare?.() === false) txt = await extern();
+    if (alleenExtern || u.llm?.groqEerst && u.llm.sleutel || u.llm?.cloudflare === false) txt = await extern();
     else {
       try { txt = await cf(model); } catch (e) {
         cloudflareFout = e instanceof Error ? e.message : String(e);
@@ -197,8 +197,10 @@ function leesSommen(txt: string, items: In[]): Map<number, Sum> {
         const schoon = str(titel, 10000);
         if (!/[\p{L}\p{N}]/u.test(schoon)) continue;
         const kandidaat = schoon.length > 90 ? schoon.slice(0, 90).replace(/\s+\S*$/, "") || schoon : schoon;
-        const bronTekst = `${bron.titels.join("\n")}\n${bron.tekst}`;
-        const veilig = [schoon, kandidaat].every((kop) => controleerSom({ ...s, kop }, bronTekst).ok);
+        const bronTekst = `${bron.titels.join(" ")} ${bron.tekst}`;
+        const veilig = [schoon, kandidaat].every((kop) => {
+          return controleerSom({ ...s, kop }, bronTekst).ok;
+        });
         if (veilig) s.kop = kandidaat;
         break;
       }
@@ -215,7 +217,7 @@ const bronRegels = (s: Sum, b: In, tekst: string) => pasRegelsToe(s, b.url!, b.o
 function keurSommen(res: Map<number, Sum>, goed: Map<number, Sum>, slecht: Set<number>, items?: In[]) {
   for (const [id, s] of res) {
     const bron = items?.find((i) => i.id === id);
-    const brontekst = bron ? `${bron.titels.join("\n")}\n${bron.tekst}` : undefined;
+    const brontekst = bron ? `${bron.titels.join(" ")} ${bron.tekst}` : undefined;
     if (s.geenNieuws) { goed.set(id, s); continue; }
     const c = controleerSom(s, brontekst);
     if (!c.ok) { slecht.add(id); continue; }
@@ -286,7 +288,6 @@ export async function summarizeMetVerificatie(
     `Alleen wat letterlijk in titel of tekst staat: geen interpretatie, gevolgen of oorzaken. De nieuwsbron is nooit verkoper, aanbieder of kanaal. Onduidelijke afkortingen neutraal overnemen, niet uitleggen. Te dunne tekst: schrijf kort wat er staat; gok niet.\n` +
     `VERBODEN: "staat beschreven op", "is te vinden op", "is te lezen op", "houdt een liveblog", "is live te volgen", "X punten en Y reacties", "het artikel staat", "het artikel beschrijft". Schrijf NOOIT over het artikel of de bron zelf. Neem getallen en rangnummers exact over uit de tekst.\n` +
     `TOESCHRIJVING EN NUMMERS: schrijf beweringen, waarschuwingen, schattingen en verdenkingen toe aan de bron of instantie ("volgens de politie", "meldt het KNMI", "volgens het OM"). OM: een verdachte is geen dader, noem geen namen van verdachten. Neem telefoonnummers en alarmnummers (zoals 0900-0904 vs 112), data en bedragen exact over en verwissel ze nooit. Geen ongesourced commentaar, opvulling of dubbele zinnen.\n` +
-    VOORWAARDEN_INSTRUCTIE + "\n" +
     (redenen && redenen.size
       ? "STRENGE HERPOGING: de vorige samenvatting is afgekeurd. Herstel exact de genoemde fouten, blijf 100% bij de brontekst, neem elk nummer en telefoonnummer letterlijk over en schrijf elke bewering expliciet toe aan de bron.\n" +
         "Afkeuringsredenen per id: " + JSON.stringify(Object.fromEntries(redenen)) + "\n"
@@ -321,7 +322,7 @@ export async function summarizeMetVerificatie(
     if (!bron) continue;
     if (s.geenNieuws) { goed.set(id, s); continue; }
     const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
-    const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join("\n")}\n${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
+    const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
     if (c.ok) kandidaten1.push({ id, bron, som: c.som });
     else herpogingRedenen.set(id, c.reden);
   }
@@ -349,7 +350,7 @@ export async function summarizeMetVerificatie(
   const retryPrompt = basisPrompt(opnieuw, herpogingRedenen);
   const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
   const magExtern = !!(u.llm && ruimteVoor(externe(u), u.llm.state, v));
-  const magCf = !!(ai && u.llm?.cloudflare !== false && u.magCloudflare?.() !== false);
+  const magCf = !!(ai && u.llm?.cloudflare !== false);
   if (!u.officieleRuimte && (magExtern || magCf)) {
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
@@ -361,7 +362,7 @@ export async function summarizeMetVerificatie(
         if (!bron) continue;
         if (s.geenNieuws) { goed.set(id, s); continue; }
         const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
-        const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join("\n")}\n${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
+        const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
         if (c.ok) kandidaten2.push({ id, bron, som: c.som });
       }
       if (kandidaten2.length) {

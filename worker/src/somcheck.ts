@@ -1,4 +1,3 @@
-import { gewisseldeNaam, voorwaardeFout } from "../../src/feitcontrole";
 import { gemengdeAlarmnummersFout } from "./alarmnummers";
 // Controle van een AI-samenvatting (#476): pure module (geen Worker-API's), getest in tests/somcheck.test.ts.
 // Een kleine model gaf eens kern = kop, een samenvatting van 5 woorden en punten ["Florida","Florida"]; dat werd gecachet en elke run hergebruikt.
@@ -431,9 +430,6 @@ export function controleerSom(som: SomIn, brontekst?: string): SomUitslag {
     if (onderwerpWijktAf(opgeschoond, brontekst)) return { ok: false, reden: "verkeerd onderwerp vs bron" };
     if (rangordeWijktAf(opgeschoond, brontekst)) return { ok: false, reden: "rangorde wijkt af van bron" };
     if (telefoonnummerFout(opgeschoond, brontekst)) return { ok: false, reden: "verkeerd telefoonnummer vs bron" };
-    const voorwaarde = voorwaardeFout(opgeschoond, brontekst);
-    if (voorwaarde) return { ok: false, reden: voorwaarde };
-    if (gewisseldeNaam(opgeschoond, brontekst)) return { ok: false, reden: "gewisselde naam vs bron" };
     if (verzonnenCijfer(opgeschoond, brontekst)) return { ok: false, reden: "verzonnen cijfer vs bron" };
   }
   return { ok: true, som: opgeschoond };
