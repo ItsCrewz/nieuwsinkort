@@ -52,7 +52,7 @@ for (const [naam, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
   });
 }
 
-test("terug vanaf onderin het artikel laat geen foto van buiten beeld invliegen", async ({ page }) => {
+test("terug vanaf onderin het artikel: het blad klapt in tot de kaart, zonder foto van buiten beeld", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 500 });
   await metData(page, true);
   await page.goto("#/");
@@ -61,9 +61,31 @@ test("terug vanaf onderin het artikel laat geen foto van buiten beeld invliegen"
   await schoon(page);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   expect(await page.evaluate(() => document.querySelector(".d-img").getBoundingClientRect().bottom)).toBeLessThan(0);
+  // Eindmaat van het blad = de kaart zoals die na terug op het scherm staat.
+  await page.evaluate(() => {
+    const start = document.startViewTransition;
+    document.startViewTransition = (cb) => { const t = start(cb); t.ready.then(() => { const s = document.documentElement.style; window.blad = [s.getPropertyValue("--et"), s.getPropertyValue("--eb"), s.getPropertyValue("--eh")]; }); return t; };
+  });
   await page.goBack();
-  expect((await reis(page, 2)).some((x) => x.includes("kaartfoto"))).toBe(false);
+  const terug = await reis(page, 2);
+  expect(terug.some((x) => x.includes("kaartfoto"))).toBe(false);
+  expect(terug).toContain("::view-transition-group(artikelblad)");
   await schoon(page);
+  const [blad, kaart] = await page.evaluate(() => { const r = document.querySelector("article.held").getBoundingClientRect(); return [window.blad.flatMap((x) => x.match(/-?[\d.]+(?=px)/g)).map(Number), [r.left, r.top, r.width, r.height]]; });
+  blad.forEach((n, k) => expect(Math.abs(n - kaart[k])).toBeLessThan(1.5));
+});
+
+test("veegt het toestel zelf terug, dan volgt geen tweede animatie", async ({ page }) => {
+  await metData(page, true);
+  await page.goto("#/");
+  await page.locator("article.held a.verhaal-link").click();
+  await reis(page, 1);
+  await schoon(page);
+  await page.evaluate(() => Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { get: () => true }));
+  await page.goBack();
+  await expect(page.locator(".detail")).toHaveCount(0);
+  await expect(page.locator("article.held")).toBeVisible();
+  expect(await page.evaluate(() => window.reizen.length)).toBe(1);
 });
 
 test("snel heen en terug: geen dubbele namen, geen restanten", async ({ page }) => {

@@ -6,8 +6,18 @@ export const REIS_CSS = `
 @keyframes kr-kop{from{transform:translate(var(--kx),var(--ky)) scale(var(--ks))}}
 @keyframes kr-hoek{from{border-radius:var(--kr)}}
 @keyframes kr-hoek-uit{to{border-radius:var(--kr)}}
+@keyframes kr-blad{from{transform:var(--bt);width:var(--bb);height:var(--bh);border-radius:0;background:var(--p);box-shadow:0 0 0 0 #0000;outline-color:#0000}25%{box-shadow:var(--float);outline-color:var(--top)}to{transform:var(--et);width:var(--eb);height:var(--eh);border-radius:20px;background:var(--card);box-shadow:var(--float);outline-color:var(--top)}}
+@keyframes kr-los{0%,32%{opacity:1}85%,to{opacity:0}}
+@keyframes kr-leeg{0%,8%{opacity:1}42%,to{opacity:0}}
+@keyframes kr-zak{to{opacity:0;transform:translateY(40px)}}
 html[data-overgang]{--reis:440ms}
-html[data-overgang="terug"]{--reis:360ms}
+html[data-overgang="terug"]{--reis:420ms}
+/* Terug: het artikel wordt een blad dat inklapt tot zijn kaart. De tekst is weg voor het landt, daarna lost het blad op in de kaart. */
+html[data-overgang="terug"] .detail{view-transition-name:artikelblad}
+::view-transition-old(artikelblad){animation:kr-zak var(--dur-3) var(--ease-uit) both;mix-blend-mode:normal}
+html[data-vouw]::view-transition-group(artikelblad){overflow:clip;outline:1px solid;animation:kr-blad var(--reis) var(--ease-standaard) both,kr-los var(--reis) linear both}
+html[data-vouw]::view-transition-old(artikelblad){left:var(--bi);width:calc(100% - 2*var(--bi));height:auto;margin-top:var(--bo);animation:kr-leeg var(--reis) linear both}
+html[data-vouw]::view-transition-new(root){animation:vtn var(--reis) var(--ease-standaard) both}
 /* De balken blijven boven de reizende foto. */
 html:is([data-overgang="open"],[data-overgang="terug"]) .zweef{view-transition-name:ondernavigatie}
 html:is([data-overgang="open"],[data-overgang="terug"]) .zoek-knop{view-transition-name:zoekknop}
