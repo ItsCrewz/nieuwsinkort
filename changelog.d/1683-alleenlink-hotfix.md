@@ -1,0 +1,1 @@
+- Goede samenvattingen vallen niet langer onterecht terug op alleen een titel en bronlinks (#1683).

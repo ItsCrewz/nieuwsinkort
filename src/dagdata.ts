@@ -384,7 +384,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v1623-verif4-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v1683-verif4-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

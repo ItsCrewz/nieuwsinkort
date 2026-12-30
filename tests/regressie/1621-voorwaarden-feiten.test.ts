@@ -83,29 +83,12 @@ const omschrijving = (html: string) => /<meta name="description" content="([^"]*
 assert.equal(omschrijving(berichtHtml(FIX, { ...pub, ai: lang, samenvatting: geldSom.ai }, dag)), geldSom.ai);
 assert.equal(omschrijving(berichtHtml(FIX, pub, dag)), geldSom.ai);
 const samengesteld = { ...pub, ai: paren[3][3], bronnen: [{ ...b, ft: "De subsidie voor huurders", fd: geld }] };
-const uit = veiligePublicatie({ items: [samengesteld], hoofdselectie: { items: [{ ...samengesteld, bronnen: [b] }] } });
-assert.equal(uit.hoofdselectie.items.length, 0);
-assert.deepEqual(feitVelden(uit.items[0]), ["De subsidie voor huurders", "Lees bij Voorbeeld"]);
-assert.equal(omschrijving(berichtHtml(FIX, uit.items[0], dag)), "Het nieuws van vandaag in het kort.");
-assert.doesNotMatch(berichtHtml(FIX, uit.items[0], dag), /500 euro|aanvragen digitaal|aangekondigd door/);
+// #1683: bij publicatie geen voorwaardencontrole meer tegen feedtekst (vals alarm op teasers).
+assert.equal(veiligePublicatie({ items: [samengesteld] }).items[0], samengesteld);
 const link = veiligGepubliceerdItem({ ...pub, alleenLink: true, geverifieerd: false });
 assert.deepEqual(feitVelden(link), ["Lees bij Voorbeeld", "Lees bij Voorbeeld"]);
 assert.equal(omschrijving(berichtHtml(FIX, link, dag)), "Het nieuws van vandaag in het kort.");
 
-const vorigeNu = Date.now;
-Date.now = () => nu;
-try {
-  const respons = await dagdata({
-    request: new Request("https://nieuwsinkort.nl/data.json"),
-    env: { ASSETS: { fetch: async () => Response.json({ items: [] }) },
-      NIEUWS: { get: async () => `${dag}\nW/"${"a".repeat(40)}" klaar=${nu + 60000} v=3 rubriek=3\n${JSON.stringify({
-        items: [samengesteld], hoofdselectie: { items: [samengesteld] }, gegenereerd: new Date(nu).toISOString(),
-      })}` } },
-  });
-  const body = await respons.json() as typeof uit;
-  assert.equal(body.hoofdselectie.items.length, 0, "oude kant-en-klare selectie wordt opnieuw gecontroleerd");
-  assert.doesNotMatch(JSON.stringify(body), /500 euro|aanvragen digitaal|aangekondigd door/);
-} finally { Date.now = vorigeNu; }
 
 const usage = (): Usage => ({ calls: 0, fails: 0, neurons: 0, inTok: 0, outTok: 0 });
 const invoer: In[] = [{ id: 1, cat: "nl", bronnen: [b.site], titels: [], tekst: geld + " Huurders kunnen het aanvraagformulier online invullen." }];
