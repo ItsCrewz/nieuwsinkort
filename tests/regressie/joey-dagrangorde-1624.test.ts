@@ -43,6 +43,14 @@ try {
     });
   }
 
+  const dag = JSON.parse(readFileSync(respons, "utf8"));
+  const zichtbaar = dag.items.find((kaart: { id: string }) => kaart.id === basis.huidigeHome.mobiel.ids[0]);
+  const gedeeld = join(map, "gedeeld-id.json");
+  writeFileSync(gedeeld, JSON.stringify({ ...dag, items: [...dag.items, {
+    ...zichtbaar, t: zichtbaar.t - 86400e3, samenvatting: `${"Oude tekst ".repeat(200).trim()}.`,
+  }] }));
+  assert.deepEqual(uitvoer(gedeeld, `--tijd=${browser.tijd}`).huidigeHome, basis.huidigeHome);
+
   for (const opnamen of [{ [ochtend]: groepen("11:30"), [middag]: groepen("12:15") },
     { [middag]: groepen("12:15"), [ochtend]: groepen("11:30") }]) {
     schrijf(opnamen);
