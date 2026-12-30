@@ -17,12 +17,12 @@ import { voorlaadMeer, prefetchMeer } from "./meer";
 import { markeerDelen, zoekFragment } from "./zoek";
 import { laadDetail } from "./app-detail";
 
-export type OpenFn = (k: string) => void;
-export function useOpen(key: string, onOpen: OpenFn) {
+export type OpenFn = (k: string, herhaal?: boolean) => void;
+export function useOpen(key: string, onOpen: OpenFn, herhaal?: boolean) {
   return (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    onOpen(key);
+    onOpen(key, herhaal);
   };
 }
 

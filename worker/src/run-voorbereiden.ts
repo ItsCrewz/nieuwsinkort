@@ -19,10 +19,10 @@ import { isWeigering } from "./weigering";
 import { X_VIDEO, xFouten, xUser } from "./x";
 import { YT_STORING_TEKST, isYtFeed, onbereikbaar, ytCanary } from "./ytstoring";
 
-export async function voorbereiden(c: RunCtx) {
+export async function voorbereiden(c: RunCtx, bindings: Env) {
     const { tel } = c;
     // KV en DO-opslag lopen via de tellende proxy's van deze run (meta.kvWritesRun, tellerregel)
-    const env = { ...c.runner.env, NIEUWS: tel.kv } as Env, opslag = tel.opslag as DurableObjectStorage, T0 = Date.now(), now = Date.now(), A = ams(now), U = utcDag(now), since = midnight(now);
+    const env = { ...bindings, NIEUWS: tel.kv }, opslag = tel.opslag as DurableObjectStorage, T0 = Date.now(), now = Date.now(), A = ams(now), U = utcDag(now), since = midnight(now);
     c.env = env;
     c.opslag = opslag;
     c.T0 = T0;
