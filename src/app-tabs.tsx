@@ -100,8 +100,9 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
   const centreer = useCallback((gedrag: ScrollBehavior) => {
     const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
     const sel = r?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (r && sel && horizontaal) r.scrollTo({ left: Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2), behavior: gedrag });
+    const doel = r && sel && horizontaal ? Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2) : null;
     fade();
+    if (doel !== null) r?.scrollTo({ left: doel, behavior: gedrag });
   }, [horizontaal, fade]);
   useLayoutEffect(() => centreer(rustig() ? "auto" : "smooth"), [view, centreer]);
   useEffect(() => {

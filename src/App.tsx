@@ -80,7 +80,6 @@ export default function App() {
   registreerBerichten(raw?.items, raw?.gegenereerd);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
   useEffect(() => {
-    registreerBerichten(raw?.items, raw?.gegenereerd);
     if (stuurOudeBerichtlinkDoor()) meldRoute();
   }, [raw]);
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
