@@ -202,6 +202,19 @@ try {
     assert.equal(uit.rangorde[0].delen.impactNederland, scoor(ingetrokken, ingetrokken.t).delen.impactNederland);
   }
 
+  // De intrekking heeft dezelfde publicatietijd, maar is later bijgewerkt.
+  const vroegeUpdate = { ...later, id: "vuur0001", bijgewerkt: "09:10" };
+  const lateUpdate = { ...ingetrokken, id: "vuur0002" };
+  for (const kaarten of [[vroegeUpdate, lateUpdate], [lateUpdate, vroegeUpdate]]) {
+    const uit = vergelijkDagrangorde(kaarten, lateUpdate.t);
+    for (const selectie of [uit.score, uit.tijdvolgorde]) {
+      assert.deepEqual(selectie.ids, [lateUpdate.id]);
+      assert.deepEqual(selectie.aanvullingen, []);
+      assert.equal(selectie.woorden, woordenVan(lateUpdate));
+    }
+    assert.ok(uit.rangorde[0].uitleg.includes("bijgewerkt om 09:30"));
+  }
+
   const zonderSelectiePad = join(map, "zonder-selectie.json");
   writeFileSync(zonderSelectiePad, JSON.stringify({ ...dag, hoofdselectie: undefined }));
   const zonderSelectie = uitvoer(zonderSelectiePad, meetgroepen, drukVlag);
@@ -268,6 +281,34 @@ for (const kaarten of [[metVoorwaarde, zonderInkomensvoorwaarde], [zonderInkomen
     }]);
     assert.equal(selectie.woorden, woordenVan(zonderInkomensvoorwaarde) + woordenVan({ samenvatting: bijwerking.samenvatting }));
     assert.deepEqual(selectie.tekstwissels, []);
+  }
+}
+
+// Een herschreven ingangsdatum laat de inkomensvoorwaarde ongemoeid.
+const huurVoorwaarde = "Huurtoeslag is uitsluitend beschikbaar voor huishoudens met een laag inkomen.";
+const huurOud = { ...eersteBericht, id: "huur0001", kop: "Kabinet past huurtoeslag aan",
+  samenvatting: `De aanvraagtermijn opent begin januari. ${huurVoorwaarde}`,
+};
+const huurNieuw = { ...huurOud, id: "huur0002", t: nu, bijgewerkt: "11:30",
+  samenvatting: "De aanvraagtermijn begint op 15 januari.",
+};
+const huurgroepen = [[huurOud.id, huurNieuw.id]];
+const huurUit = vergelijkDagrangorde([huurNieuw, huurOud], nu, huurgroepen);
+for (const selectie of [huurUit.score, huurUit.tijdvolgorde]) {
+  assert.deepEqual(selectie.ids, [huurNieuw.id]);
+  assert.deepEqual(selectie.aanvullingen, [{ id: huurNieuw.id, tekstId: huurOud.id, tekst: huurVoorwaarde }]);
+  assert.equal(selectie.woorden, woordenVan(huurNieuw) + 10);
+}
+for (const wijziging of [
+  "De inkomensvoorwaarde voor huurtoeslag is ingetrokken.",
+  "Huurtoeslag is alleen beschikbaar voor huishoudens met een middeninkomen.",
+]) {
+  const update = { ...huurNieuw, samenvatting: `${huurNieuw.samenvatting} ${wijziging}` };
+  const uit = vergelijkDagrangorde([huurOud, update], nu, huurgroepen);
+  for (const selectie of [uit.score, uit.tijdvolgorde]) {
+    assert.deepEqual(selectie.ids, [update.id]);
+    assert.deepEqual(selectie.aanvullingen, []);
+    assert.equal(selectie.woorden, woordenVan(update));
   }
 }
 

@@ -108,18 +108,24 @@ function tekstZonderHerhaling(i: RangKaart) {
 
 type Aanvulling = { tekstId: string; tekst: string };
 const kaartZinnen = (i: RangKaart) => [i.kop, i.ai, i.samenvatting].flatMap(zinnenVan);
+const VOORWAARDE = /\b(?:alleen|uitsluitend|enkel|tenzij|mits|uitgezonderd|voorwaarde dat|(?:komt|komen) in aanmerking als|geldt als)\b/iu;
+const HERROEPING = /\b(?:ingetrokken|(?:trek|trekt|trekken)\b[^.!?]*\bin|(?:komt|komen) te vervallen|vervalt|vervallen|geschrapt|opgeheven|verruimd|aangescherpt|niet meer|niet langer|geen voorwaarden? meer|gewijzigde voorwaarden?|nieuwe voorwaarden?)\b/iu;
 
 function weggelatenZinnen(nieuwste: RangKaart, vorige: RangKaart) {
   const oud = kaartZinnen(vorige);
   const nieuw = kaartZinnen(nieuwste);
-  // Een inhoudelijk gewijzigde versie kan een eerdere maatregel vervangen.
   let gevonden = 0;
   for (const zin of oud) {
     if (zin === nieuw[gevonden]) gevonden++;
   }
-  if (gevonden !== nieuw.length) return [];
   const behouden = new Set(nieuw);
-  return [...new Set(oud.filter((zin) => !behouden.has(zin)))];
+  const weggelaten = [...new Set(oud.filter((zin) => !behouden.has(zin)))];
+  if (gevonden === nieuw.length) return weggelaten;
+  // Een herschreven artikel kan een oude maatregel of voorwaarde vervangen.
+  const oudeZinnen = new Set(oud);
+  const wijzigingen = nieuw.filter((zin) => !oudeZinnen.has(zin));
+  if (wijzigingen.some((zin) => VOORWAARDE.test(zin) || HERROEPING.test(zin))) return [];
+  return weggelaten.filter((zin) => VOORWAARDE.test(zin));
 }
 
 export type Score = {
@@ -171,6 +177,17 @@ export function scoor(i: RangKaart, nu: number, aanvullingen: Aanvulling[] = [])
 }
 
 type Kandidaat = { tijd: number; score: Score; woorden: number; kortste: { id: string; woorden: number }; aanvullingen: Aanvulling[] };
+
+function bijwerkMinuut(waarde: unknown) {
+  const markering = tekst(waarde).trim();
+  const tijd = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/u.exec(markering);
+  if (tijd) return Number(tijd[1]) * 60 + Number(tijd[2]);
+  return markering ? -1 : -2;
+}
+
+function vergelijkVersietijd(a: { t: number; bijgewerkt?: string }, b: { t: number; bijgewerkt?: string }) {
+  return a.t - b.t || bijwerkMinuut(a.bijgewerkt) - bijwerkMinuut(b.bijgewerkt);
+}
 
 function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]) {
   const geschikt = items.filter((i): i is T & { t: number } => i && typeof i.t === "number" && vanVandaag(i.t, nu))
@@ -232,15 +249,13 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     else perGroep.set(wortel, [item]);
   }
   const kaarten: Kandidaat[] = [...perGroep.values()].map((leden) => {
-    // De nieuwste kaart levert de basistekst en de actualiteit. Bij gelijke tijd
-    // gaat de bijwerkmarkering voor en beslist daarna de vaste kaartvolgorde.
-    const item = leden.reduce((beste, lid) =>
-      lid.t > beste.t || (lid.t === beste.t && lid.bijgewerkt && !beste.bijgewerkt) ? lid : beste);
+    // Bij gelijke publicatietijd beslist eerst de bijwerktijd en dan de vaste kaartvolgorde.
+    const item = leden.reduce((beste, lid) => vergelijkVersietijd(lid, beste) > 0 ? lid : beste);
     const links = new Set(item.bronnen.map(({ href }) => href));
     // Vergelijk alleen de direct voorafgaande versie van hetzelfde artikel.
     let vorige: (typeof leden)[number] | undefined;
     for (const lid of leden) {
-      if (lid.t >= item.t || (vorige && lid.t <= vorige.t)) continue;
+      if (vergelijkVersietijd(lid, item) >= 0 || (vorige && vergelijkVersietijd(lid, vorige) <= 0)) continue;
       if (lid.id === item.id || lid.bronnen.some(({ href }) => links.has(href))) vorige = lid;
     }
     const weggelaten = vorige ? weggelatenZinnen(item, vorige) : [];
