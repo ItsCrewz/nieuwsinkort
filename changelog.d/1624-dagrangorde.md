@@ -1,0 +1,1 @@
+- Vergelijk offline de tijdvolgorde en de huidige hoofdselectie met een vaste, uitlegbare dagrangorde (#1624). Home en de API blijven ongewijzigd.
