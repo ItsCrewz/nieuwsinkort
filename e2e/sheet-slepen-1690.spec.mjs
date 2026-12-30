@@ -106,3 +106,36 @@ test.describe("bronblad met aanraking", () => {
     await expect.poll(boven).toBeCloseTo(begin, 0);
   });
 });
+
+test.describe("filterblad met aanraking", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`de greep volgt de vinger, veert terug en kan sluiten (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("#/");
+      await page.locator(".leesinstellingen summary").tap();
+      await page.getByRole("button", { name: "Filters", exact: true }).tap();
+      const blad = page.getByRole("dialog", { name: "Filters" });
+      const panel = blad.locator(".sheet");
+      const greep = panel.locator(".grab");
+      await expect(greep).toBeVisible();
+      await animatiesKlaar(page);
+      const cdp = await page.context().newCDPSession(page);
+      const boven = () => panel.evaluate((el) => el.getBoundingClientRect().top);
+      const begin = await boven();
+      async function sleep(afstand) {
+        const { x, y, width, height } = await greep.boundingBox();
+        const raakX = Math.round(x + width / 2), raakY = Math.round(y + height / 2);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: raakX, y: raakY }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: raakX, y: raakY + afstand }] });
+        await expect.poll(boven).toBeCloseTo(begin + afstand, 0);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+      await sleep(48);
+      await expect.poll(boven).toBeCloseTo(begin, 0);
+      await sleep(108);
+      await expect(blad).toHaveCount(0);
+    });
+  }
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Bron } from "./types";
 import type { CatalogStatus, SourceGroup, SourceRow } from "./sources";
@@ -35,10 +35,11 @@ export function sourceLine(s: SourceRow): string {
   return [`${st.vandaag} vandaag`, inOverzicht, bij, deels].filter(Boolean).join(" · ");
 }
 import { Icon } from "./icons";
-import { animeer, rustig } from "./beweging";
+import { rustig } from "./beweging";
 import { GroupToggle, Switch } from "./ui";
 import { veiligeUrl } from "./url";
 import { vergrendelScroll } from "./scrollslot";
+import { useBladSlepen } from "./blad-slepen";
 
 /** Groepsregel: een onvolledige telling wordt nooit als volledig dagtotaal getoond. */
 function groupLine(g: SourceGroup): string {
@@ -70,15 +71,7 @@ export function SourcesSheet({
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const sluiting = useRef<{ bezig: boolean; klaar: boolean; timer?: number }>({ bezig: false, klaar: false });
-  const trek = useRef<{ id: number; begin: number; start: number; afstand: number; getoond: number; frame: number } | null>(null);
-  const terugveer = useRef<Animation | null>(null);
-  const pakAnimatie = (el: HTMLElement, animatie = terugveer.current) => {
-    if (!animatie) return 0;
-    const transform = getComputedStyle(el).transform;
-    animatie.cancel();
-    terugveer.current = null;
-    return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-  };
+  const { sluitTrek, sleepgreep } = useBladSlepen(panel);
   const afronden = () => {
     if (sluiting.current.klaar) return;
     sluiting.current.klaar = true;
@@ -88,45 +81,10 @@ export function SourcesSheet({
   const close = () => {
     if (sluiting.current.bezig || sluiting.current.klaar) return;
     sluiting.current.bezig = true;
-    const t = trek.current, el = panel.current;
-    if (el && (t || terugveer.current)) {
-      const getoond = t?.getoond ?? pakAnimatie(el);
-      trek.current = null;
-      if (t?.frame) cancelAnimationFrame(t.frame);
-      el.style.removeProperty("transform");
-      el.style.setProperty("--sh-trek", `${getoond}px`);
-    }
+    sluitTrek();
     if (rustig()) return afronden();
     setClosing(true);
     sluiting.current.timer = window.setTimeout(afronden, 360); // vangnet als animationend niet komt
-  };
-  const beginTrek = (e: PointerEvent<HTMLSpanElement>) => {
-    const el = panel.current;
-    if (!el || trek.current || !e.isPrimary || e.button !== 0 || sluiting.current.bezig) return;
-    const start = pakAnimatie(el, terugveer.current ?? el.getAnimations?.()[0]);
-    if (start) el.style.transform = `translateY(${start}px)`;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    trek.current = { id: e.pointerId, begin: e.clientY, start, afstand: start, getoond: start, frame: 0 };
-  };
-  const volgTrek = (e: PointerEvent<HTMLSpanElement>) => {
-    const t = trek.current;
-    if (!t || t.id !== e.pointerId) return;
-    t.afstand = Math.max(0, t.start + e.clientY - t.begin);
-    if (!t.frame && !rustig()) t.frame = requestAnimationFrame(() => {
-      t.frame = 0;
-      t.getoond = t.afstand;
-      panel.current?.style.setProperty("transform", `translateY(${t.getoond}px)`);
-    });
-  };
-  const eindTrek = (e: PointerEvent<HTMLSpanElement>) => {
-    const t = trek.current, el = panel.current;
-    if (!t || t.id !== e.pointerId) return;
-    if (e.type === "pointerup" && e.clientY - t.begin >= 80) { close(); return; }
-    trek.current = null;
-    if (t.frame) cancelAnimationFrame(t.frame);
-    if (!el) return;
-    el.style.removeProperty("transform");
-    if (t.getoond) terugveer.current = animeer(el, [{ transform: `translateY(${t.getoond}px)` }, { transform: "none" }]);
   };
   useEffect(() => {
     sluiting.current.klaar = false;
@@ -161,9 +119,6 @@ export function SourcesSheet({
     closeBtn.current?.focus({ preventScroll: true });
     return () => {
       sluiting.current.klaar = true;
-      if (trek.current?.frame) cancelAnimationFrame(trek.current.frame);
-      terugveer.current?.cancel();
-      terugveer.current = null;
       window.clearTimeout(sluiting.current.timer);
       window.removeEventListener("keydown", onKey);
       document.removeEventListener?.("focusin", onIn);
@@ -187,8 +142,7 @@ export function SourcesSheet({
           }}
         >
           <div className="sh-head">
-            <span className="grab" aria-hidden="true" onPointerDown={beginTrek} onPointerMove={volgTrek}
-              onPointerUp={eindTrek} onPointerCancel={eindTrek} onLostPointerCapture={eindTrek} />
+            <span className="grab" aria-hidden="true" {...sleepgreep(close, () => sluiting.current.bezig)} />
             <div className="sh-row">
               <h2 id="bronnen-titel" className="sh-title">Bronnen</h2>
               <button ref={closeBtn} type="button" className="iconbtn" aria-label="Sluit bronnen" onClick={close}>

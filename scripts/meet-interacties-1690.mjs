@@ -132,24 +132,29 @@ try {
       const greep = blad.locator(".grab");
       await greep.waitFor({ state: "visible" });
       await blad.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-      const begin = await blad.evaluate((el) => el.getBoundingClientRect().top);
-      const { x, y, width: grw, height: grh } = await greep.boundingBox();
-      const raakX = Math.round(x + grw / 2), raakY = Math.round(y + grh / 2);
-      const afstand = 64;
-      const raak = (type, d) => cdp.send("Input.dispatchTouchEvent", {
-        type, touchPoints: d === undefined ? [] : [{ x: raakX, y: raakY + d }],
-      });
-      await meet("bladSlepen", async () => {
-        await raak("touchStart", 0);
-        for (let d = 8; d <= afstand; d += 8) await raak("touchMove", d);
-        const verplaatsing = await page.waitForFunction(({ begin, afstand }) => {
-          const verschil = document.querySelector(".sheet").getBoundingClientRect().top - begin;
-          return Math.abs(verschil - afstand) < 1 && verschil;
-        }, { begin, afstand }, { timeout: 2000 });
-        bladSlepen = { status: "Gemeten", verplaatsingPx: await verplaatsing.jsonValue() };
-      });
-      await raak("touchEnd");
-      await blad.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      // Op de merge-base is de greep decoratief en blijft verticale paninvoer bij de browser.
+      if (await greep.evaluate((el) => getComputedStyle(el).touchAction) !== "none") {
+        bladSlepen = { status: "Niet van toepassing op de decoratieve sleepgreep" };
+      } else {
+        const begin = await blad.evaluate((el) => el.getBoundingClientRect().top);
+        const { x, y, width: grw, height: grh } = await greep.boundingBox();
+        const raakX = Math.round(x + grw / 2), raakY = Math.round(y + grh / 2);
+        const afstand = 64;
+        const raak = (type, d) => cdp.send("Input.dispatchTouchEvent", {
+          type, touchPoints: d === undefined ? [] : [{ x: raakX, y: raakY + d }],
+        });
+        await meet("bladSlepen", async () => {
+          await raak("touchStart", 0);
+          for (let d = 8; d <= afstand; d += 8) await raak("touchMove", d);
+          const verplaatsing = await page.waitForFunction(({ begin, afstand }) => {
+            const verschil = document.querySelector(".sheet").getBoundingClientRect().top - begin;
+            return Math.abs(verschil - afstand) < 1 && verschil;
+          }, { begin, afstand }, { timeout: 2000 });
+          bladSlepen = { status: "Gemeten", verplaatsingPx: await verplaatsing.jsonValue() };
+        });
+        await raak("touchEnd");
+        await blad.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      }
       await page.keyboard.press("Escape");
       await blad.waitFor({ state: "detached" });
     }
