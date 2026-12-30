@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { getDomain } from "tldts";
+import feeds from "../scripts/pipeline/feeds.json";
 import { linkId } from "../src/artikelid";
 import { bewaarId } from "../src/bewaard";
 import { GEWICHTEN, scoor, vergelijkDagrangorde, woordenVan, type RangKaart } from "../src/dagrangorde";
@@ -25,19 +27,36 @@ assert.equal(een.uitgevers, 1);
 assert.equal(twee.uitgevers, 2);
 assert.ok(twee.delen.bevestiging > een.delen.bevestiging);
 
-for (const [site, alias, href, extraHref] of [
-  ["NOS algemeen", "NOS binnenland", "https://nos.nl/artikel/1", "https://nos.nl/artikel/2"],
-  ["NU.nl", "NU.nl Economie", "https://www.nu.nl/algemeen/1", "https://www.nu.nl/economie/2"],
-  ["Tweakers mixed", "Tweakers nieuws", "https://tweakers.net/nieuws/1", "https://tweakers.net/nieuws/2"],
-  ["Telegraaf", "Telegraaf Entertainment", "https://www.telegraaf.nl/nieuws/1", "https://www.telegraaf.nl/entertainment/2"],
-]) {
-  const basis = kaart({ bronnen: [bron(site, href)] });
-  const uitgebreid = { ...basis, bronnen: [...basis.bronnen!, bron(alias, extraHref)] };
-  const onafhankelijk = { ...uitgebreid, bronnen: [...uitgebreid.bronnen, bron("RTL Nieuws", "https://rtl.nl/nieuws/1")] };
-  assert.deepEqual(scoor(uitgebreid, nu), scoor(basis, nu));
-  assert.equal(vergelijkDagrangorde([uitgebreid], nu).rangorde[0].delen.bevestiging, 0.3);
-  assert.equal(vergelijkDagrangorde([onafhankelijk], nu).rangorde[0].delen.bevestiging, 0.7);
+// Elke actieve feed komt aan bod. De artikellinks hebben bewust geen uitgeversdomein.
+const perUitgever = new Map<string, { site: string; href: string }[]>();
+const actieveFeeds = feeds.filter((feed) => feed.werkt);
+for (const [n, { naam, url }] of actieveFeeds.entries()) {
+  const domein = getDomain(url);
+  assert.ok(domein, naam);
+  const uitgever = domein === "youtube.com" ? new Map([
+    ["PowNews (YouTube)", "PowNed"], ["Omroep PowNed (YouTube)", "PowNed"],
+    ["RTL Boulevard (YouTube)", "rtl.nl"], ["Rijksoverheid (YouTube)", "rijksoverheid.nl"],
+    ["Haarlem105 (YouTube)", "haarlem105.nl"],
+  ]).get(naam) ?? naam : domein;
+  const bronnen = perUitgever.get(uitgever) ?? [];
+  bronnen.push(bron(naam, `https://voorbeeld.nl/artikelen/${n}`));
+  perUitgever.set(uitgever, bronnen);
 }
+for (const domein of ["nos.nl", "nu.nl", "ad.nl", "telegraaf.nl", "volkskrant.nl", "tweakers.net", "ncsc.nl", "cisa.gov"]) {
+  assert.ok(perUitgever.get(domein)!.length > 1, domein);
+}
+for (const [uitgever, bronnen] of perUitgever) {
+  const basis = kaart({ bronnen: bronnen.slice(0, 1) });
+  const uitgebreid = { ...basis, bronnen: [...bronnen, { ...bronnen[0], href: "https://voorbeeld.nl/extra" }] };
+  assert.equal(scoor(basis, nu).uitgevers, 1, uitgever);
+  assert.deepEqual(scoor(uitgebreid, nu), scoor(basis, nu), uitgever);
+  assert.equal(vergelijkDagrangorde([uitgebreid], nu).rangorde[0].delen.bevestiging, 0.3, uitgever);
+}
+assert.equal(scoor(kaart({ bronnen: [...perUitgever.values()].flat() }), nu).uitgevers, perUitgever.size);
+for (const [oud, domein] of [["NOS", "nos.nl"], ["Tweakers", "tweakers.net"], ["NCSC", "ncsc.nl"]]) {
+  assert.equal(scoor(kaart({ bronnen: [bron(oud), ...perUitgever.get(domein)!] }), nu).uitgevers, 1);
+}
+assert.equal(scoor(kaart({ bronnen: [bron("Archief"), bron("Archief Sport", "https://voorbeeld.nl/sport")] }), nu).uitgevers, 1);
 
 // Lege, kapotte en onveilige links leveren geen onafhankelijke bevestiging.
 const ongeldigeBronnen = [bron("AD", ""), bron("Trouw", "https:///artikel"), bron("RTL Nieuws", "javascript:void(0)")];
@@ -137,6 +156,7 @@ const langLid = { ...langste, id: "eerste01", kop: "Evacuatiebevel afgekondigd",
   samenvatting: Array(162).fill(zin).join(" ") };
 const kortLid = { ...langLid, id: "kort0001", samenvatting: zin };
 const zonderVoorwaarde = { ...kortLid, id: "kort0000", samenvatting: "Het besluit geldt." };
+const extraWoorden = woordenVan({ samenvatting: zonderVoorwaarde.samenvatting });
 const overigeKaarten = onderwerpen.slice(1, 10).map((onderwerp) => {
   const item = kaart({ kop: onderwerp, samenvatting: "" });
   return { ...item, samenvatting: Array(11 - woordenVan(item)).fill("woord").join(" ") };
@@ -151,13 +171,13 @@ assert.deepEqual(metTekstwissel.tijdvolgorde, omgekeerd.tijdvolgorde);
 assert.deepEqual(metTekstwissel.rangorde[0].delen, scoor(langLid, nu).delen);
 for (const selectie of [metTekstwissel.score, metTekstwissel.tijdvolgorde]) {
   assert.equal(selectie.tekort, 0);
-  assert.equal(selectie.woorden, woordenVan(kortLid) + 99);
+  assert.equal(selectie.woorden, woordenVan(kortLid) + extraWoorden + 99);
   assert.equal(new Set(selectie.ids).size, 10);
   assert.ok(selectie.ids.includes(langLid.id));
   assert.ok(!selectie.ids.includes(kortLid.id));
   assert.deepEqual(selectie.tekstwissels, [{
     id: langLid.id, tekstId: kortLid.id,
-    reden: `kortere tekst (${woordenVan(kortLid)} in plaats van ${woordenVan(langLid)} woorden) om 10 geschikte kaarten te laten passen`,
+    reden: `kortere tekst (${woordenVan(kortLid) + extraWoorden} in plaats van ${woordenVan(langLid) + extraWoorden} woorden) om 10 geschikte kaarten te laten passen`,
   }]);
 }
 const onveilig = vergelijkDagrangorde([langLid, zonderVoorwaarde, ...overigeKaarten], nu, [groep1608]);
@@ -170,7 +190,7 @@ const ruimeTekst = { ...langLid, samenvatting: Array(1000).fill("woord").join(" 
 const zonderTekstwissel = vergelijkDagrangorde([ruimeTekst, kortLid, ...overigeKaarten], nu, [groep1608]);
 for (const selectie of [zonderTekstwissel.score, zonderTekstwissel.tijdvolgorde]) {
   assert.equal(selectie.tekort, 0);
-  assert.equal(selectie.woorden, woordenVan(ruimeTekst) + 99);
+  assert.equal(selectie.woorden, woordenVan(ruimeTekst) + woordenVan({ samenvatting: zin }) + 99);
   assert.deepEqual(selectie.tekstwissels, []);
 }
 
@@ -185,7 +205,7 @@ assert.deepEqual(metTekort.score, omgekeerdMetTekort.score);
 assert.deepEqual(metTekort.tijdvolgorde, omgekeerdMetTekort.tijdvolgorde);
 for (const selectie of [metTekort.score, metTekort.tijdvolgorde]) {
   assert.equal(selectie.tekort, 1);
-  assert.equal(selectie.woorden, woordenVan(kortLid) + 91);
+  assert.equal(selectie.woorden, woordenVan(kortLid) + extraWoorden + 91);
   assert.deepEqual(new Set(selectie.ids), new Set([langLid.id, ...achtAndere.map((item) => item.id)]));
   assert.deepEqual(selectie.tekstwissels.map(({ id, tekstId }) => [id, tekstId]), [[langLid.id, kortLid.id]]);
 }
@@ -232,13 +252,13 @@ for (const volgorde of [[vroeg, laat, ander, zelfdeLink], [zelfdeLink, ander, la
   assert.equal(gebeurtenis.uitgevers, 4);
   assert.equal(gebeurtenis.delen.actualiteit, 1);
   assert.ok(gebeurtenis.uitleg.includes("bijgewerkt om 12:30"));
-  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(zelfdeLink));
+  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(ander) + woordenVan(zelfdeLink));
   assert.deepEqual(uit.tijdvolgorde.ids, [laat.id, zelfdeLink.id]);
 }
 const intact = vergelijkDagrangorde([ander, vroeg], nu, [["m0000000", "a0000000"]]);
 assert.deepEqual(intact.score, vergelijkDagrangorde([vroeg, ander], nu, [["a0000000", "m0000000"]]).score);
 assert.deepEqual(intact.score.ids, [ander.id]);
-assert.equal(intact.score.woorden, woordenVan(ander));
+assert.equal(intact.score.woorden, woordenVan(ander) + woordenVan(vroeg));
 
 // Extra links van dezelfde uitgever laten de vertegenwoordiger en score gelijk.
 const laatOorspronkelijk = { ...laat, cat: "buitenland", bronnen: [bron("AD")] };

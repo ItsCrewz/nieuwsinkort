@@ -1,3 +1,4 @@
+import { getDomain, getDomainWithoutSuffix } from "tldts";
 import feeds from "../scripts/pipeline/feeds.json";
 import { aparteUrl } from "./aparte-kaart";
 import { bewaarId } from "./bewaard";
@@ -8,7 +9,7 @@ import { hostVan, primairVan } from "./primaire-bronnen";
 import { heeftNlAnker } from "./regio-woorden";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import type { Item } from "./types";
-import { bevestigingsUitgever } from "./uitgever";
+import { bronSleutel } from "./uitgever";
 import { veiligeUrl } from "./url";
 import { vanVandaag } from "./vandaag";
 import { ontdubbelVerhalen } from "./verhaaldubbel";
@@ -27,6 +28,42 @@ export const MAX_KAARTEN = 15;
 export const MIN_KAARTEN = 10;
 export const MAX_WOORDEN = 1150;
 
+const gedeeldePlatforms = new Set(["youtube.com", "feedburner.com", "githubusercontent.com", "npo.nl"]);
+const platformUitgevers = new Map([
+  ["PowNews (YouTube)", "powned.tv"],
+  ["Omroep PowNed (YouTube)", "powned.tv"],
+  ["RTL Boulevard (YouTube)", "rtl.nl"],
+  ["Rijksoverheid (YouTube)", "rijksoverheid.nl"],
+  ["Haarlem105 (YouTube)", "haarlem105.nl"],
+]);
+
+// Alleen de offline score gebruikt deze index. Oude bronlabels kunnen de domeinnaam zonder extensie zijn.
+const uitgeverPerFeed = new Map<string, string>();
+const domeinenPerAlias = new Map<string, Set<string>>();
+for (const { naam, url, werkt } of feeds) {
+  if (!werkt) continue;
+  const domein = getDomain(url);
+  if (!domein) continue;
+  if (gedeeldePlatforms.has(domein)) {
+    uitgeverPerFeed.set(bronSleutel(naam), platformUitgevers.get(naam) ?? url);
+    continue;
+  }
+  uitgeverPerFeed.set(bronSleutel(naam), domein);
+  const alias = getDomainWithoutSuffix(domein);
+  if (!alias) continue;
+  const domeinen = domeinenPerAlias.get(alias) ?? new Set<string>();
+  domeinen.add(domein);
+  domeinenPerAlias.set(alias, domeinen);
+}
+for (const [alias, domeinen] of domeinenPerAlias) {
+  if (domeinen.size === 1 && !uitgeverPerFeed.has(alias)) uitgeverPerFeed.set(alias, [...domeinen][0]);
+}
+
+/** Uitgever uit de geregistreerde feed, met bronsleutel voor onbekende labels. */
+function bevestigingsUitgever(site: string) {
+  const sleutel = bronSleutel(site);
+  return uitgeverPerFeed.get(sleutel) ?? sleutel;
+}
 const BELANG: Record<string, number> = {
   nl: 1, politiek: 1, buitenland: 0.7, haarlem: 0.6, tech: 0.5,
   sport: 0.4, voetbal: 0.4, auto: 0.3, showbizz: 0.2,
@@ -58,11 +95,14 @@ export const woordenVan = (i: { kop?: string; ai?: string; samenvatting?: string
   `${tekst(i.kop)} ${tekst(i.ai)} ${tekst(i.samenvatting)}`.trim().split(/\s+/u).filter(Boolean).length;
 
 // Zonder inhoudelijke herkeuring mag alleen een letterlijke zinsherhaling vervallen.
+const zinnenVan = (veld: unknown) => tekst(veld).trim().replace(/\s+/gu, " ").split(/(?<=[.!?]) /u).filter(Boolean);
 function tekstZonderHerhaling(i: RangKaart) {
   return JSON.stringify([i.kop, i.ai, i.samenvatting].map((veld) =>
-    tekst(veld).trim().replace(/\s+/gu, " ").split(/(?<=[.!?]) /u)
-      .filter((zin, n, zinnen) => n === 0 || zin !== zinnen[n - 1])));
+    zinnenVan(veld).filter((zin, n, zinnen) => n === 0 || zin !== zinnen[n - 1])));
 }
+
+type Aanvulling = { tekstId: string; tekst: string };
+const kaartZinnen = (i: RangKaart) => [i.kop, i.ai, i.samenvatting].flatMap(zinnenVan);
 
 export type Score = {
   id: string; score: number;
@@ -71,7 +111,7 @@ export type Score = {
 };
 
 /** Vaste score per gebeurtenis, met uitleg per onderdeel en ontbrekende signalen. */
-export function scoor(i: RangKaart, nu: number): Score {
+export function scoor(i: RangKaart, nu: number, aanvullingen: Aanvulling[] = []): Score {
   const ontbrekend: string[] = [], uitleg: string[] = [];
   const cat = tekst(i.cat);
   let belang: number;
@@ -80,7 +120,7 @@ export function scoor(i: RangKaart, nu: number): Score {
   uitleg.push(`belang ${belang} (${cat || "geen rubriek"})`);
 
   const bronnen = geldigeBronnen(i);
-  const zinnen = [i.kop, i.ai, i.samenvatting].flatMap((veld) => tekst(veld).split(/(?<=[.!?])\s+/u));
+  const zinnen = [...kaartZinnen(i), ...aanvullingen.flatMap((deel) => zinnenVan(deel.tekst))];
   const nlZinnen = zinnen.filter((zin) => NL_CONTEXT.test(zin) || heeftNlAnker(zin));
   const concreet = nlZinnen.some((zin) => GEVOLG.test(zin));
   const impactNederland = concreet ? 1 : nlZinnen.length ? 0.7 : 0.3;
@@ -112,7 +152,7 @@ export function scoor(i: RangKaart, nu: number): Score {
   return { id: kaartId(i, bronnen), score, delen, uitgevers, officieel, ontbrekend, uitleg };
 }
 
-type Kandidaat = { tijd: number; score: Score; woorden: number; kortste: { id: string; woorden: number } };
+type Kandidaat = { tijd: number; score: Score; woorden: number; kortste: { id: string; woorden: number }; aanvullingen: Aanvulling[] };
 
 function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]) {
   const geschikt = items.filter((i): i is T & { t: number } => i && typeof i.t === "number" && vanVandaag(i.t, nu))
@@ -144,10 +184,14 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     }
   };
   // Home kan ook een bekend groepslid tonen dat voor de score afvalt.
+  const leden1608 = new Set<string>();
   for (const groep of groepen) {
     if (!Array.isArray(groep)) continue;
     const ids = groep.filter((id) => typeof id === "string" && id);
-    for (const id of ids) if (!wortels.has(id)) wortels.set(id, id);
+    for (const id of ids) {
+      if (!wortels.has(id)) wortels.set(id, id);
+      if (ids.length > 1) leden1608.add(id);
+    }
     verbind(ids);
   }
   // Geef de productie-ontdubbeling bij één herkenbaar document-ID alleen die documentlink.
@@ -172,23 +216,39 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     else perGroep.set(wortel, [item]);
   }
   const kaarten: Kandidaat[] = [...perGroep.values()].map((leden) => {
-    // De nieuwste kaart levert zowel de tekst als de actualiteit. Bij gelijke tijd
+    // De nieuwste kaart levert de basistekst en de actualiteit. Bij gelijke tijd
     // gaat de bijwerkmarkering voor en beslist daarna de vaste kaartvolgorde.
     const item = leden.reduce((beste, lid) =>
       lid.t > beste.t || (lid.t === beste.t && lid.bijgewerkt && !beste.bijgewerkt) ? lid : beste);
-    const woorden = woordenVan(item);
+    const aanvullingen: Aanvulling[] = [];
+    if (leden.some((lid) => lid !== item && leden1608.has(lid.id))) {
+      // Zonder inhoudelijke beoordeling kan elke ontbrekende zin een voorwaarde bevatten.
+      const gezien = new Set(kaartZinnen(item));
+      for (const lid of leden) {
+        if (lid === item || !leden1608.has(lid.id)) continue;
+        const nieuw: string[] = [];
+        for (const zin of kaartZinnen(lid)) {
+          if (gezien.has(zin)) continue;
+          nieuw.push(zin);
+          gezien.add(zin);
+        }
+        if (nieuw.length) aanvullingen.push({ tekstId: lid.id, tekst: nieuw.join(" ") });
+      }
+    }
+    const extraWoorden = aanvullingen.reduce((som, deel) => som + woordenVan({ samenvatting: deel.tekst }), 0);
+    const woorden = woordenVan(item) + extraWoorden;
     const inhoud = tekstZonderHerhaling(item);
     // Bij even lange teksten wint het eerste lid in de vaste kaartvolgorde.
     let kortste = { id: item.id, woorden };
     for (const lid of leden) {
-      const aantal = woordenVan(lid);
+      const aantal = woordenVan(lid) + extraWoorden;
       if (aantal < kortste.woorden && tekstZonderHerhaling(lid) === inhoud) kortste = { id: lid.id, woorden: aantal };
     }
     const score = scoor({
       ...item,
       bronnen: leden.flatMap((i) => i.bronnen), officieel: leden.some((i) => i.officieel === true),
-    }, nu);
-    return { tijd: item.t, score, woorden, kortste };
+    }, nu, aanvullingen);
+    return { tijd: item.t, score, woorden, kortste, aanvullingen };
   });
   const groepssleutels = new Map([...wortels.keys()].map((id) => [id, wortelVan(id)]));
   return { kaarten, groepssleutels };
@@ -240,6 +300,7 @@ function vul(volgorde: Kandidaat[]) {
     tekortUitleg: tekort ? `${tekort} kaart(en) minder dan ${MIN_KAARTEN}: ${volgorde.length} geschikte kandidaten${volgorde.length > gekozen.length ? ", woordbudget bereikt" : ""}, geen opvulling` : null,
     laatsteId: gekozen.length ? gekozen[gekozen.length - 1].score.id : null,
     overgeslagen, tekstwissels,
+    aanvullingen: gekozen.flatMap((k) => k.aanvullingen.map((deel) => ({ id: k.score.id, ...deel }))),
   };
 }
 
