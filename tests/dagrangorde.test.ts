@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { linkId } from "../src/artikelid";
 import { bewaarId } from "../src/bewaard";
 import { GEWICHTEN, scoor, vergelijkDagrangorde, woordenVan, type RangKaart } from "../src/dagrangorde";
+import { hoofdselectie } from "../src/hoofdselectie";
 import { schoon } from "../src/schoon";
 import type { Item } from "../src/types";
 
@@ -117,15 +118,16 @@ assert.equal(haalbaarTekort.tekort, 1);
 assert.match(haalbaarTekort.tekortUitleg ?? "", /10 geschikte kandidaten, woordbudget bereikt/);
 
 // Een kortere geschikte tekst uit dezelfde #1608-groep maakt tien unieke kaarten haalbaar.
-const kortLid = { ...kaart({
-  kop: "Stremming op het spoor", ai: "Treinen vallen uit.", samenvatting: "Reizigers nemen bussen.",
-}), id: "kort0001" };
-const langLid = { ...langste, id: "eerste01" };
+const zin = "Het besluit geldt alleen voor de Nieuwstraat.";
+const langLid = { ...langste, id: "eerste01", kop: "Evacuatiebevel afgekondigd", ai: "Bewoners moeten vertrekken.",
+  samenvatting: Array(162).fill(zin).join(" ") };
+const kortLid = { ...langLid, id: "kort0001", samenvatting: zin };
+const zonderVoorwaarde = { ...kortLid, id: "kort0000", samenvatting: "Het besluit geldt." };
 const overigeKaarten = onderwerpen.slice(1, 10).map((onderwerp) => {
   const item = kaart({ kop: onderwerp, samenvatting: "" });
   return { ...item, samenvatting: Array(11 - woordenVan(item)).fill("woord").join(" ") };
 });
-const leden1608 = [langLid, kortLid, { ...kortLid, id: "kort0002" }];
+const leden1608 = [langLid, zonderVoorwaarde, kortLid, { ...kortLid, id: "kort0002" }];
 const groep1608 = leden1608.map((item) => item.id);
 const metTekstwissel = vergelijkDagrangorde([...leden1608, ...overigeKaarten], nu, [groep1608]);
 assert.equal(metTekstwissel.kandidaten, 10);
@@ -135,14 +137,20 @@ assert.deepEqual(metTekstwissel.tijdvolgorde, omgekeerd.tijdvolgorde);
 assert.deepEqual(metTekstwissel.rangorde[0].delen, scoor(langLid, nu).delen);
 for (const selectie of [metTekstwissel.score, metTekstwissel.tijdvolgorde]) {
   assert.equal(selectie.tekort, 0);
-  assert.equal(selectie.woorden, 109);
+  assert.equal(selectie.woorden, woordenVan(kortLid) + 99);
   assert.equal(new Set(selectie.ids).size, 10);
   assert.ok(selectie.ids.includes(langLid.id));
   assert.ok(!selectie.ids.includes(kortLid.id));
   assert.deepEqual(selectie.tekstwissels, [{
     id: langLid.id, tekstId: kortLid.id,
-    reden: "kortere tekst (10 in plaats van 1146 woorden) om 10 geschikte kaarten te laten passen",
+    reden: `kortere tekst (${woordenVan(kortLid)} in plaats van ${woordenVan(langLid)} woorden) om 10 geschikte kaarten te laten passen`,
   }]);
+}
+const onveilig = vergelijkDagrangorde([langLid, zonderVoorwaarde, ...overigeKaarten], nu, [groep1608]);
+for (const selectie of [onveilig.score, onveilig.tijdvolgorde]) {
+  assert.equal(selectie.tekort, 1);
+  assert.deepEqual(selectie.tekstwissels, []);
+  assert.ok(!selectie.ids.includes(langLid.id));
 }
 const ruimeTekst = { ...langLid, samenvatting: Array(1000).fill("woord").join(" ") };
 const zonderTekstwissel = vergelijkDagrangorde([ruimeTekst, kortLid, ...overigeKaarten], nu, [groep1608]);
@@ -163,7 +171,7 @@ assert.deepEqual(metTekort.score, omgekeerdMetTekort.score);
 assert.deepEqual(metTekort.tijdvolgorde, omgekeerdMetTekort.tijdvolgorde);
 for (const selectie of [metTekort.score, metTekort.tijdvolgorde]) {
   assert.equal(selectie.tekort, 1);
-  assert.equal(selectie.woorden, 101);
+  assert.equal(selectie.woorden, woordenVan(kortLid) + 91);
   assert.deepEqual(new Set(selectie.ids), new Set([langLid.id, ...achtAndere.map((item) => item.id)]));
   assert.deepEqual(selectie.tekstwissels.map(({ id, tekstId }) => [id, tekstId]), [[langLid.id, kortLid.id]]);
 }
@@ -177,10 +185,10 @@ const artikel = bron("NOS", "https://nos.nl/artikel/12345");
 const post = bron("NOS", "https://x.com/NOS/status/12345");
 for (const bronnen of [[post, artikel], [artikel, post]]) {
   const item = kaart({ bronnen });
-  const uit = vergelijkDagrangorde([item], nu);
+  const uit = vergelijkDagrangorde([item], nu, [], hoofdselectie([item], nu));
   assert.equal(uit.kandidaten, 1);
   assert.equal(uit.rangorde[0].uitgevers, 1);
-  assert.deepEqual(uit.score.ids, uit.huidigeHoofdselectie.ids);
+  assert.deepEqual(uit.score.ids, uit.huidigeHoofdselectie?.ids);
 }
 
 // De groep gebruikt ook de leden die al opgingen in een andere kaart.
@@ -191,15 +199,15 @@ const vroeg = kaart({
 const laat = kaart({
   id: "z0000000", kop: "Davidsbrug is ingestort", ai: "De brug in Groningen is ingestort.",
   samenvatting: "De weg langs het kanaal is na de instorting voorlopig dicht.",
-  bronnen: [bron("AD"), bron("Trouw")], t: nu - 3600e3,
+  bronnen: [bron("AD"), bron("Trouw")], t: nu - 3600e3, bijgewerkt: "12:30",
 });
 const ander = kaart({ id: "m0000000", kop: "Vaarverkeer omgeleid bij Groningen", bronnen: [bron("RTL Nieuws", "https://rtl.nl/b")] });
-const zelfdeLink = kaart({ id: "x0000000", kop: "Ander bericht over iets anders", bronnen: [bron("AD")] });
+const zelfdeLink = kaart({ id: "x0000000", kop: "Ander bericht over iets anders", bronnen: [bron("AD")], t: nu - 4 * 3600e3 });
 assert.ok(vroeg.id && laat.id);
 for (const groepen of [[], [[vroeg.id, laat.id]]]) {
-  const uit = vergelijkDagrangorde([vroeg, laat], nu, groepen);
+  const uit = vergelijkDagrangorde([vroeg, laat], nu, groepen, hoofdselectie([vroeg, laat], nu));
   assert.deepEqual(uit.score.ids, [vroeg.id]);
-  assert.deepEqual(uit.huidigeHoofdselectie.ids, [laat.id]);
+  assert.deepEqual(uit.huidigeHoofdselectie?.ids, [laat.id]);
   assert.deepEqual(uit.verschil.scoreNietInHuidig, []);
   assert.deepEqual(uit.verschil.huidigNietInScore, []);
 }
@@ -208,9 +216,10 @@ for (const volgorde of [[vroeg, laat, ander, zelfdeLink], [zelfdeLink, ander, la
   assert.equal(uit.kandidaten, 2);
   const gebeurtenis = uit.rangorde.find(({ id }) => id === "a0000000")!;
   assert.equal(gebeurtenis.uitgevers, 4);
-  assert.equal(gebeurtenis.delen.actualiteit, 1 - 8 / 24);
+  assert.equal(gebeurtenis.delen.actualiteit, 1);
+  assert.ok(gebeurtenis.uitleg.includes("bijgewerkt om 12:30"));
   assert.equal(uit.score.woorden, 31);
-  assert.deepEqual(uit.tijdvolgorde.ids, ["x0000000", "a0000000"]);
+  assert.deepEqual(uit.tijdvolgorde.ids, ["a0000000", "x0000000"]);
 }
 const intact = vergelijkDagrangorde([ander, vroeg], nu, [["m0000000", "a0000000"]]);
 assert.deepEqual(intact.score, vergelijkDagrangorde([vroeg, ander], nu, [["a0000000", "m0000000"]]).score);

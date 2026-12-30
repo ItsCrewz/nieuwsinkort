@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { officieelToegelaten } from "./aparte-kaart";
 import Redactie from "./redactie";
 import { bewaarId } from "./bewaard";
-import { gemisteGebeurtenissen, vergelijkDagrangorde, woordenVan } from "./dagrangorde";
+import { gemisteGebeurtenissen, vergelijkDagrangorde, woordenVan, type OpgenomenHoofdselectie } from "./dagrangorde";
 import { meetDubbels } from "./dubbelmeting";
 import { clusterRegels, controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, type Doel } from "./samenvoegcontrole";
 import { feitGroepen, type FeitGroep } from "./feitdubbelmeting";
@@ -112,8 +112,12 @@ function standaardHomeFilter(data: Data) {
   return filterNieuws(data.items, STANDAARD, 0, data.gegenereerd, true);
 }
 
-export function vergelijkDagrangordeOpname(respons: Data, nu: number, groepen: string[][]) {
-  const { groepssleutels, ...vergelijking } = vergelijkDagrangorde(respons.items, nu, groepen);
+type Dagbeoordeling = { dagtype: "rustig" | "druk"; beoordelaar: string; essentieel: string[] };
+
+export function vergelijkDagrangordeOpname(
+  respons: Data & { hoofdselectie?: OpgenomenHoofdselectie }, nu: number, groepen: string[][], beoordeling?: Dagbeoordeling,
+) {
+  const { groepssleutels, ...vergelijking } = vergelijkDagrangorde(respons.items, nu, groepen, respons.hoofdselectie);
   const client = schoon(valideer(vulAan(respons).data).data) as Data;
   const kaarten = opTijd(nu, () => homeKaarten(client, standaardHomeFilter(client).items));
   const meet = (volgorde: Item[]) => {
@@ -127,7 +131,19 @@ export function vergelijkDagrangordeOpname(respons: Data, nu: number, groepen: s
     scoreNietInHome: gemisteGebeurtenissen(vergelijking.score.ids, ids, groepssleutels),
     homeNietInScore: gemisteGebeurtenissen(ids, vergelijking.score.ids, groepssleutels),
   });
-  return { ...vergelijking, huidigeHome, verschil: {
+  const essentieel = beoordeling && gemisteGebeurtenissen(beoordeling.essentieel, [], groepssleutels);
+  const meetGemist = (ids: string[] | undefined) => {
+    if (!ids || !essentieel) return null;
+    const gemist = gemisteGebeurtenissen(essentieel, ids, groepssleutels);
+    return { aantal: gemist.length, ids: gemist };
+  };
+  const essentieleVerhalen = beoordeling && essentieel ? {
+    dagtype: beoordeling.dagtype, beoordelaar: beoordeling.beoordelaar, totaal: essentieel.length,
+    score: meetGemist(vergelijking.score.ids), tijdvolgorde: meetGemist(vergelijking.tijdvolgorde.ids),
+    huidigeHoofdselectie: meetGemist(vergelijking.huidigeHoofdselectie?.ids),
+    homeMobiel: meetGemist(huidigeHome.mobiel.ids), homeDesktop: meetGemist(huidigeHome.desktop.ids),
+  } : null;
+  return { ...vergelijking, huidigeHome, essentieleVerhalen, verschil: {
     ...vergelijking.verschil, homeMobiel: verschilMetHome(huidigeHome.mobiel), homeDesktop: verschilMetHome(huidigeHome.desktop),
   } };
 }

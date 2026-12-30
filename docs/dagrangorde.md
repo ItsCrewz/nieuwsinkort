@@ -2,9 +2,11 @@
 
 `src/dagrangorde.ts` vergelijkt de tijdvolgorde (nieuwste eerst), de huidige hoofdselectie en een vaste score. Het script vergelijkt de score ook met de eerste 15 werkelijk zichtbare Home-kaarten bij een eerste bezoek met standaardfilters. `huidigeHome.mobiel` en `huidigeHome.desktop` volgen de Home-meting uit het dagrapport. Op desktop volgt ‘Meest besproken’ direct op het openingsverhaal. Op mobiel volgt eerst het gewone kaartenraster. De woordtotalen voor Home beschrijven die zichtbare volgorde zonder afkapping op het woordbudget. Voor gemiste gebeurtenissen gebruikt de vergelijking het kleinste ID van de groep als sleutel. De volgordes en verschillen tonen de kaart-ID’s van de gemeten selectie.
 
-Draai `node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]]`. Zonder `--tijd` geldt `gegenereerd` uit de respons. Geef met `--opname` de exacte sleutel onder `opnamen` uit het groepenbestand op. Zonder `--opname` moet precies één sleutel beginnen met de Amsterdamse datum van het meettijdstip in de vorm `JJJJ-MM-DD`. Bij nul of meerdere passende opnamen stopt het script met een foutmelding. In de uitvoer staat de gekozen sleutel in `opname1608`.
+Draai `node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]] [--beoordeling=<beoordeling.json>]`. Zonder `--tijd` geldt `gegenereerd` uit de respons. Geef met `--opname` de exacte sleutel onder `opnamen` uit het groepenbestand op. Zonder `--opname` moet precies één sleutel beginnen met de Amsterdamse datum van het meettijdstip in de vorm `JJJJ-MM-DD`. Bij nul of meerdere passende opnamen stopt het script met een foutmelding. In de uitvoer staat de gekozen sleutel in `opname1608`.
 
-De toelatingsregels beoordelen de geldige, genormaliseerde bronlinks, eenmaal per URL. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Een expliciete #1608-groep verbindt geschikte kaarten ook als de gewone ontdubbeling ze als aparte bronkaarten behandelt. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score, de rubriek en de actualiteit. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
+De huidige hoofdselectie komt uit `hoofdselectie.items` in de opgeslagen respons, inclusief de oorspronkelijke volgorde. Het rapport neemt het opgeslagen woordenaantal en tekort over. Ontbreekt de opgenomen selectie, dan zijn die selectie en haar vergelijkingen onbekend (`null`).
+
+De toelatingsregels beoordelen de geldige, genormaliseerde bronlinks, eenmaal per URL. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Een expliciete #1608-groep verbindt geschikte kaarten ook als de gewone ontdubbeling ze als aparte bronkaarten behandelt. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score en de rubriek. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Het nieuwste geschikte groepslid bepaalt de tijdsvolgorde en de actualiteit. Bij gelijke tijd krijgt een lid met een bijwerkmarkering voorrang. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
 
 De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige link naar het domein van een actieve primaire bron uit de bronnenlijst. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
 
@@ -29,8 +31,28 @@ Kandidaten zijn unieke gebeurtenissen met geschikte kaarten van vandaag volgens 
 
 Eerst wordt berekend hoeveel kaarten binnen het woordbudget passen, tot het minimumdoel van 10. Daarna volgt de selectie de rangorde. Ze slaat een kaart over als de resterende ruimte door die keuze te klein zou zijn om het haalbare minimum te halen. Vanaf dat minimum vult de selectie de resterende ruimte met geschikte kaarten in rangorde, tot maximaal 15. Als minder dan 10 kaarten passen, kiest de selectie het grootste haalbare aantal zonder opvulling. `overgeslagen` geeft per kaart de reden, `tekortUitleg` vermeldt hoeveel geschikte kandidaten er waren en of het woordbudget het aantal verder beperkte. `laatsteId` legt het laatste gekozen ID vast.
 
-Als er met kortere teksten meer kaarten passen, verhoogt de selectie het haalbare minimum tot maximaal tien. Om dat aantal te halen mag de selectie de kortste geschikte tekst van dezelfde gebeurtenis gebruiken als de standaardtekst te weinig ruimte overlaat. Bij een gelijk woordenaantal wint het eerste lid in de vaste kaartvolgorde. De kaart behoudt haar ID en score. `tekstwissels` vermeldt per wissel het kaart-ID, het ID van de gebruikte tekstversie en de reden met beide woordenaantallen.
+Als er met kortere teksten meer kaarten passen, verhoogt de selectie het haalbare minimum tot maximaal tien. Een kortere geschikte tekst uit dezelfde gebeurtenis mag alleen opeenvolgende letterlijke zinsherhalingen binnen hetzelfde tekstveld weglaten. De kop, kern en samenvatting behouden zo alle unieke zinnen, inclusief voorwaarden bij nood, gezondheid, geld en wetgeving. Bij een gelijk woordenaantal wint het eerste lid in de vaste kaartvolgorde. De kaart behoudt haar ID en score. `tekstwissels` vermeldt per wissel het kaart-ID, het ID van de gebruikte tekstversie en de reden met beide woordenaantallen.
 
-## Beperkingen
+## Meting van gemiste essentiële verhalen
 
-De vergelijking met vooraf door de redactie beoordeelde rustige en drukke dagen is niet gedaan: er zijn geen zulke beoordelingen en de dagselectie wordt volgens Joey (29-12) alleen automatisch gemeten. Het verschil tussen de rangordes staat per opname in `verschil`.
+Leg voor een rustige en een drukke dag vóór het draaien van de vergelijking per opname het dagtype en de essentiële gebeurtenissen vast. Gebruik per gebeurtenis een kaart-ID en lever de bijbehorende #1608-groepen aan als een gebeurtenis meerdere kaart-ID’s heeft. Hieronder staat een voorbeeld voor een drukke dag.
+
+```json
+{
+  "meettijdstip": "2026-12-29T11:30:13+01:00",
+  "dagtype": "druk",
+  "beoordelaar": "Redactie",
+  "essentieel": ["47rnyg36"]
+}
+```
+
+Gebruik het exacte meettijdstip van de vergelijking, inclusief eventuele milliseconden. Met `--beoordeling` geeft `essentieleVerhalen` het totaal aantal beoordeelde essentiële gebeurtenissen en per rangorde het aantal en de ID’s van de gemiste gebeurtenissen. Het rapport telt een gebeurtenis als aanwezig zodra een kaart uit haar groep in de selectie staat. Een essentiële gebeurtenis die helemaal ontbreekt in de respons kan als gemist meetellen. Zonder beoordeling is de uitkomst `null`.
+
+De [regressietest](../tests/regressie/joey-dagrangorde-1624.test.ts) legt de referentie-ID’s vast en controleert automatisch de gemiste gebeurtenissen per rangorde. Op 4 december zijn de hogere warmtetarieven en het onderzoek naar terrorismevervolging als essentieel gemarkeerd. Op 29 december geldt dat voor de vertraagde gemeentelijke uitkeringen door de bankstoring en de vermisten na de instorting in Leverkusen. De dagtypen zijn testlabels voor de opnamen. De meting volgt Joeys besluit om kwaliteit automatisch te toetsen met regressiesets. [Besluit in #1469](https://github.com/ItsCrewz/nieuwsinkort/issues/1469#issuecomment-8182805114)
+
+| Opname | Essentieel | Gemist door score | Gemist door tijd | Gemist door hoofdselectie | Gemist door Home mobiel / desktop |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4 december, rustig | 2 | 2 | 2 | 0 | 0 / 0 |
+| 29 december, druk | 2 | 1 | 1 | 1 | 0 / 0 |
+
+De oudere opname van 4 december bevat geen verificatiemarkeringen. Daardoor vallen beide verhalen af voor score en tijd. De gelijke aantallen bij de opname van 29 december verhullen een verschil in uitkomst. De score mist Leverkusen, de tijdvolgorde en de opgeslagen hoofdselectie missen de bankstoring.

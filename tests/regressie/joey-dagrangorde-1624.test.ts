@@ -45,6 +45,24 @@ try {
   }
 
   const dag = JSON.parse(readFileSync(respons, "utf8"));
+  const opgeslagen = dag.hoofdselectie;
+  assert.deepEqual(basis.huidigeHoofdselectie, {
+    ids: opgeslagen.items.map((kaart: { id: string }) => kaart.id),
+    woorden: opgeslagen.woorden, tekort: opgeslagen.tekort, laatsteId: opgeslagen.items.at(-1).id,
+  });
+  assert.equal(basis.essentieleVerhalen, null);
+  const selectiePad = join(map, "selectie.json");
+  const toegevoegd = dag.items.find((kaart: { id: string }) => kaart.id === basis.score.ids[0]);
+  writeFileSync(selectiePad, JSON.stringify({ ...dag, hoofdselectie: {
+    items: [toegevoegd, opgeslagen.items[0]], woorden: 99, tekort: 8,
+  } }));
+  const aangepasteSelectie = uitvoer(selectiePad, `--tijd=${browser.tijd}`);
+  assert.deepEqual(aangepasteSelectie.huidigeHoofdselectie, {
+    ids: [toegevoegd.id, opgeslagen.items[0].id], woorden: 99, tekort: 8, laatsteId: opgeslagen.items[0].id,
+  });
+  assert.ok(basis.verschil.scoreNietInHuidig.includes(toegevoegd.id));
+  assert.ok(!aangepasteSelectie.verschil.scoreNietInHuidig.includes(toegevoegd.id));
+
   const zichtbaar = dag.items.find((kaart: { id: string }) => kaart.id === basis.huidigeHome.mobiel.ids[0]);
   const gedeeld = join(map, "gedeeld-id.json");
   writeFileSync(gedeeld, JSON.stringify({ ...dag, items: [...dag.items, {
@@ -95,6 +113,46 @@ try {
   }
   const bank = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
   assert.deepEqual(bank.score.ids.filter((id: string) => cava.includes(id)).sort(), cava);
+  const beoordelingPad = join(map, "beoordeling.json");
+  const beoordelingVlag = `--beoordeling=${beoordelingPad}`;
+  // Testlabels op bestaande opnamen, met twee aliassen voor de bankstoring.
+  schrijf({ [ochtend]: groepen("11:30") });
+  writeFileSync(beoordelingPad, JSON.stringify({
+    meettijdstip: dag.gegenereerd, dagtype: "druk", beoordelaar: "Regressietest",
+    essentieel: ["0jkcp39h", "47rnyg36", "b6cslrle"],
+  }));
+  const druk = uitvoer(respons, groepVlag, beoordelingVlag).essentieleVerhalen;
+  assert.equal(druk.dagtype, "druk");
+  assert.equal(druk.totaal, 2);
+  assert.deepEqual(druk.score, { aantal: 1, ids: ["b6cslrle"] });
+  assert.deepEqual(druk.tijdvolgorde, { aantal: 1, ids: ["0jkcp39h"] });
+  assert.deepEqual(druk.homeMobiel, { aantal: 0, ids: [] });
+  assert.deepEqual(druk.homeDesktop, druk.homeMobiel);
+  assert.deepEqual(druk.huidigeHoofdselectie, druk.tijdvolgorde);
+  verwachtFout(/meettijdstip in de beoordeling moet overeenkomen/, beoordelingVlag, `--tijd=${browser.tijd}`);
+
+  const december = "tests/fixtures/1469-meting/data.json";
+  const rustigeDag = JSON.parse(readFileSync(december, "utf8"));
+  const zonderSelectiePad = join(map, "zonder-selectie.json");
+  writeFileSync(zonderSelectiePad, JSON.stringify({ ...rustigeDag, hoofdselectie: undefined }));
+  writeFileSync(beoordelingPad, JSON.stringify({
+    meettijdstip: rustigeDag.gegenereerd, dagtype: "rustig", beoordelaar: "Regressietest", essentieel: ["2c0si52t", "bppfoxc2"],
+  }));
+  const rustig = uitvoer(december, beoordelingVlag).essentieleVerhalen;
+  assert.equal(rustig.dagtype, "rustig");
+  assert.equal(rustig.totaal, 2);
+  assert.deepEqual(rustig.score, { aantal: 2, ids: ["2c0si52t", "bppfoxc2"] });
+  assert.deepEqual(rustig.tijdvolgorde, rustig.score);
+  assert.deepEqual(rustig.huidigeHoofdselectie, { aantal: 0, ids: [] });
+  assert.deepEqual(rustig.homeMobiel, rustig.huidigeHoofdselectie);
+  assert.deepEqual(rustig.homeDesktop, rustig.huidigeHoofdselectie);
+
+  const zonderSelectie = uitvoer(zonderSelectiePad, beoordelingVlag);
+  assert.equal(zonderSelectie.huidigeHoofdselectie, null);
+  assert.equal(zonderSelectie.verschil.scoreNietInHuidig, null);
+  assert.equal(zonderSelectie.verschil.huidigNietInScore, null);
+  assert.equal(zonderSelectie.essentieleVerhalen.huidigeHoofdselectie, null);
+
   schrijf({ [ochtend]: { groepen: [...bankgroepen, [...cava].reverse()] } });
   const metCava = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
   assert.equal(metCava.kandidaten, bank.kandidaten - 1);

@@ -6,10 +6,10 @@ import { laadDagrapport } from "./dagrapport-bundel.mjs";
 class Invoerfout extends Error {}
 
 function leesArgumenten() {
-  const gebruik = "Gebruik: node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]]";
+  const gebruik = "Gebruik: node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]] [--beoordeling=<beoordeling.json>]";
   try {
     const { values, positionals, tokens } = parseArgs({
-      options: { tijd: { type: "string" }, groepen: { type: "string" }, opname: { type: "string" } },
+      options: { tijd: { type: "string" }, groepen: { type: "string" }, opname: { type: "string" }, beoordeling: { type: "string" } },
       allowPositionals: true, tokens: true,
     });
     if (positionals.length !== 1 || Object.values(values).some((waarde) => !waarde)
@@ -19,6 +19,21 @@ function leesArgumenten() {
   } catch {
     throw new Invoerfout(gebruik);
   }
+}
+
+function leesBeoordeling(pad, nu) {
+  const beoordeling = JSON.parse(readFileSync(pad, "utf8"));
+  if (!["rustig", "druk"].includes(beoordeling?.dagtype)
+    || typeof beoordeling.beoordelaar !== "string" || !beoordeling.beoordelaar.trim()
+    || !Array.isArray(beoordeling.essentieel)
+    || beoordeling.essentieel.some((id) => typeof id !== "string" || !id.trim() || id.trim() !== id)) {
+    throw new Invoerfout("Beoordeling vereist dagtype rustig of druk, een beoordelaar en een lijst met essentiële kaart-ID’s.");
+  }
+  if (typeof beoordeling.meettijdstip !== "string" || !/(?:Z|[+-]\d{2}:\d{2})$/u.test(beoordeling.meettijdstip)
+    || Date.parse(beoordeling.meettijdstip) !== nu) {
+    throw new Invoerfout("Het meettijdstip in de beoordeling moet overeenkomen met het meettijdstip van de opname.");
+  }
+  return beoordeling;
 }
 
 function kiesOpname(dedup, naam, nu) {
@@ -44,13 +59,14 @@ try {
   const nu = Date.parse(args.tijd ?? data.gegenereerd);
   if (!Number.isFinite(nu)) throw new Invoerfout("Geen geldig meettijdstip.");
   const opname = args.groepen ? kiesOpname(JSON.parse(readFileSync(args.groepen, "utf8")), args.opname, nu) : null;
+  const beoordeling = args.beoordeling ? leesBeoordeling(args.beoordeling, nu) : undefined;
   const { vergelijkDagrangordeOpname } = await laadDagrapport();
   console.log(JSON.stringify({
     meettijdstip: new Date(nu).toISOString(),
     opname1608: opname?.naam ?? null,
-    ...vergelijkDagrangordeOpname(data, nu, opname?.groepen ?? []),
+    ...vergelijkDagrangordeOpname(data, nu, opname?.groepen ?? [], beoordeling),
   }, null, 2));
 } catch (fout) {
-  console.error(fout instanceof Invoerfout ? fout.message : "Vergelijking mislukt: controleer responsbestand, meettijd en groepenbestand.");
+  console.error(fout instanceof Invoerfout ? fout.message : "Vergelijking mislukt: controleer responsbestand, meettijd, groepenbestand en beoordeling.");
   process.exitCode = 1;
 }

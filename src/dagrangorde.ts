@@ -2,7 +2,6 @@ import feeds from "../scripts/pipeline/feeds.json";
 import { aparteUrl } from "./aparte-kaart";
 import { bewaarId } from "./bewaard";
 import type { DagKaart } from "./dagontdubbel";
-import { hoofdselectie } from "./hoofdselectie";
 import { officieelDocument } from "./officieel-document";
 import { openUrl } from "./open-kaart";
 import { hostVan, primairVan } from "./primaire-bronnen";
@@ -58,6 +57,13 @@ const inhoudSleutel = (i: RangKaart) => JSON.stringify([
 export const woordenVan = (i: { kop?: string; ai?: string; samenvatting?: string }) =>
   `${tekst(i.kop)} ${tekst(i.ai)} ${tekst(i.samenvatting)}`.trim().split(/\s+/u).filter(Boolean).length;
 
+// Zonder inhoudelijke herkeuring mag alleen een letterlijke zinsherhaling vervallen.
+function tekstZonderHerhaling(i: RangKaart) {
+  return JSON.stringify([i.kop, i.ai, i.samenvatting].map((veld) =>
+    tekst(veld).trim().replace(/\s+/gu, " ").split(/(?<=[.!?]) /u)
+      .filter((zin, n, zinnen) => n === 0 || zin !== zinnen[n - 1])));
+}
+
 export type Score = {
   id: string; score: number;
   delen: { belang: number; impactNederland: number; bevestiging: number; actualiteit: number };
@@ -106,10 +112,10 @@ export function scoor(i: RangKaart, nu: number): Score {
   return { id: kaartId(i, bronnen), score, delen, uitgevers, officieel, ontbrekend, uitleg };
 }
 
-type Kandidaat<T> = { item: T; score: Score; woorden: number; kortste: { id: string; woorden: number } };
+type Kandidaat = { tijd: number; score: Score; woorden: number; kortste: { id: string; woorden: number } };
 
 function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]) {
-  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu))
+  const geschikt = items.filter((i): i is T & { t: number } => i && typeof i.t === "number" && vanVandaag(i.t, nu))
     .map((i) => ({ ...i, bronnen: geldigeBronnen(i) }))
     .filter((i) => ruisredenen(i).length === 0)
     .map((i) => ({ ...i, id: kaartId(i, i.bronnen) }))
@@ -165,16 +171,23 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     if (leden) leden.push(item);
     else perGroep.set(wortel, [item]);
   }
-  const kaarten: Kandidaat<T>[] = [...perGroep.values()].map((leden) => {
-    const item = { ...leden[0], bronnen: leden.flatMap((i) => i.bronnen), officieel: leden.some((i) => i.officieel === true) };
+  const kaarten: Kandidaat[] = [...perGroep.values()].map((leden) => {
+    const item = leden[0];
     const woorden = woordenVan(item);
+    const inhoud = tekstZonderHerhaling(item);
+    let actueel = item;
     // Bij even lange teksten wint het eerste lid in de vaste kaartvolgorde.
     let kortste = { id: item.id, woorden };
     for (const lid of leden.slice(1)) {
+      if (lid.t > actueel.t || (lid.t === actueel.t && lid.bijgewerkt && !actueel.bijgewerkt)) actueel = lid;
       const aantal = woordenVan(lid);
-      if (aantal < kortste.woorden) kortste = { id: lid.id, woorden: aantal };
+      if (aantal < kortste.woorden && tekstZonderHerhaling(lid) === inhoud) kortste = { id: lid.id, woorden: aantal };
     }
-    return { item, score: scoor(item, nu), woorden, kortste };
+    const score = scoor({
+      ...item, t: actueel.t, bijgewerkt: actueel.bijgewerkt,
+      bronnen: leden.flatMap((i) => i.bronnen), officieel: leden.some((i) => i.officieel === true),
+    }, nu);
+    return { tijd: actueel.t, score, woorden, kortste };
   });
   const groepssleutels = new Map([...wortels.keys()].map((id) => [id, wortelVan(id)]));
   return { kaarten, groepssleutels };
@@ -190,7 +203,7 @@ function minimumWoorden(aantallen: number[]) {
   return minsteWoorden;
 }
 
-function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
+function vul(volgorde: Kandidaat[]) {
   const standaard = minimumWoorden(volgorde.map((k) => k.woorden));
   const haalbaar = (tabel: number[][]) => tabel.at(-1)!.reduce((max, woorden, n) => woorden <= MAX_WOORDEN ? n : max, 0);
   const standaardDoel = haalbaar(standaard);
@@ -200,7 +213,7 @@ function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
   const magInkorten = kortDoel > standaardDoel;
   const minsteWoorden = magInkorten ? kort : standaard;
   const doel = Math.max(standaardDoel, kortDoel);
-  const gekozen: Kandidaat<T>[] = [], overgeslagen: { id: string; reden: string }[] = [];
+  const gekozen: Kandidaat[] = [], overgeslagen: { id: string; reden: string }[] = [];
   const tekstwissels: { id: string; tekstId: string; reden: string }[] = [];
   let woorden = 0;
   for (const [n, k] of volgorde.entries()) {
@@ -237,16 +250,20 @@ export function gemisteGebeurtenissen(links: string[], rechts: string[], groepss
   return links.filter((id) => ontbrekend.delete(groepssleutel(id)));
 }
 
-/** Vergelijkt tijdvolgorde, de huidige hoofdselectie en de vaste score. Wijzigt geen presentatie. */
-export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number, groepen1608: string[][] = []) {
+export type OpgenomenHoofdselectie = { items: RangKaart[]; woorden?: number; tekort?: number };
+
+/** Vergelijkt tijdvolgorde, de opgenomen hoofdselectie en de vaste score. */
+export function vergelijkDagrangorde<T extends RangKaart>(
+  items: T[], nu: number, groepen1608: string[][] = [], opgenomen?: OpgenomenHoofdselectie,
+) {
   if (!Number.isFinite(nu)) throw new TypeError("Ongeldig meettijdstip");
   const lijst = Array.isArray(items) ? items : [];
   const { kaarten: kand, groepssleutels } = kandidaten(lijst, nu, Array.isArray(groepen1608) ? groepen1608 : []);
   const opScore = [...kand].sort((a, b) => b.score.score - a.score.score || vergelijkId(a.score.id, b.score.id));
-  const opTijd = [...kand].sort((a, b) => (b.item.t || 0) - (a.item.t || 0) || vergelijkId(a.score.id, b.score.id));
+  const opTijd = [...kand].sort((a, b) => b.tijd - a.tijd || vergelijkId(a.score.id, b.score.id));
   const score = vul(opScore), tijd = vul(opTijd);
-  const huidig = hoofdselectie(lijst as never[], nu) as unknown as { items: RangKaart[]; woorden: number; tekort: number };
-  const huidigIds = huidig.items.map((i) => kaartId(i, geldigeBronnen(i)));
+  const huidigIds = Array.isArray(opgenomen?.items) && opgenomen.items.every((i) => typeof i?.kop === "string")
+    ? opgenomen.items.map((i) => kaartId(i, geldigeBronnen(i))) : null;
   const scoreSet = new Set(score.ids);
   const gelijk = opScore.filter((k, n) => n > 0 && opScore[n - 1].score.score === k.score.score).map((k) => k.score.id);
   return {
@@ -258,10 +275,12 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
     rangorde: opScore.map((k, n) => ({ plaats: n + 1, ...k.score, gekozen: scoreSet.has(k.score.id) })),
     gelijkeScores: gelijk,
     score, tijdvolgorde: tijd,
-    huidigeHoofdselectie: { ids: huidigIds, woorden: huidig.woorden, tekort: huidig.tekort, laatsteId: huidigIds.at(-1) ?? null },
+    huidigeHoofdselectie: huidigIds && {
+      ids: huidigIds, woorden: opgenomen?.woorden ?? null, tekort: opgenomen?.tekort ?? null, laatsteId: huidigIds.at(-1) ?? null,
+    },
     verschil: {
-      scoreNietInHuidig: gemisteGebeurtenissen(score.ids, huidigIds, groepssleutels),
-      huidigNietInScore: gemisteGebeurtenissen(huidigIds, score.ids, groepssleutels),
+      scoreNietInHuidig: huidigIds && gemisteGebeurtenissen(score.ids, huidigIds, groepssleutels),
+      huidigNietInScore: huidigIds && gemisteGebeurtenissen(huidigIds, score.ids, groepssleutels),
       scoreNietInTijd: score.ids.filter((id) => !tijd.ids.includes(id)),
       tijdNietInScore: tijd.ids.filter((id) => !scoreSet.has(id)),
     },
