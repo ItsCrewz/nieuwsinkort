@@ -113,10 +113,9 @@ function standaardHomeFilter(data: Data) {
 }
 
 export function vergelijkDagrangordeOpname(respons: Data, nu: number, groepen: string[][]) {
-  const vergelijking = vergelijkDagrangorde(respons.items, nu, groepen);
+  const { groepssleutels, ...vergelijking } = vergelijkDagrangorde(respons.items, nu, groepen);
   const client = schoon(valideer(vulAan(respons).data).data) as Data;
   const kaarten = opTijd(nu, () => homeKaarten(client, standaardHomeFilter(client).items));
-  const scoreIds = new Set(vergelijking.score.ids);
   const meet = (volgorde: Item[]) => {
     const eerste = volgorde.slice(0, HOME_PLAATSEN);
     const ids = eerste.map(bewaarId);
@@ -124,9 +123,15 @@ export function vergelijkDagrangordeOpname(respons: Data, nu: number, groepen: s
     return { ids, woorden, leestijdMinuten: Math.round(woorden / 230 * 100) / 100, laatsteId: ids.at(-1) ?? null };
   };
   const huidigeHome = { mobiel: meet(kaarten.mobiel), desktop: meet(kaarten.desktop) };
+  const groepssleutel = (id: string) => groepssleutels.get(id) ?? id;
+  const gemist = (links: string[], rechts: string[]) => {
+    const ontbrekend = new Set(links.map(groepssleutel));
+    for (const id of rechts) ontbrekend.delete(groepssleutel(id));
+    return links.filter((id) => ontbrekend.delete(groepssleutel(id)));
+  };
   const verschilMetHome = ({ ids }: ReturnType<typeof meet>) => ({
-    scoreNietInHome: vergelijking.score.ids.filter((id) => !ids.includes(id)),
-    homeNietInScore: ids.filter((id) => !scoreIds.has(id)),
+    scoreNietInHome: gemist(vergelijking.score.ids, ids),
+    homeNietInScore: gemist(ids, vergelijking.score.ids),
   });
   return { ...vergelijking, huidigeHome, verschil: {
     ...vergelijking.verschil, homeMobiel: verschilMetHome(huidigeHome.mobiel), homeDesktop: verschilMetHome(huidigeHome.desktop),

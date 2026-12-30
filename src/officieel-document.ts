@@ -11,7 +11,8 @@ export function officieelDocument(href: unknown, alleenMetId = false): string {
     if (/^(?:.*\.)?tweedekamer\.nl$/.test(host) && url.pathname === "/kamerstukken/detail" && /^\d{4}D\d+$/i.test(id)) {
       return "tweedekamer.nl/kamerstukken/" + id.toLowerCase();
     }
-    if (/^(?:.*\.)?rechtspraak\.nl$/.test(host) && /^ECLI:[A-Z0-9:.]+$/i.test(id)) return "rechtspraak.nl/" + id.toUpperCase();
+    // Rechtspraak gebruikt een volgnummer of een oud LJN als laatste deel.
+    if (/^(?:.*\.)?rechtspraak\.nl$/.test(host) && /^ECLI:NL:[A-Z][A-Z0-9]{0,6}:\d{4}:(?:[1-9]\d*|[A-Z]{2}\d{4})$/i.test(id)) return "rechtspraak.nl/" + id.toUpperCase();
     return alleenMetId ? "" : normLink(href);
   } catch { return ""; }
 }

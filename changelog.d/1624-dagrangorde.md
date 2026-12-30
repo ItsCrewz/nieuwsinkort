@@ -2,3 +2,4 @@
 - Tel alleen geldige bronlinks mee voor bevestiging en leid oude kaart-ID's af zoals op Home. Herken meerdere links naar hetzelfde officiële document als één document en gebruik waar nodig kortere teksten van dezelfde gebeurtenis om het kaarttekort te beperken.
 - Normaliseer en ontdubbel bronlinks vóór het groeperen. Kies bij een gedeeld kaart-ID de tekstversie op inhoud, onafhankelijk van extra bronlinks.
 - Laat expliciete #1608-groepen ook aparte bronkaarten verbinden, herken een document-ID naast andere bronlinks en baseer de bevestiging door officiële bronnen op de actieve primaire bronnenlijst.
+- Groepeer uitspraken op geldige ECLI’s en vergelijk Home en de dagscore per gebeurtenis, ook wanneer ze verschillende kaarten van dezelfde groep tonen.

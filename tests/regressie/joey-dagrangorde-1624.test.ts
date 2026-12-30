@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { vergelijkDagrangorde } from "../../src/dagrangorde";
 
 const fixtures = "tests/fixtures/1616";
 const respons = `${fixtures}/respons-2912-1130.json`;
@@ -62,6 +63,13 @@ try {
     assert.equal(uit.kandidaten, basis.kandidaten - 2);
     assert.ok(uit.rangorde.some((kaart: { id: string }) => kaart.id === "0jkcp39h"));
     assert.deepEqual(uit.huidigeHome, basis.huidigeHome);
+    assert.ok(uit.score.ids.includes("0jkcp39h"));
+    for (const [scherm, verschil] of [["mobiel", "homeMobiel"], ["desktop", "homeDesktop"]]) {
+      assert.ok(uit.huidigeHome[scherm].ids.includes("47rnyg36"));
+      assert.ok(!uit.huidigeHome[scherm].ids.includes("0jkcp39h"));
+      assert.ok(!uit.verschil[verschil].scoreNietInHome.includes("0jkcp39h"));
+      assert.ok(!uit.verschil[verschil].homeNietInScore.includes("47rnyg36"));
+    }
 
     const andereOpname = uitvoer(`${fixtures}/bankkaarten-1608-1215.json`, groepVlag, `--opname=${middag}`);
     assert.equal(andereOpname.opname1608, middag);
@@ -74,6 +82,17 @@ try {
   const cava = ["463do0by", "54d36qq0"];
   const bankgroepen: string[][] = groepen("11:30").groepen;
   assert.ok(cava.every((id) => !bankgroepen.flat().includes(id)));
+  const nu = Date.parse(browser.tijd);
+  const scoreBank = vergelijkDagrangorde(dag.items, nu, bankgroepen);
+  const omgekeerd = vergelijkDagrangorde([...dag.items].reverse(), nu, bankgroepen.map((groep) => [...groep].reverse()));
+  assert.equal(scoreBank.groepssleutels.get("47rnyg36"), "0jkcp39h");
+  assert.deepEqual(omgekeerd.groepssleutels, scoreBank.groepssleutels);
+  assert.deepEqual(omgekeerd.score, scoreBank.score);
+  assert.deepEqual(omgekeerd.tijdvolgorde, scoreBank.tijdvolgorde);
+  for (const selectie of [scoreBank.score, scoreBank.tijdvolgorde]) {
+    const sleutels = selectie.ids.map((id) => scoreBank.groepssleutels.get(id));
+    assert.equal(new Set(sleutels).size, selectie.ids.length);
+  }
   const bank = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
   assert.deepEqual(bank.score.ids.filter((id: string) => cava.includes(id)).sort(), cava);
   schrijf({ [ochtend]: { groepen: [...bankgroepen, [...cava].reverse()] } });
@@ -91,4 +110,33 @@ try {
   verwachtFout(/Gebruik:/, `--opname=${ochtend}`);
 } finally {
   rmSync(map, { recursive: true, force: true });
+}
+
+// De extra link mag het echte document-ID uit de Rechtspraak-feed niet verdringen.
+const feed = readFileSync("tests/fixtures/1615/rechtspraak.xml", "utf8");
+const href = feed.match(/href="([^"]+ECLI:NL:GHARL:2026:7800)"/)?.[1];
+assert.ok(href);
+const bron = (href: string) => ({ site: "Rechtspraak", href });
+const nu = Date.parse("2026-12-29T11:30:00+01:00");
+const uitspraak = {
+  id: "uitsp001", officieel: true, geverifieerd: true, t: nu, cat: "nl",
+  kop: "Hof beslist over een vordering", ai: "Het hof heeft de zaak behandeld.",
+  samenvatting: "De uitspraak is deze ochtend gepubliceerd.",
+  bronnen: [bron(href)],
+};
+const tweede = {
+  ...uitspraak, id: "uitsp002", kop: "Uitspraak in hoger beroep gepubliceerd",
+  bronnen: [bron(href.replace("uitspraken.rechtspraak.nl/details", "data.rechtspraak.nl/uitspraken/content"))],
+};
+const geldig = vergelijkDagrangorde([uitspraak, tweede], nu);
+assert.deepEqual(geldig.score.ids, [uitspraak.id]);
+for (const id of ["ECLI:ONGELDIG", "ECLI:NL:GHARL:26:7800", "ECLI:NL:GHARL:2026:7800:EXTRA", "ECLI:NL:GHARL:2026:"]) {
+  const extra = bron(`https://uitspraken.rechtspraak.nl/details?id=${encodeURIComponent(id)}`);
+  for (const bronnen of [[extra, ...tweede.bronnen], [...tweede.bronnen, extra]]) {
+    const uit = vergelijkDagrangorde([{ ...tweede, bronnen }, uitspraak], nu);
+    assert.equal(uit.kandidaten, 1);
+    assert.deepEqual(uit.groepssleutels, geldig.groepssleutels);
+    assert.deepEqual(uit.score, geldig.score);
+    assert.deepEqual(uit.tijdvolgorde, geldig.tijdvolgorde);
+  }
 }

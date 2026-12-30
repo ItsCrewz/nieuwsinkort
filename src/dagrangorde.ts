@@ -108,7 +108,7 @@ export function scoor(i: RangKaart, nu: number): Score {
 
 type Kandidaat<T> = { item: T; score: Score; woorden: number; kortste: { id: string; woorden: number } };
 
-function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]): Kandidaat<T>[] {
+function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]) {
   const geschikt = items.filter((i) => i && vanVandaag(i.t, nu))
     .map((i) => ({ ...i, bronnen: geldigeBronnen(i) }))
     .filter((i) => ruisredenen(i).length === 0)
@@ -117,18 +117,32 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
   // Verbind de werkelijke leden, ook als de ontdubbeling hun ID of bronlinks niet bewaart.
   const wortels = new Map(geschikt.map((i) => [i.id, i.id]));
   const wortelVan = (id: string) => {
-    while (wortels.get(id) !== id) id = wortels.get(id)!;
+    let ouder = wortels.get(id)!;
+    while (ouder !== id) {
+      const grootouder = wortels.get(ouder)!;
+      wortels.set(id, grootouder);
+      id = grootouder;
+      ouder = wortels.get(id)!;
+    }
     return id;
   };
   const verbind = (ids: string[]) => {
     if (!ids.length) return;
-    const wortel = wortelVan(ids[0]);
-    for (const id of ids) wortels.set(wortelVan(id), wortel);
+    let wortel = wortelVan(ids[0]);
+    for (const id of ids.slice(1)) {
+      const andere = wortelVan(id);
+      if (andere < wortel) {
+        wortels.set(wortel, andere);
+        wortel = andere;
+      } else wortels.set(andere, wortel);
+    }
   };
-  // Expliciete groepen verbinden geschikte kaarten ook als de productie-ontdubbeling ze apart houdt.
+  // Home kan ook een bekend groepslid tonen dat voor de score afvalt.
   for (const groep of groepen) {
     if (!Array.isArray(groep)) continue;
-    verbind(groep.filter((id) => wortels.has(id)));
+    const ids = groep.filter((id) => typeof id === "string" && id);
+    for (const id of ids) if (!wortels.has(id)) wortels.set(id, id);
+    verbind(ids);
   }
   // Geef de productie-ontdubbeling bij één herkenbaar document-ID alleen die documentlink.
   const voorOntdubbeling = geschikt.map((i) => {
@@ -151,7 +165,7 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     if (leden) leden.push(item);
     else perGroep.set(wortel, [item]);
   }
-  return [...perGroep.values()].map((leden) => {
+  const kaarten: Kandidaat<T>[] = [...perGroep.values()].map((leden) => {
     const item = { ...leden[0], bronnen: leden.flatMap((i) => i.bronnen), officieel: leden.some((i) => i.officieel === true) };
     const woorden = woordenVan(item);
     // Bij even lange teksten wint het eerste lid in de vaste kaartvolgorde.
@@ -162,6 +176,8 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     }
     return { item, score: scoor(item, nu), woorden, kortste };
   });
+  const groepssleutels = new Map([...wortels.keys()].map((id) => [id, wortelVan(id)]));
+  return { kaarten, groepssleutels };
 }
 
 function minimumWoorden(aantallen: number[]) {
@@ -217,7 +233,7 @@ function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
 export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number, groepen1608: string[][] = []) {
   if (!Number.isFinite(nu)) throw new TypeError("Ongeldig meettijdstip");
   const lijst = Array.isArray(items) ? items : [];
-  const kand = kandidaten(lijst, nu, Array.isArray(groepen1608) ? groepen1608 : []);
+  const { kaarten: kand, groepssleutels } = kandidaten(lijst, nu, Array.isArray(groepen1608) ? groepen1608 : []);
   const opScore = [...kand].sort((a, b) => b.score.score - a.score.score || vergelijkId(a.score.id, b.score.id));
   const opTijd = [...kand].sort((a, b) => (b.item.t || 0) - (a.item.t || 0) || vergelijkId(a.score.id, b.score.id));
   const score = vul(opScore), tijd = vul(opTijd);
@@ -226,6 +242,7 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
   const scoreSet = new Set(score.ids);
   const gelijk = opScore.filter((k, n) => n > 0 && opScore[n - 1].score.score === k.score.score).map((k) => k.score.id);
   return {
+    groepssleutels,
     gewichten: GEWICHTEN,
     gebeurtenissen1608: Array.isArray(groepen1608) ? groepen1608.length : 0,
     gelijkspel: "bij gelijke score oplopend op id",
