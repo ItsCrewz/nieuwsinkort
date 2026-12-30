@@ -39,7 +39,7 @@ export function extraMerk(b: { feedTekst?: string; volledig?: string[] }) {
 }
 
 export async function leesDagsignalen(c: RunCtx) {
-  const oud = await c.opslag?.get<Dagstand>(SLEUTEL).catch(() => { console.error("dagkaarten lezen mislukt"); return undefined; });
+  const oud = await c.opslag?.get<Dagstand>(SLEUTEL).catch(() => { throw new Error("Dagkaarten lezen mislukt"); });
   const dag = c.A?.iso;
   const stand = oud?.dag === dag && oud ? oud : { dag, kaarten: [], weg: [], buitenDag: [], oud: [], routine: [] };
   const s: Dagsignalen = {

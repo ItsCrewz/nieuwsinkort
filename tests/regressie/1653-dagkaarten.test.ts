@@ -7,7 +7,8 @@ import { bronMerk } from "../../src/bronintrekking";
 import { dagVergelijker } from "../../src/dagontdubbel";
 import { magPubliceren } from "../../src/publicatie";
 import { ams } from "../../src/tijd";
-import type { Item } from "../../src/types";
+import type { Item, Video } from "../../src/types";
+import { zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { begrensDagstand, herstelDagkaarten, leesDagsignalen, registreer410, schrijfDagkaarten, type Dagstand } from "../../worker/src/dagkaarten";
 import { runJob, type Job, type Res } from "../../worker/src/ophalen";
 import { REM_HARTSLAG } from "../../worker/src/opslag";
@@ -15,7 +16,7 @@ import { parseFeed } from "../../worker/src/parse";
 import { fotos } from "../../worker/src/run-media";
 import { budget, items, kandidaten, routine, samenvattingen } from "../../worker/src/run-samenvatten";
 import type { RunCtx } from "../../worker/src/run-ctx";
-import { kvOpslaan } from "../../worker/src/run-opslaan";
+import { kvOpslaan, wegschrijven } from "../../worker/src/run-opslaan";
 import { etag, onRequestGet, voorafTekst } from "../../functions/data.json";
 
 const opname = (tijd: string): { gegenereerd: string; items: Item[] } =>
@@ -153,6 +154,14 @@ test("1 · replay 29 december behoudt verdwenen kaarten en geeft één bankstori
 
 function vanOpnameUitgesloten(i: Item) { return !i.t || ams(i.t).iso !== ams(t1).iso || !magPubliceren(i); }
 
+test("gedeelde betaalstandaarden maken twee bankaanvallen geen dubbel verhaal", () => {
+  const tekst = "Betalingen via SWIFT en SEPA zijn geraakt.";
+  assert.equal(zelfdeVerhaal(
+    { kop: "Bank meldt inlogproblemen na cyberaanval", tekst: `ING is getroffen. ${tekst}`, tijd: t0 },
+    { kop: "Bank kampt met storing door cyberincident", tekst: `NIBC is getroffen. ${tekst}`, tijd: t0 },
+  ), false);
+});
+
 // 9 · Dit ontwerp start geen statusbatches na feeduitval. Geval 5 test de verwerking van bekende 410-antwoorden.
 // 15 · Invalidatie van bestaande edgecaches valt buiten dit ontwerp. Gevallen 8 en 13 testen het publicatiemoment van data-vooraf.
 
@@ -271,11 +280,34 @@ test("dagstand vervalt om Amsterdamse middernacht en bewaart maximaal 800 kaarte
   assert(Buffer.byteLength(JSON.stringify(zwaar)) <= 1_200_000);
 });
 
+test("een leesfout in de dagstand breekt de nieuwsselectie af", async () => {
+  const c = { opslag: { get: async () => { throw new Error("Tijdelijke opslagfout"); } } } as unknown as RunCtx;
+  await assert.rejects(kandidaten(c), /Dagkaarten lezen mislukt/);
+  assert.equal(c.dagsignalen, undefined);
+});
+
+test("de uuruitvoer bevat vóór 10:00 het videomoment van gisteren", async () => {
+  const { filmpjes: [film] } = JSON.parse(readFileSync("tests/fixtures/filmpjes-live-31-10.json", "utf8")) as { filmpjes: Video[] };
+  const now = Date.parse("2026-11-01T09:59:00+01:00");
+  const c = {
+    now, U: ams(now).iso, T0: now, T1: now, W: {}, env: { NIEUWS: { get: async () => null } },
+    opslag: { get: async (k: string) => k === "video-moment:filmpjes" ? { dag: "2026-10-31", lijst: [film] } : undefined },
+    st: { neurons: 0, calls: 0, llm: {}, somAfgekeurd: {}, sums: {}, hashes: {}, links: {} },
+    ketenVoor: {}, ketenStand: {}, usage: { neurons: 0, calls: 0, inTok: 0, outTok: 0 },
+    items: [], fOut: [], clusters: [], cands: [], gehaaldYt: [], ogLinks: [], ogOnbekend: [], meerKeys: [],
+    mc: [], nodig: [], jLinks: [], results: [], modelsUsed: new Set(), dF: { groups: [] }, fg: {}, vd: {}, bundel: {},
+    tier: () => 1, ytToegestaan: () => true,
+  } as unknown as RunCtx;
+  await wegschrijven(c);
+  assert.deepEqual(c.out.filmpjes, [{ ...film, gisteren: true }]);
+  assert.equal(c.out.bronintrekking, undefined);
+});
+
 for (const tijdelijk of [false, true]) test(tijdelijk
   ? "13 · mislukte vooraf-write wordt gemeld en bij de volgende run hersteld"
   : "8 en 17 · intrekking omzeilt de publicatierem en actuele vooraf werkt zelfstandig", async (t) => {
   let nu = t0;
-  let voorafFout = false, uurLeesFout = false;
+  let voorafFout = false, uurLeesFout = false, meerFout = false;
   t.mock.method(Date, "now", () => nu);
   const opslagWaarden = new Map<string, unknown>();
   const opslag = {
@@ -294,6 +326,7 @@ for (const tijdelijk of [false, true]) test(tijdelijk
     put: async (k: string, v: string) => {
       writes.push(k);
       if (k === "data-vooraf" && voorafFout) throw new Error("Tijdelijke KV-fout");
+      if (k === "meer" && meerFout) throw new Error("Tijdelijke KV-fout");
       waarden.set(k, v);
     },
   };
@@ -333,7 +366,13 @@ for (const tijdelijk of [false, true]) test(tijdelijk
     assert.deepEqual(writes, ["uur", "data-vooraf"]);
     assert.equal((await vraag(tag)).status, 304, "vooraf is het publicatiemoment van de kant-en-klare respons");
     voorafFout = false;
-    assert.deepEqual(await publiceer(10, true), ["data-vooraf"]);
+    const stand = opslagWaarden.get("kvstand") as Record<string, { h: string }>;
+    stand.meer.h = "oude-inhoud";
+    meerFout = true;
+    await assert.rejects(publiceer(10, true), /nog niet gepubliceerd/);
+    assert.deepEqual(writes, ["meer"]);
+    meerFout = false;
+    assert.deepEqual(await publiceer(15, true), ["meer", "data-vooraf"]);
   } else assert.deepEqual(await publiceer(5, true), ["uur", "data-vooraf"]);
   uurLeesFout = true;
   const na = await vraag(tag);

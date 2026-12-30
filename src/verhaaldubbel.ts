@@ -55,7 +55,7 @@ function bankstoring(v: Verhaal): Set<string> {
   if (!/\bbank/i.test(v.kop) || !/cyber/i.test(v.kop) || !/inlog|probleem|problemen|storing/i.test(v.kop)
     || /veroorzaakt|oorzaak|software|opgelost|hersteld/i.test(v.kop)) return uit;
   const tekst = v.tekst || "";
-  for (const m of tekst.matchAll(/([A-Z][\p{L}-]+) Bank\b|\b([A-Z]{3,})\b/gu)) uit.add((m[1] || m[2]).toLowerCase());
+  for (const m of tekst.matchAll(/([A-Z][\p{L}-]+) Bank\b|\b(BNG|ING|NIBC|SNS)\b/gu)) uit.add((m[1] || m[2]).toLowerCase());
   return uit;
 }
 export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
