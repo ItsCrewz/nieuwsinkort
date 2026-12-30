@@ -61,13 +61,13 @@ for (const [alias, domeinen] of domeinenPerAlias) {
   if (domeinen.size === 1 && !uitgeverPerFeed.has(alias)) uitgeverPerFeed.set(alias, [...domeinen][0]);
 }
 
-/** Herken oude feedlabels ook aan een bekend uitgeversdomein in de artikel-URL. */
+/** Gebruik voor doorverwijzende Hacker News-feeds het uitgeversdomein van het artikel. */
 function bevestigingsUitgever({ site, href }: RangBron) {
   const sleutel = bronSleutel(site);
   const uitgever = uitgeverPerFeed.get(sleutel);
-  if (uitgever) return uitgever;
+  if (uitgever && uitgever !== "hnrss.org") return uitgever;
   const domein = getDomain(href);
-  return domein && uitgeversDomeinen.has(domein) ? domein : sleutel;
+  return domein && uitgeversDomeinen.has(domein) ? domein : uitgever ?? sleutel;
 }
 const BELANG: Record<string, number> = {
   nl: 1, politiek: 1, buitenland: 0.7, haarlem: 0.6, tech: 0.5,
@@ -110,6 +110,7 @@ type Aanvulling = { tekstId: string; tekst: string };
 const kaartZinnen = (i: RangKaart) => [i.kop, i.ai, i.samenvatting].flatMap(zinnenVan);
 const VOORWAARDE = /\b(?:alleen|uitsluitend|enkel|tenzij|mits|uitgezonderd|voorwaarde dat|(?:komt|komen) in aanmerking als|geldt als)\b/iu;
 const HERROEPING = /\b(?:ingetrokken|(?:trek|trekt|trekken)\b[^.!?]*\bin|(?:komt|komen) te vervallen|vervalt|vervallen|geschrapt|opgeheven|verruimd|aangescherpt|niet meer|niet langer|geen voorwaarden? meer|gewijzigde voorwaarden?|nieuwe voorwaarden?)\b/iu;
+const LEEFTIJD = /\b\d{1,3}(?:\s+jaar\b|\s*[-–]\s*jarig(?:e|en)?\b)/iu;
 
 function weggelatenZinnen(nieuwste: RangKaart, vorige: RangKaart) {
   const oud = kaartZinnen(vorige);
@@ -125,7 +126,9 @@ function weggelatenZinnen(nieuwste: RangKaart, vorige: RangKaart) {
   const oudeZinnen = new Set(oud);
   const wijzigingen = nieuw.filter((zin) => !oudeZinnen.has(zin));
   if (wijzigingen.some((zin) => VOORWAARDE.test(zin) || HERROEPING.test(zin))) return [];
-  return weggelaten.filter((zin) => VOORWAARDE.test(zin));
+  // Een nieuw genoemde leeftijdsgroep kan een oude leeftijdsgrens vervangen.
+  const leeftijdGewijzigd = wijzigingen.some((zin) => LEEFTIJD.test(zin));
+  return weggelaten.filter((zin) => VOORWAARDE.test(zin) && !(leeftijdGewijzigd && LEEFTIJD.test(zin)));
 }
 
 export type Score = {

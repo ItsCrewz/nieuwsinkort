@@ -147,6 +147,18 @@ try {
   assert.equal(rustigeBrowser.tijd, rustigeDag.gegenereerd);
   assert.equal(rustigeDag.items.length, 133);
   assert.equal(rustigeDag.hoofdselectie.items.length, 15);
+  const techCrunch = rustigeDag.items.find((kaart: { id: string }) => kaart.id === "a1foldqn");
+  assert.ok(techCrunch);
+  const [techBron] = techCrunch.bronnen;
+  for (const site of ["Hacker News", "Hacker News alt"]) {
+    const doorverwijzing = { site, href: `${techBron.href}?utm_source=hackernews` };
+    const kaart = { ...techCrunch, bronnen: [techBron, doorverwijzing] };
+    for (const score of [scoor(kaart, Date.parse(rustigeBrowser.tijd)),
+      vergelijkDagrangorde([kaart], Date.parse(rustigeBrowser.tijd)).rangorde[0]]) {
+      assert.equal(score.uitgevers, 1);
+      assert.equal(score.delen.bevestiging, 0.3);
+    }
+  }
   const rustigRapport = uitvoer(rustigPad, meetgroepen, rustigVlag);
   assert.deepEqual(rustigRapport.huidigeHoofdselectie, {
     ids: rustigeDag.hoofdselectie.items.map((kaart: { id: string }) => kaart.id),
@@ -309,6 +321,18 @@ for (const wijziging of [
     assert.deepEqual(selectie.ids, [update.id]);
     assert.deepEqual(selectie.aanvullingen, []);
     assert.equal(selectie.woorden, woordenVan(update));
+  }
+}
+
+// De verruimde leeftijdsgrens vervangt de oude grens en laat de inkomensvoorwaarde staan.
+const huurVanaf21 = { ...huurOud, samenvatting: `${huurOud.samenvatting} Huurtoeslag is alleen beschikbaar vanaf 21 jaar.` };
+const huurVanaf18 = { ...huurNieuw, samenvatting: `${huurNieuw.samenvatting} Ook 18- tot en met 20-jarigen komen in aanmerking voor huurtoeslag.` };
+for (const kaarten of [[huurVanaf21, huurVanaf18], [huurVanaf18, huurVanaf21]]) {
+  const uit = vergelijkDagrangorde(kaarten, nu, huurgroepen);
+  for (const selectie of [uit.score, uit.tijdvolgorde]) {
+    assert.deepEqual(selectie.ids, [huurVanaf18.id]);
+    assert.deepEqual(selectie.aanvullingen, [{ id: huurVanaf18.id, tekstId: huurVanaf21.id, tekst: huurVoorwaarde }]);
+    assert.equal(selectie.woorden, woordenVan(huurVanaf18) + woordenVan({ samenvatting: huurVoorwaarde }));
   }
 }
 
