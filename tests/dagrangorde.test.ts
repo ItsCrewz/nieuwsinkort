@@ -36,6 +36,19 @@ for (const score of [scoor(metOngeldigeBronnen, nu), vergelijkDagrangorde([metOn
 const officieel = scoor(kaart({ bronnen: [bron("CBS", "https://www.cbs.nl/nl-nl/nieuws/1")] }), nu);
 assert.equal(officieel.officieel, true);
 assert.equal(officieel.delen.bevestiging, twee.delen.bevestiging);
+for (const bronvermelding of [
+  bron("NCTV", "https://www.nctv.nl/actueel/nieuws/voorbeeld"),
+  bron("CPB", "https://cpb.nl/publicatie/raming"),
+]) {
+  const item = kaart({ bronnen: [bronvermelding] });
+  for (const score of [scoor(item, nu), vergelijkDagrangorde([item], nu).rangorde[0]]) {
+    assert.equal(score.uitgevers, 1);
+    assert.equal(score.officieel, true);
+    assert.equal(score.delen.bevestiging, 0.7);
+  }
+}
+const imitatie = scoor(kaart({ bronnen: [bron("NCTV", "https://nctv.nl.voorbeeld.nl/nieuws")] }), nu);
+assert.equal(imitatie.delen.bevestiging, 0.3);
 
 // Ontbrekende signalen worden gemeld.
 const zonder = scoor(kaart({ cat: undefined, t: undefined }), nu);
@@ -229,9 +242,12 @@ for (const selectie of [uitspraken.score, uitspraken.tijdvolgorde]) {
 }
 const kapotteUitspraakLink = bron("Rechtspraak", `https://uitspraken.rechtspraak.nl:65536/details?id=${ecli}`);
 const zelfdeUitspraakLink = bron("Rechtspraak Publicaties", ` HTTPS://UITSPRAKEN.RECHTSPRAAK.NL:443/details?id=${ecli} `);
+const rechtbankNieuws = bron("Rechtspraak", "https://www.rechtspraak.nl/Organisatie-en-contact/Organisatie/Rechtbanken/Rechtbank-Noord-Nederland/Nieuws");
 for (const bronnen of [
   [kapotteUitspraakLink, zelfdeUitspraakLink, ...dubbelDocument.bronnen!],
   [...dubbelDocument.bronnen!, zelfdeUitspraakLink, kapotteUitspraakLink],
+  [rechtbankNieuws, ...dubbelDocument.bronnen!],
+  [...dubbelDocument.bronnen!, rechtbankNieuws],
 ]) {
   const kaarten = [{ ...dubbelDocument, bronnen }, andereUitspraak, uitspraak];
   for (const invoer of [kaarten, [...kaarten].reverse()]) {
@@ -242,6 +258,8 @@ for (const bronnen of [
     assert.deepEqual(uit.tijdvolgorde, uitspraken.tijdvolgorde);
   }
 }
+const tweeDocumenten = { ...dubbelDocument, bronnen: [uitspraakLink, ...andereUitspraak.bronnen!] };
+assert.equal(vergelijkDagrangorde([uitspraak, andereUitspraak, tweeDocumenten], nu).kandidaten, 3);
 
 // Home en de dagrangorde leiden het ID allebei af na het verwijderen van een ongeldige eerste link.
 const oudeKaart = { ...vroeg, id: undefined, bronnen: [bron("NOS", "javascript:void(0)"), ...vroeg.bronnen!] };

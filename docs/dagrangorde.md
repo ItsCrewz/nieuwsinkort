@@ -4,9 +4,9 @@
 
 Draai `node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]]`. Zonder `--tijd` geldt `gegenereerd` uit de respons. Geef met `--opname` de exacte sleutel onder `opnamen` uit het groepenbestand op. Zonder `--opname` moet precies één sleutel beginnen met de Amsterdamse datum van het meettijdstip in de vorm `JJJJ-MM-DD`. Bij nul of meerdere passende opnamen stopt het script met een foutmelding. In de uitvoer staat de gekozen sleutel in `opname1608`.
 
-De toelatingsregels beoordelen alle oorspronkelijke bronlinks, zoals bij de huidige hoofdselectie. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score, de rubriek en de actualiteit. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
+De toelatingsregels beoordelen de geldige, genormaliseerde bronlinks, eenmaal per URL. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Een expliciete #1608-groep verbindt geschikte kaarten ook als de gewone ontdubbeling ze als aparte bronkaarten behandelt. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score, de rubriek en de actualiteit. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
 
-De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige officiële bronlink. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
+De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige link naar het domein van een actieve primaire bron uit de bronnenlijst. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
 
 ## Score
 

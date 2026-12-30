@@ -1,9 +1,11 @@
+import feeds from "../scripts/pipeline/feeds.json";
 import { aparteUrl } from "./aparte-kaart";
 import { bewaarId } from "./bewaard";
 import type { DagKaart } from "./dagontdubbel";
 import { hoofdselectie } from "./hoofdselectie";
 import { officieelDocument } from "./officieel-document";
 import { openUrl } from "./open-kaart";
+import { hostVan, primairVan } from "./primaire-bronnen";
 import { heeftNlAnker } from "./regio-woorden";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import type { Item } from "./types";
@@ -31,6 +33,8 @@ const BELANG: Record<string, number> = {
   sport: 0.4, voetbal: 0.4, auto: 0.3, showbizz: 0.2,
 };
 const NL_CONTEXT = /\b(?:rijksoverheid|cbs|rivm|belastingdienst)\b/iu;
+const primaireDomeinen = [...new Set(feeds.filter((feed) => feed.werkt && feed.primair)
+  .map(({ url }) => primairVan(url)?.domein ?? hostVan(url).replace(/^www\./, "")))];
 const GEVOLG = /€\s*\d|\b\d+(?:[.,]\d+)?\s*(?:%|(?:procent|euro|miljoen|miljard|inwoners|huishoudens|reizigers|woningen)\b)|\b(?:stroomuitval|stroomstoring(?:en)?|treinuitval|overstroming(?:en)?|code (?:geel|oranje|rood)|hittealarm|(?:nieuwe|strengere) (?:regels|maatregelen)|gaat in|treedt in werking|wordt (?:verplicht|verboden|afgesloten|gesloten)|rijden geen treinen)\b/iu;
 
 const tekst = (w: unknown) => typeof w === "string" ? w : "";
@@ -78,7 +82,10 @@ export function scoor(i: RangKaart, nu: number): Score {
 
   // Extra links van dezelfde uitgever tellen niet als extra bevestiging.
   const uitgevers = new Set(bronnen.map((b) => bronSleutel(tekst(b.site))).filter(Boolean)).size;
-  const officieel = i.officieel === true || bronnen.some((b) => aparteUrl(b.href));
+  const officieel = i.officieel === true || bronnen.some(({ href }) => {
+    const host = hostVan(href);
+    return primaireDomeinen.some((domein) => host === domein || host.endsWith("." + domein));
+  });
   if (!bronnen.length) ontbrekend.push("bronnen");
   let bevestiging = uitgevers >= 3 ? 1 : uitgevers === 2 ? 0.7 : uitgevers === 1 ? 0.3 : 0;
   // Belangrijk nieuws uit één officiële bron wordt niet lager gewaardeerd dan twee uitgevers.
@@ -118,17 +125,24 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     const wortel = wortelVan(ids[0]);
     for (const id of ids) wortels.set(wortelVan(id), wortel);
   };
-  // Voor groepering tellen links alleen mee bij officiële documenten en redactioneel aparte kaarten.
-  const voorOntdubbeling = geschikt.map((i) => {
-    const bronnen = i.bronnen.filter((b) => aparteUrl(b.href) || openUrl(b.href));
-    const document = officieelDocument(bronnen[0]?.href);
-    return { ...i, bronnen: document && bronnen.every((b) => officieelDocument(b.href) === document) ? bronnen.slice(0, 1) : bronnen };
-  });
-  ontdubbelVerhalen(voorOntdubbeling, undefined, (leden) => verbind(leden.map((i) => i.id)));
+  // Expliciete groepen verbinden geschikte kaarten ook als de productie-ontdubbeling ze apart houdt.
   for (const groep of groepen) {
     if (!Array.isArray(groep)) continue;
     verbind(groep.filter((id) => wortels.has(id)));
   }
+  // Geef de productie-ontdubbeling bij één herkenbaar document-ID alleen die documentlink.
+  const voorOntdubbeling = geschikt.map((i) => {
+    const bronnen = i.bronnen.filter((b) => aparteUrl(b.href) || openUrl(b.href));
+    const documenten = new Map<string, (typeof bronnen)[number]>();
+    for (const bron of bronnen) {
+      const id = officieelDocument(bron.href, true);
+      if (id) documenten.set(id, bron);
+    }
+    if (documenten.size === 1) return { ...i, bronnen: [...documenten.values()] };
+    const document = officieelDocument(bronnen[0]?.href);
+    return { ...i, bronnen: document && bronnen.every((b) => officieelDocument(b.href) === document) ? bronnen.slice(0, 1) : bronnen };
+  });
+  ontdubbelVerhalen(voorOntdubbeling, undefined, (leden) => verbind(leden.map((i) => i.id)));
 
   const perGroep = new Map<string, typeof geschikt>();
   for (const item of geschikt) {

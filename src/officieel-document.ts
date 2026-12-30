@@ -1,7 +1,7 @@
 import { officieleUrl } from "./aparte-kaart";
 import { normLink } from "./linknorm";
 
-export function officieelDocument(href: unknown): string {
+export function officieelDocument(href: unknown, alleenMetId = false): string {
   if (typeof href !== "string" || !officieleUrl(href)) return "";
   try {
     const url = new URL(href);
@@ -12,7 +12,7 @@ export function officieelDocument(href: unknown): string {
       return "tweedekamer.nl/kamerstukken/" + id.toLowerCase();
     }
     if (/^(?:.*\.)?rechtspraak\.nl$/.test(host) && /^ECLI:[A-Z0-9:.]+$/i.test(id)) return "rechtspraak.nl/" + id.toUpperCase();
-    return normLink(href);
+    return alleenMetId ? "" : normLink(href);
   } catch { return ""; }
 }
 

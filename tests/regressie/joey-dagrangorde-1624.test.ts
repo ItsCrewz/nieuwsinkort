@@ -70,6 +70,19 @@ try {
     assert.equal(andereOpname.rangorde.find((kaart: { id: string }) => kaart.id === "0jkcp39h").uitgevers, 7);
   }
 
+  // De opgenomen #1608-groep gaat over de bankstoring. Voeg een expliciete groep voor de cavacijfers toe.
+  const cava = ["463do0by", "54d36qq0"];
+  const bankgroepen: string[][] = groepen("11:30").groepen;
+  assert.ok(cava.every((id) => !bankgroepen.flat().includes(id)));
+  const bank = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
+  assert.deepEqual(bank.score.ids.filter((id: string) => cava.includes(id)).sort(), cava);
+  schrijf({ [ochtend]: { groepen: [...bankgroepen, [...cava].reverse()] } });
+  const metCava = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
+  assert.equal(metCava.kandidaten, bank.kandidaten - 1);
+  assert.equal(metCava.rangorde.find((kaart: { id: string }) => kaart.id === cava[0]).uitgevers, 3);
+  assert.deepEqual(metCava.score.ids.filter((id: string) => cava.includes(id)), [cava[0]]);
+  assert.deepEqual(metCava.huidigeHome, bank.huidigeHome);
+
   schrijf({ [ochtend]: groepen("11:30"), "2026-12-28": { groepen: [] } });
   assert.equal(uitvoer(respons, groepVlag).opname1608, ochtend);
   verwachtFout(/Geen #1608-opname voor 2026-12-30.*--opname=/, groepVlag, "--tijd=2026-12-29T23:30:00Z");
