@@ -320,7 +320,6 @@ iframe.f-media{opacity:1}
 .nc.in .nc-body > *{animation:kaart-in var(--dur-3) var(--ease-in) backwards;animation-delay:calc(var(--k) * var(--stap))}
 @keyframes kaart-in{from{opacity:0;transform:translate3d(0,var(--schuif),0)}}
 .nc-body{display:flex;flex-direction:column;gap:18px;min-height:0}
-.nc-in:not(.fit-klaar) > .nc-body{opacity:0}
 .nc-meet{position:absolute;inset:0 0 auto;padding-inline:inherit;visibility:hidden}
 /* Nooit tekst half afsnijden: niets in de kaart mag krimpen (flex-shrink maakte de kop halve regels).
    Past het niet, dan verkleint fitCard() de foto, haalt punten weg en kort de samenvatting

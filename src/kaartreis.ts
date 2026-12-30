@@ -53,10 +53,10 @@ function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top }: { vak: DOMRec
   const breed = vak.width + 2 * rand;
   const hoog = window.innerHeight - top;
   if (!(vak.width > 0 && hoog > 0)) return;
-  // Het blad houdt één maat; clip-path snijdt het bij tot de kaart en de tekst schaalt mee met de breedte.
+  // Het blad biedt ruimte voor artikel én kaart; clip-path bepaalt hoeveel ervan zichtbaar is.
   const vol = Math.max(hoog, kaart.height);
   const maten: Record<string, string> = {
-    "--bs": `${kaart.width / breed}`, "--kb": `0px 0px ${vol - hoog}px 0px`, "--ke": `0px ${breed - kaart.width}px ${vol - kaart.height}px 0px`,
+    "--bs": `${kaart.width / breed}`, "--kb": `0px ${Math.max(0, kaart.width - breed)}px ${vol - hoog}px 0px`, "--ke": `0px ${Math.max(0, breed - kaart.width)}px ${vol - kaart.height}px 0px`,
     "--bt": `translate(${vak.left - rand}px,${top}px)`, "--bb": `${breed}px`, "--bh": `${vol}px`,
     "--bi": `${(rand / breed) * 100}%`, "--bo": `${((vak.top - top) / breed) * 100}%`,
     "--et": `translate(${kaart.left}px,${kaart.top}px)`, "--eb": `${kaart.width}px`, "--eh": `${kaart.height}px`,

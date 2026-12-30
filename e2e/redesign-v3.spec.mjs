@@ -80,6 +80,32 @@ test("v3: leesinstellingen en bestaande kaartfeed blijven bereikbaar", async ({ 
   await expect(page.locator(".held")).toBeVisible();
 });
 
+for (const width of [390, 1440]) {
+  for (const thema of ["light", "dark"]) {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      test(`de eerste leeskaart is zichtbaar in het eerste frame (${width}px, ${thema}, ${reducedMotion})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ reducedMotion });
+        if (thema === "dark") await page.getByRole("button", { name: "Donkere modus", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+        await page.evaluate(() => {
+          window.eersteKaartZichtbaar = new Promise((klaar) => {
+            const observer = new MutationObserver(() => {
+              const kop = document.querySelector(".nf .nc-title a");
+              if (!kop) return;
+              observer.disconnect();
+              requestAnimationFrame(() => klaar(kop.checkVisibility({ opacityProperty: true })));
+            });
+            observer.observe(document.querySelector(".redactie"), { childList: true, subtree: true });
+          });
+        });
+        await page.getByRole("button", { name: "Eén voor één lezen" }).click();
+        expect(await page.evaluate(() => window.eersteKaartZichtbaar)).toBe(true);
+      });
+    }
+  }
+}
+
 // #2812: briefingknop, ⌘K-hint (ook als ::after) en Minuut-banner zijn weg.
 test("#2812: geen Ochtendbriefing-knop, ⌘K-hint of Minuut-banner", async ({ page }) => {
   await expect(page.getByRole("button", { name: /briefing/i })).toHaveCount(0);

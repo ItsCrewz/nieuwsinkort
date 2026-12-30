@@ -90,6 +90,5 @@ function meetKaart(el: HTMLElement, body: HTMLElement) {
       if (regels) samenvatting.style.setProperty("--sum-lines", String(regels));
       samenvatting.classList.toggle("clamp", !!regels);
     }
-    el.classList.add("fit-klaar");
   };
 }

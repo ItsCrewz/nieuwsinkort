@@ -163,6 +163,38 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
   }
 }
 
+test("het artikelblad bereikt de volle breedte van een bredere hoofdkaart", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await metData(page, true);
+  await page.goto("#/");
+  const kaart = page.locator("article.held");
+  await kaart.locator("a.verhaal-link").click();
+  await reis(page, 1);
+  await schoon(page);
+  await page.evaluate(() => { window.pauzeerVouw = true; });
+  await page.locator(".detail .back").click();
+  await reis(page, 2);
+  const { width } = await kaart.boundingBox();
+  const maten = await page.evaluate(() => {
+    const root = document.documentElement;
+    const groep = "::view-transition-group(artikelblad)";
+    const blad = document.getAnimations().find((a) => a.animationName === "kr-blad");
+    const kaders = blad.effect.getKeyframes();
+    return {
+      groep: parseFloat(getComputedStyle(root, groep).width),
+      paar: parseFloat(getComputedStyle(root, "::view-transition-image-pair(artikelblad)").width),
+      begin: kaders[0].clipPath,
+      eind: kaders[1].clipPath,
+    };
+  });
+  expect(maten.paar).toBeLessThan(width);
+  expect(maten.groep).toBeCloseTo(width);
+  expect(maten.begin).toContain(`0px ${width - maten.paar}px`);
+  expect(maten.eind).toMatch(/^inset\(0px(?: 0px [\d.]+px)? round 20px\)$/);
+  await page.evaluate(() => window.hervatVouw());
+  await schoon(page);
+});
+
 test("Terug klapt in naar de aangeklikte herhaalrij als ook Meest besproken in beeld staat", async ({ page }) => {
   // Zo hoog dat beide exemplaren tegelijk in beeld staan.
   await page.setViewportSize({ width: 390, height: 6000 });

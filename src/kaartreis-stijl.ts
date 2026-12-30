@@ -16,8 +16,8 @@ html[data-overgang="terug"]{--reis:420ms}
 /* Terug: het artikel wordt een blad dat inklapt tot zijn kaart. De tekst is weg voor het landt, daarna lost het blad op in de kaart. */
 html[data-overgang="terug"] .detail{view-transition-name:artikelblad}
 ::view-transition-old(artikelblad){animation:kr-zak var(--dur-3) var(--ease-uit) both;mix-blend-mode:normal}
-html[data-vouw]::view-transition-group(artikelblad){width:var(--bb);height:var(--bh);overflow:clip;background:var(--p);animation:kr-blad var(--reis) var(--ease-standaard) both,kr-los var(--reis) linear both}
-html[data-vouw]::view-transition-image-pair(artikelblad){transform-origin:0 0;animation:kr-bladschaal var(--reis) var(--ease-standaard) both}
+html[data-vouw]::view-transition-group(artikelblad){width:max(var(--bb),var(--eb));height:var(--bh);overflow:clip;background:var(--p);animation:kr-blad var(--reis) var(--ease-standaard) both,kr-los var(--reis) linear both}
+html[data-vouw]::view-transition-image-pair(artikelblad){width:var(--bb);transform-origin:0 0;animation:kr-bladschaal var(--reis) var(--ease-standaard) both}
 html[data-vouw]::view-transition-old(artikelblad){left:var(--bi);width:calc(100% - 2*var(--bi));height:auto;margin-top:var(--bo);animation:kr-leeg var(--reis) linear both}
 html[data-vouw]::view-transition-new(root){animation:vtn var(--reis) var(--ease-standaard) both}
 /* De balken blijven boven de reizende foto. */
