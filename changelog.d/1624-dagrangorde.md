@@ -4,4 +4,4 @@
 - Laat expliciete #1608-groepen ook aparte bronkaarten verbinden, herken een document-ID naast andere bronlinks en baseer de bevestiging door officiële bronnen op de actieve primaire bronnenlijst.
 - Groepeer uitspraken op geldige ECLI’s en vergelijk de dagscore met zowel Home als de hoofdselectie per gebeurtenis, ook als ze verschillende kaarten van dezelfde groep tonen.
 - Bepaal de actualiteit aan de hand van het nieuwste groepslid, behoud voorwaarden bij tekstwissels en meet gemiste essentiële verhalen met een vooraf opgegeven dagbeoordeling. Vergelijk met de hoofdselectie uit de opname.
-- Tel feednamen van dezelfde uitgever als één stem en toets de gemiste essentiële verhalen ook op een rustige opname met geverifieerde kaarten.
+- Tel Telegraaf en Telegraaf Entertainment als één uitgever, selecteer bij gegroepeerde kaarten de nieuwste geschikte tekst en vergelijk de rustige opname met de oorspronkelijke hoofdselectie en de Home-volgorde in de browser.

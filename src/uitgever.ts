@@ -7,6 +7,7 @@ export function bevestigingsUitgever(site: string) {
   if (/^nos (algemeen|binnenland|buitenland|politiek|economie|tech|cultuur & media)$/.test(sleutel)) return "nos";
   if (/^nu\.nl (algemeen|buitenland|economie|entertainment|media|achterklap|muziek|film)$/.test(sleutel)) return "nu";
   if (/^ad (nieuws|show|cultuur)$/.test(sleutel)) return "ad";
+  if (sleutel === "telegraaf entertainment") return "telegraaf";
   if (/^tweakers (mixed|nieuws)$/.test(sleutel)) return "tweakers";
   return sleutel;
 }

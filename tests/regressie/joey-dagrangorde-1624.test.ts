@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { vergelijkDagrangorde } from "../../src/dagrangorde";
+import { scoor, vergelijkDagrangorde, woordenVan } from "../../src/dagrangorde";
 
 const fixtures = "tests/fixtures/1616";
 const respons = `${fixtures}/respons-2912-1130.json`;
@@ -79,13 +80,13 @@ try {
     assert.equal(uit.opname1608, ochtend);
     assert.equal(uit.gebeurtenissen1608, 1);
     assert.equal(uit.kandidaten, basis.kandidaten - 2);
-    assert.ok(uit.rangorde.some((kaart: { id: string }) => kaart.id === "0jkcp39h"));
+    assert.ok(uit.rangorde.some((kaart: { id: string }) => kaart.id === "47rnyg36"));
     assert.deepEqual(uit.huidigeHome, basis.huidigeHome);
-    assert.ok(uit.score.ids.includes("0jkcp39h"));
+    assert.ok(uit.score.ids.includes("47rnyg36"));
     for (const [scherm, verschil] of [["mobiel", "homeMobiel"], ["desktop", "homeDesktop"]]) {
       assert.ok(uit.huidigeHome[scherm].ids.includes("47rnyg36"));
       assert.ok(!uit.huidigeHome[scherm].ids.includes("0jkcp39h"));
-      assert.ok(!uit.verschil[verschil].scoreNietInHome.includes("0jkcp39h"));
+      assert.ok(!uit.verschil[verschil].scoreNietInHome.includes("47rnyg36"));
       assert.ok(!uit.verschil[verschil].homeNietInScore.includes("47rnyg36"));
     }
 
@@ -93,7 +94,7 @@ try {
     assert.equal(andereOpname.opname1608, middag);
     assert.equal(andereOpname.gebeurtenissen1608, 1);
     assert.equal(andereOpname.kandidaten, 5);
-    assert.equal(andereOpname.rangorde.find((kaart: { id: string }) => kaart.id === "0jkcp39h").uitgevers, 7);
+    assert.equal(andereOpname.rangorde.find((kaart: { id: string }) => kaart.id === "9v7viuib").uitgevers, 7);
   }
 
   // De opgenomen #1608-groep gaat over de bankstoring. Voeg een expliciete groep voor de cavacijfers toe.
@@ -130,22 +131,38 @@ try {
 
   const rustigPad = "tests/fixtures/1624/respons-3012-ochtend.json";
   const rustigVlag = "--beoordeling=tests/fixtures/1624/beoordeling-rustig.json";
+  const rustigRespons = readFileSync(rustigPad, "utf8");
+  const rustigeDag = JSON.parse(rustigRespons);
+  const rustigeBrowser = JSON.parse(readFileSync("tests/fixtures/1624/browser-3012-ochtend.json", "utf8"));
+  assert.equal(rustigeBrowser.responsSha256, createHash("sha256").update(rustigRespons).digest("hex"));
+  assert.equal(rustigeBrowser.tijd, rustigeDag.gegenereerd);
+  assert.equal(rustigeDag.items.length, 133);
+  assert.equal(rustigeDag.hoofdselectie.items.length, 15);
   const rustigRapport = uitvoer(rustigPad, rustigVlag);
+  assert.deepEqual(rustigRapport.huidigeHoofdselectie, {
+    ids: rustigeDag.hoofdselectie.items.map((kaart: { id: string }) => kaart.id),
+    woorden: 658, tekort: 0, laatsteId: "1klnlzov",
+  });
+  for (const formaat of ["mobiel", "desktop"]) {
+    assert.deepEqual(rustigRapport.huidigeHome[formaat], {
+      ids: rustigeBrowser[formaat].slice(0, 15), woorden: 693, leestijdMinuten: 3.01, laatsteId: "4ril08cp",
+    });
+  }
   const rustig = rustigRapport.essentieleVerhalen;
   assert.equal(rustig.dagtype, "rustig");
   assert.equal(rustig.totaal, 2);
-  assert.equal(rustigRapport.kandidaten, 27);
+  assert.equal(rustigRapport.kandidaten, 104);
   assert.ok(rustigRapport.kandidaten < drukRapport.kandidaten);
-  assert.deepEqual(rustig.score, { aantal: 0, ids: [] });
+  assert.deepEqual(rustig.score, { aantal: 1, ids: ["499v172q"] });
   assert.deepEqual(rustig.tijdvolgorde, { aantal: 2, ids: ["6uxslakd", "499v172q"] });
   assert.deepEqual(rustig.huidigeHoofdselectie, rustig.tijdvolgorde);
-  assert.deepEqual(rustig.homeMobiel, { aantal: 1, ids: ["499v172q"] });
+  assert.deepEqual(rustig.homeMobiel, rustig.tijdvolgorde);
   assert.deepEqual(rustig.homeDesktop, rustig.homeMobiel);
   for (const id of rustig.tijdvolgorde.ids) {
     assert.ok(rustigRapport.rangorde.some((kaart: { id: string }) => kaart.id === id));
   }
-  assert.equal(rustigRapport.score.laatsteId, "dkxe5d8h");
-  assert.equal(rustigRapport.tijdvolgorde.laatsteId, "2ej8a1c1");
+  assert.equal(rustigRapport.score.laatsteId, "9edis8w5");
+  assert.equal(rustigRapport.tijdvolgorde.laatsteId, "8r4mfilq");
 
   const zonderSelectiePad = join(map, "zonder-selectie.json");
   writeFileSync(zonderSelectiePad, JSON.stringify({ ...dag, hoofdselectie: undefined }));
@@ -158,8 +175,8 @@ try {
   schrijf({ [ochtend]: { groepen: [...bankgroepen, [...cava].reverse()] } });
   const metCava = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
   assert.equal(metCava.kandidaten, bank.kandidaten - 1);
-  assert.equal(metCava.rangorde.find((kaart: { id: string }) => kaart.id === cava[0]).uitgevers, 3);
-  assert.deepEqual(metCava.score.ids.filter((id: string) => cava.includes(id)), [cava[0]]);
+  assert.equal(metCava.rangorde.find((kaart: { id: string }) => kaart.id === cava[1]).uitgevers, 3);
+  assert.deepEqual(metCava.score.ids.filter((id: string) => cava.includes(id)), [cava[1]]);
   assert.deepEqual(metCava.huidigeHome, bank.huidigeHome);
 
   schrijf({ [ochtend]: groepen("11:30"), "2026-12-28": { groepen: [] } });
@@ -172,12 +189,44 @@ try {
   rmSync(map, { recursive: true, force: true });
 }
 
+const nu = Date.parse("2026-12-29T11:30:00+01:00");
+
+// De nieuwste tekst voegt de inkomensvoorwaarde toe en krijgt de bijbehorende actualiteit.
+const eersteBericht = {
+  id: "regel001", t: nu - 3600e3, cat: "nl", geverifieerd: true,
+  kop: "Kabinet kondigt een tegemoetkoming aan", ai: "De regeling gaat in januari in.",
+  samenvatting: "De tegemoetkoming is vanaf januari beschikbaar.",
+  bronnen: [{ site: "Telegraaf", href: "https://www.telegraaf.nl/nieuws/regeling" }],
+};
+const bijwerking = {
+  ...eersteBericht, id: "regel002", t: nu, bijgewerkt: "11:30",
+  samenvatting: "De tegemoetkoming geldt uitsluitend voor huishoudens met een laag inkomen.",
+  bronnen: [{ site: "Telegraaf Entertainment", href: "https://www.telegraaf.nl/entertainment/regeling" }],
+};
+const groep = [eersteBericht.id, bijwerking.id];
+for (const kaarten of [[eersteBericht, bijwerking], [bijwerking, eersteBericht]]) {
+  const uit = vergelijkDagrangorde(kaarten, nu, [groep]);
+  assert.equal(uit.kandidaten, 1);
+  assert.equal(uit.groepssleutels.get(bijwerking.id), eersteBericht.id);
+  const { plaats, gekozen, ...score } = uit.rangorde[0];
+  assert.equal(plaats, 1);
+  assert.equal(gekozen, true);
+  assert.deepEqual(score, scoor(bijwerking, nu));
+  assert.equal(score.delen.bevestiging, 0.3);
+  for (const selectie of [uit.score, uit.tijdvolgorde]) {
+    assert.deepEqual(selectie.ids, [bijwerking.id]);
+    const tekst = kaarten.find(({ id }) => id === selectie.ids[0])!;
+    assert.match(tekst.samenvatting, /uitsluitend voor huishoudens met een laag inkomen/);
+    assert.equal(selectie.woorden, woordenVan(bijwerking));
+    assert.deepEqual(selectie.tekstwissels, []);
+  }
+}
+
 // De extra link mag het echte document-ID uit de Rechtspraak-feed niet verdringen.
 const feed = readFileSync("tests/fixtures/1615/rechtspraak.xml", "utf8");
 const href = feed.match(/href="([^"]+ECLI:NL:GHARL:2026:7800)"/)?.[1];
 assert.ok(href);
 const bron = (href: string) => ({ site: "Rechtspraak", href });
-const nu = Date.parse("2026-12-29T11:30:00+01:00");
 const uitspraak = {
   id: "uitsp001", officieel: true, geverifieerd: true, t: nu, cat: "nl",
   kop: "Hof beslist over een vordering", ai: "Het hof heeft de zaak behandeld.",

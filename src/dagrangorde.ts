@@ -172,22 +172,23 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     else perGroep.set(wortel, [item]);
   }
   const kaarten: Kandidaat[] = [...perGroep.values()].map((leden) => {
-    const item = leden[0];
+    // De nieuwste kaart levert zowel de tekst als de actualiteit. Bij gelijke tijd
+    // gaat de bijwerkmarkering voor en beslist daarna de vaste kaartvolgorde.
+    const item = leden.reduce((beste, lid) =>
+      lid.t > beste.t || (lid.t === beste.t && lid.bijgewerkt && !beste.bijgewerkt) ? lid : beste);
     const woorden = woordenVan(item);
     const inhoud = tekstZonderHerhaling(item);
-    let actueel = item;
     // Bij even lange teksten wint het eerste lid in de vaste kaartvolgorde.
     let kortste = { id: item.id, woorden };
-    for (const lid of leden.slice(1)) {
-      if (lid.t > actueel.t || (lid.t === actueel.t && lid.bijgewerkt && !actueel.bijgewerkt)) actueel = lid;
+    for (const lid of leden) {
       const aantal = woordenVan(lid);
       if (aantal < kortste.woorden && tekstZonderHerhaling(lid) === inhoud) kortste = { id: lid.id, woorden: aantal };
     }
     const score = scoor({
-      ...item, t: actueel.t, bijgewerkt: actueel.bijgewerkt,
+      ...item,
       bronnen: leden.flatMap((i) => i.bronnen), officieel: leden.some((i) => i.officieel === true),
     }, nu);
-    return { tijd: actueel.t, score, woorden, kortste };
+    return { tijd: item.t, score, woorden, kortste };
   });
   const groepssleutels = new Map([...wortels.keys()].map((id) => [id, wortelVan(id)]));
   return { kaarten, groepssleutels };

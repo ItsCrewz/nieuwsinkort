@@ -6,7 +6,7 @@ Draai `node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meetti
 
 De huidige hoofdselectie komt uit `hoofdselectie.items` in de opgeslagen respons, inclusief de oorspronkelijke volgorde. Het rapport neemt het opgeslagen woordenaantal en tekort over. Ontbreekt de opgenomen selectie, dan zijn die selectie en haar vergelijkingen onbekend (`null`).
 
-De toelatingsregels beoordelen de geldige, genormaliseerde bronlinks, eenmaal per URL. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Een expliciete #1608-groep verbindt geschikte kaarten ook als de gewone ontdubbeling ze als aparte bronkaarten behandelt. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score en de rubriek. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Het nieuwste geschikte groepslid bepaalt de tijdsvolgorde en de actualiteit. Bij gelijke tijd krijgt een lid met een bijwerkmarkering voorrang. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
+De toelatingsregels beoordelen de geldige, genormaliseerde bronlinks, eenmaal per URL. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Een expliciete #1608-groep verbindt geschikte kaarten ook als de gewone ontdubbeling ze als aparte bronkaarten behandelt. Het nieuwste geschikte groepslid levert het geselecteerde kaart-ID, de tekst, de rubriek en de actualiteit. Zo blijven nieuw toegevoegde voorwaarden in de geselecteerde tekst staan. Bij gelijke tijd krijgt een lid met een bijwerkmarkering voorrang, gevolgd door het kleinste kaart-ID en de vaste tekstuele volgorde van de kaartgegevens. Voor kaarten zonder ID geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
 
 De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Feednamen van dezelfde uitgever, zoals ‘NOS algemeen’ en ‘NOS binnenland’, delen één stem. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige link naar het domein van een actieve primaire bron uit de bronnenlijst. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
 
@@ -21,7 +21,7 @@ De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met min
 
 De kop, kern en samenvatting leveren het impactsignaal. Een zin krijgt maximale impact bij een Nederlands anker (zoals Utrecht, NS of het kabinet) én een herkenbaar gevolg (zoals een bedrag, aantal getroffen reizigers, stroomstoring, code oranje of nieuwe maatregel). De rubriek telt mee bij maatschappelijk belang.
 
-Populariteit (klikken, weergaven) is geen signaal. Een update telt alleen via actualiteit.
+Populariteit (klikken, weergaven) is geen signaal. De bijwerkmarkering verhoogt alleen de actualiteitsscore. Een bijgewerkte tekst levert ook de actuele inhoud voor het impactsignaal.
 
 Ontbrekende signalen staan per kaart in `ontbrekend`: geen rubriek of een rubriek zonder vast belang (dan belang 0,5), geen bronnen, geen tijd (dan actualiteit 0). Bij gelijke score geldt een vaste volgorde: oplopend op id.
 
@@ -52,9 +52,9 @@ De regressieset legt per opname de essentiële gebeurtenissen en hun inhoudelijk
 
 | Opname | Geschikte kandidaten | Essentieel | Gemist door score | Gemist door tijd | Gemist door hoofdselectie | Gemist door Home mobiel / desktop |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 30 december 09.30 uur, rustige uitsnede | 27 | 2 | 0 | 2 | 2 | 1 / 1 |
+| 30 december 09.30 uur, rustige opname | 104 | 2 | 1 | 2 | 2 | 2 / 2 |
 | 29 december 11.30 uur, drukke opname | 165 | 2 | 1 | 1 | 1 | 0 / 0 |
 
-De [ochtendfixture](../tests/fixtures/1624/respons-3012-ochtend.json) is een uitsnede van de publieke `/data.json` van 30 december. De opgeslagen hoofdselectie behoudt voor deze uitsnede de aanwezige kaarten in de oorspronkelijke volgorde. Home wordt voor dezelfde uitsnede berekend. Beide essentiële gebeurtenissen zijn geschikt en doen mee aan score en tijd. De tijdvolgorde mist ze allebei. De laatste kaart-ID’s zijn `dkxe5d8h` voor score en `2ej8a1c1` voor tijd.
+De [ochtendfixture](../tests/fixtures/1624/respons-3012-ochtend.json) bevat alle 133 feedkaarten en de oorspronkelijke hoofdselectie van 15 kaarten uit de publieke `/data.json` van 30 december. De regressietest vergelijkt de eerste 15 Home-ID’s met de [browseropname](../tests/fixtures/1624/browser-3012-ochtend.json) op 390 en 1440 px. De browser toont dezelfde kaartvolgorde bij herhaling met de oorspronkelijk bewaarde respons. De rustige classificatie geldt voor dit meetmoment en de vooraf vastgelegde automatische beoordeling. De vaste score vindt de vuurwerkregels en mist het herstel van de gemeentelijke bankdienst. De laatste kaart-ID’s zijn `9edis8w5` voor score en `8r4mfilq` voor tijd.
 
 Op 29 december mist de vaste score Leverkusen. De tijdvolgorde en de opgenomen hoofdselectie missen de bankstoring. De drukke meting gebruikt voor die gebeurtenis de #1608-groep van 11.30 uur.

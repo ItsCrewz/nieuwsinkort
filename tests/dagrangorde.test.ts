@@ -29,6 +29,7 @@ for (const [site, alias, href, extraHref] of [
   ["NOS algemeen", "NOS binnenland", "https://nos.nl/artikel/1", "https://nos.nl/artikel/2"],
   ["NU.nl", "NU.nl Economie", "https://www.nu.nl/algemeen/1", "https://www.nu.nl/economie/2"],
   ["Tweakers mixed", "Tweakers nieuws", "https://tweakers.net/nieuws/1", "https://tweakers.net/nieuws/2"],
+  ["Telegraaf", "Telegraaf Entertainment", "https://www.telegraaf.nl/nieuws/1", "https://www.telegraaf.nl/entertainment/2"],
 ]) {
   const basis = kaart({ bronnen: [bron(site, href)] });
   const uitgebreid = { ...basis, bronnen: [...basis.bronnen!, bron(alias, extraHref)] };
@@ -219,7 +220,7 @@ const zelfdeLink = kaart({ id: "x0000000", kop: "Ander bericht over iets anders"
 assert.ok(vroeg.id && laat.id);
 for (const groepen of [[], [[vroeg.id, laat.id]]]) {
   const uit = vergelijkDagrangorde([vroeg, laat], nu, groepen, hoofdselectie([vroeg, laat], nu));
-  assert.deepEqual(uit.score.ids, [vroeg.id]);
+  assert.deepEqual(uit.score.ids, [laat.id]);
   assert.deepEqual(uit.huidigeHoofdselectie?.ids, [laat.id]);
   assert.deepEqual(uit.verschil.scoreNietInHuidig, []);
   assert.deepEqual(uit.verschil.huidigNietInScore, []);
@@ -227,23 +228,23 @@ for (const groepen of [[], [[vroeg.id, laat.id]]]) {
 for (const volgorde of [[vroeg, laat, ander, zelfdeLink], [zelfdeLink, ander, laat, vroeg], [laat, vroeg, zelfdeLink, ander]]) {
   const uit = vergelijkDagrangorde(volgorde, nu, [["z0000000", "m0000000"]]);
   assert.equal(uit.kandidaten, 2);
-  const gebeurtenis = uit.rangorde.find(({ id }) => id === "a0000000")!;
+  const gebeurtenis = uit.rangorde.find(({ id }) => id === laat.id)!;
   assert.equal(gebeurtenis.uitgevers, 4);
   assert.equal(gebeurtenis.delen.actualiteit, 1);
   assert.ok(gebeurtenis.uitleg.includes("bijgewerkt om 12:30"));
-  assert.equal(uit.score.woorden, 31);
-  assert.deepEqual(uit.tijdvolgorde.ids, ["a0000000", "x0000000"]);
+  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(zelfdeLink));
+  assert.deepEqual(uit.tijdvolgorde.ids, [laat.id, zelfdeLink.id]);
 }
 const intact = vergelijkDagrangorde([ander, vroeg], nu, [["m0000000", "a0000000"]]);
 assert.deepEqual(intact.score, vergelijkDagrangorde([vroeg, ander], nu, [["a0000000", "m0000000"]]).score);
-assert.deepEqual(intact.score.ids, ["a0000000"]);
-assert.equal(intact.score.woorden, 13);
+assert.deepEqual(intact.score.ids, [ander.id]);
+assert.equal(intact.score.woorden, woordenVan(ander));
 
 // Extra links van dezelfde uitgever laten de vertegenwoordiger en score gelijk.
 const laatOorspronkelijk = { ...laat, cat: "buitenland", bronnen: [bron("AD")] };
 const normaal = vergelijkDagrangorde([vroeg, laatOorspronkelijk], nu);
 assert.equal(normaal.kandidaten, 1);
-assert.equal(normaal.rangorde[0].id, vroeg.id);
+assert.equal(normaal.rangorde[0].id, laat.id);
 assert.equal(normaal.rangorde[0].uitgevers, 2);
 const vroegExtra = { ...vroeg, bronnen: [...vroeg.bronnen!, bron("NOS Sport", "https://nos.nl/sport/extra")] };
 for (const invoer of [[laatOorspronkelijk, vroeg], [vroegExtra, laatOorspronkelijk], [laatOorspronkelijk, vroegExtra]]) {
@@ -298,8 +299,9 @@ assert.equal(afgeleid, linkId(vroeg.bronnen![0].href));
 const nieuwLid = { ...ander, id: "zzzzzzzz" };
 const gekoppeld = vergelijkDagrangorde([oudeKaart, nieuwLid], nu, [[nieuwLid.id, afgeleid]]);
 assert.equal(vergelijkDagrangorde([oudeKaart, nieuwLid], nu).kandidaten, 2);
-assert.deepEqual(gekoppeld.score.ids, [afgeleid]);
-assert.deepEqual(gekoppeld.tijdvolgorde.ids, [afgeleid]);
+assert.deepEqual(gekoppeld.score.ids, [nieuwLid.id]);
+assert.deepEqual(gekoppeld.tijdvolgorde.ids, [nieuwLid.id]);
+assert.equal(gekoppeld.groepssleutels.get(nieuwLid.id), afgeleid);
 assert.equal(gekoppeld.rangorde[0].uitgevers, 2);
 assert.equal(scoor(oudeKaart, nu).id, afgeleid);
 
