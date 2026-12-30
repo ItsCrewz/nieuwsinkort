@@ -351,6 +351,8 @@ export async function summarizeMetVerificatie(
   const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
   const magExtern = !!(u.llm && ruimteVoor(externe(u), u.llm.state, v));
   const magCf = !!(ai && u.llm?.cloudflare !== false);
+  // Alleen een beoordeelde herpoging is een afkeuring; technische uitval mag geen blokkade van 24 uur geven (#1683).
+  const beoordeeld = new Set<number>();
   if (!u.officieleRuimte && (magExtern || magCf)) {
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
@@ -364,6 +366,7 @@ export async function summarizeMetVerificatie(
         const voorbereid = bron.url && openBron(bron.url) ? pasOpenToe(s, bron.url, bron.artikel || [], bron.titels[0] || "") : bron.url && regelVoor(bron.url) ? bronRegels(s, bron, bron.titels.join(" ") + " " + bron.tekst) : s;
         const c = voorbereid ? controleerSom(voorbereid, `${bron.titels.join(" ")} ${bron.tekst}`) : { ok: false as const, reden: "open bron niet publiceerbaar" };
         if (c.ok) kandidaten2.push({ id, bron, som: c.som });
+        else beoordeeld.add(id);
       }
       if (kandidaten2.length) {
         const v2 = await verifieerSommen(ai, model, kandidaten2, u);
@@ -374,7 +377,7 @@ export async function summarizeMetVerificatie(
             const o = v2.oordelen.get(k.id);
             if (!o) controleUitval?.add(k.id);
             else if (o.ok) goed.set(k.id, k.som);
-            else u.verifAfgekeurd = (u.verifAfgekeurd || 0) + 1;
+            else { beoordeeld.add(k.id); u.verifAfgekeurd = (u.verifAfgekeurd || 0) + 1; }
           }
         }
       }
@@ -382,10 +385,11 @@ export async function summarizeMetVerificatie(
   }
 
   for (const id of herpogingRedenen.keys()) {
-    if (!goed.has(id) && !controleUitval?.has(id)) {
-      afgekeurd?.add(id);
-      u.somOpgegeven = (u.somOpgegeven || 0) + 1;
-    }
+    if (goed.has(id) || controleUitval?.has(id)) continue;
+    // Officiële bronnen krijgen bewust geen herpoging: daar telt de eerste afkeuring.
+    if (!beoordeeld.has(id) && !u.officieleRuimte) { controleUitval?.add(id); continue; }
+    afgekeurd?.add(id);
+    u.somOpgegeven = (u.somOpgegeven || 0) + 1;
   }
   return goed;
 }
