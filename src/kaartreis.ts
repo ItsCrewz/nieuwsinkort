@@ -90,14 +90,12 @@ export function kaartReis(id: string, openen: boolean) {
       if (laatste !== eigen) return;
       if (openen) artikel = soort ? meetArtikel() : null; else kaart = meetKaart(id, dy, doelkaart);
       if (!kaart || !artikel) return;
-      if (!openen) {
-        const r = kaart.el.getBoundingClientRect();
-        vouwNaar(root, new DOMRect(r.left, r.top + dy, r.width, r.height), artikel);
-      }
+      const r = openen ? null : kaart.el.getBoundingClientRect();
+      const eind = foto ? (openen ? artikel.foto : kaart.foto)?.getBoundingClientRect() : null;
+      if (r) vouwNaar(root, new DOMRect(r.left, r.top + dy, r.width, r.height), artikel);
       if (!soort) return;
       const zet = (v: string, w: string | number) => root.style.setProperty(v, String(w));
       if (foto) {
-        const eind = (openen ? artikel.foto : kaart.foto)?.getBoundingClientRect();
         if (!begin?.width || !begin.height || !eind?.width || !eind.height) return;
         // Gebruik in beide richtingen de artikelfoto. Schaal hem uniform tot hij de kaart bedekt en snijd de overmaat weg.
         const bestemming = { left: eind.left, top: eind.top + dy, width: eind.width, height: eind.height };
