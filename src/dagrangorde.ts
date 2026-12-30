@@ -184,13 +184,11 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     }
   };
   // Home kan ook een bekend groepslid tonen dat voor de score afvalt.
-  const leden1608 = new Set<string>();
   for (const groep of groepen) {
     if (!Array.isArray(groep)) continue;
     const ids = groep.filter((id) => typeof id === "string" && id);
     for (const id of ids) {
       if (!wortels.has(id)) wortels.set(id, id);
-      if (ids.length > 1) leden1608.add(id);
     }
     verbind(ids);
   }
@@ -221,19 +219,17 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     const item = leden.reduce((beste, lid) =>
       lid.t > beste.t || (lid.t === beste.t && lid.bijgewerkt && !beste.bijgewerkt) ? lid : beste);
     const aanvullingen: Aanvulling[] = [];
-    if (leden.some((lid) => lid !== item && leden1608.has(lid.id))) {
-      // Zonder inhoudelijke beoordeling kan elke ontbrekende zin een voorwaarde bevatten.
-      const gezien = new Set(kaartZinnen(item));
-      for (const lid of leden) {
-        if (lid === item || !leden1608.has(lid.id)) continue;
-        const nieuw: string[] = [];
-        for (const zin of kaartZinnen(lid)) {
-          if (gezien.has(zin)) continue;
-          nieuw.push(zin);
-          gezien.add(zin);
-        }
-        if (nieuw.length) aanvullingen.push({ tekstId: lid.id, tekst: nieuw.join(" ") });
+    // Zonder inhoudelijke beoordeling kan elke ontbrekende zin een voorwaarde bevatten.
+    const gezien = new Set(kaartZinnen(item));
+    for (const lid of leden) {
+      if (lid === item) continue;
+      const nieuw: string[] = [];
+      for (const zin of kaartZinnen(lid)) {
+        if (gezien.has(zin)) continue;
+        nieuw.push(zin);
+        gezien.add(zin);
       }
+      if (nieuw.length) aanvullingen.push({ tekstId: lid.id, tekst: nieuw.join(" ") });
     }
     const extraWoorden = aanvullingen.reduce((som, deel) => som + woordenVan({ samenvatting: deel.tekst }), 0);
     const woorden = woordenVan(item) + extraWoorden;

@@ -171,11 +171,13 @@ try {
     ai: "Ongeveer zeventig plekken zijn nu toegestaan voor vuurwerk.",
     samenvatting: "Het aantal plekken waar vuurwerk mag worden afgestoken is gestegen. Er zijn nu ongeveer zeventig locaties.",
   };
-  const vuurwerkUit = vergelijkDagrangorde([vuurwerk, later], later.t, [[vuurwerk.id, later.id]]);
-  for (const selectie of [vuurwerkUit.score, vuurwerkUit.tijdvolgorde]) {
-    assert.deepEqual(selectie.ids, [later.id]);
-    assert.deepEqual(selectie.aanvullingen.map(({ tekstId }) => tekstId), [vuurwerk.id]);
-    assert.match(selectie.aanvullingen[0].tekst, /Gemeenten hebben ontheffingen verleend op het landelijke vuurwerkverbod/);
+  for (const groepen of [[], [[vuurwerk.id, later.id]]]) {
+    const vuurwerkUit = vergelijkDagrangorde([vuurwerk, later], later.t, groepen);
+    for (const selectie of [vuurwerkUit.score, vuurwerkUit.tijdvolgorde]) {
+      assert.deepEqual(selectie.ids, [later.id]);
+      assert.deepEqual(selectie.aanvullingen.map(({ tekstId }) => tekstId), [vuurwerk.id]);
+      assert.match(selectie.aanvullingen[0].tekst, /Gemeenten hebben ontheffingen verleend op het landelijke vuurwerkverbod/);
+    }
   }
 
   const zonderSelectiePad = join(map, "zonder-selectie.json");

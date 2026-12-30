@@ -4,4 +4,4 @@
 - Laat expliciete #1608-groepen ook aparte bronkaarten verbinden, herken een document-ID naast andere bronlinks en baseer de bevestiging door officiële bronnen op de actieve primaire bronnenlijst.
 - Groepeer uitspraken op geldige ECLI’s en vergelijk de dagscore met zowel Home als de hoofdselectie per gebeurtenis, ook als ze verschillende kaarten van dezelfde groep tonen.
 - Bepaal de actualiteit aan de hand van het nieuwste groepslid, behoud voorwaarden bij tekstwissels en meet gemiste essentiële verhalen met een vooraf opgegeven dagbeoordeling. Vergelijk met de hoofdselectie uit de opname.
-- Leid de uitgever voor bevestiging af uit de geregistreerde feed en neem ontbrekende zinnen uit eerdere #1608-kaarten op in beide selecties. Rapporteer gemiste testlabels per opgenomen moment.
+- Leid de uitgever voor bevestiging af uit de geregistreerde feed en neem ontbrekende zinnen uit eerdere kaarten van dezelfde gebeurtenis op in beide selecties. Rapporteer gemiste testlabels per opgenomen moment.

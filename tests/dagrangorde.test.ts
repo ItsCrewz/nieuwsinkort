@@ -252,7 +252,8 @@ for (const volgorde of [[vroeg, laat, ander, zelfdeLink], [zelfdeLink, ander, la
   assert.equal(gebeurtenis.uitgevers, 4);
   assert.equal(gebeurtenis.delen.actualiteit, 1);
   assert.ok(gebeurtenis.uitleg.includes("bijgewerkt om 12:30"));
-  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(ander) + woordenVan(zelfdeLink));
+  assert.equal(uit.score.woorden, woordenVan(laat) + woordenVan(ander) + woordenVan(zelfdeLink) +
+    woordenVan({ kop: vroeg.kop, samenvatting: vroeg.samenvatting }));
   assert.deepEqual(uit.tijdvolgorde.ids, [laat.id, zelfdeLink.id]);
 }
 const intact = vergelijkDagrangorde([ander, vroeg], nu, [["m0000000", "a0000000"]]);
@@ -345,7 +346,7 @@ const basisVersies = vergelijkDagrangorde([nieuweVersie, oudereVersie], nu);
 assert.equal(basisVersies.kandidaten, 1);
 assert.equal(basisVersies.rangorde[0].uitgevers, 1);
 assert.equal(basisVersies.rangorde[0].score, 0.745);
-assert.equal(basisVersies.score.woorden, woordenVan(nieuweVersie));
+assert.equal(basisVersies.score.woorden, woordenVan(nieuweVersie) + woordenVan({ samenvatting: oudereVersie.samenvatting }));
 const versieMetExtraLink = { ...oudereVersie, bronnen: [bron("NOS"), bron("NOS", "https://nos.nl/extra")] };
 for (const invoer of [
   [oudereVersie, nieuweVersie], [nieuweVersie, versieMetExtraLink], [versieMetExtraLink, nieuweVersie],
