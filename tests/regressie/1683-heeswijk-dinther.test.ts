@@ -24,7 +24,7 @@ Object.defineProperty(globalThis, "caches", { configurable: true, value: { defau
 const datum = "2026-12-30T08:55:00Z";
 const uur = { gegenereerd: datum, items: [item] };
 const oudeBody = JSON.stringify({ ...uur, items: [leeg] });
-let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=5 ", " v=4 ");
+let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=6 ", " v=4 ");
 const sjabloon = readFileSync("index.html", "utf8");
 const env = {
   ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
@@ -61,8 +61,14 @@ try {
   const tekst = "Onderzoek wees uit dat er geen explosief lag. De bewoners mochten in de ochtend weer naar huis.";
   const nieuwBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: tekst }] });
   vooraf = voorafTekst(dag, await etag(nieuwBody), nieuwBody);
-  await lijst(context("/data.json"));
+  const tijdensVerversing = await detail(context(nieuwPad));
+  assert.equal(tijdensVerversing.status, 200);
   await wachtOpCache();
+  const tijdensHtml = await tijdensVerversing.text();
+  const momentopname = /<script type="application\/json" id="dagdata-start">([\s\S]*?)<\/script>/.exec(tijdensHtml)?.[1];
+  assert.ok(momentopname);
+  assert.deepEqual(JSON.parse(momentopname), data);
+  assert.ok(tijdensHtml.includes(`<p>${item.samenvatting}</p>`));
   assert.equal((await (await lijst(context("/data.json"))).json()).items[0].samenvatting, tekst);
   pagina = await detail(context(nieuwPad));
   assert.ok((await pagina.text()).includes(tekst));
@@ -78,12 +84,27 @@ try {
   assert.equal(pagina.headers.get("Location"), item.bronnen[0].href);
   assert.equal(pagina.headers.get("Cache-Control"), "no-store");
 
-  const vorigeVersie = { ...item, beelden: ["https://images.cdn.nos.nl/oud.jpg"], samenvatting: "De politie onderzoekt of het om een explosief gaat." };
-  const herzieneVersie = { ...item, kop: nieuweKop };
+  const vorigeVersie = { ...item, bijgewerkt: undefined, beelden: ["https://images.cdn.nos.nl/oud.jpg"], samenvatting: "De politie onderzoekt of het om een explosief gaat." };
+  const herzieneVersie = { ...item, bijgewerkt: undefined, kop: nieuweKop };
   const samengevoegd = merge({ gegenereerd: "2026-12-30T08:00:00Z", items: [vorigeVersie] }, { ...uur, items: [herzieneVersie] }).items[0];
   for (const veld of ["kop", "ai", "samenvatting", "punten", "beelden"]) {
     assert.deepEqual(samengevoegd[veld], herzieneVersie[veld], veld);
   }
+  // De vorige dag blijft vóór 06:00 bruikbaar ondanks de oude voorbereide respons.
+  vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=6 ", " v=4 ");
+  nu = Date.parse("2026-12-31T02:00:00Z");
+  const nacht = await lijst(context("/data.json"));
+  assert.equal(nacht.headers.get("X-Data-Verouderd"), null);
+  assert.equal((await nacht.json()).items[0].samenvatting, item.samenvatting);
+  await wachtOpCache();
+  assert.equal((await detail(context(nieuwPad))).status, 200);
+  await wachtOpCache();
+  nu = Date.parse("2026-12-31T05:00:00Z");
+  assert.equal((await detail(context(nieuwPad))).status, 301);
+  const ochtend = await lijst(context("/data.json"));
+  assert.equal(ochtend.headers.get("X-Data-Verouderd"), "1");
+  assert.equal((await ochtend.json()).items.length, 0);
+  await wachtOpCache();
 } finally {
   Date.now = oudeKlok;
   if (oudeCaches) Object.defineProperty(globalThis, "caches", oudeCaches);

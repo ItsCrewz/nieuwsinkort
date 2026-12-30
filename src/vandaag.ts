@@ -1,5 +1,5 @@
 // Publicatietijden en de Amsterdamse dag voor Worker en Pages.
-import { ams, amsTijdstip, midnight } from "./tijd";
+import { ams, amsTijdstip, midnight, vorigeDag } from "./tijd";
 
 export const TOEKOMST_MARGE = 15 * 60e3;
 export const TZ_MARGE = 2 * 3600e3 + TOEKOMST_MARGE;
@@ -32,12 +32,13 @@ export function afgeleideTijd(x: any, gen: number): number | null {
 }
 export const nieuwsteTijd = (leden: { d: number }[]) => Math.max(...leden.map((lid) => lid.d));
 
-export function alleenVandaag(data: any, now: number) {
+export function alleenVandaag(data: any, now: number, bewaarGisteren = false) {
   if (!data || typeof data !== "object") return data;
   const gen = Date.parse(data.gegenereerd || "");
   const vandaag = Number.isFinite(gen) && ams(gen).iso === ams(now).iso;
-  const grens = vandaag ? ams(gen).h * 60 + ams(gen).min + 20 : 0;
-  const dagBegin = vandaag ? midnight(now) : 0;
+  const artikeldag = vandaag || (bewaarGisteren && !dataVerouderd(data, now));
+  const grens = artikeldag ? ams(gen).h * 60 + ams(gen).min + 20 : 0;
+  const dagBegin = artikeldag ? midnight(gen) : 0;
   const oud = { items: 0, filmpjes: 0 };
   const out = { ...data, oud };
   for (const key of ["items", "filmpjes"] as const) {
@@ -45,8 +46,9 @@ export function alleenVandaag(data: any, now: number) {
     const gefilterd = lijst.filter((x: any) => {
       let keep = false;
       if (key !== "items" && x?.gisteren) { oud[key]++; return false; }
-      if (vandaag && x && Object.prototype.hasOwnProperty.call(x, "t")) { const t = publicatieTijd(x.t, now); keep = t != null && t >= dagBegin; }
-      else if (vandaag) {
+      const juisteDag = key === "items" ? artikeldag : vandaag;
+      if (juisteDag && x && Object.prototype.hasOwnProperty.call(x, "t")) { const t = publicatieTijd(x.t, now); keep = t != null && t >= dagBegin; }
+      else if (juisteDag) {
         const m = /^(\d{2}):(\d{2})$/.exec(x?.tijd || "");
         keep = !!m && +m[1] < 24 && +m[2] < 60 && +m[1] * 60 + +m[2] <= grens;
       }
@@ -125,5 +127,5 @@ export function dataVerouderd(data: unknown, nu = Date.now()): boolean {
   if (!Number.isFinite(g)) return true;
   const dag = ams(g).iso, vandaag = ams(nu);
   if (dag === vandaag.iso) return false;
-  return !(vandaag.h < 6 && dag === ams(nu - 24 * 3600e3).iso);
+  return !(vandaag.h < 6 && dag === vorigeDag(nu));
 }

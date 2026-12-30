@@ -48,14 +48,19 @@ for (const breedte of [390, 1440]) {
   for (const kleur of ["light", "dark"]) {
     test(`#1683 toont bijgewerkt artikel met foto op ${breedte}px (${kleur})`, async ({ page }) => {
       await page.setViewportSize({ width: breedte, height: 900 });
-      await page.emulateMedia({ colorScheme: kleur });
-      await serveer(page, { ...heeswijk, t: nu.getTime() });
+      await page.addInitScript((thema) => localStorage.setItem("nieuwsinkort-thema", thema), kleur);
+      const kop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
+      const pad = await serveer(page, { ...heeswijk, kop, t: nu.getTime() });
       await page.route("**/media/beeld/**", (route) => route.fulfill({ path: "public/icon-512.png" }));
-      await page.goto(artikelid.artikelPad(heeswijk, dag));
+      let dagdataVerzoeken = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/data.json") dagdataVerzoeken++; });
+      await page.goto(pad);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", kleur);
       const artikel = page.locator("article.detail");
-      await expect(artikel.getByRole("heading", { name: "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis" })).toBeVisible();
+      await expect(artikel.getByRole("heading", { name: kop })).toBeVisible();
       await expect(artikel.getByText(heeswijk.samenvatting, { exact: true })).toBeVisible();
       await expect.poll(() => artikel.locator("img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+      expect(dagdataVerzoeken).toBe(0);
     });
   }
 }
@@ -137,7 +142,9 @@ test.describe("iPhone-emulatie", () => {
     // #2812: geen zwevende balk meer; de deelknop zit in de actiebalk (.d-top) van de artikelpagina
     expect(await knop.evaluate((e) => !!e.closest(".d-top .d-acties") && !e.closest(".bronnen-balk"))).toBe(true);
     const b = await knop.boundingBox();
-    expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
+    // Een CSS-pixel kan door de browser als 43,999996 uit een transformatie komen.
+    expect(b.width).toBeGreaterThanOrEqual(44 - 0.001);
+    expect(b.height).toBeGreaterThanOrEqual(44 - 0.001);
     // staat bovenaan in beeld (naast "Terug"), binnen het scherm
     const vp = page.viewportSize();
     expect(b.x + b.width).toBeLessThanOrEqual(vp.width); expect(b.y + b.height).toBeLessThanOrEqual(vp.height);

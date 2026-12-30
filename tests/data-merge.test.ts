@@ -82,7 +82,7 @@ const grensTest = (gen: string, verwacht: "uur" | "statisch", statischBlijft = t
   assert.equal(uit.items.some((i: any) => i.kop === "Statisch"), statischBlijft);
 };
 t("merge 23:59 Amsterdam: uur-data van dezelfde dag wordt gemerged", grensTest("2026-10-29T23:50:00+01:00", "uur"), Date.parse("2026-10-29T23:59:00+01:00"));
-t("merge 00:30 Amsterdam: uur-data van gisteren wordt niet gebruikt (statisch blijft)", grensTest("2026-10-29T23:50:00+01:00", "statisch"), Date.parse("2026-10-30T00:30:00+01:00"));
+t("merge 00:30 Amsterdam: uur-data van gisteren blijft beschikbaar naast de routine van gisteren", grensTest("2026-10-29T23:50:00+01:00", "uur"), Date.parse("2026-10-30T00:30:00+01:00"));
 t("merge 00:30 Amsterdam: uur-data van de nieuwe dag wordt wel gebruikt, statische data van gisteren valt weg", grensTest("2026-10-30T00:20:00+01:00", "uur", false), Date.parse("2026-10-30T00:30:00+01:00"));
 
 

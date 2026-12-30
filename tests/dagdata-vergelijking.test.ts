@@ -27,7 +27,7 @@ try {
     ASSETS: { fetch: async () => Response.json(S) },
     NIEUWS: { get: async (key: string, _opties: unknown) => { gelezen.push(key); return waarden[key] ?? null; } },
   };
-  const vergelijk = async (naam: string, sleutels: string[]) => {
+  const vergelijk = async (naam: string, sleutels: string[], nacht = false) => {
     const ctx = { request: new Request("https://site.test/data.json"), env };
     gelezen.length = 0;
     const a = await oud(ctx);
@@ -41,7 +41,11 @@ try {
     const { hoofdselectie, ...overig } = JSON.parse(nieuwBody);
     assert.equal(overig.dag_samenvatting, undefined, "dagsamenvatting blijft verwijderd");
     delete oudBody.dag_samenvatting;
-    assert.deepEqual(overig, oudBody, `${naam}: overige body`);
+    if (nacht) {
+      assert.equal(overig.gegenereerd, H.gegenereerd);
+      assert.equal(overig.items[0].titel, H.items[0].titel);
+      assert.equal(overig.filmpjes[0].gisteren, true);
+    } else assert.deepEqual(overig, oudBody, `${naam}: overige body`);
     assert.deepEqual(hoofdselectie, { items: [], tekort: 10, woorden: 0, leestijd: 0 }, `${naam}: selectie`);
     assert.equal(b.headers.get("etag"), await etag(nieuwBody), `${naam}: ETag`);
     assert.ok(b.headers.get("etag"), `${naam}: ETag aanwezig`);
@@ -59,7 +63,7 @@ try {
   tijd += 15_000;
   await vergelijk("na dagwissel", ["data-vooraf"]);
   waarden["data-vooraf"] = null;
-  await vergelijk("dagwissel met oude uurdata", ["data-vooraf", "uur", "sv-klaar"]);
+  await vergelijk("dagwissel met oude uurdata", ["data-vooraf", "uur", "sv-klaar"], true);
 } finally {
   Date.now = echteTijd;
 }

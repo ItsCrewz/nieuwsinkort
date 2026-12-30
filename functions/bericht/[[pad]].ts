@@ -7,6 +7,7 @@ import { dagdataEdge, etag } from "../../src/dagdata";
 import { etagMatch } from "../../src/etagmatch";
 import { ams } from "../../src/tijd";
 import { GELDIG_TOT, nogGeldig, overzichtBeleid, datasetVerlopen } from "../../src/overzichtcache";
+import { magPubliceren } from "../../src/publicatie";
 import { veiligeBronlink } from "../../src/url";
 
 interface Env { NIEUWS?: { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }; ASSETS: { fetch(req: Request | string): Promise<Response> } }
@@ -23,7 +24,7 @@ const RUBRIEK: Record<string, string> = { nl: "Nederland", buitenland: "Buitenla
 const OG_PAD = /^\/bericht\/(\d{4}-\d{2}-\d{2})\/([a-z0-9]{8})-([a-z0-9-]+)\/og\.png$/;
 const OG_VERSIE = "1611a";
 type Bericht = Parameters<typeof berichtHtml>[1];
-const publiceerbaar = (i: Bericht | undefined): i is Bericht & { geverifieerd: true; alleenLink?: false } => i?.geverifieerd === true && !i.alleenLink;
+const publiceerbaar = (i: Bericht | undefined): i is Bericht & { geverifieerd: true; alleenLink?: false } => i?.geverifieerd === true && !i.alleenLink && magPubliceren(i);
 const leesDag = (ctx: Ctx, origin: string) => dagdataEdge({ ...ctx, request: new Request(`${origin}/data.json`) });
 async function ogTerugval(env: Env, origin: string): Promise<Response> {
   const r = await env.ASSETS.fetch(new Request(`${origin}/og-image.png`)).catch(() => null);
@@ -81,12 +82,13 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
   const tijdelijk = () => new Response("Data tijdelijk niet beschikbaar", { status: 503, headers: { ...basis, "Cache-Control": "no-store" } });
   let dag: { gegenereerd?: string; items?: Bericht[] };
-  let dagTag: string | null;
+  let dagTag: string | null, dagBody: string;
   try {
     const data = await leesDag(ctx, u.origin);
     if (!data.ok) return tijdelijk();
     dagTag = data.headers.get("ETag");
-    dag = await data.json();
+    dagBody = await data.text();
+    dag = JSON.parse(dagBody);
   } catch { console.error("bericht: dagdata laden mislukt"); return tijdelijk(); }
   if (!dag || typeof dag.gegenereerd !== "string" || !Number.isFinite(Date.parse(dag.gegenereerd)) || !Array.isArray(dag.items) || ams(Date.parse(dag.gegenereerd)).iso !== pad.dag) return tijdelijk();
   const items = dag.items;
@@ -101,7 +103,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const canoniek = artikelPad(item, pad.dag);
   if (u.pathname !== canoniek) return redirect(301, `${canoniek}${u.search}`, "no-store");
   // Hergebruik HTML alleen als de gedeelde dagdata nog dezelfde versie heeft.
-  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=1683&dag=${encodeURIComponent(dagTag)}`) : null;
+  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=1683b&dag=${encodeURIComponent(dagTag)}`) : null;
   const bestaand = sleutel && await cache?.match(sleutel).catch(() => undefined);
   const naarClient = (r: Response) => {
     const headers = new Headers(r.headers);
@@ -120,7 +122,10 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const tekst = await sjabloon.text().catch(() => { console.error("bericht: sjabloon lezen mislukt"); return null; });
   if (tekst === null) return terugval();
   const verwant = !item.cat ? [] : items.filter((i) => i !== item && publiceerbaar(i) && i.cat === item.cat && heeftArtikelId(i) && indexeerbaar(i) && i.kop).slice(0, 5); // interne links naar dezelfde rubriek
-  const html = berichtHtml(tekst, item, pad.dag, verwant), tag = await etag(html);
+  // De app start met dezelfde momentopname, ook als /data.json ondertussen is ververst.
+  const sjabloonMetData = tekst.replace('<script type="application/json" id="dagdata-start"></script>',
+    () => `<script type="application/json" id="dagdata-start">${dagBody.replace(/</g, "\\u003c")}</script>`);
+  const html = berichtHtml(sjabloonMetData, item, pad.dag, verwant), tag = await etag(html);
   const nuMs = Date.now();
   if (datasetVerlopen(dag.gegenereerd, nuMs)) return redirect(301, `/${u.search}`, "public, max-age=86400");
   const beleid = overzichtBeleid(start, nuMs, dag.gegenereerd);

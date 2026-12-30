@@ -33,12 +33,20 @@
     </script>
     <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="application/json" id="dagdata-start"></script>
     <script>
       // data.json meteen ophalen, parallel aan het JS-bundel; useData (src/vroeg.ts) hergebruikt de promise
       // AbortController op window (L1): de app breekt deze eerste aanvraag af bij een time-out; zonder no-cache, ETag/edgecache volstaan
-      window.__vroegAfbreek = new AbortController();
-      window.__vroegData = fetch("/data.json", { signal: window.__vroegAfbreek.signal });
-      window.__vroegData.catch(function () {});
+      (function () {
+        var dagdata = document.getElementById("dagdata-start").textContent;
+        if (dagdata) {
+          window.__vroegData = Promise.resolve(new Response(dagdata));
+        } else {
+          window.__vroegAfbreek = new AbortController();
+          window.__vroegData = fetch("/data.json", { signal: window.__vroegAfbreek.signal });
+          window.__vroegData.catch(function () {});
+        }
+      })();
       // thema vóór het renderen zetten: standaard licht; alleen een bewaarde keuze maakt het donker (nooit via het OS)
       (function () {
         var t = null;

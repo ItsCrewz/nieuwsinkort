@@ -101,7 +101,7 @@ for (const teken of ["😀", "𐐷"]) {
   }
   for (const lengte of [108, 109, 110]) {
     const kop = "a".repeat(lengte) + teken + '</script> & "nieuws"';
-    const html = berichtHtml(sjabloon, { kop, ai: "b".repeat(153) + teken + "verder" }, "2026-11-15");
+    const html = berichtHtml(sjabloon, { geverifieerd: true, kop, ai: "b".repeat(153) + teken + "verder" }, "2026-11-15");
     const inhoud = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1];
     const json = JSON.parse(inhoud);
     assert.equal(json.headline, "a".repeat(lengte === 109 ? 109 : 108) + (lengte === 108 ? teken : lengte === 110 ? "aa" : ""));

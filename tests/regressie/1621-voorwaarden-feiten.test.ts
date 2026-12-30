@@ -83,8 +83,11 @@ const omschrijving = (html: string) => /<meta name="description" content="([^"]*
 assert.equal(omschrijving(berichtHtml(FIX, { ...pub, ai: lang, samenvatting: geldSom.ai }, dag)), geldSom.ai);
 assert.equal(omschrijving(berichtHtml(FIX, pub, dag)), geldSom.ai);
 const samengesteld = { ...pub, ai: paren[3][3], bronnen: [{ ...b, ft: "De subsidie voor huurders", fd: geld }] };
-// #1683: bij publicatie geen voorwaardencontrole meer tegen feedtekst (vals alarm op teasers).
-assert.equal(veiligePublicatie({ items: [samengesteld] }).items[0], samengesteld);
+const terugval = veiligePublicatie({ items: [samengesteld] }).items[0];
+assert.equal((terugval as typeof pub & { alleenLink?: boolean }).alleenLink, true);
+assert.equal(terugval.samenvatting, "");
+const teaser = { ...pub, bronnen: [{ ...b, ft: "De subsidie voor huurders", fd: "De gemeente opent een aanvraagloket." }] };
+assert.equal(veiligePublicatie({ items: [teaser] }).items[0], teaser);
 const link = veiligGepubliceerdItem({ ...pub, alleenLink: true, geverifieerd: false });
 assert.deepEqual(feitVelden(link), ["Lees bij Voorbeeld", "Lees bij Voorbeeld"]);
 assert.equal(omschrijving(berichtHtml(FIX, link, dag)), "Het nieuws van vandaag in het kort.");

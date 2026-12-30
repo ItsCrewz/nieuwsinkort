@@ -103,12 +103,15 @@ try {
   await grens("2026-11-04T23:30:00Z", "2026-11-04", 200); // 00:30 op 05-11, gisteren < 06:00
   zet("2026-11-04T12:00:00Z");
 
-  // ruw en politiek: noindex en geen letterlijke feedtekst in beschrijving of body
-  for (const extra of [{ ruw: true }, { cat: "politiek" }]) {
-    const x = { ...item, ...extra, ai: "Letterlijke feedtekst.", samenvatting: "Meer letterlijke feedtekst.", punten: ["Letterlijk punt"] };
-    const h = berichtHtml(sjabloon, x, dag);
-    assert.ok(/<meta name="robots" content="noindex"/.test(h)); assert.ok(!h.includes("Letterlijke feedtekst")); assert.ok(!h.includes("Letterlijk punt"));
-  }
+  // Politieke artikelen houden hun gecontroleerde tekst en blijven noindex.
+  const politiek = { ...item, cat: "politiek" };
+  const politiekeHtml = berichtHtml(sjabloon, politiek, dag);
+  assert.match(politiekeHtml, /<meta name="robots" content="noindex"/);
+  assert.ok(politiekeHtml.includes(`<p>${item.samenvatting}</p>`));
+  assert.doesNotMatch(berichtHtml(sjabloon, { ...item, ruw: true }, dag), /<p>Eigen samenvatting/);
+  const politiekePagina = await bezoek(maakEnv(dag, [politiek], { reads: 0 }), pad, wu);
+  assert.equal(politiekePagina.status, 200);
+  assert.ok((await politiekePagina.text()).includes(`<p>${item.samenvatting}</p>`));
   assert.ok(berichtHtml(sjabloon, item, dag).includes("max-image-preview:large"));
   // eigen logo als og:image, nooit de bronfoto; ongeldige t geeft geen crash
   const h = berichtHtml(sjabloon, { ...item, t: "geen-datum", beelden: ["https://bron.nl/foto.jpg"] } as any, dag);

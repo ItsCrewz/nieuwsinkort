@@ -64,7 +64,7 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   // De voorbewerkte respons moet ook dezelfde selectieregels hebben als Pages.
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=5 rubriek=3 selectie=2\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=6 rubriek=3 selectie=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -132,42 +132,51 @@ function etagPast(kop: string | null, tag: string) {
   return [...kop.matchAll(/(?:^|,)[ \t]*(?:W\/)?("[\x21\x23-\x7e\x80-\xff]*")[ \t]*(?=,|$)/g)].some((m) => m[1] === waarde);
 }
 
-export function merge(S: any, H: any) {
+export function merge(S: any, H: any, nu = Date.now()) {
   S = zonderOverzichten(S);
   H = zonderOverzichten(H);
-  const nu = Date.now(), vandaag = ams(nu).iso;
   const uurTijd = typeof H?.gegenereerd === "string" ? Date.parse(H.gegenereerd) : NaN;
-  if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dag(H.gegenereerd) !== vandaag) return S;
-  const sOk = S && dag(S.gegenereerd) === vandaag;
+  if (!Number.isFinite(uurTijd) || uurTijd > nu + TOEKOMST_MARGE || dataVerouderd(H, nu)) return S;
+  const uurDag = ams(uurTijd).iso;
+  const statischeDag = S?.gegenereerd ? dag(S.gegenereerd) : "";
+  if (statischeDag === ams(nu).iso && statischeDag > uurDag) return S;
+  const sOk = statischeDag === uurDag;
   const base = sOk ? { ...S } : { items: [], filmpjes: [] };
   const geblokkeerd = new Set<string>(Array.isArray(H.ytGeblokkeerd) ? H.ytGeblokkeerd : []);
   const toegestaan = (v: any) => {
     const id = youtubeId(v.embed || "") || youtubeId(v.href || "");
     return !id || !geblokkeerd.has(id);
   };
-  const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
+  const routineTijd = sOk ? Date.parse(S.gegenereerd) : -Infinity;
+  const hNieuwer = uurTijd > routineTijd;
+  const routine: any[] = (corrigeerData(metOorspronkelijkeKoppen(base, H)).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
-  const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
+  const ids = routine.map((i) => i.id);
+  const uurItems = corrigeerData(metOorspronkelijkeKoppen(alleenVandaag(H, nu, true), base)).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
   const nieuw = uurItems.filter((i: any) => {
     if (officieleKaart(i)) return true;
     const uurLinks = links(i);
-    const matches = sLinks.map((set, n) => uurLinks.some((link: string) => set.has(link)) ? n : -1).filter((n) => n >= 0);
+    const id = typeof i.id === "string" && /^[a-z0-9]{8}$/.test(i.id) ? i.id : "";
+    const matches = sLinks.map((set, n) => ((id && id === ids[n]) || uurLinks.some((link: string) => set.has(link))) ? n : -1).filter((n) => n >= 0);
     if (!matches.length) return true;
     for (const n of matches) {
       const bestaand = routine[n];
-      const bronnen = [...(bestaand.bronnen || [])];
-      const gezien = new Set<string>(links(bestaand));
-      for (const bron of i.bronnen || []) {
+      const herzien = i.kop !== bestaand.kop || (i.bijgewerkt && i.bijgewerkt !== bestaand.bijgewerkt);
+      const eenduidigeMatch = matches.length === 1 || (id && id === ids[n]);
+      const kiesUur = hNieuwer && i.geverifieerd === true && herzien && eenduidigeMatch;
+      const eerste = kiesUur ? i : bestaand, tweede = kiesUur ? bestaand : i;
+      const bronnen = [...(eerste.bronnen || [])];
+      const gezien = new Set<string>(links(eerste));
+      for (const bron of tweede.bronnen || []) {
         const link = typeof bron?.href === "string" ? norm(bron.href) : "";
         if (link && !gezien.has(link)) { bronnen.push(bron); gezien.add(link); }
       }
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
       sLinks[n] = gezien;
       // Bij een herziening of terugval horen kop, tekst en foto's bij de gekozen versie.
-      if (hNieuwer && i.bijgewerkt && i.geverifieerd === true) {
-        routine[n] = { ...i, bronnen, ...(feitContext.length ? { feitContext } : {}) };
+      if (kiesUur || (herzien && routineTijd > uurTijd && !bestaand.alleenLink)) {
+        routine[n] = { ...eerste, bronnen, ...(feitContext.length ? { feitContext } : {}) };
         continue;
       }
       if (bestaand.alleenLink || i.alleenLink) {
@@ -175,10 +184,10 @@ export function merge(S: any, H: any) {
         routine[n] = { ...kies, bronnen, ...(feitContext.length ? { feitContext } : {}) };
         continue;
       }
-      const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
-      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
       const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
+      const beelden = (zelfde || routineTijd === uurTijd) ? [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))] : [];
+      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer"]) {
         const waarde = i[veld];
         const bruikbaar = Array.isArray(waarde) ? waarde.length > 0 : typeof waarde === "string" && !!waarde.trim();
@@ -208,10 +217,9 @@ export function merge(S: any, H: any) {
   // Nieuwe filmpjes van het uur (na de routine), plus alle Instagram-reels (die zijn altijd van nieuwsaccounts).
   // Per soort (Shorts/Journaals) apart begrensd, zodat de ene soort de andere niet wegdrukt.
   // Bij een geldige t telt het volledige moment; alleen zonder bruikbare t (oudere data) de klokstring.
-  const sMs = sOk ? Date.parse(S.gegenereerd) : NaN;
   const naRoutine = (v: any) => {
     const t = publicatieTijd(v.t, nu);
-    return t != null && Number.isFinite(sMs) ? t >= sMs : (v.tijd || "") >= sTijd;
+    return t != null && Number.isFinite(routineTijd) ? t >= routineTijd : (v.tijd || "") >= sTijd;
   };
   const extra = (H.filmpjes || []).filter((v: any) => !sV.has(v.href) && (!sOk || v.gisteren || v.bron === "Instagram" || naRoutine(v)));
   const extraF = [...extra.filter((v: any) => v.soort !== "journaal").slice(0, 12), ...extra.filter((v: any) => v.soort === "journaal").slice(0, 10)];
@@ -249,8 +257,8 @@ export function merge(S: any, H: any) {
 }
 
 export async function berekenBody(S: any, H: any, sv: any, nu = Date.now()) {
-  let out = merge(S, H);
-  out = alleenVandaag(out, nu);
+  let out = merge(S, H, nu);
+  out = alleenVandaag(out, nu, true);
   out = schoon(out);
   if (sv?.klaar) out = { ...out, samenvattingen: sv.klaar };
   return JSON.stringify(slim(metHoofdselectie(out, nu)));
@@ -263,11 +271,11 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
       const vooraf = await begrens(env.NIEUWS.get("data-vooraf", kvOpt("text")), wacht.kv);
       if (vooraf && (vooraf.slice(0, 10) === dag() || (ams().h < 6 && vooraf.slice(0, 10) === vorigeDag())) && vooraf[10] === "\n") {
         const einde = vooraf.indexOf("\n", 11);
-        // Versie 4 kan geverifieerde tekst al hebben weggegooid. Lees dan de oorspronkelijke uurdata.
-        if (einde > 11 && !vooraf.slice(11, einde).endsWith(" v=4 rubriek=3 selectie=2")) {
+        // V4 kan tekst kwijt zijn, v5 omzeilde de voorwaardencontrole. Lees hun oorspronkelijke uurdata.
+        if (einde > 11 && !/ v=[45] rubriek=3 selectie=2$/.test(vooraf.slice(11, einde))) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=5 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=6 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -344,7 +352,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   if (!out || !Array.isArray(out.items)) return onbeschikbaar();
   // De cachegrens hoort bij het filtermoment (niet bij het eind van de async stappen); wordt 10:00 tijdens het verwerken bereikt, dan opnieuw filteren.
   let nuFilter = Date.now();
-  try { out = alleenVandaag(out, nuFilter); } catch { console.error("data.json: dagfilter mislukt"); }
+  try { out = alleenVandaag(out, nuFilter, true); } catch { console.error("data.json: dagfilter mislukt"); }
   let eind = nuFilter + videoCacheMs(out, nuFilter);
   try { out = schoon(out); } catch { console.error("data.json: opschonen mislukt"); /* ongeschoond is beter dan niets */ }
   // vooraf gemaakte video-samenvattingen (uur-Worker): meteen meesturen, dan opent het onderblad direct
@@ -355,7 +363,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   const nu2 = Date.now();
   if (nu2 >= eind) {
     nuFilter = nu2;
-    try { out = alleenVandaag(out, nuFilter); } catch { console.error("data.json: dagfilter mislukt"); }
+    try { out = alleenVandaag(out, nuFilter, true); } catch { console.error("data.json: dagfilter mislukt"); }
     eind = nuFilter + videoCacheMs(out, nuFilter);
   }
   const body = JSON.stringify(slim(metHoofdselectie(out, nuFilter)));
@@ -383,7 +391,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v1683-verif5-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v1683-verif6-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {
