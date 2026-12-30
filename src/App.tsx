@@ -121,7 +121,7 @@ export default function App() {
   const prevSel = useRef(route.selected);
   const lijstPlek = useRef({ view: route.view, y: 0 });
   const bewaarLijstPlek = useCallback(() => { lijstPlek.current.y = window.scrollY; }, []);
-  const meetVoorScroll = useRef<(dy: number) => void>();
+  const meetVoorScroll = useRef<(dy: number, doelkaart?: HTMLElement) => void>();
   const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
 
   const geopendeHerhaalrij = useRef<string | null>(null);
@@ -133,16 +133,16 @@ export default function App() {
     if (was === route.selected) return;
     const hoogte = window.innerHeight;
     const maxY = Math.max(0, document.documentElement.scrollHeight - hoogte);
-    const scroll = (doel: number) => {
+    const scroll = (doel: number, doelkaart?: HTMLElement) => {
       const y = Math.max(0, Math.min(doel, maxY));
-      meetVoorScroll.current?.(window.scrollY - y);
+      meetVoorScroll.current?.(window.scrollY - y, doelkaart);
       window.scrollTo(0, y);
     };
     if (route.selected) scroll(0);
     else if (was) {
       const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].filter((el) => el.getClientRects().length > 0);
       const herhaalrij = was === geopendeHerhaalrij.current && kaarten.find((el) => el.classList.contains("besproken-herhaal"));
-      // De focus wijst ook de eindkaart van de inklapanimatie aan.
+      // Focus en inklapanimatie gebruiken dezelfde kaart.
       const n = herhaalrij || kaarten[0];
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
       const y = Math.min(plek.y, maxY);
@@ -151,8 +151,8 @@ export default function App() {
           const r = n.getBoundingClientRect();
           const top = r.top + window.scrollY;
           // Kies de scrollbestemming vóór de write, ook als de lijst intussen korter is.
-          scroll(top + r.height < y || top > y + hoogte ? top + (r.height - hoogte) / 2 : y);
-        } else meetVoorScroll.current?.(0);
+          scroll(top + r.height < y || top > y + hoogte ? top + (r.height - hoogte) / 2 : y, n);
+        } else meetVoorScroll.current?.(0, n);
         // Focus terug op de link/kaart (toetsenbord, schermlezer)
         const f = n instanceof HTMLAnchorElement ? n : n.querySelector<HTMLElement>("a[href]") ?? n;
         if (f === n && !n.hasAttribute("tabindex")) n.tabIndex = -1;

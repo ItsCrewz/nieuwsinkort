@@ -1,42 +1,60 @@
 const wacht = new Set<HTMLElement>();
+let gepland = false;
 
 export function fitCard(el: HTMLElement) {
-  if (!wacht.size) requestAnimationFrame(pasKaarten);
   wacht.add(el);
+  if (gepland) return;
+  gepland = true;
+  requestAnimationFrame(bereidKaartenVoor);
 }
 
-function pasKaarten() {
-  // Herstellen, meten en opnieuw passen gebeurt in hetzelfde frame: zo is er nooit een ongepaste paint.
-  const kaarten = [...wacht];
+function bereidKaartenVoor() {
+  const kaarten = [...wacht].flatMap((el) => {
+    const body = el.querySelector<HTMLElement>(".nc-body");
+    if (!el.isConnected || !body) return [];
+    if (!el.classList.contains("fit-imgsm")) return [{ el, body, meetvak: body }];
+
+    // Meet een kopie zodat een gepaste kaart tijdens het herpassen de leespositie behoudt.
+    const meetvak = body.cloneNode() as HTMLElement;
+    for (const kind of body.children) meetvak.append(kind.cloneNode(!kind.classList.contains("nc-img")));
+    meetvak.classList.add("nc-meet");
+    meetvak.inert = true;
+    meetvak.querySelectorAll<HTMLElement>(".nc-pts li[hidden]").forEach((li) => { li.hidden = false; });
+    meetvak.querySelector(".nc-sum")?.classList.remove("clamp");
+    el.append(meetvak);
+    return [{ el, body, meetvak }];
+  });
   wacht.clear();
-  const standen = kaarten.map((el) => el.scrollTop);
-  kaarten.forEach(herstel);
-  // Lees alle natuurlijke maten vóór de eerste schrijfactie van het passen.
-  for (const schrijf of kaarten.map(meetKaart)) schrijf?.();
-  kaarten.forEach((el, i) => { if (standen[i]) el.scrollTop = standen[i]; });
+  // Elk frame heeft één fase: voorbereiden, alle maten lezen, of de uitkomst toepassen.
+  requestAnimationFrame(() => {
+    const schrijvers = kaarten.map(({ el, meetvak }) => meetKaart(el, meetvak));
+    requestAnimationFrame(() => {
+      kaarten.forEach(({ el, body, meetvak }, i) => {
+        if (meetvak !== body) meetvak.remove();
+        if (el.isConnected) schrijvers[i]?.(body);
+      });
+      gepland = false;
+      if (wacht.size) {
+        gepland = true;
+        bereidKaartenVoor();
+      }
+    });
+  });
 }
 
-function herstel(el: HTMLElement) {
-  el.classList.remove("fit-imgsm", "fit-imgxs", "fit-noimg", "fit-nopts", "fit-scroll");
-  el.querySelectorAll<HTMLElement>(".nc-pts li").forEach((li) => (li.hidden = false));
-  el.querySelector(".nc-sum")?.classList.remove("clamp");
-}
-
-function meetKaart(el: HTMLElement) {
+function meetKaart(el: HTMLElement, body: HTMLElement) {
   const ruimte = el.clientHeight;
-  const body = el.querySelector<HTMLElement>(".nc-body");
-  if (!ruimte || !body) return;
+  if (!ruimte) return;
   const css = getComputedStyle(el);
   let over = body.offsetHeight + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) - ruimte;
-  if (over <= 1) return;
-
-  const img = el.querySelector<HTMLElement>(".nc-img");
+  const past = over <= 1;
+  const img = past ? null : body.querySelector<HTMLElement>(".nc-img");
   const foto = img?.offsetHeight ?? 0;
   // De maximale fotohoogten zijn 38, 24 en 16 cqh (index.css).
   const maxFoto = img ? parseFloat(getComputedStyle(img).maxHeight) : 0;
   const klein = Math.min(foto, maxFoto * 24 / 38);
   over -= foto - klein;
-  const punten = [...el.querySelectorAll<HTMLElement>(".nc-pts li")];
+  const punten = [...body.querySelectorAll<HTMLElement>(".nc-pts li")];
   const lijst = punten[0]?.parentElement;
   const gat = lijst ? parseFloat(getComputedStyle(lijst).rowGap) : 0;
   const tussenruimte = parseFloat(getComputedStyle(body).rowGap);
@@ -47,7 +65,7 @@ function meetKaart(el: HTMLElement) {
   const geenPunten = over > 1 && !!lijst;
   if (geenPunten) over -= tussenruimte;
 
-  const sum = el.querySelector<HTMLElement>(".nc-sum");
+  const sum = body.querySelector<HTMLElement>(".nc-sum");
   let regels = 0;
   if (over > 1 && sum) {
     const regelhoogte = parseFloat(getComputedStyle(sum).lineHeight);
@@ -60,16 +78,18 @@ function meetKaart(el: HTMLElement) {
   if (extraKlein) over -= klein - xs;
   const geenFoto = over > 1 && !!img;
   if (geenFoto) over -= xs + tussenruimte;
-  return () => {
-    el.classList.add("fit-imgsm");
-    for (const punt of punten.slice(zichtbaar)) punt.hidden = true;
-    if (geenPunten) el.classList.add("fit-nopts");
-    if (regels && sum) {
-      sum.style.setProperty("--sum-lines", String(regels));
-      sum.classList.add("clamp");
+  return (inhoud: HTMLElement) => {
+    el.classList.toggle("fit-imgsm", !past);
+    el.classList.toggle("fit-nopts", geenPunten);
+    el.classList.toggle("fit-imgxs", extraKlein);
+    el.classList.toggle("fit-noimg", geenFoto);
+    el.classList.toggle("fit-scroll", over > 1);
+    inhoud.querySelectorAll<HTMLElement>(".nc-pts li").forEach((punt, i) => { punt.hidden = i >= zichtbaar; });
+    const samenvatting = inhoud.querySelector<HTMLElement>(".nc-sum");
+    if (samenvatting) {
+      if (regels) samenvatting.style.setProperty("--sum-lines", String(regels));
+      samenvatting.classList.toggle("clamp", !!regels);
     }
-    if (extraKlein) el.classList.add("fit-imgxs");
-    if (geenFoto) el.classList.add("fit-noimg");
-    if (over > 1) el.classList.add("fit-scroll");
+    el.classList.add("fit-klaar");
   };
 }

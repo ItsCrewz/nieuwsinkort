@@ -163,6 +163,27 @@ for (const [scherm, viewport] of Object.entries(vensters)) {
   }
 }
 
+test("Terug klapt in naar de aangeklikte herhaalrij als ook Meest besproken in beeld staat", async ({ page }) => {
+  // Zo hoog dat beide exemplaren tegelijk in beeld staan.
+  await page.setViewportSize({ width: 390, height: 6000 });
+  await metData(page, true);
+  await page.goto("#/");
+  await page.addStyleTag({ content: ".besproken { display: flex !important; }" });
+  const kaart = page.locator("article.kaart.rij.besproken-herhaal").first();
+  const id = await kaart.getAttribute("data-id");
+  await expect(page.locator(`.besproken article[data-id="${id}"]`)).toBeInViewport();
+  await expect(kaart).toBeInViewport();
+  await kaart.locator("a.verhaal-link").click();
+  await reis(page, 1);
+  await schoon(page);
+  await page.locator(".detail .back").click();
+  const terug = await reis(page, 2);
+  await schoon(page);
+  const { x, y, width, height } = await kaart.boundingBox();
+  expect(terug.blad).toHaveLength(4);
+  terug.blad.forEach((maat, i) => expect(Math.abs(maat - [x, y, width, height][i])).toBeLessThan(1.5));
+});
+
 test("Home slaat complete kaarten buiten beeld over en bewaart de ruimte", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await metData(page, true);

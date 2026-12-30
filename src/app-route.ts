@@ -34,7 +34,7 @@ export function markeerFeed(id: string) {
   else if (st && "feed" in st) { const { feed: _weg, ...rest } = st; window.history.replaceState(rest, ""); }
 }
 
-export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void, bewaarLijstPlek: () => void, meetVoorScroll: { current: ((dy: number) => void) | undefined }) {
+export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void, bewaarLijstPlek: () => void, meetVoorScroll: { current: ((dy: number, doelkaart?: HTMLElement) => void) | undefined }) {
   const routeRef = useRef(route);
   routeRef.current = route;
 

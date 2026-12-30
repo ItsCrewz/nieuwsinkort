@@ -25,9 +25,10 @@ const maat = (el: HTMLElement | null) => {
 };
 
 /** De kaart van dit bericht. Een bericht kan twee keer op de voorpagina staan: de aangeklikte (focus) gaat voor, anders de eerste in beeld. */
-function meetKaart(id: string, dy = 0) {
-  const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].filter((el) => inBeeld(el, dy));
-  const el = kaarten.find((k) => k.contains(document.activeElement)) ?? kaarten[0];
+function meetKaart(id: string, dy = 0, doelkaart?: HTMLElement) {
+  const kaarten = doelkaart ? [doelkaart] : [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)];
+  const zichtbaar = kaarten.filter((el) => inBeeld(el, dy));
+  const el = zichtbaar.find((k) => k.contains(document.activeElement)) ?? zichtbaar[0];
   if (!el) return null;
   const foto = el.querySelector<HTMLElement>(".row-img, .held-beeld, .nc-img");
   const hoek = foto ? getComputedStyle(foto).borderTopLeftRadius : "";
@@ -85,9 +86,9 @@ export function kaartReis(id: string, openen: boolean) {
   const begin = foto ? (kaart ?? artikel)?.foto?.getBoundingClientRect() : null;
   if (soort) (kaart ?? artikel)?.el.setAttribute("data-reis", soort);
   return {
-    na(dy: number) {
+    na(dy: number, doelkaart?: HTMLElement) {
       if (laatste !== eigen) return;
-      if (openen) artikel = soort ? meetArtikel() : null; else kaart = meetKaart(id, dy);
+      if (openen) artikel = soort ? meetArtikel() : null; else kaart = meetKaart(id, dy, doelkaart);
       if (!kaart || !artikel) return;
       if (!openen) {
         const r = kaart.el.getBoundingClientRect();
