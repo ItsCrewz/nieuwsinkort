@@ -3,7 +3,7 @@
 // Dit bestand wijst alleen aan wat reist (data-reis) en meet begin en eind; de beweging zelf staat in kaartreis-stijl.ts.
 import { REIS_CSS } from "./kaartreis-stijl";
 
-const VARS = ["--kr", "--kx", "--ky", "--ks"];
+const VARS = ["--kr", "--kx", "--ky", "--ks", "--fx", "--fy", "--fw", "--fh", "--fvan"];
 let laatste: object | null = null;
 let stijl: HTMLStyleElement | null = null;
 const zetStijl = () => {
@@ -50,6 +50,7 @@ export function kaartReis(id: string, openen: boolean) {
   const eigen = (laatste = {});
   const wis = () => {
     document.querySelectorAll("[data-reis]").forEach((el) => el.removeAttribute("data-reis"));
+    delete root.dataset.reisFoto;
     VARS.forEach((v) => root.style.removeProperty(v));
   };
   wis(); // een ingehaalde reis laat zo nooit een dubbele view-transition-name achter
@@ -59,6 +60,7 @@ export function kaartReis(id: string, openen: boolean) {
   const foto = openen ? !!kaart?.foto : inBeeld(artikel?.foto) && !artikel?.foto?.querySelector(".bl-track")?.scrollLeft;
   const kop = openen && !!kaart?.kop && !kaart.foto;
   const soort = foto ? "foto" : kop ? "kop" : "";
+  const begin = foto ? (kaart ?? artikel)?.foto?.getBoundingClientRect() : null;
   if (soort) (kaart ?? artikel)?.el.setAttribute("data-reis", soort);
   return {
     na() {
@@ -67,10 +69,17 @@ export function kaartReis(id: string, openen: boolean) {
       if (!kaart || !artikel) return;
       const zet = (v: string, w: string | number) => root.style.setProperty(v, String(w));
       if (foto) {
-        if (!kaart.foto || !artikel.foto) return;
+        const eind = (openen ? artikel.foto : kaart.foto)?.getBoundingClientRect();
+        if (!begin?.width || !begin.height || !eind?.width || !eind.height) return;
+        zet("--fx", `${eind.left}px`);
+        zet("--fy", `${eind.top}px`);
+        zet("--fw", `${eind.width}px`);
+        zet("--fh", `${eind.height}px`);
+        zet("--fvan", `translate(${begin.left - eind.left}px,${begin.top - eind.top}px) scale(${begin.width / eind.width},${begin.height / eind.height})`);
+        root.dataset.reisFoto = "";
         zet("--kr", kaart.hoek);
         // De kaart kent vaak alleen een kleine versie: die ligt achter de grote foto tot die geladen is.
-        const plek = openen && kaart.bron ? artikel.foto.querySelector<HTMLElement>(".bl-slide") : null;
+        const plek = openen && kaart.bron ? artikel.foto?.querySelector<HTMLElement>(".bl-slide") : null;
         if (plek) plek.style.background = `center/cover url(${JSON.stringify(kaart.bron)})`;
       } else {
         if (kaart.foto || artikel.foto || !kaart.kop || !artikel.kop) return;

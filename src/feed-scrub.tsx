@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { scrubDoel } from "./scrub";
 import type { Bar, SeekRef } from "./feed-bar";
 
@@ -14,7 +14,9 @@ const fmt = (t: number) => {
 export function Scrub({ bar, barEl, seek, enabled, title }: { bar: Bar; barEl: React.RefObject<HTMLSpanElement>; seek: SeekRef; enabled: boolean; title: string }) {
   const hit = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ p: number; d: number } | null>(null);
-  const st = useRef<{ id: number; p: number } | null>(null);
+  const st = useRef<{ id: number; p: number; links: number; breedte: number; duur: number } | null>(null);
+  const frame = useRef(0);
+  useEffect(() => () => { if (frame.current) cancelAnimationFrame(frame.current); }, []);
   // aria-valuenow/-text: de balk zelf beweegt buiten React om, dus lees de stand bij focus en na toetsen/slepen
   const [pos, setPos] = useState({ t: 0, d: 0 });
   const lees = (t?: number) => {
@@ -22,10 +24,7 @@ export function Scrub({ bar, barEl, seek, enabled, title }: { bar: Bar; barEl: R
     const d = api?.dur() ?? 0;
     setPos(d > 0 && isFinite(d) ? { t: Math.min(d, Math.max(0, t ?? api!.cur())), d } : { t: 0, d: 0 });
   };
-  const ratio = (x: number) => {
-    const r = hit.current!.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (x - r.left) / (r.width || 1)));
-  };
+  const ratio = (x: number, links: number, breedte: number) => Math.min(1, Math.max(0, (x - links) / (breedte || 1)));
   const preview = (p: number, d: number) => {
     bar.set(p * d, d, false);
     setDrag({ p, d });
@@ -34,15 +33,16 @@ export function Scrub({ bar, barEl, seek, enabled, title }: { bar: Bar; barEl: R
     const api = seek.current;
     const d = api?.dur() ?? 0;
     e.stopPropagation();
-    if (!api || !(d > 0) || !isFinite(d)) return;
+    if (st.current || !api || !(d > 0) || !isFinite(d)) return;
+    const { left, width } = e.currentTarget.getBoundingClientRect();
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       /* oude browsers */
     }
-    const p = ratio(e.clientX);
-    st.current = { id: e.pointerId, p };
+    const p = ratio(e.clientX, left, width);
+    st.current = { id: e.pointerId, p, links: left, breedte: width, duur: d };
     preview(p, d);
   };
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -50,19 +50,25 @@ export function Scrub({ bar, barEl, seek, enabled, title }: { bar: Bar; barEl: R
     if (!s || s.id !== e.pointerId) return;
     e.stopPropagation();
     e.preventDefault();
-    s.p = ratio(e.clientX);
-    preview(s.p, drag?.d ?? seek.current?.dur() ?? 0);
+    s.p = ratio(e.clientX, s.links, s.breedte);
+    if (!frame.current) frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      preview(s.p, s.duur);
+    });
   };
   const up = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = st.current;
     if (!s || s.id !== e.pointerId) return;
     e.stopPropagation();
     st.current = null;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
     const api = seek.current;
     const d = api?.dur() ?? 0;
-    if (e.type !== "pointercancel" && api && d > 0) api.seek(s.p * d);
+    const doel = e.type === "pointerup" ? ratio(e.clientX, s.links, s.breedte) * d : undefined;
+    if (doel !== undefined && api && d > 0) api.seek(doel);
     setDrag(null);
-    lees(e.type !== "pointercancel" ? s.p * d : undefined);
+    lees(doel);
   };
   const key = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const api = seek.current;
@@ -90,7 +96,8 @@ export function Scrub({ bar, barEl, seek, enabled, title }: { bar: Bar; barEl: R
       onPointerDown={enabled ? down : undefined}
       onPointerMove={enabled ? move : undefined}
       onPointerUp={enabled ? up : undefined}
-      onPointerCancel={enabled ? up : undefined}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={enabled ? key : undefined}
     >

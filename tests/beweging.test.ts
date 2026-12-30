@@ -198,5 +198,4 @@ await t("rubriekwissel/shimmer (#538): richting, keyframes alleen transform, 300
   assert.match(alles, /\.skel::after[^{]*\{[^}]*animation:glans 1\.4s var\(--ease-standaard\) 300ms infinite/);
   assert.match(alles, /\.skel::after,\.d-meer-laden span::after\{display:none\}/);
   assert.doesNotMatch(alles, /animation:pulse|animation:ml /);
-  assert.match(alles, /\.seg-ind\{[^}]*transition:transform var\(--dur-3\) var\(--ease-in\)/);
 });

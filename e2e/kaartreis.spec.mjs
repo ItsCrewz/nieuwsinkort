@@ -5,10 +5,18 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/media/beeld/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: BEELD }));
   await page.addInitScript(() => {
     window.reizen = [];
+    window.fotokaders = [];
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = (cb) => {
       const t = start(cb);
-      t.ready.then(() => window.reizen.push(document.getAnimations().map((a) => a.effect?.pseudoElement).filter(Boolean)), (e) => window.reizen.push([String(e)]));
+      t.ready.then(() => {
+        const animaties = document.getAnimations();
+        window.fotokaders.push(animaties
+          .filter((a) => a.effect?.pseudoElement === "::view-transition-group(kaartfoto)")
+          .flatMap((a) => a.effect.getKeyframes().flatMap(Object.keys))
+          .filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k)));
+        window.reizen.push(animaties.map((a) => a.effect?.pseudoElement).filter(Boolean));
+      }, (e) => window.reizen.push([String(e)]));
       return t;
     };
   });
@@ -43,9 +51,11 @@ for (const [naam, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
       const heen = await reis(page, n + 1);
       expect(heen, kaart).toContain("::view-transition-group(kaartfoto)");
       expect(heen, kaart).toContain("::view-transition-image-pair(kaartfoto)");
+      expect(await page.evaluate(() => [...new Set(window.fotokaders.at(-1))])).toEqual(["transform"]);
       await schoon(page);
       await page.goBack();
       expect(await reis(page, n + 2), kaart).toContain("::view-transition-group(kaartfoto)");
+      expect(await page.evaluate(() => [...new Set(window.fotokaders.at(-1))])).toEqual(["transform"]);
       await expect(page.locator(".detail")).toHaveCount(0);
       await schoon(page);
     }

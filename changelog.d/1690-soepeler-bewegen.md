@@ -1,0 +1,1 @@
+- De nieuwsfeed meet tijdens het scrollen minder kaarten. De kaartfoto reist met een transformatie en het mobiele bronnenblad volgt een sleepbeweging op de greep. Verminderde beweging blijft beschikbaar.
