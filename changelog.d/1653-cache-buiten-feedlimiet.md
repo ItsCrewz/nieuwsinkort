@@ -1,0 +1,4 @@
+- Nieuws van vandaag kan onder de feedlimiet zichtbaar blijven zolang het bericht nog in de bronfeed staat en de gecontroleerde samenvatting nog bij de broninhoud past. Dit kost geen extra AI-aanroepen of artikelverzoeken.
+- Een bericht binnen de feedlimiet verdringt die kaart zodra het zelf is gepubliceerd of door de routine wordt gedekt. Geldige cachekaarten over hetzelfde feit leveren samen één kaart op.
+- Bij twijfel over een dubbeling blijven beide kaarten zichtbaar. Valt een tweede bron weg, dan blijft de cachekaart zichtbaar zolang de gebruikte uitgebreide feedtekst gelijk is.
+- Onder de feedlimiet blijven kaarten met vijf bronnen en kaarten met een samenvatting uit meerdere gecachete artikelalinea's zichtbaar als de gebruikte broninhoud gelijk blijft.

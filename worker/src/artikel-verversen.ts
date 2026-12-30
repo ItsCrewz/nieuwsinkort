@@ -13,9 +13,9 @@ const MAX_DIRECT = 60;
 const VERVERS_BATCH = 20;
 const SOCIAAL = /instagram\.com|youtube\.com|youtu\.be|(^|\.)x\.com|twitter\.com|officielebekendmakingen|openraadsinformatie/;
 
-export function artikelTekstCache(st: RunCtx["st"], l: string): string {
+export function artikelTekstCache(st: RunCtx["st"], l: string, scheiding = " "): string {
   const al = st.art?.[l];
-  return Array.isArray(al) ? al.filter((x): x is string => typeof x === "string" && x.trim().length > 0).join(" ") : "";
+  return Array.isArray(al) ? al.filter((x): x is string => typeof x === "string" && x.trim().length > 0).join(scheiding) : "";
 }
 
 /** Haal bestaande artikelteksten opnieuw op vóór de samenvattingsfase, zodat wijzigingen buiten RSS zichtbaar worden. */

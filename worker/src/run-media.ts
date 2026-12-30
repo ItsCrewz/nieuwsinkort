@@ -12,7 +12,7 @@ import { relevantePunten, verzamelUrl } from "../../src/puntenrelevantie";
 import { isBuitenland, opgeslagenNederlandsOnderwerp } from "../../src/regio";
 import { nieuwsteTijd } from "../../src/vandaag";
 import { hhmm } from "./basis";
-import { eenPerUitgever, normLink } from "./cluster";
+import { eenPerUitgever, normLink, type Cluster } from "./cluster";
 import { Job, Res, haalArtikelBatches } from "./ophalen";
 import { ogVers, ruimOg, type OgCache } from "./opslag";
 import { sportCatItem } from "./sportcat";
@@ -22,6 +22,7 @@ import { externeUrl } from "./url";
 import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
 import { maakControleTerugval } from "../../src/controle-terugval";
+import { cacheGroepen, somBuitenFeedlimiet } from "./run-samenvatten";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -82,7 +83,7 @@ export async function filmpjes(c: RunCtx) {
 }
 
 export async function fotos(c: RunCtx) {
-    const { buitenL, env, now, opslag, shown, since, st, sumOf, verwerkYt, voegYtToe } = c;
+    const { env, now, opslag, shown, since, sumOf, verwerkYt, voegYtToe } = c;
     // ---- foto's: uit de feeds; ontbreekt die bij een bron, dan og:image van het artikel (gecachet 3 dagen in DO-opslag, niet in KV)
     const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !heeftBruikbaarBeeld(c.img) && !openBron(c.href) && !alleenTekst(c.href) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
     c.ogLinks = ogLinks;
@@ -106,10 +107,30 @@ export async function fotos(c: RunCtx) {
       if (nieuwOg) { ogCache = ruimOg(ogCache, now); await opslag.put("ogcache", ogCache).catch(() => console.error("ogcache schrijven mislukt")); }
     } catch { /* zonder og-foto's verder */ }
     for (const u of ogLinks) { const c = ogVers(ogCache, ogSl(u), now); if (c?.[0]) og.set(u, c[0]); }
-    const items: any[] = [];
+    const items = bouwKaarten(c, shown, sumOf, (href) => og.get(href));
     c.items = items;
+    // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
+    { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
+    { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
+    if (c.cacheKandidaten?.length) {
+      const ids = new Set(items.map((i) => i.id));
+      c.cacheItems = [];
+      for (const groep of cacheGroepen(c)) {
+        const kaart = bouwKaarten(c, groep, (k) => somBuitenFeedlimiet(c, k),
+          (href) => ogVers(ogCache, ogSl(href), now)?.[0], false).find((i) => !ids.has(i.id));
+        if (!kaart) continue;
+        ids.add(kaart.id);
+        c.cacheItems.push(kaart);
+      }
+    }
+}
+
+function bouwKaarten(c: RunCtx, shown: Cluster[], sumOf: RunCtx["sumOf"], beeldBij: (href: string) => string | undefined, metTerugval = true) {
+    const { buitenL, st } = c;
+    const items: any[] = [];
     for (const k of shown) {
       const s = sumOf(k);
+      if (!s && !metTerugval) continue;
       const id = linkId(k.c.map((c) => st.links[normLink(c.href)]).find((x) => x && st.sums[x]) || k.key);
       const buitenland = k.cat === "nl" && isBuitenland({ kop: k.c.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: k.c.map((c) => (c.s || "").slice(0, 300)).join(" "), samenvatting: s?.samenvatting, bronnen: k.c.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
       const laatst = nieuwsteTijd(k.c);
@@ -124,7 +145,7 @@ export async function fotos(c: RunCtx) {
       })).slice(0, 6); // één link per uitgever (#443)
       const open = !!openBron(k.c[0]?.href);
       if (open) bron = bron.map((b) => openLicentie(b));
-      const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
+      const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((b) => [b.img, beeldBij(b.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
       else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
@@ -148,7 +169,12 @@ export async function fotos(c: RunCtx) {
     for (const i of items) i.cat = sportCatItem(i) || i.cat;
     for (const i of items) if (i.cat === "buitenland" && opgeslagenNederlandsOnderwerp(i)) i.cat = "nl";
     for (const i of items) if (i.cat === "nl" && isBuitenland({ kop: i.kop, ai: i.ai, omschrijving: i.bronnen.map((b: any) => b.fd || "").join(" "), samenvatting: i.samenvatting, bronnen: i.bronnen.map((b: any) => ({ ...b, buitenFeed: buitenL.has(normLink(b.href)) })) })) i.cat = "buitenland";
-    // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
-    { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
-    { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
+    return items;
+}
+
+export async function voegCachekaartenToe(c: RunCtx) {
+  if (!c.cacheItems?.length) return;
+  const items = [...c.items, ...c.cacheItems].sort((a, b) => b.t - a.t);
+  const dag = await verifieerDag(items, { basis: new Set(c.items), cache: c.st.dagOordelen, nu: c.now });
+  c.items = ontdubbelSport(dag).items;
 }
