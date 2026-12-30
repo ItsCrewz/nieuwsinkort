@@ -1,0 +1,1 @@
+- #1656 is teruggedraaid omdat teruggehaalde cachekaarten onder de feedlimiet hetzelfde nieuwsfeit dubbel konden tonen.
