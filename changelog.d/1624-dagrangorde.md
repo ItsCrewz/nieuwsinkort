@@ -1,1 +1,1 @@
-- Vergelijk offline de tijdvolgorde en de huidige hoofdselectie met een vaste, uitlegbare dagrangorde (#1624). Home en de API blijven ongewijzigd.
+- Vergelijk offline de tijdvolgorde, de huidige hoofdselectie en de zichtbare Home-volgorde op mobiel en desktop met een vaste, uitlegbare dagrangorde (#1624). Kies de bijbehorende #1608-opname met `--opname`.

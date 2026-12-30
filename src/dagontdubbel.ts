@@ -288,10 +288,13 @@ export function dagGroepen<T extends DagKaart>(items: T[], vergelijk: (a: T, b: 
   return groepen.filter((g) => g.length).map((g) => g.sort((a, b) => items.indexOf(a) - items.indexOf(b)));
 }
 
-export function ontdubbelDag<T extends DagKaart>(items: T[], routineItems: ReadonlySet<T> = new Set()): T[] {
+export function ontdubbelDag<T extends DagKaart>(items: T[], routineItems: ReadonlySet<T> = new Set(), meldSamenvoeging?: (leden: T[]) => void): T[] {
   const geldig = items.filter((i): i is T => !!i && typeof i === "object");
   if (!geldig.length) return geldig;
   const groepen = dagGroepen(geldig, dagVergelijker(geldig));
   if (groepen.length === geldig.length) return geldig.length === items.length ? items : geldig;
-  return groepen.map((leden) => voegDagSamen(leden, routineItems));
+  return groepen.map((leden) => {
+    if (leden.length > 1) meldSamenvoeging?.(leden);
+    return voegDagSamen(leden, routineItems);
+  });
 }

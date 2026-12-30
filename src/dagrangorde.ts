@@ -1,6 +1,5 @@
 import { officieleUrl } from "./aparte-kaart";
 import { hoofdselectie } from "./hoofdselectie";
-import { sortBelang } from "./nieuws-hulp";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import { bronSleutel } from "./uitgever";
 import { vanVandaag } from "./vandaag";
@@ -52,7 +51,7 @@ export function scoor(i: RangKaart, nu: number): Score {
   const nlRubriek = cat === "nl" || cat === "politiek" || cat === "haarlem";
   const nlTekst = NL_IMPACT.test(inhoud);
   const impactNederland = nlRubriek ? 1 : nlTekst ? 0.7 : 0.3;
-  uitleg.push(`impact Nederland ${impactNederland} (${nlRubriek ? "Nederlandse rubriek" : nlTekst ? "noemt Nederlandse gevolgen" : "geen concreet Nederlands gevolg herkend"})`);
+  uitleg.push(`impact Nederland ${impactNederland} (${nlRubriek ? "Nederlandse rubriek" : nlTekst ? "bevat een Nederlandse aanduiding" : "geen Nederlandse aanduiding herkend"})`);
 
   // Extra links van dezelfde uitgever tellen niet als extra bevestiging.
   const uitgevers = new Set(bronnen.map((b) => bronSleutel(tekst(b.site))).filter(Boolean)).size;
@@ -77,47 +76,45 @@ export function scoor(i: RangKaart, nu: number): Score {
   return { id: kaartId(i), score, delen, uitgevers, officieel, ontbrekend, uitleg };
 }
 
-type Kandidaat<T> = { item: T; score: Score; leden: string[] };
+type Kandidaat<T> = { item: T; score: Score };
 
 function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]): Kandidaat<T>[] {
-  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu) && ruisredenen(i).length === 0);
-  // Per kaart de ID's van alle kaarten die erin zijn opgegaan, zodat een #1608-groep ook via een samengevoegd ID werkt.
-  const ledenVan = new Map<T, string[]>();
-  for (const i of geschikt) ledenVan.set(i, [kaartId(i)]);
-  const uitDedup = (ontdubbelVerhalen(geschikt as never[]) as T[]).filter((i) => ruisredenen(i).length === 0);
-  const basis: Kandidaat<T>[] = [];
-  const gezien = new Set<string>();
-  for (const item of uitDedup) {
-    const id = kaartId(item);
-    if (gezien.has(id)) continue; // twee kaarten met hetzelfde ID tellen als één
-    gezien.add(id);
-    const leden = new Set(ledenVan.get(item) ?? [id]);
-    if (!ledenVan.has(item)) for (const i of geschikt) if (kaartId(i) !== id && zelfdeBronnen(item, i)) leden.add(kaartId(i));
-    basis.push({ item, score: scoor(item, nu), leden: [...leden] });
+  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu) && ruisredenen(i).length === 0)
+    .sort((a, b) => vergelijkId(kaartId(a), kaartId(b)) || vergelijkId(JSON.stringify(a), JSON.stringify(b)));
+  // Verbind de werkelijke leden, ook als de ontdubbeling hun ID of bronlinks niet bewaart.
+  const wortels = new Map(geschikt.map((i) => [kaartId(i), kaartId(i)]));
+  const wortelVan = (id: string) => {
+    while (wortels.get(id) !== id) id = wortels.get(id)!;
+    return id;
+  };
+  const verbind = (ids: string[]) => {
+    if (!ids.length) return;
+    const wortel = wortelVan(ids[0]);
+    for (const id of ids) wortels.set(wortelVan(id), wortel);
+  };
+  const uitDedup = ontdubbelVerhalen(geschikt, undefined, (leden) => verbind(leden.map(kaartId)));
+  const groepsleden = new Set<string>();
+  for (const groep of groepen) {
+    if (!Array.isArray(groep)) continue;
+    const aanwezig = groep.filter((id) => wortels.has(id));
+    verbind(aanwezig);
+    for (const id of aanwezig) groepsleden.add(id);
   }
-  if (!groepen.length) return basis;
-  // Gebeurtenissen uit #1608: kaarten van dezelfde gebeurtenis worden één kandidaat met de bronnen van alle leden.
-  const groepVan = new Map<string, number>();
-  groepen.forEach((g, n) => Array.isArray(g) && g.forEach((id) => typeof id === "string" && !groepVan.has(id) && groepVan.set(id, n)));
-  const uit: Kandidaat<T>[] = [], perGroep = new Map<number, number>();
-  for (const k of basis) {
-    const g = k.leden.map((id) => groepVan.get(id)).find((n) => n !== undefined);
-    if (g === undefined) { uit.push(k); continue; }
-    const plek = perGroep.get(g);
-    if (plek === undefined) { perGroep.set(g, uit.length); uit.push({ ...k, item: { ...k.item, bronnen: [...(k.item.bronnen ?? [])] } }); continue; }
-    const b = uit[plek];
-    // De vertegenwoordiger is het lid met het kleinste ID, onafhankelijk van de invoervolgorde.
-    const eerste = vergelijkId(k.score.id, b.score.id) < 0 ? k : b;
-    const item = { ...eerste.item, bronnen: [...(b.item.bronnen ?? []), ...(k.item.bronnen ?? [])] };
-    uit[plek] = { item, score: scoor(item, nu), leden: [...b.leden, ...k.leden] };
-  }
-  return uit;
-}
 
-const zelfdeBronnen = (a: RangKaart, b: RangKaart) => {
-  const hrefs = new Set((a.bronnen ?? []).map((x) => x?.href));
-  return (b.bronnen ?? []).some((x) => hrefs.has(x?.href));
-};
+  const perGroep = new Map([...groepsleden].map((id) => [wortelVan(id), [] as T[]]));
+  for (const item of geschikt) perGroep.get(wortelVan(kaartId(item)))?.push(item);
+
+  const kandidaten = new Map<string, T>();
+  for (const item of uitDedup) {
+    const wortel = wortelVan(kaartId(item));
+    if (!perGroep.has(wortel) && !kandidaten.has(wortel) && !ruisredenen(item).length) kandidaten.set(wortel, item);
+  }
+  for (const [wortel, leden] of perGroep) {
+    const bronnen = leden.flatMap((i) => i.bronnen ?? []);
+    kandidaten.set(wortel, { ...leden[0], bronnen });
+  }
+  return [...kandidaten.values()].map((item) => ({ item, score: scoor(item, nu) }));
+}
 
 function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
   const gekozen: Kandidaat<T>[] = [], overgeslagen: { id: string; reden: string }[] = [];
@@ -131,7 +128,7 @@ function vul<T extends RangKaart>(volgorde: Kandidaat<T>[]) {
   const tekort = Math.max(0, MIN_KAARTEN - gekozen.length);
   return {
     ids: gekozen.map((k) => k.score.id), woorden, leestijdMinuten: Math.round(woorden / 230 * 100) / 100, tekort,
-    tekortUitleg: tekort ? `${tekort} kaart(en) minder dan ${MIN_KAARTEN}: ${volgorde.length} geschikte kandidaten, geen opvulling` : null,
+    tekortUitleg: tekort ? `${tekort} kaart(en) minder dan ${MIN_KAARTEN}: ${volgorde.length} geschikte kandidaten${volgorde.length > gekozen.length ? ", woordbudget bereikt" : ""}, geen opvulling` : null,
     laatsteId: gekozen.length ? gekozen[gekozen.length - 1].score.id : null,
     overgeslagen,
   };
@@ -148,13 +145,6 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
   const huidig = hoofdselectie(lijst as never[], nu) as unknown as { items: RangKaart[]; woorden: number; tekort: number };
   const huidigIds = huidig.items.map(kaartId);
   const scoreSet = new Set(score.ids);
-  // Huidige Home: belangrijkste eerst (meeste verschillende bronnamen, dan nieuwste), met het openingsverhaal vooraan, zoals Redactie.
-  const belang = sortBelang(kand.map((k) => k.item) as never[]) as unknown as T[];
-  const bronAantal = (i: T) => new Set((i.bronnen ?? []).map((b) => b.site)).size;
-  let lead = -1, meeste = -1;
-  belang.forEach((it, n) => { const c = bronAantal(it); if (c > meeste) { meeste = c; lead = n; } });
-  const homeVolgorde = lead > 0 ? [belang[lead], ...belang.filter((_, n) => n !== lead)] : belang;
-  const home = vul(homeVolgorde.map((item) => ({ item, score: scoor(item, nu), leden: [kaartId(item)] })));
   const gelijk = opScore.filter((k, n) => n > 0 && opScore[n - 1].score.score === k.score.score).map((k) => k.score.id);
   return {
     gewichten: GEWICHTEN,
@@ -165,10 +155,7 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
     gelijkeScores: gelijk,
     score, tijdvolgorde: tijd,
     huidigeHoofdselectie: { ids: huidigIds, woorden: huidig.woorden, tekort: huidig.tekort, laatsteId: huidigIds.at(-1) ?? null },
-    huidigeHome: home,
     verschil: {
-      scoreNietInHome: score.ids.filter((id) => !home.ids.includes(id)),
-      homeNietInScore: home.ids.filter((id) => !scoreSet.has(id)),
       scoreNietInHuidig: score.ids.filter((id) => !huidigIds.includes(id)),
       huidigNietInScore: huidigIds.filter((id) => !scoreSet.has(id)),
       scoreNietInTijd: score.ids.filter((id) => !tijd.ids.includes(id)),

@@ -79,7 +79,7 @@ export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
 }
 
 type Item = { kop?: string; ai?: string; samenvatting?: string; t?: number; tijd?: string; bronnen?: { site: string; href: string }[]; beeld?: string; beelden?: string[]; punten?: string[]; meer?: string; uur?: boolean };
-export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: ReadonlySet<T> = new Set()): T[] {
+export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: ReadonlySet<T> = new Set(), meldSamenvoeging?: (leden: T[]) => void): T[] {
   const groepen: T[][] = [];
   const verhaal = (i: Item) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
   const identiek = (a: Item, b: Item) => !!a.kop?.trim() && !!a.ai?.trim() && !!a.samenvatting?.trim() &&
@@ -91,6 +91,7 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
   const routineNaSamenvoegen = new Set(routineItems);
   const samengevoegd = groepen.map((g) => {
     if (g.length === 1) return g[0];
+    meldSamenvoeging?.(g);
     // Ook identieke kop/AI/tekst kunnen een nieuw dagfeit zijn: laat dan de
     // dagpass de bronnen bundelen vóór de oude uitgeverlimiet ze afkapt.
     const dagGroep = ontdubbelDag(g, routineItems);
@@ -116,5 +117,5 @@ export function ontdubbelVerhalen<T extends Item>(items: T[], routineItems: Read
     if (routine) routineNaSamenvoegen.add(kaart);
     return kaart;
   });
-  return ontdubbelDag(samengevoegd, routineNaSamenvoegen);
+  return ontdubbelDag(samengevoegd, routineNaSamenvoegen, meldSamenvoeging);
 }

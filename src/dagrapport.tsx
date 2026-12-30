@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { officieelToegelaten } from "./aparte-kaart";
 import Redactie from "./redactie";
 import { bewaarId } from "./bewaard";
+import { vergelijkDagrangorde, woordenVan } from "./dagrangorde";
 import { meetDubbels } from "./dubbelmeting";
 import { clusterRegels, controleerBehoud, controleerKaarten, doelFout, doelOverbodig, doelTop, type Doel } from "./samenvoegcontrole";
 import { feitGroepen, type FeitGroep } from "./feitdubbelmeting";
@@ -96,6 +97,31 @@ export function homeVolgorde(data: Data, items: Item[]) {
     mobiel: [...new Set(kaarten(zonderBesproken).map((k) => k.id))],
     desktop: [...new Set(kaarten(html).filter((k) => !k.klasse.includes("besproken-herhaal")).map((k) => k.id))],
   };
+}
+
+function standaardHomeFilter(data: Data) {
+  return filterNieuws(data.items, STANDAARD, 0, data.gegenereerd, true);
+}
+
+export function vergelijkDagrangordeOpname(respons: Data, nu: number, groepen: string[][]) {
+  const vergelijking = vergelijkDagrangorde(respons.items, nu, groepen);
+  const client = schoon(valideer(vulAan(respons).data).data) as Data;
+  const volgorde = opTijd(nu, () => homeVolgorde(client, standaardHomeFilter(client).items));
+  const kaarten = new Map(client.items.map((item) => [bewaarId(item), item]));
+  const scoreIds = new Set(vergelijking.score.ids);
+  const meet = (volgorde: string[]) => {
+    const ids = volgorde.slice(0, HOME_PLAATSEN);
+    const woorden = ids.reduce((som, id) => som + woordenVan(kaarten.get(id)!), 0);
+    return { ids, woorden, leestijdMinuten: Math.round(woorden / 230 * 100) / 100, laatsteId: ids.at(-1) ?? null };
+  };
+  const huidigeHome = { mobiel: meet(volgorde.mobiel), desktop: meet(volgorde.desktop) };
+  const verschilMetHome = ({ ids }: ReturnType<typeof meet>) => ({
+    scoreNietInHome: vergelijking.score.ids.filter((id) => !ids.includes(id)),
+    homeNietInScore: ids.filter((id) => !scoreIds.has(id)),
+  });
+  return { ...vergelijking, huidigeHome, verschil: {
+    ...vergelijking.verschil, homeMobiel: verschilMetHome(huidigeHome.mobiel), homeDesktop: verschilMetHome(huidigeHome.desktop),
+  } };
 }
 
 function meetOppervlak(items: Item[], opname: Opname, nu: number, groepen: FeitGroep[], dedup: Dedup1608 | null) {
@@ -227,7 +253,7 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, his
     const dagfeed = kaarten.filter((k) => k.status === "dagfeed").map((k) => k.item!);
     const heeftSelectie = Array.isArray(data.hoofdselectie?.items);
     const api: Item[] = heeftSelectie ? data.hoofdselectie.items.filter((i: any) => i && typeof i.kop === "string").map((i: any) => ({ ai: "", samenvatting: "", bronnen: [], ...i })) : [];
-    const homeFilter = filterNieuws(zichtbaar, STANDAARD, 0, data.gegenereerd, true);
+    const homeFilter = standaardHomeFilter(client);
     const home = homeVolgorde(client, homeFilter.items);
     const opId = new Map(zichtbaar.map((i) => [bewaarId(i), i]));
     const kaartenVan = (ids: string[]) => ids.map((id) => opId.get(id)!).filter(Boolean);

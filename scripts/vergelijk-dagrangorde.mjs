@@ -1,31 +1,56 @@
-// Offline vergelijking van tijdvolgorde, huidige hoofdselectie en vaste dagrangorde (#1624). Zonder netwerk.
+// Offline vergelijking van tijdvolgorde, hoofdselectie, Home en vaste dagrangorde (#1624).
 import { readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { parseArgs } from "node:util";
+import { laadDagrapport } from "./dagrapport-bundel.mjs";
 
-const args = process.argv.slice(2);
-const tijd = args.find((a) => a.startsWith("--tijd="))?.slice(7);
-const groepenPad = args.find((a) => a.startsWith("--groepen="))?.slice(10);
-const bestanden = args.filter((a) => !a.startsWith("--"));
-if (bestanden.length !== 1 || (tijd !== undefined && !Number.isFinite(Date.parse(tijd)))) {
-  console.error("Gebruik: node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json>]");
-  process.exit(1);
+class Invoerfout extends Error {}
+
+function leesArgumenten() {
+  const gebruik = "Gebruik: node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json> [--opname=<naam>]]";
+  try {
+    const { values, positionals, tokens } = parseArgs({
+      options: { tijd: { type: "string" }, groepen: { type: "string" }, opname: { type: "string" } },
+      allowPositionals: true, tokens: true,
+    });
+    if (positionals.length !== 1 || Object.values(values).some((waarde) => !waarde)
+      || (values.opname !== undefined && !values.groepen)
+      || tokens.filter((token) => token.kind === "option").length !== Object.keys(values).length) throw new Invoerfout(gebruik);
+    return { pad: positionals[0], ...values };
+  } catch {
+    throw new Invoerfout(gebruik);
+  }
 }
-function groepenUit(dedup, data) {
-  const dag = typeof data.gegenereerd === "string" ? data.gegenereerd.slice(0, 10) : "";
-  const opnamen = dedup?.opnamen && typeof dedup.opnamen === "object" ? dedup.opnamen : {};
-  const naam = Object.keys(opnamen).find((n) => n.startsWith(dag)) ?? Object.keys(opnamen)[0];
-  return naam && Array.isArray(opnamen[naam]?.groepen) ? opnamen[naam].groepen : [];
+
+function kiesOpname(dedup, naam, nu) {
+  const opnamen = dedup?.opnamen ?? {};
+  const dag = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(nu);
+  const passend = Object.keys(opnamen).filter((sleutel) => naam === undefined ? sleutel.startsWith(dag) : sleutel === naam);
+  if (!passend.length) throw new Invoerfout(naam === undefined
+    ? `Geen #1608-opname voor ${dag}. Geef de exacte naam op met --opname=<naam>.`
+    : "De opgegeven #1608-opname staat niet in het groepenbestand.");
+  if (passend.length > 1) throw new Invoerfout(`Meerdere #1608-opnamen voor ${dag}. Kies er één met --opname=<naam>.`);
+  const gekozen = passend[0];
+  const groepen = opnamen[gekozen]?.groepen;
+  if (!Array.isArray(groepen) || groepen.some((groep) => !Array.isArray(groep) || groep.some((id) => typeof id !== "string"))) {
+    throw new Invoerfout("De gekozen #1608-opname heeft geen geldige groepenlijst.");
+  }
+  return { naam: gekozen, groepen };
 }
+
 try {
-  const data = JSON.parse(readFileSync(bestanden[0], "utf8"));
-  if (!Array.isArray(data?.items)) throw new Error("geen items");
-  const nu = tijd ? Date.parse(tijd) : Date.parse(data.gegenereerd);
-  if (!Number.isFinite(nu)) throw new Error("geen meettijd");
-  const groepen = groepenPad ? groepenUit(JSON.parse(readFileSync(groepenPad, "utf8")), data) : [];
-  const bundel = await build({ entryPoints: ["src/dagrangorde.ts"], bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent" });
-  const module = await import("data:text/javascript;base64," + Buffer.from(bundel.outputFiles[0].text).toString("base64"));
-  console.log(JSON.stringify({ meettijdstip: new Date(nu).toISOString(), ...module.vergelijkDagrangorde(data.items, nu, groepen) }, null, 2));
-} catch {
-  console.error("Vergelijking mislukt: controleer responsbestand, meettijd en groepenbestand.");
+  const args = leesArgumenten();
+  const data = JSON.parse(readFileSync(args.pad, "utf8"));
+  if (!Array.isArray(data?.items)) throw new Invoerfout("Geen kaarten in het responsbestand.");
+  const nu = Date.parse(args.tijd ?? data.gegenereerd);
+  if (!Number.isFinite(nu)) throw new Invoerfout("Geen geldig meettijdstip.");
+  const opname = args.groepen ? kiesOpname(JSON.parse(readFileSync(args.groepen, "utf8")), args.opname, nu) : null;
+  const { vergelijkDagrangordeOpname } = await laadDagrapport();
+  console.log(JSON.stringify({
+    meettijdstip: new Date(nu).toISOString(),
+    opname1608: opname?.naam ?? null,
+    ...vergelijkDagrangordeOpname(data, nu, opname?.groepen ?? []),
+  }, null, 2));
+} catch (fout) {
+  console.error(fout instanceof Invoerfout ? fout.message : "Vergelijking mislukt: controleer responsbestand, meettijd en groepenbestand.");
   process.exitCode = 1;
 }
