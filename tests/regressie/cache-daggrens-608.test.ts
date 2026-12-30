@@ -58,7 +58,7 @@ try {
   nu = Date.parse("2026-03-28T22:59:30Z");
   let middernacht = await vraag(bericht, pad);
   assert.equal(middernacht.status, 200);
-  assert.equal(middernacht.headers.get("cache-control"), "public, max-age=30");
+  assert.equal(middernacht.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   nu = Date.parse("2026-03-28T23:00:00Z");
   middernacht = await vraag(bericht, pad);
   assert.equal(middernacht.status, 200);
@@ -67,13 +67,13 @@ try {
   let r = await vraag(bericht, pad);
   assert.equal(r.status, 200);
   assert.match(await r.text(), /Verdachten aangehouden/);
-  assert.equal(r.headers.get("cache-control"), "public, max-age=30");
+  assert.equal(r.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   for (const naam of ["Expires", "CDN-Cache-Control", "Cloudflare-CDN-Cache-Control"]) assert.equal(r.headers.get(naam), null);
   const tag = r.headers.get("etag")!;
   nu += 20000;
   r = await vraag(bericht, pad, { "If-None-Match": tag });
   assert.equal(r.status, 304);
-  assert.equal(r.headers.get("cache-control"), "public, max-age=10");
+  assert.equal(r.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   nu = Date.parse("2026-03-29T04:00:00Z");
   r = await vraag(bericht, pad);
   assert.equal(r.status, 301);

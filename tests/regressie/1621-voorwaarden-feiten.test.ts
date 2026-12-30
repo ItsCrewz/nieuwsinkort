@@ -4,7 +4,7 @@ import { BRAND_AI, BRAND_SAMENVATTING } from "../../src/correcties";
 import { feitVelden, gewisseldeNaam, voorwaardeFout } from "../../src/feitcontrole";
 import { meetOpname } from "../../src/feitmeting";
 import { veiligGepubliceerdItem, veiligePublicatie } from "../../src/publicatie-verificatie";
-import { dagdata, merge, metHoofdselectie } from "../../src/dagdata";
+import { merge, metHoofdselectie } from "../../src/dagdata";
 import { berichtHtml } from "../../src/berichthtml";
 import { ams } from "../../src/tijd";
 import { budget, items, samenvattingen } from "../../worker/src/run-samenvatten";

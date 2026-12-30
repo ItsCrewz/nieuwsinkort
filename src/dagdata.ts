@@ -64,7 +64,7 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   // De voorbewerkte respons moet ook dezelfde selectieregels hebben als Pages.
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=4 rubriek=3 selectie=2\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=5 rubriek=3 selectie=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -163,18 +163,20 @@ export function merge(S: any, H: any) {
         const link = typeof bron?.href === "string" ? norm(bron.href) : "";
         if (link && !gezien.has(link)) { bronnen.push(bron); gezien.add(link); }
       }
-      // Een Worker-bundel kan extra beelden en veto-context bevatten, ook als
-      // zijn behouden hoofdkop afwijkt van die van de routine.
-      const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
       const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
-      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
-      // Een gecontroleerde Worker-versie vervangt een terugval; een nieuwere terugval vervangt een verouderde samenvatting.
-      if (bestaand.alleenLink || i.alleenLink) {
-        const kies = hNieuwer ? i : (bestaand.geverifieerd === true ? bestaand : i.geverifieerd === true ? i : bestaand);
-        routine[n] = { ...kies, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
-        sLinks[n] = gezien;
+      sLinks[n] = gezien;
+      // Bij een herziening of terugval horen kop, tekst en foto's bij de gekozen versie.
+      if (hNieuwer && i.bijgewerkt && i.geverifieerd === true) {
+        routine[n] = { ...i, bronnen, ...(feitContext.length ? { feitContext } : {}) };
         continue;
       }
+      if (bestaand.alleenLink || i.alleenLink) {
+        const kies = hNieuwer ? i : (bestaand.geverifieerd === true ? bestaand : i.geverifieerd === true ? i : bestaand);
+        routine[n] = { ...kies, bronnen, ...(feitContext.length ? { feitContext } : {}) };
+        continue;
+      }
+      const beelden = [...new Set([bestaand, i].flatMap((x) => [...(x.beelden || []), ...(x.beeld ? [x.beeld] : [])]))];
+      const samen = { ...bestaand, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
       const verhaal = (x: any) => ({ kop: x.kop || "", tekst: `${x.ai || ""} ${x.samenvatting || ""}`, tijd: x.t || 0 });
       const zelfde = !!i.kop && (i.kop === bestaand.kop || zelfdeVerhaal(verhaal(i), verhaal(bestaand)));
       if (zelfde) for (const veld of ["ai", "samenvatting", "punten", "meer"]) {
@@ -185,11 +187,7 @@ export function merge(S: any, H: any) {
         if (bruikbaar && (!heeftOud || (hNieuwer && (!i.ruw || bestaand.ruw)))) samen[veld] = waarde;
       }
       if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
-      if (hNieuwer && i.bijgewerkt && i.geverifieerd === true) {
-        // Bij een gecontroleerde bronwijziging de hele nieuwe samenvatting overnemen.
-        routine[n] = { ...i, bronnen, ...(beelden.length ? { beelden } : {}), ...(feitContext.length ? { feitContext } : {}) };
-      } else routine[n] = samen;
-      sLinks[n] = gezien;
+      routine[n] = samen;
     }
     return false;
   });
@@ -265,10 +263,11 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
       const vooraf = await begrens(env.NIEUWS.get("data-vooraf", kvOpt("text")), wacht.kv);
       if (vooraf && (vooraf.slice(0, 10) === dag() || (ams().h < 6 && vooraf.slice(0, 10) === vorigeDag())) && vooraf[10] === "\n") {
         const einde = vooraf.indexOf("\n", 11);
-        if (einde > 11) {
+        // Versie 4 kan geverifieerde tekst al hebben weggegooid. Lees dan de oorspronkelijke uurdata.
+        if (einde > 11 && !vooraf.slice(11, einde).endsWith(" v=4 rubriek=3 selectie=2")) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=4 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=5 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -384,7 +383,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v1683-verif4-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v1683-verif5-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

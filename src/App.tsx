@@ -84,9 +84,10 @@ export default function App() {
     if (stuurOudeBerichtlinkDoor()) meldRoute();
   }, [raw]);
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
-  const selectedItem = !isStatisch && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
+  const geselecteerd = !isStatisch && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => !officieleKaart(i) && (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
+  const selectedItem = geselecteerd && !geselecteerd.alleenLink ? geselecteerd : null;
   useLayoutEffect(() => {
     document.title = pagina
       ? pagina === "contact" ? "Contact · Nieuws in het kort" : "Over Nieuws in het kort"

@@ -4,13 +4,14 @@ import { testDeelactie } from "../tests/regressie/joey-deelactie-680.mjs";
 // de app toont dan dezelfde artikelweergave als bij openen in de app, met de home erachter (#541). Geen netwerk buiten de dev-server, geen AI.
 import { test, expect, devices } from "@playwright/test";
 import { build } from "esbuild";
+import { readFileSync } from "node:fs";
 
 const { defaultBrowserType, ...iphone } = devices["iPhone 15"];
 const BASIS = "http://127.0.0.1:4173";
 const nu = new Date();
 const dag = nu.toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
-const item = { kop: "Verdachten aangehouden voor mishandeling", ai: "Twee verdachten zijn aangehouden.", samenvatting: "De politie zocht al langer.", punten: ["Eerste punt over de zaak", "Tweede punt over de aanhouding"], cat: "nl", tijd: "10:00", t: nu.getTime(), bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "NU.nl", href: "https://nu.nl/artikel/2" }] };
-let functie, artikelid, env;
+const item = { geverifieerd: true, kop: "Verdachten aangehouden voor mishandeling", ai: "Twee verdachten zijn aangehouden.", samenvatting: "De politie zocht al langer.", punten: ["Eerste punt over de zaak", "Tweede punt over de aanhouding"], cat: "nl", tijd: "10:00", t: nu.getTime(), bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "NU.nl", href: "https://nu.nl/artikel/2" }] };
+let functie, lijstfunctie, artikelid, env;
 test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
 
 test.beforeAll(async () => {
@@ -19,22 +20,44 @@ test.beforeAll(async () => {
     return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
   };
   functie = await bundel("functions/bericht/[[pad]].ts");
+  lijstfunctie = await bundel("functions/data.json.ts");
   artikelid = await bundel("src/artikelid.ts");
 });
 
 // Dagdata met ons testbericht vooraan; /bericht/… via de echte Function, met de dev-server als ASSETS (getransformeerde index.html).
-async function serveer(page) {
+async function serveer(page, bericht = item) {
   const statisch = await (await fetch(`${BASIS}/data.json`)).json();
-  const data = { ...statisch, gegenereerd: nu.toISOString(), items: [item, { ...statisch.items[0], t: nu.getTime() }, ...statisch.items.slice(1)] };
+  const data = { ...statisch, gegenereerd: nu.toISOString(), items: [bericht, { ...statisch.items[0], t: nu.getTime() }, ...statisch.items.slice(1)] };
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) => route.abort("blockedbyclient"));
-  await page.route("**/data.json", (route) => route.fulfill({ json: data }));
   env = { // De Function vraagt het sjabloon op de gevraagde host (nieuwsinkort.nl) op; stuur dat naar de dev-server, nooit naar productie.
     ASSETS: { fetch: (req) => { const u = new URL(typeof req === "string" ? req : req.url); return fetch(BASIS + u.pathname + u.search); } }, NIEUWS: { get: async () => `${dag}\ntag\n${JSON.stringify(data)}` } };
+  await page.route("**/data.json", async (route) => {
+    if (bericht === item) return route.fulfill({ json: data });
+    const r = await lijstfunctie.onRequestGet({ request: new Request(route.request().url()), env });
+    await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
+  });
   await page.route("**/bericht/**", async (route) => {
     const r = await functie.onRequestGet({ request: new Request(route.request().url()), env, waitUntil() {} });
     await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
   });
-  return artikelid.artikelPad(item, dag);
+  return artikelid.artikelPad(bericht, dag);
+}
+
+const heeswijk = JSON.parse(readFileSync("tests/regressie/fixtures/1683-heeswijk-dinther.json", "utf8"));
+for (const breedte of [390, 1440]) {
+  for (const kleur of ["light", "dark"]) {
+    test(`#1683 toont bijgewerkt artikel met foto op ${breedte}px (${kleur})`, async ({ page }) => {
+      await page.setViewportSize({ width: breedte, height: 900 });
+      await page.emulateMedia({ colorScheme: kleur });
+      await serveer(page, { ...heeswijk, t: nu.getTime() });
+      await page.route("**/media/beeld/**", (route) => route.fulfill({ path: "public/icon-512.png" }));
+      await page.goto(artikelid.artikelPad(heeswijk, dag));
+      const artikel = page.locator("article.detail");
+      await expect(artikel.getByRole("heading", { name: "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis" })).toBeVisible();
+      await expect(artikel.getByText(heeswijk.samenvatting, { exact: true })).toBeVisible();
+      await expect.poll(() => artikel.locator("img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    });
+  }
 }
 
 test("verlopen datum geeft 301 naar de voorpagina", async ({ page }) => {

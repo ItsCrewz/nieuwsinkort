@@ -13,6 +13,11 @@ const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === "obj
 const isBrand = (i: any) => isObj(i) && Array.isArray(i.bronnen) && i.bronnen.some((b: any) => typeof b?.href === "string" && b.href.includes(HREF));
 
 export function corrigeerItem<T>(i: T): T {
+  if (isObj(i) && i.id === "47jfbzvx" && i.geverifieerd === true &&
+    i.kop === "Negen woningen ontruimd in Heeswijk-Dinther door vuurwerkbom" &&
+    typeof i.samenvatting === "string" && i.samenvatting.includes("dat er geen explosief was")) {
+    return { ...i, kop: "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis" };
+  }
   if (!isBrand(i)) return i;
   const x: any = i;
   return { ...x, ai: BRAND_AI, samenvatting: BRAND_SAMENVATTING } as T;

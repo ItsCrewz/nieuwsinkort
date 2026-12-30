@@ -1,1 +1,2 @@
 - Goede samenvattingen vallen niet langer onterecht terug op alleen een titel en bronlinks (#1683).
+- Lijst en artikeldetail gebruiken dezelfde dagdata. Kaarten zonder geverifieerde samenvatting verwijzen naar de uitgever (#1683).
