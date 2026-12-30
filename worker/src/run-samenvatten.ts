@@ -107,20 +107,54 @@ export async function kandidaten(c: RunCtx) {
     }
     c.officieleClusters = cluster(officieel);
     c.clusters = cluster(cands);
-    c.cacheClusters = [];
     for (const l of seenL) extra.delete(l);
-    if (extra.size) {
-      const leden = new Set(extra.values());
-      // Een extra bron mag de samenstelling en het AI-werk van gewone clusters niet wijzigen.
-      c.cacheClusters = cluster([...cands, ...leden]).filter((k) => k.c.every((b) => leden.has(b)));
-    }
+    c.cacheKandidaten = [...extra.values()];
     ontdubbelOpen(c);
-    // Een politieke post over hetzelfde verhaal hoort bij dat nieuwsbericht (rubriek van het nieuws, partij als extra bron)
-    for (const k of [...c.clusters, ...c.cacheClusters]) {
-      if (!k.c.some((c) => ["f1", "voetbal", "auto", "sport"].includes(c.cat))) k.cat = k.c.find((c) => c.cat !== "politiek")?.cat || "politiek";
-      herindeelSport(k);
-      herindeelShow(k);
-    }
+    for (const k of c.clusters) herindeelCluster(k);
+}
+
+function herindeelCluster(k: Cluster) {
+  // Een politieke post over hetzelfde verhaal hoort bij de rubriek van het nieuwsbericht.
+  if (!k.c.some((c) => ["f1", "voetbal", "auto", "sport"].includes(c.cat))) k.cat = k.c.find((c) => c.cat !== "politiek")?.cat || "politiek";
+  herindeelSport(k);
+  herindeelShow(k);
+}
+
+function routineDekking(statItems: any[], statTok = statItems.map((i) => toks(`${i.kop} ${i.ai}`))) {
+  const statLinks = new Set(statItems.flatMap((i) => (i.bronnen || []).map((b: any) => normLink(b.href || ""))));
+  return (k: Cluster) => !alleenTekst(k.c[0]?.href) && (k.c.some((b) => statLinks.has(normLink(b.href))) || statTok.some((t) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; }));
+}
+
+/** Alleen het nieuws dat daadwerkelijk een kaart heeft, kan een extra kaart verdringen. */
+export function cacheGroepen(c: RunCtx): Cluster[][] {
+  if (!c.cacheKandidaten?.length) return [];
+  const extra = new Set(c.cacheKandidaten);
+  const statItems = new Set(c.statItems);
+  const gedekt = routineDekking(c.statItems);
+  const links = new Set(c.items.flatMap((i) => i.bronnen.map((b: { href: string }) => normLink(b.href))));
+  const gepubliceerd = c.shown.filter((k) => k.c.some((b) => links.has(normLink(b.href))));
+  const routine = (c.routineClusters || []).filter((r) => !r.zonderFeed && r.items.some((i) => statItems.has(i)));
+  return cluster([...new Set([...gepubliceerd, ...routine.map((r) => r.k)].flatMap((k) => k.c)), ...extra])
+    .filter((k) => k.c.every((b) => extra.has(b)) && !gedekt(k))
+    .map((k) => {
+      // Elke cachesleutel houdt haar eigen bronversies en levert hooguit één kaart per verhaal op.
+      const perSom = new Map<string, Cluster>();
+      for (const [index, b] of k.c.entries()) {
+        const key = normLink(b.href), id = c.st.links[key];
+        const groep = perSom.get(id);
+        if (groep) {
+          groep.c.push(b);
+          groep.leden.push(k.leden[index]);
+        }
+        else perSom.set(id, { ...k, key, cat: b.cat, c: [b], leden: [k.leden[index]] });
+      }
+      if (perSom.size === 1) {
+        herindeelCluster(k);
+        return [k];
+      }
+      for (const groep of perSom.values()) herindeelCluster(groep);
+      return [...perSom.values()];
+    });
 }
 
 export async function routine(c: RunCtx) {
@@ -141,9 +175,8 @@ export async function routine(c: RunCtx) {
       i.cat = corrigeerRubriek(i).cat;
       i.cat = showCat({ cat: i.cat, items: (i.bronnen || []).map((b: any) => ({ href: b.href || "" })), kop: `${i.kop || ""} ${i.ai || ""}` }) || i.cat;
     }
-    const statLinks = new Set(statItems.flatMap((i: any) => (i.bronnen || []).map((b: any) => normLink(b.href || ""))));
     const statTok = statItems.map((i: any) => toks(`${i.kop} ${i.ai}`));
-    const covered = (k: Cluster) => !alleenTekst(k.c[0]?.href) && (k.c.some((c) => statLinks.has(normLink(c.href))) || statTok.some((t) => { const { n, j } = sim(k.tok, t); return n >= 4 && j >= 0.25; }));
+    const covered = routineDekking(statItems, statTok);
     const nCovered = c.clusters.filter(covered).length;
     c.nCovered = nCovered;
     // Routineartikelen blijven onder toezicht: bronwijzigingen moeten opnieuw worden samengevat.
@@ -173,7 +206,6 @@ export async function routine(c: RunCtx) {
       c.routineClusters.push({ k, items: [i], zonderFeed: true });
     }
     c.clusters = c.clusters.filter((k) => !covered(k));
-    if (c.cacheClusters) c.cacheClusters = c.cacheClusters.filter((k) => !covered(k));
 }
 
 /** Jina-artikeltekst vooraf ophalen voor todo-clusters zonder RSS-tekst (#2512).

@@ -15,7 +15,7 @@ const { kop, ai, samenvatting, punten, bronnen, t } = moment.items.find((i: { id
 const oud: Entry = { t: kop, l: bronnen[0].href, s: samenvatting + " " + ai, d: t };
 const som = { kop, ai, samenvatting, punten };
 const feed = "https://www.autoweek.nl/rss/";
-const zonderLimiet = "https://www.autoweek.nl/rss/test/";
+const andereFeed = "https://www.autoblog.nl/feed";
 const id = normLink(oud.l);
 const sleutel = tekstHash(id);
 const nu = Date.parse("2026-12-29T10:30:00Z");
@@ -32,14 +32,15 @@ function beginState(): RunCtx["st"] {
   };
 }
 
-async function draai(entries: Entry[], st: RunCtx["st"], now = nu + 10 * 60e3, extraFeed: Entry[] = []) {
+async function draai(entries: Entry[], st: RunCtx["st"], now = nu + 10 * 60e3, extraFeed: Entry[] = [], max?: number, stat?: RunCtx["stat"]) {
   const aiCalls: string[] = [], jobs: Job[] = [];
-  const bron = (url: string, max?: number) => ({ g: "auto", key: url, s: { id: "autoweek", naam: "AutoWeek", feeds: [{ url, max }] }, urls: [url] });
+  const bron = (url: string, id: string, naam: string, max?: number) => ({ g: "auto", key: url, s: { id, naam, feeds: [{ url, max }] }, urls: [url] });
   const result = (url: string, entries: Entry[]): Res => ({ url, entries, ok: true, status: 200, ms: 1 });
   const c = {
-    st, now, since: midnight(now), A: ams(now), U: ams(now).iso, BUDGET: 9000, CAP: 40, interval: 60, force: true, model: "test",
+    st, stat, now, since: midnight(now), A: ams(now), U: ams(now).iso, BUDGET: 9000, CAP: 40, interval: 60, force: true, model: "test",
     runner: {}, opslag: { get: async () => undefined, put: async () => {} }, ytControles: 1, verwerkYt: () => {}, voegYtToe: () => {},
-    srcFeeds: [bron(feed, 3), bron(zonderLimiet)], R: new Map([[feed, result(feed, entries)], [zonderLimiet, result(zonderLimiet, extraFeed)]]),
+    srcFeeds: [bron(feed, "autoweek", "AutoWeek", 3), bron(andereFeed, "autoblog", "Autoblog.nl", max)],
+    R: new Map([[feed, result(feed, entries)], [andereFeed, result(andereFeed, extraFeed)]]),
     env: {
       NIEUWS: { get: async () => null, put: async () => {} },
       AI: { run: async (_model: string, invoer: { messages: { content: string }[] }) => {
@@ -82,7 +83,7 @@ assert.equal(kaart(basis.c), undefined, "zonder het item in de feed verschijnt d
 const leeg = beginState();
 delete leeg.sums[id];
 const ongecachet = await draai([...recente, oud], leeg);
-assert.equal(ongecachet.c.cacheClusters?.length, 0);
+assert.equal(kaart(ongecachet.c), undefined);
 assert.deepEqual(ongecachet.aiCalls, basis.aiCalls);
 const ongecontroleerd = beginState();
 delete ongecontroleerd.sums[id].geverifieerd;
@@ -108,14 +109,43 @@ assert.deepEqual(artikelGewijzigd.aiCalls, basis.aiCalls);
 const artikelNogGewijzigd = await draai([...recente, oud], artikelState, nu + 20 * 60e3);
 assert.equal(kaart(artikelNogGewijzigd.c), undefined, "de volgende run kent de wijziging nog");
 
-const zelfdeVerhaal = { ...oud, l: "https://www.autoweek.nl/autonieuws/artikel/zelfde-autosalon/" };
+const zelfdeVerhaal = { ...oud, l: "https://www.autoblog.nl/nieuws/test-fiat-koala-autosalon" };
 const dubbel = await draai([...recente, oud], beginState(), nu + 10 * 60e3, [oud, zelfdeVerhaal]);
-assert.equal(dubbel.c.cacheClusters?.length, 0, "een link die ook in een gewone feed staat telt maar één keer");
-assert.equal(dubbel.c.items.filter((i) => i.kop === kop).length, 1);
+const verhaalKaarten = (c: RunCtx) => c.items.filter((i) => i.kop === kop);
+assert.equal(verhaalKaarten(dubbel.c).length, 1, "een link die ook in een gewone feed staat telt maar één keer");
 
-const apart = await draai([...recente, oud], beginState(), nu + 10 * 60e3, [zelfdeVerhaal]);
-assert.equal(apart.c.cacheClusters?.length, 0, "een extra bron wijzigt een bestaand cluster niet");
-assert.ok(!apart.aiCalls.some((prompt) => prompt.includes(oud.l)), "de extra link gaat nooit mee naar AI");
+const budgetOp = () => ({ ...beginState(), neurons: 9000 });
+const tijd = nu + 10 * 60e3;
+const zonderExtra = await draai(recente, budgetOp(), tijd, [zelfdeVerhaal]);
+assert.equal(verhaalKaarten(zonderExtra.c).length, 0, "de gewone kandidaat heeft geen kaart");
+const metExtra = await draai([...recente, oud], budgetOp(), tijd, [zelfdeVerhaal]);
+assert.equal(kaart(metExtra.c)?.samenvatting, samenvatting, "een ongepubliceerde gewone kandidaat verdringt de cachekaart niet");
+assert.deepEqual(metExtra.aiCalls, zonderExtra.aiCalls);
+assert.deepEqual(metExtra.jobs, zonderExtra.jobs);
+
+const tweeCaches = budgetOp();
+const anderId = normLink(zelfdeVerhaal.l);
+tweeCaches.links[anderId] = anderId;
+tweeCaches.sums[anderId] = { ...tweeCaches.sums[id], bronVersie: { rss: { [tekstHash(anderId)]: bronTekstKern(zelfdeVerhaal.t + "\n" + zelfdeVerhaal.s) }, art: {} } };
+const gepubliceerd = await draai([...recente, oud], structuredClone(tweeCaches), tijd, [zelfdeVerhaal]);
+assert.equal(verhaalKaarten(gepubliceerd.c).length, 1, "een gepubliceerde gewone kaart dekt de extra kaart");
+assert.equal(kaart(gepubliceerd.c), undefined, "de gewone kaart krijgt geen bron van buiten de limiet");
+const andereRecente = recente.map((e, i) => ({ ...e, l: `https://www.autoblog.nl/nieuws/test-nieuw-${i}` }));
+const beideGezakt = await draai([...recente, oud], structuredClone(tweeCaches), tijd, [...andereRecente, zelfdeVerhaal], 3);
+assert.equal(verhaalKaarten(beideGezakt.c).length, 1, "twee geldige aparte caches houden samen één kaart");
+assert.equal(verhaalKaarten(beideGezakt.c)[0].samenvatting, samenvatting);
+const gewijzigdNaastGeldig = await draai([...recente, { ...oud, s: "Fiat komt niet naar de Autosalon in Brussel." }], tweeCaches, tijd, [...andereRecente, zelfdeVerhaal], 3);
+assert.equal(verhaalKaarten(gewijzigdNaastGeldig.c).length, 1);
+assert.equal(kaart(gewijzigdNaastGeldig.c), undefined, "alleen de ongewijzigde bron blijft over");
+assert.deepEqual(gewijzigdNaastGeldig.aiCalls, beideGezakt.aiCalls);
+assert.deepEqual(gewijzigdNaastGeldig.jobs, beideGezakt.jobs);
+
+const metRoutine = await draai([...recente, oud], budgetOp(), tijd, [zelfdeVerhaal], undefined, {
+  gegenereerd: new Date(nu).toISOString(),
+  items: [{ ...som, t, cat: "auto", geverifieerd: true, bronnen: [{ site: "Autoblog.nl", href: zelfdeVerhaal.l }] }],
+});
+assert.equal(verhaalKaarten(metRoutine.c).length, 0, "de routine dekt de extra kaart");
+assert.equal(metRoutine.c.statItems.length, 1);
 
 const gisteren = { ...oud, d: midnight(nu) - 60e3 };
 assert.equal(kaart((await draai([...recente, gisteren], beginState())).c), undefined);

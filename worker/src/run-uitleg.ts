@@ -267,7 +267,7 @@ export async function leesVerder(c: RunCtx) {
     // Terugvalkaarten behouden hun brontekst voor een volgende controle.
     for (const i of items) if (i.alleenLink) for (const b of i.bronnen || []) nuLinks.add(normLink(b.href || ""));
     // Bewaar bekende bronwijzigingen zolang het item nog als cachekandidaat in de feed staat.
-    for (const k of c.cacheClusters || []) for (const b of k.c) nuLinks.add(normLink(b.href));
+    for (const b of c.cacheKandidaten || []) nuLinks.add(normLink(b.href));
     const openLinks = new Set((c.cands || []).filter((b) => openKaart({ bronnen: [b] }) || alleenTekst(b.href)).map((b) => normLink(b.href)));
     for (const l of Object.keys(st.art)) if (!nuLinks.has(l) && !openLinks.has(l)) { delete st.art[l]; delete st.artJ[l]; }
     if (st.artAt) for (const l of Object.keys(st.artAt)) if (!(l in st.art)) delete st.artAt[l];

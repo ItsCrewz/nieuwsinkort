@@ -22,7 +22,7 @@ import { externeUrl } from "./url";
 import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
 import { maakControleTerugval } from "../../src/controle-terugval";
-import { somBuitenFeedlimiet } from "./run-samenvatten";
+import { cacheGroepen, somBuitenFeedlimiet } from "./run-samenvatten";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -109,14 +109,20 @@ export async function fotos(c: RunCtx) {
     for (const u of ogLinks) { const c = ogVers(ogCache, ogSl(u), now); if (c?.[0]) og.set(u, c[0]); }
     const items = bouwKaarten(c, shown, sumOf, (href) => og.get(href));
     c.items = items;
-    if (c.cacheClusters?.length) {
-      const basisIds = new Set(items.map((i) => i.id));
-      c.cacheItems = bouwKaarten(c, c.cacheClusters, (k) => somBuitenFeedlimiet(c, k),
-        (href) => ogVers(ogCache, ogSl(href), now)?.[0], false).filter((i) => !basisIds.has(i.id));
-    }
     // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
     { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
     { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
+    if (c.cacheKandidaten?.length) {
+      const ids = new Set(items.map((i) => i.id));
+      c.cacheItems = [];
+      for (const groep of cacheGroepen(c)) {
+        const kaart = bouwKaarten(c, groep, (k) => somBuitenFeedlimiet(c, k),
+          (href) => ogVers(ogCache, ogSl(href), now)?.[0], false).find((i) => !ids.has(i.id));
+        if (!kaart) continue;
+        ids.add(kaart.id);
+        c.cacheItems.push(kaart);
+      }
+    }
 }
 
 function bouwKaarten(c: RunCtx, shown: Cluster[], sumOf: RunCtx["sumOf"], beeldBij: (href: string) => string | undefined, metTerugval = true) {
