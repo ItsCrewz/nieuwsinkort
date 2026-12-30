@@ -16,11 +16,32 @@ for (const item of data.items) {
   item.beelden = [foto];
 }
 const mime = { js: "text/javascript", css: "text/css", json: "application/json", woff2: "font/woff2", svg: "image/svg+xml" };
-const browser = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined });
+// PW_120HZ=1 draait Chrome zichtbaar op een vooraf op 120 Hz ingesteld scherm.
+const toets120Hz = process.env.PW_120HZ === "1";
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, headless: !toets120Hz });
 const opstellingen = [
   [1440, 900, "light", 1], [1440, 900, "light", 4], [1440, 900, "dark", 4],
   [390, 844, "light", 4], [390, 844, "dark", 4],
 ];
+
+async function meetVerversing(page) {
+  const tijden = await page.evaluate(() => new Promise((klaar, fout) => {
+    const timer = setTimeout(() => fout(new Error("Geen 90 rAF-intervallen binnen 5 seconden")), 5000);
+    const intervallen = [];
+    let vorige;
+    const frame = (tijd) => {
+      if (vorige !== undefined) intervallen.push(tijd - vorige);
+      vorige = tijd;
+      if (intervallen.length < 90) requestAnimationFrame(frame);
+      else { clearTimeout(timer); klaar(intervallen); }
+    };
+    requestAnimationFrame(frame);
+  }));
+  tijden.sort((a, b) => a - b);
+  const mediaan = (tijden[44] + tijden[45]) / 2;
+  const op120Hz = tijden.filter((ms) => Math.abs(ms - 1000 / 120) <= 0.5).length;
+  return { rafHz: +(1000 / mediaan).toFixed(1), intervallen: tijden.length, intervallenRond120Hz: op120Hz };
+}
 
 try {
   for (const [width, height, colorScheme, cpu] of opstellingen) {
@@ -39,7 +60,6 @@ try {
       }
     });
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
     await page.addInitScript((thema) => localStorage.setItem("nieuwsinkort-thema", thema), colorScheme);
     await page.goto(basis + "/#/");
     if (await page.locator("html").getAttribute("data-theme") !== colorScheme) throw new Error("Verkeerd thema");
@@ -47,6 +67,13 @@ try {
     await page.evaluate(() => document.fonts.ready);
     const wacht = (ms) => page.evaluate((duur) => new Promise((klaar) => setTimeout(klaar, duur)), ms);
     await wacht(500);
+    const verversing = await meetVerversing(page);
+    const stabiel120Hz = Math.abs(verversing.rafHz - 120) <= 2
+      && verversing.intervallenRond120Hz >= 0.9 * verversing.intervallen;
+    if (toets120Hz && !mobiel && !stabiel120Hz) {
+      throw new Error(`Desktopmeting vereist stabiele 120 Hz. Gemeten: ${verversing.rafHz} Hz (${verversing.intervallenRond120Hz}/${verversing.intervallen} intervallen rond 8,33 ms).`);
+    }
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
 
     const events = [];
     cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
@@ -78,6 +105,7 @@ try {
         m.stop();
         performance.mark(n + "-stop");
         const tijden = m.frames.slice(1).map((t, i) => t - m.frames[i]);
+        if (!tijden.length) throw new Error(`Geen frame-intervallen tijdens ${n}`);
         return {
           fps: +(1000 * tijden.length / (m.frames.at(-1) - m.frames[0])).toFixed(1),
           maxMs: +Math.max(...tijden).toFixed(1), langeTaken: m.taken, cls: +m.cls.toFixed(5),
@@ -96,26 +124,35 @@ try {
       await tabs.first().click();
       await wacht(350);
     });
-    await page.locator(".leesinstellingen summary").click();
-    await page.getByRole("button", { name: "Bronnen", exact: true }).click();
-    await page.locator(".sheet").waitFor();
-    await wacht(450);
-    await meet("blad", async () => {
-      if (mobiel) {
-        const greep = await page.locator(".grab").boundingBox();
-        const x = Math.round(greep.x + greep.width / 2), y = Math.round(greep.y + greep.height / 2);
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-        for (let d = 8; d <= 64; d += 8) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + d }] });
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      } else {
-        const lijst = await page.locator(".sh-body").boundingBox();
-        await page.mouse.move(lijst.x + 90, lijst.y + 30);
-        await page.mouse.wheel(0, 310);
-      }
-      await wacht(280);
-    });
-    await page.keyboard.press("Escape");
-    await page.locator(".sheet").waitFor({ state: "detached" });
+    let bladSlepen = { status: "Niet van toepassing op het zijpaneel zonder sleepgreep" };
+    if (mobiel) {
+      await page.locator(".leesinstellingen summary").click();
+      await page.getByRole("button", { name: "Bronnen", exact: true }).click();
+      const blad = page.locator(".sheet");
+      const greep = blad.locator(".grab");
+      await greep.waitFor({ state: "visible" });
+      await blad.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const begin = await blad.evaluate((el) => el.getBoundingClientRect().top);
+      const { x, y, width: grw, height: grh } = await greep.boundingBox();
+      const raakX = Math.round(x + grw / 2), raakY = Math.round(y + grh / 2);
+      const afstand = 64;
+      const raak = (type, d) => cdp.send("Input.dispatchTouchEvent", {
+        type, touchPoints: d === undefined ? [] : [{ x: raakX, y: raakY + d }],
+      });
+      await meet("bladSlepen", async () => {
+        await raak("touchStart", 0);
+        for (let d = 8; d <= afstand; d += 8) await raak("touchMove", d);
+        const verplaatsing = await page.waitForFunction(({ begin, afstand }) => {
+          const verschil = document.querySelector(".sheet").getBoundingClientRect().top - begin;
+          return Math.abs(verschil - afstand) < 1 && verschil;
+        }, { begin, afstand }, { timeout: 2000 });
+        bladSlepen = { status: "Gemeten", verplaatsingPx: await verplaatsing.jsonValue() };
+      });
+      await raak("touchEnd");
+      await blad.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await page.keyboard.press("Escape");
+      await blad.waitFor({ state: "detached" });
+    }
     const link = page.locator(".rij:not(.besproken-herhaal) .verhaal-link").first();
     await link.scrollIntoViewIfNeeded();
     await wacht(300);
@@ -135,7 +172,9 @@ try {
       const tot = events.find((e) => e.name === naam + "-stop").ts;
       resultaat.gedropt = events.filter((e) => e.name === "DroppedFrame" && e.ts >= van && e.ts <= tot).length;
     }
-    console.log(JSON.stringify({ chrome: browser.version(), width, colorScheme, cpu, metingen }));
+    const desktopFrametijdDoel = toets120Hz && !mobiel && cpu === 1
+      ? Object.values(metingen).every((m) => m.maxMs <= 8.3) : null;
+    console.log(JSON.stringify({ chrome: browser.version(), width, colorScheme, cpu, verversing, desktopFrametijdDoel, bladSlepen, metingen }));
     await writeFile(resolve(uitvoer, `${width}-${colorScheme}-${cpu}.json`), JSON.stringify({ traceEvents: events }));
     await page.close();
   }

@@ -18,9 +18,15 @@ function useKopVerberg() {
     };
     const scroll = () => { if (mobiel.matches) wacht ||= requestAnimationFrame(loop); };
     const toon = (e: Event) => { if ((e.target as Element).closest?.(".topbar,.nf-tabs")) delete el.dataset.balk; };
-    const reset = () => { delete el.dataset.balk; y0 = window.scrollY; };
+    const reset = () => {
+      cancelAnimationFrame(wacht);
+      wacht = 0;
+      delete el.dataset.balk;
+      y0 = window.scrollY;
+    };
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("hashchange", reset);
+    mobiel.addEventListener("change", reset);
     document.addEventListener("focusin", toon);
     // Een open leesmenu sluit bij een tik ernaast (anders blijft de kopbalk eeuwig staan).
     const buiten = (e: PointerEvent) => { const d = document.querySelector<HTMLDetailsElement>(".leesinstellingen[open]"); if (d && !d.contains(e.target as Node)) d.open = false; };
@@ -29,9 +35,9 @@ function useKopVerberg() {
       document.removeEventListener("pointerdown", buiten);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("hashchange", reset);
+      mobiel.removeEventListener("change", reset);
       document.removeEventListener("focusin", toon);
-      cancelAnimationFrame(wacht);
-      delete el.dataset.balk;
+      reset();
     };
   }, []);
 }

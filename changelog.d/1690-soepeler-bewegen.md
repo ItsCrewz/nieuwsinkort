@@ -1,1 +1,2 @@
 - De nieuwsfeed meet tijdens het scrollen minder kaarten en Home slaat het renderen van kaarten buiten beeld over. De kaartfoto houdt haar verhoudingen en het mobiele bronnenblad volgt de vinger ook als je de greep tijdens het terugveren opnieuw pakt. Verminderde beweging blijft beschikbaar.
+- De focusring blijft zichtbaar binnen compacte kaarten. De mobiele kopbalk verschijnt opnieuw na wisselen tussen de mobiele en desktopindeling.

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { layoutStil } from "./hulp.mjs";
+import { frames, layoutStil } from "./hulp.mjs";
 // Kaartreis: de foto van de kaart reist naar het artikel en terug. View Transitions bestaan alleen in Chromium: alleen het chromium-project.
 const BEELD = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576"><rect width="1024" height="576" fill="#456"/></svg>'; // te kleine plaatjes weigert de site
 test.beforeEach(async ({ page }) => {
@@ -93,6 +93,56 @@ test("Home slaat complete kaarten buiten beeld over en bewaart de ruimte", async
   await layoutStil(page);
   expect(await kaart.evaluate((el) => el.getBoundingClientRect().height)).toBeCloseTo(hoogte, 0);
 });
+
+for (const thema of ["light", "dark"]) {
+  for (const width of [390, 1440]) {
+    test(`de focusring past in de compacte Home-kaart (${width}px, ${thema})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript((kleur) => localStorage.setItem("nieuwsinkort-thema", kleur), thema);
+      await metData(page, true);
+      await page.goto("#/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
+      const rijen = page.locator(".redactie-raster > .rij:not(.besproken-herhaal)");
+      const rij = rijen.nth(1);
+      await expect(rij).toHaveCSS("content-visibility", "auto");
+      const link = rij.locator(".verhaal-link");
+      await rijen.first().locator(".bewaar").focus();
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+      expect(await link.evaluate((el) => {
+        const stijl = getComputedStyle(el);
+        const buiten = parseFloat(stijl.outlineWidth) + parseFloat(stijl.outlineOffset);
+        const a = el.getBoundingClientRect(), b = el.closest(".rij").getBoundingClientRect();
+        return el.matches(":focus-visible") && stijl.outlineStyle === "solid"
+          && parseFloat(stijl.outlineWidth) > 0 && a.left - buiten >= b.left
+          && a.right + buiten <= b.right && a.top - buiten >= b.top && a.bottom + buiten <= b.bottom;
+      })).toBe(true);
+    });
+  }
+
+  test(`de kopbalk verschijnt weer na een rondgang via desktop (${thema})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((kleur) => localStorage.setItem("nieuwsinkort-thema", kleur), thema);
+    await metData(page, true);
+    await page.goto("#/");
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("data-theme", thema);
+    await expect(page.locator(".redactie-raster .verhaal").first()).toBeVisible();
+    await page.evaluate(() => scrollTo(0, 500));
+    await expect(html).toHaveAttribute("data-balk", "weg");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await frames(page);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await frames(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frames(page);
+    await expect(html).not.toHaveAttribute("data-balk");
+    await expect.poll(() => page.locator(".topbar").evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
+    await page.evaluate(() => scrollTo(0, 500));
+    await expect(html).toHaveAttribute("data-balk", "weg");
+  });
+}
 
 test("terug vanaf onderin het artikel laat geen foto van buiten beeld invliegen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 500 });
