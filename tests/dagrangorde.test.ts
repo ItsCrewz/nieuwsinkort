@@ -195,6 +195,7 @@ const laat = kaart({
 });
 const ander = kaart({ id: "m0000000", kop: "Vaarverkeer omgeleid bij Groningen", bronnen: [bron("RTL Nieuws", "https://rtl.nl/b")] });
 const zelfdeLink = kaart({ id: "x0000000", kop: "Ander bericht over iets anders", bronnen: [bron("AD")] });
+assert.ok(vroeg.id && laat.id);
 for (const groepen of [[], [[vroeg.id, laat.id]]]) {
   const uit = vergelijkDagrangorde([vroeg, laat], nu, groepen);
   assert.deepEqual(uit.score.ids, [vroeg.id]);
