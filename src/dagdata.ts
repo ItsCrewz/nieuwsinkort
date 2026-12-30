@@ -63,8 +63,8 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
     const data = JSON.parse(body); // ook niet voorbij het verval van de oudste artikelvideo: het snelle pad parset niet
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
-  // Versie 4 garandeert dat de publicatiecontrole op voorwaarden is doorlopen.
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=4 rubriek=3\n${body}`;
+  // De voorbewerkte respons moet ook dezelfde selectieregels hebben als Pages.
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=4 rubriek=3 selectie=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -268,7 +268,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         if (einde > 11) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=4 rubriek=3$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=4 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -384,7 +384,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=v1621-verif4-rubriek3-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=v1623-verif4-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

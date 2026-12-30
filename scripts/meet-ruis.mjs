@@ -10,7 +10,7 @@ if (!bestand || !tijd || overig.length || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.
 try {
   const bundel = await build({ entryPoints: ["src/ruis.ts"], bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent" });
   const module = await import("data:text/javascript;base64," + Buffer.from(bundel.outputFiles[0].text).toString("base64"));
-  console.log(JSON.stringify({ meettijdstip: tijd, ...module.meetRuisBestand(JSON.parse(readFileSync(bestand, "utf8")), Date.parse(tijd)) }, null, 2));
+  console.log(JSON.stringify({ methode: "automatisch", meettijdstip: tijd, ...module.meetRuisBestand(JSON.parse(readFileSync(bestand, "utf8")), Date.parse(tijd)) }, null, 2));
 } catch {
   console.error("Meting mislukt: controleer responsbestand en meettijdstip.");
   process.exitCode = 1;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hoofdselectie } from "../src/hoofdselectie";
+import { ruisredenen, type RuisKaart } from "../src/ruis";
 
 const items = JSON.parse(readFileSync("tests/fixtures/hoofdselectie.json", "utf8"));
 const nu = Date.parse("2025-11-05T14:00:00Z");
@@ -29,7 +30,7 @@ const precies = { ...items[0], id: "precies", kop: "Kop", ai: "Kern", samenvatti
 assert.equal(hoofdselectie([precies, passend], nu).woorden, 1150);
 assert.deepEqual(hoofdselectie([precies, passend], nu).items.map((i) => i.id), ["precies"]);
 const ongeschikt = [
-  { ...items[0], cat: "politiek" }, { ...items[0], ruw: true },
+  { ...items[0], geverifieerd: false }, { ...items[0], ruw: true },
   { ...items[0], bronnen: [] }, { ...items[0], bronnen: [{ site: "x", href: "javascript:alert(1)" }] },
   { ...items[0], ai: items[0].kop, samenvatting: items[0].kop },
   { ...items[0], t: nu - 86400000 }, { ...items[0], t: nu + 86400000 },
@@ -75,3 +76,67 @@ for (const kop of ["De raad moet anders: Column", "Een mening over de stad: COLU
 for (const kop of ["Nieuws: Column over zorg leidt tot debat", "De column: wint een prijs", "Nieuws over column"]) {
   assert.equal(hoofdselectie([{ ...items[0], kop }], nu).items.length, 1);
 }
+
+const bron = (href: string, ft?: string) => ({ site: "Voorbeeld", href, ft });
+const nieuwsbron = bron("https://nos.nl/politiek/raad-stemt-over-campagne");
+const xPost = bron("https://x.com/partij/status/12345");
+const opiniebron = bron("https://fd.nl/opinie/123/over-de-campagne");
+const puzzelbron = bron("https://www.nrc.nl/puzzels/sudoku/");
+const basis = { ...items[0], geverifieerd: true };
+const afwijzingen: [ReturnType<typeof ruisredenen>[number], RuisKaart][] = [
+  ["alleenLink", { alleenLink: true }],
+  ["ruw", { ruw: true }],
+  ["ongeverifieerd", { geverifieerd: undefined }],
+  ["ongeverifieerd", { geverifieerd: false }],
+  ["ongeverifieerd", { geverifieerd: "true" as unknown as boolean }],
+  ["legeTekst", { kop: " " }],
+  ["legeTekst", { ai: " " }],
+  ["legeTekst", { samenvatting: "" }],
+  ["politiek", { kop: "Partijpost: Stem voor onze plannen" }],
+  ["politiek", { cat: "politiek", bronnen: [xPost] }],
+  ["social", { bronnen: [bron("https://www.instagram.com/p/ABC/")] }],
+  ["social", { kop: "[Socialpost] Wij vragen steun" }],
+  ["column", { bronnen: [bron("https://example.nl/cultuur/123", "Column | Laat het zo")] }],
+  ["column", { bronnen: [bron("https://example.nl/columns/123")] }],
+  ["opinie", { kop: "De wegen moeten breder — Opinie" }],
+  ["opinie", { bronnen: [opiniebron] }],
+  ["promotie", { kop: "Word abonnee en lees gratis" }],
+  ["promotie", { bronnen: [bron("https://example.nl/advertorial/123")] }],
+  ["puzzel", { bronnen: [puzzelbron] }],
+  ["social", { bronnen: [bron("https://x.com/partij/status/12345"), bron("https://example.nl/post/123", "[Socialpost] Wij vragen steun")] }],
+  ["gelijkeTekst", { kop: " KOP ", ai: "kop", samenvatting: "Kop" }],
+  ["zonderBron", { bronnen: [{ site: "x", href: "javascript:alert(1)" }] }],
+];
+for (const [reden, wijziging] of afwijzingen) {
+  const kaart = { ...basis, ...wijziging };
+  assert.ok(ruisredenen(kaart).includes(reden), reden);
+  assert.equal(hoofdselectie([kaart], nu).items.length, 0, reden);
+}
+
+const nieuws = [
+  { cat: "politiek", kop: "Kamer stemt over campagnefinanciering", bronnen: [nieuwsbron] },
+  { kop: "Nieuwe column leidt tot debat in de Kamer", bronnen: [nieuwsbron] },
+  { kop: "Opinie van columnist leidt tot rectificatie", bronnen: [nieuwsbron, opiniebron] },
+  { kop: "Partijpost leidt tot onderzoek naar campagne", bronnen: [xPost, nieuwsbron] },
+  { kop: "Campagne vraagt aandacht voor vaccinatie", bronnen: [bron("https://example.nl/nieuws/campagne-over-vaccinatie")] },
+  { kop: "Lezerscampagne van de uitgever leidt tot debat", bronnen: [bron("https://example.nl/nieuws/reclamecampagne")] },
+  { kop: "Rechter beslist over auteursrecht op puzzel", bronnen: [puzzelbron, nieuwsbron] },
+  { kop: "Opinie-onderzoek laat daling van vertrouwen in kabinet zien" },
+  { kop: "Column-schrijver wint prijs voor haar boek" },
+  { kop: "Bel alleen 112 bij acuut gevaar", ai: "De brandweer deelt een waarschuwing bij storm.", samenvatting: "Bij schade zonder acuut gevaar geldt een ander nummer." },
+  { kop: "Onderzoekers vinden effect bij een specifieke doelgroep", ai: "De bevinding geldt voor volwassenen in het onderzoek.", samenvatting: "De onderzoekers weten nog niet of het resultaat geldt voor kinderen." },
+  { kop: "Gemeente vergoedt kosten onder voorwaarden", ai: "De gemeente geeft maximaal 100 euro.", samenvatting: "De vergoeding geldt alleen voor wie vóór juli een aanvraag doet." },
+  { kop: "Kamer bespreekt voorstel voor nieuwe regels", ai: "Het wetsvoorstel ligt bij de Tweede Kamer.", samenvatting: "De voorgestelde regels gelden pas na goedkeuring." },
+];
+for (const wijziging of nieuws) {
+  const kaart = { ...basis, ...wijziging };
+  assert.deepEqual(ruisredenen(kaart), [], kaart.kop);
+  assert.deepEqual(hoofdselectie([kaart], nu).items, [kaart]);
+}
+console.log(`Gedeelde toelating: ${afwijzingen.length} afwijzingen en ${nieuws.length} positieve controles.`);
+
+// Ontdubbelen kan de nieuwslink laten wegvallen als dezelfde uitgever al vertegenwoordigd is.
+const metOpinielink = { ...basis, bronnen: [opiniebron, nieuwsbron] };
+const tweedeMetOpinielink = { ...metOpinielink, id: "dubbel-met-opinie" };
+assert.equal(hoofdselectie([metOpinielink], nu).items.length, 1);
+assert.equal(hoofdselectie([metOpinielink, tweedeMetOpinielink], nu).items.length, 0);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { meetHandmatigeRuis } from "../src/handmatige-ruismeting";
+import { meetAutomatischeSelectieruis, meetHandmatigeRuis } from "../src/handmatige-ruismeting";
 
 const rijen = [
   { id: "a", column: true, social: false },
@@ -23,3 +23,15 @@ assert.deepEqual(meetHandmatigeRuis(rijen).aandeelBereik, { minimum: 0.5, maximu
 assert.deepEqual(meetHandmatigeRuis([{ id: "x", column: true, social: null }]).aandeelBereik, { minimum: 1, maximum: 1 });
 assert.deepEqual(meetHandmatigeRuis([{ id: "x", column: false, social: false }]).aandeelBereik, { minimum: 0, maximum: 0 });
 assert.equal(meetHandmatigeRuis([]).aandeelBereik, null);
+
+const kaart = { id: "x", kop: "Raad vergadert", ai: "De raad stemt vandaag.", samenvatting: "Het voorstel staat deze week op de agenda.", geverifieerd: true, bronnen: [{ site: "NOS", href: "https://nos.nl/a" }] };
+const automatisch = meetAutomatischeSelectieruis({ hoofdselectie: { items: [
+  kaart, { ...kaart, id: "y", kop: "Column: Mijn mening", ruw: true }, { ...kaart, id: "y", geverifieerd: false },
+] } });
+assert.deepEqual(automatisch, {
+  methode: "automatisch", totaal: 2, dubbeleIds: 1, metRuis: 1, onbekend: 1, aandeelHerkend: 0.5,
+  oordelen: [{ id: "x", redenen: [], ruis: null }, { id: "y", redenen: ["ruw", "column", "ongeverifieerd"], ruis: true }],
+});
+assert.equal(meetAutomatischeSelectieruis({ hoofdselectie: { items: [] } }).aandeelHerkend, null);
+assert.throws(() => meetAutomatischeSelectieruis({}));
+assert.throws(() => meetAutomatischeSelectieruis({ hoofdselectie: { items: [{ kop: "Kop" }] } }));
