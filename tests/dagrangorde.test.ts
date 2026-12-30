@@ -197,7 +197,7 @@ assert.deepEqual(intact.score, vergelijkDagrangorde([vroeg, ander], nu, [["a0000
 assert.deepEqual(intact.score.ids, ["a0000000"]);
 assert.equal(intact.score.woorden, 13);
 
-// Extra links van dezelfde uitgever veranderen de gewone vertegenwoordiger en géén scoreonderdeel.
+// Extra links van dezelfde uitgever laten de vertegenwoordiger en score gelijk.
 const laatOorspronkelijk = { ...laat, cat: "buitenland", bronnen: [bron("AD")] };
 const normaal = vergelijkDagrangorde([vroeg, laatOorspronkelijk], nu);
 assert.equal(normaal.kandidaten, 1);
@@ -227,6 +227,21 @@ assert.equal(uitspraken.kandidaten, 2);
 for (const selectie of [uitspraken.score, uitspraken.tijdvolgorde]) {
   assert.deepEqual(selectie.ids, [uitspraak.id, andereUitspraak.id]);
 }
+const kapotteUitspraakLink = bron("Rechtspraak", `https://uitspraken.rechtspraak.nl:65536/details?id=${ecli}`);
+const zelfdeUitspraakLink = bron("Rechtspraak Publicaties", ` HTTPS://UITSPRAKEN.RECHTSPRAAK.NL:443/details?id=${ecli} `);
+for (const bronnen of [
+  [kapotteUitspraakLink, zelfdeUitspraakLink, ...dubbelDocument.bronnen!],
+  [...dubbelDocument.bronnen!, zelfdeUitspraakLink, kapotteUitspraakLink],
+]) {
+  const kaarten = [{ ...dubbelDocument, bronnen }, andereUitspraak, uitspraak];
+  for (const invoer of [kaarten, [...kaarten].reverse()]) {
+    const uit = vergelijkDagrangorde(invoer, nu);
+    assert.equal(uit.kandidaten, 2);
+    assert.deepEqual(uit.rangorde, uitspraken.rangorde);
+    assert.deepEqual(uit.score, uitspraken.score);
+    assert.deepEqual(uit.tijdvolgorde, uitspraken.tijdvolgorde);
+  }
+}
 
 // Home en de dagrangorde leiden het ID allebei af na het verwijderen van een ongeldige eerste link.
 const oudeKaart = { ...vroeg, id: undefined, bronnen: [bron("NOS", "javascript:void(0)"), ...vroeg.bronnen!] };
@@ -250,6 +265,28 @@ for (const volgorde of [[ander, zelfdeId], [zelfdeId, ander]]) {
   assert.equal(uit.score.tekort, 9);
 }
 assert.deepEqual(vergelijkDagrangorde([ander, zelfdeId], nu).score, vergelijkDagrangorde([zelfdeId, ander], nu).score);
+
+// Bij hetzelfde ID mogen bronlinks niet beslissen welke tekst en tijd winnen.
+const nieuweVersie = Object.assign({ bronnen: [bron("NOS")] }, kaart({
+  id: "gedeeld1", kop: "In Nederland betalen huurders 30 euro meer",
+  samenvatting: "De huur gaat in januari omhoog.", t: nu - 5.4 * 3600e3,
+}));
+const oudereVersie = { ...nieuweVersie, samenvatting: "Vanaf januari gaat de huur voor deze woningen omhoog.", t: nu - 6.4 * 3600e3 };
+const basisVersies = vergelijkDagrangorde([nieuweVersie, oudereVersie], nu);
+assert.equal(basisVersies.kandidaten, 1);
+assert.equal(basisVersies.rangorde[0].uitgevers, 1);
+assert.equal(basisVersies.rangorde[0].score, 0.745);
+assert.equal(basisVersies.score.woorden, woordenVan(nieuweVersie));
+const versieMetExtraLink = { ...oudereVersie, bronnen: [bron("NOS"), bron("NOS", "https://nos.nl/extra")] };
+for (const invoer of [
+  [oudereVersie, nieuweVersie], [nieuweVersie, versieMetExtraLink], [versieMetExtraLink, nieuweVersie],
+]) {
+  const uit = vergelijkDagrangorde(invoer, nu);
+  assert.equal(uit.kandidaten, 1);
+  assert.deepEqual(uit.rangorde, basisVersies.rangorde);
+  assert.deepEqual(uit.score, basisVersies.score);
+  assert.deepEqual(uit.tijdvolgorde, basisVersies.tijdvolgorde);
+}
 
 const onbekend = scoor(kaart({ cat: "constructor", kop: "Kabinet vergadert" }), nu);
 assert.equal(onbekend.delen.belang, 0.5);

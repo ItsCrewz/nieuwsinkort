@@ -1,7 +1,9 @@
-import { officieleUrl } from "./aparte-kaart";
+import { aparteUrl } from "./aparte-kaart";
 import { bewaarId } from "./bewaard";
+import type { DagKaart } from "./dagontdubbel";
 import { hoofdselectie } from "./hoofdselectie";
 import { officieelDocument } from "./officieel-document";
+import { openUrl } from "./open-kaart";
 import { heeftNlAnker } from "./regio-woorden";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import type { Item } from "./types";
@@ -13,7 +15,7 @@ import { ontdubbelVerhalen } from "./verhaaldubbel";
 // Offline vergelijking van dagrangordes (#1624, #1469 stap 9). Deze module verandert niets aan Home of de API.
 
 type RangBron = NonNullable<RuisKaart["bronnen"]>[number] & { site: string; href: string };
-export type RangKaart = RuisKaart & {
+export type RangKaart = RuisKaart & Pick<DagKaart, "feitContext" | "dagDelen"> & {
   id?: string; kop: string; officieel?: boolean; bijgewerkt?: string;
   bronnen?: RangBron[];
 };
@@ -30,14 +32,25 @@ const BELANG: Record<string, number> = {
 };
 const NL_CONTEXT = /\b(?:rijksoverheid|cbs|rivm|belastingdienst)\b/iu;
 const GEVOLG = /€\s*\d|\b\d+(?:[.,]\d+)?\s*(?:%|(?:procent|euro|miljoen|miljard|inwoners|huishoudens|reizigers|woningen)\b)|\b(?:stroomuitval|stroomstoring(?:en)?|treinuitval|overstroming(?:en)?|code (?:geel|oranje|rood)|hittealarm|(?:nieuwe|strengere) (?:regels|maatregelen)|gaat in|treedt in werking|wordt (?:verplicht|verboden|afgesloten|gesloten)|rijden geen treinen)\b/iu;
-const PRIMAIR = /^https?:\/\/(?:[a-z0-9.-]*\.)?(?:haarlem\.nl|rijksoverheid\.nl|cbs\.nl|knmi\.nl|om\.nl|nvwa\.nl|igj\.nl|ilent\.nl)(?::\d+)?(?:[/?#]|$)/i;
 
 const tekst = (w: unknown) => typeof w === "string" ? w : "";
 const vergelijkId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const bronlinks = (i: RangKaart) => (Array.isArray(i.bronnen) ? i.bronnen : [])
-  .filter((b): b is RangBron => typeof b?.site === "string" && typeof b.href === "string");
-const geldigeBronnen = (i: RangKaart) => bronlinks(i).filter((b) => veiligeUrl(b.href));
-const kaartId = (i: RangKaart) => bewaarId({ ...i, bronnen: geldigeBronnen(i) } as Item);
+function geldigeBronnen(i: RangKaart): RangBron[] {
+  const perHref = new Map<string, RangBron>();
+  for (const bron of Array.isArray(i.bronnen) ? i.bronnen : []) {
+    if (typeof bron?.site !== "string" || typeof bron.href !== "string") continue;
+    const href = veiligeUrl(bron.href);
+    if (!href) continue;
+    const bestaand = perHref.get(href);
+    if (!bestaand || bron.site < bestaand.site) perHref.set(href, { ...bron, href });
+  }
+  return [...perHref.values()];
+}
+const kaartId = (i: RangKaart, bronnen: RangBron[]) => bewaarId({ ...i, bronnen } as Item);
+const inhoudSleutel = (i: RangKaart) => JSON.stringify([
+  i.kop, i.ai, i.samenvatting, i.t, i.cat, i.bijgewerkt, i.feitContext,
+  i.dagDelen?.map((deel) => [deel.kop, deel.ai, deel.samenvatting, deel.t, deel.feitContext]),
+]);
 export const woordenVan = (i: { kop?: string; ai?: string; samenvatting?: string }) =>
   `${tekst(i.kop)} ${tekst(i.ai)} ${tekst(i.samenvatting)}`.trim().split(/\s+/u).filter(Boolean).length;
 
@@ -65,7 +78,7 @@ export function scoor(i: RangKaart, nu: number): Score {
 
   // Extra links van dezelfde uitgever tellen niet als extra bevestiging.
   const uitgevers = new Set(bronnen.map((b) => bronSleutel(tekst(b.site))).filter(Boolean)).size;
-  const officieel = i.officieel === true || bronnen.some((b) => officieleUrl(b.href.trim()) || PRIMAIR.test(b.href.trim()));
+  const officieel = i.officieel === true || bronnen.some((b) => aparteUrl(b.href));
   if (!bronnen.length) ontbrekend.push("bronnen");
   let bevestiging = uitgevers >= 3 ? 1 : uitgevers === 2 ? 0.7 : uitgevers === 1 ? 0.3 : 0;
   // Belangrijk nieuws uit één officiële bron wordt niet lager gewaardeerd dan twee uitgevers.
@@ -83,16 +96,17 @@ export function scoor(i: RangKaart, nu: number): Score {
   const delen = { belang, impactNederland, bevestiging, actualiteit };
   const score = Math.round((delen.belang * GEWICHTEN.belang + delen.impactNederland * GEWICHTEN.impactNederland +
     delen.bevestiging * GEWICHTEN.bevestiging + delen.actualiteit * GEWICHTEN.actualiteit) * 1e6) / 1e6;
-  return { id: bewaarId({ ...i, bronnen } as Item), score, delen, uitgevers, officieel, ontbrekend, uitleg };
+  return { id: kaartId(i, bronnen), score, delen, uitgevers, officieel, ontbrekend, uitleg };
 }
 
 type Kandidaat<T> = { item: T; score: Score; woorden: number; kortste: { id: string; woorden: number } };
 
 function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string[][]): Kandidaat<T>[] {
-  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu) && ruisredenen(i).length === 0)
-    .map((i) => ({ ...i, bronnen: bronlinks(i) }))
-    .map((i) => ({ ...i, id: kaartId(i) }))
-    .sort((a, b) => vergelijkId(a.id, b.id) || vergelijkId(JSON.stringify(a), JSON.stringify(b)));
+  const geschikt = items.filter((i) => i && vanVandaag(i.t, nu))
+    .map((i) => ({ ...i, bronnen: geldigeBronnen(i) }))
+    .filter((i) => ruisredenen(i).length === 0)
+    .map((i) => ({ ...i, id: kaartId(i, i.bronnen) }))
+    .sort((a, b) => vergelijkId(a.id, b.id) || vergelijkId(inhoudSleutel(a), inhoudSleutel(b)));
   // Verbind de werkelijke leden, ook als de ontdubbeling hun ID of bronlinks niet bewaart.
   const wortels = new Map(geschikt.map((i) => [i.id, i.id]));
   const wortelVan = (id: string) => {
@@ -104,12 +118,11 @@ function kandidaten<T extends RangKaart>(items: T[], nu: number, groepen: string
     const wortel = wortelVan(ids[0]);
     for (const id of ids) wortels.set(wortelVan(id), wortel);
   };
-  // Meerdere links naar één officieel document blijven één document voor de ontdubbeling.
+  // Voor groepering tellen links alleen mee bij officiële documenten en redactioneel aparte kaarten.
   const voorOntdubbeling = geschikt.map((i) => {
-    if (i.bronnen.length < 2) return i;
-    const [eerste, ...overige] = i.bronnen;
-    const document = officieelDocument(eerste.href);
-    return document && overige.every((b) => officieelDocument(b.href) === document) ? { ...i, bronnen: [eerste] } : i;
+    const bronnen = i.bronnen.filter((b) => aparteUrl(b.href) || openUrl(b.href));
+    const document = officieelDocument(bronnen[0]?.href);
+    return { ...i, bronnen: document && bronnen.every((b) => officieelDocument(b.href) === document) ? bronnen.slice(0, 1) : bronnen };
   });
   ontdubbelVerhalen(voorOntdubbeling, undefined, (leden) => verbind(leden.map((i) => i.id)));
   for (const groep of groepen) {
@@ -195,7 +208,7 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
   const opTijd = [...kand].sort((a, b) => (b.item.t || 0) - (a.item.t || 0) || vergelijkId(a.score.id, b.score.id));
   const score = vul(opScore), tijd = vul(opTijd);
   const huidig = hoofdselectie(lijst as never[], nu) as unknown as { items: RangKaart[]; woorden: number; tekort: number };
-  const huidigIds = huidig.items.map(kaartId);
+  const huidigIds = huidig.items.map((i) => kaartId(i, geldigeBronnen(i)));
   const scoreSet = new Set(score.ids);
   const gelijk = opScore.filter((k, n) => n > 0 && opScore[n - 1].score.score === k.score.score).map((k) => k.score.id);
   return {
