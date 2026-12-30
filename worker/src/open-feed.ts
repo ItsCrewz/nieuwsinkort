@@ -1,3 +1,4 @@
+import type { Entry } from "./parse";
 import { openBron, OPEN_UA, PRORAIL_SITEMAP } from "../../src/open-bronnen";
 import { publicatieTijd, vanVandaag } from "../../src/vandaag";
 import { haal } from "./haal";
@@ -47,11 +48,14 @@ export async function haalOpenFeed(url: string, t0 = Date.now()): Promise<Res> {
   if (!body.trim()) return { ...fout(r.status, "lege respons"), code: "SRC_EMPTY" };
   if (/^\s*<!doctype html|^\s*<html/i.test(body.slice(0, 300))) return fout(r.status, paginaBeperking(r, body) || "HTML i.p.v. feed");
   const now = Date.now();
-  const all = parseOpenFeed(body, url, now);
+  const uitgesloten: string[] = [], intrekkingen: Entry[] = [];
+  const all = parseOpenFeed(body, url, now, uitgesloten, intrekkingen);
   const entries = url === PRORAIL_SITEMAP ? all : all.flatMap((e) => {
     const d = publicatieTijd(e.d, now);
-    return d != null && vanVandaag(d, now) ? [{ ...e, d }] : [];
+    if (d != null && vanVandaag(d, now)) return [{ ...e, d }];
+    uitgesloten.push(e.l);
+    return [];
   });
   const newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
-  return { url, ok: true, status: r.status, ms: Date.now() - t0, total: all.length, newest, entries };
+  return { url, ok: true, status: r.status, ms: Date.now() - t0, total: all.length, newest, entries, ...(uitgesloten.length ? { uitgesloten } : {}), ...(intrekkingen.length ? { intrekkingen } : {}) };
 }

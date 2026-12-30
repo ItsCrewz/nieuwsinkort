@@ -54,7 +54,7 @@ export async function voegTellerToe(opslag: Opslag, regel: TellerRegel) {
 }
 
 // ---------------------------------------------------------------- KV alleen bij wijziging
-export type KvStand = Record<string, { at: number; h?: string }>;
+export type KvStand = Record<string, { at: number; h?: string; intrekking?: string }>;
 
 /** Schrijven als er nog nooit geschreven is, de inhoud (hash) anders is, de laatste write `max` of ouder is, of de klok terugliep. */
 export function moetSchrijven(vorig: { at: number; h?: string } | undefined, h: string | undefined, nu: number, max = HARTSLAG_MS): boolean {

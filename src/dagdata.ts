@@ -1,3 +1,4 @@
+import { bronMerk, kaartVersie } from "./bronintrekking";
 import { verseYoutube, YOUTUBE_MAX_LEEFTIJD } from "./youtube-api";
 import { publiekePrimaireKaart } from "./primaire-bronnen";
 import { aparteKaart, officieleKaart } from "./aparte-kaart";
@@ -146,7 +147,11 @@ export function merge(S: any, H: any) {
     return !id || !geblokkeerd.has(id);
   };
   const hNieuwer = !sOk || Date.parse(H.gegenereerd) > Date.parse(S.gegenereerd);
-  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
+  const bronblokkades = new Set<string>(H.bronintrekking?.bronnen || []);
+  const routineblokkades = new Set<string>(H.bronintrekking?.routine || []);
+  const bronActief = (i: any) => !i.bronnen?.some((b: any) => typeof b?.href === "string" && bronblokkades.has(bronMerk(b.href)));
+  const routine: any[] = (metOorspronkelijkeKoppen(base, H).items || []).filter((i: any) =>
+    (!routineblokkades.size || !routineblokkades.has(kaartVersie(i))) && (!bronblokkades.size || bronActief(i))).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
   const uurItems = metOorspronkelijkeKoppen(alleenVandaag(H, nu), base).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
@@ -217,7 +222,7 @@ export function merge(S: any, H: any) {
   };
   const extra = (H.filmpjes || []).filter((v: any) => !sV.has(v.href) && (!sOk || v.gisteren || v.bron === "Instagram" || naRoutine(v)));
   const extraF = [...extra.filter((v: any) => v.soort !== "journaal").slice(0, 12), ...extra.filter((v: any) => v.soort === "journaal").slice(0, 10)];
-  const { meta, meerKeys, ...h } = H;
+  const { meta, meerKeys, bronintrekking: _bronintrekking, ...h } = H;
   // "Lees verder": ook berichten van de routine krijgen hun extra tekst (sleutel = eerste bron met tekst in KV "meer")
   const mk = new Map<string, string>((Array.isArray(meerKeys) ? meerKeys : []).filter((k: unknown): k is string => typeof k === "string").map((k: string) => [norm(k), k]));
   const metMeer = (i: any) => {

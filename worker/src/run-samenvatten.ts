@@ -1,3 +1,5 @@
+import { bronMerk, kaartVersie } from "../../src/bronintrekking";
+import { betwisteInvoer, extraMerk, leesDagsignalen, neemFeedSignalen, rssMerk, sindsBronVersie } from "./dagkaarten";
 import { officieleUrl } from "../../src/aparte-kaart";
 import { officieelDocument } from "../../src/officieel-document";
 import { openBron } from "../../src/open-bronnen";
@@ -42,6 +44,17 @@ export async function kandidaten(c: RunCtx) {
     // ---- nieuws-kandidaten
     const cands: Cand[] = [];
     c.cands = cands;
+    await leesDagsignalen(c);
+    const signalen = c.dagsignalen!;
+    for (const f of srcFeeds) {
+      if (!NEWS_CATS.includes(f.g) || NIET_ALS_NIEUWS.has(f.s.id)) continue;
+      for (const u of f.urls) {
+        const r = R.get(u);
+        if (!r || nietAlsNieuws(f.g, f.s.info || "", u)) continue;
+        neemFeedSignalen(signalen, u, r.entries || [], r.uitgesloten || [], r.intrekkingen || [], !!r.cachedAt);
+      }
+    }
+    for (const l of signalen.vers.keys()) signalen.buitenDag.delete(l);
     const officieel: Cand[] = [];
     const seenL = new Set<string>();
     const buitenL = new Set<string>();
@@ -54,7 +67,7 @@ export async function kandidaten(c: RunCtx) {
         if (/known_exploited|\.json($|\?)/.test(u)) continue;
         const feedBron = primairVan(u);
         for (const e of [...(R.get(u)?.entries || [])].sort((a, b) => (b.d || 0) - (a.d || 0)).slice(0, f.s.feeds.find((feed: any) => feed.url === u)?.max)) {
-          if (!e.t || !e.l) continue;
+          if (!e.t || !e.l || signalen.weg.has(bronMerk(e.l)) || signalen.buitenDag.has(bronMerk(e.l))) continue;
           if (isPromotie(e.t, e.l, e.s)) continue; // ook gecachete of via andere ophaalpaden binnengekomen promotie
           if (f.s.id === "officielebekendmakingen" && !BEKENDMAKING_HINTS.test(e.t + " " + e.s)) continue;
           if (officieleUrl(u) || officieleUrl(e.l)) {
@@ -112,6 +125,10 @@ export async function routine(c: RunCtx) {
     }) && magPubliceren(i) && i.geverifieerd === true && !i.alleenLink) : [];
     // Oude statische kaarten van deze bronnen niet gebruiken: de Worker past de actuele bronregels toe.
     for (let i = statItems.length - 1; i >= 0; i--) if (aparteKaart(statItems[i])) statItems.splice(i, 1);
+    const signalen = c.dagsignalen;
+    if (signalen) for (let n = statItems.length - 1; n >= 0; n--) {
+      if (statItems[n].bronnen?.some((b: { href: string }) => signalen.weg.has(bronMerk(b.href)) || signalen.buitenDag.has(bronMerk(b.href)))) statItems.splice(n, 1);
+    }
     c.statItems = statItems;
     for (const i of statItems) {
       i.cat = sportCatItem(i) || i.cat;
@@ -157,28 +174,34 @@ export async function routine(c: RunCtx) {
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
-  const rss: Record<string, string> = {}, art: Record<string, string> = {};
+  const rss: Record<string, string> = {}, art: Record<string, string> = {}, extra: Record<string, string> = {};
   k.c.slice(0, 4).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
-    rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
+    rss[id] = rssMerk(b);
+    const merk = extraMerk(b);
+    if (merk) extra[id] = merk;
     if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
     }
   });
-  return { rss, art };
+  return { rss, art, ...(Object.keys(extra).length ? { extra } : {}) };
 }
 
 function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art: string[] } {
   return {
-    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h),
+    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && (oud.rss[id] !== h || (oud.extra?.[id] || "") !== (nieuw.extra?.[id] || ""))),
     art: Object.entries(nieuw.art).filter(([id, h]) => id in oud.art && oud.art[id] !== h).map(([id]) => id),
   };
 }
 
 /** Nieuwe bronnen en voor het eerst opgehaalde artikelteksten worden het uitgangspunt; ontbrekende cache wist geen eerdere vingerafdruk. */
 function vulBronAan(oud: BronVersie, nieuw: BronVersie): void {
-  for (const [id, h] of Object.entries(nieuw.rss)) if (!(id in oud.rss)) oud.rss[id] = h;
+  for (const [id, h] of Object.entries(nieuw.rss)) if (!(id in oud.rss)) {
+    oud.rss[id] = h;
+    const extra = nieuw.extra?.[id];
+    if (extra) (oud.extra ||= {})[id] = extra;
+  }
   for (const [id, h] of Object.entries(nieuw.art)) if (!(id in oud.art)) oud.art[id] = h;
 }
 
@@ -193,7 +216,7 @@ function routineVersie(c: RunCtx, r: NonNullable<RunCtx["routineClusters"]>[numb
 }
 
 function kloonVersie(v: BronVersie): BronVersie {
-  return { rss: { ...v.rss }, art: { ...v.art } };
+  return { rss: { ...v.rss }, art: { ...v.art }, ...(v.extra ? { extra: { ...v.extra } } : {}) };
 }
 
 /** Leg de eerste bekende bronversie van elk routineartikel vast. */
@@ -245,7 +268,7 @@ function neemGewijzigdeRoutineOver(c: RunCtx) {
     let gekozen: (typeof groep)[number] | undefined;
     for (const rc of groep) {
       const v = vergelijkBron(r.bronVersie, routineVersie(c, rc));
-      if (v.rss || v.art.length) {
+      if (sindsBronVersie(c.dagsignalen, r.bronVersie) || betwisteInvoer(c.dagsignalen, rc.k.c) || v.rss || v.art.length) {
         if (!r.gewijzigd) {
           const k = rc.k;
           const oud: Sum & { at: number } = {
@@ -267,6 +290,7 @@ function neemGewijzigdeRoutineOver(c: RunCtx) {
       }
     }
     if (!r.gewijzigd) continue;
+    c.dagsignalen?.routine.add(kaartVersie(i));
     gekozen = groep.find((rc) => rc.k.key === r.cluster) || gekozen || groep[0];
     const k = gekozen.k;
     if (!c.clusters.includes(k)) {
@@ -422,7 +446,8 @@ export async function samenvattingen(c: RunCtx) {
       if (!isGeverifieerd(s) || !s.bronVersie) return null;
       const versie = bronVersieVan(c, k);
       const v = vergelijkBron(s.bronVersie, versie);
-      if (v.rss || v.art.length) {
+      const zelfdeBron = !Object.keys(s.bronVersie.rss).length || Object.keys(versie.rss).some((l) => l in s.bronVersie!.rss);
+      if (sindsBronVersie(c.dagsignalen, s.bronVersie) || !zelfdeBron || betwisteInvoer(c.dagsignalen, k.c) || v.rss || v.art.length) {
         c.herzienClusters!.add(k.key);
         if (v.art.length) c.artikelGewijzigd!.add(k.key);
         return null;
@@ -530,6 +555,7 @@ export async function budget(c: RunCtx) {
       return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : b;
     });
     const todoAI = openBinnenDagmaximum(c, todo.filter((k) => {
+      if (betwisteInvoer(c.dagsignalen, k.c)) return false;
       if (openBron(k.c[0]?.href)) {
         const art = st.art?.[normLink(k.c[0].href)] || [];
         return art.length > 0 && bruikbareInvoer([{ t: k.c[0].t, s: "", artikel: art }]);
@@ -616,7 +642,6 @@ export async function budget(c: RunCtx) {
           tekst = uitgebreideInvoer(tekst, [schoneFeedTekst(al)]);
         }
       }
-      const extraGebruikt = tekst !== oorspronkelijkeTekst;
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
         // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
         const gewijzigd = vorige?.bronVersie ? new Set(vergelijkBron(vorige.bronVersie, bronVersieVan(c, k)).art) : null;
@@ -628,6 +653,10 @@ export async function budget(c: RunCtx) {
           tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
         }
       }
+      if (c.herzienClusters?.has(k.key)) {
+        tekst = uitgebreideInvoer(tekst, cs.filter((b) => !verzamelUrl(b.href)).map((b) => b.feedTekst || ""));
+      }
+      const extraGebruikt = tekst !== oorspronkelijkeTekst;
       return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
@@ -677,7 +706,6 @@ export async function budget(c: RunCtx) {
           const herzien = !!c.herzienClusters?.has(k.key);
           const vorige = ruweCache(k);
           const versie = bronVersieVan(c, k);
-          if (herzien && vorige?.bronVersie) vulBronAan(versie, vorige.bronVersie);
           const bijgewerkt = herzien ? now : vorige && isGeverifieerd(vorige) ? vorige.bijgewerkt : undefined;
           if (vorige && (herzien || oudeCache(k))) verwijderOude(k);
           st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), bronVersie: versie,

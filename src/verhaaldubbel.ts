@@ -49,6 +49,15 @@ export function kostenGelijk(a: Verhaal, b: Verhaal): boolean {
 export const kostenBotst = (a: Verhaal, b: Verhaal) => kostenclaim(a) && kostenclaim(b) && !kostenGelijk(a, b);
 // kostenbedrag in de kop ("claimen ruim vier ton kosten voor X"): het werkwoord doet er niet toe, het bedrag in de kop mét kosten en advocaten in de tekst wel
 const kostenKop = (v: Verhaal) => bedrag(v.kop) !== undefined && /\bkosten\b|advocaatkosten|advocatenkosten|verdedigingskosten/i.test(v.kop) && /advocat|verdediging/i.test(`${v.kop} ${v.tekst || ""}`);
+// De storing bij meerdere banken en het latere bericht over de softwareoorzaak zijn aparte feiten.
+function bankstoring(v: Verhaal): Set<string> {
+  const uit = new Set<string>();
+  if (!/\bbank/i.test(v.kop) || !/cyber/i.test(v.kop) || !/inlog|probleem|problemen|storing/i.test(v.kop)
+    || /veroorzaakt|oorzaak|software|opgelost|hersteld/i.test(v.kop)) return uit;
+  const tekst = v.tekst || "";
+  for (const m of tekst.matchAll(/([A-Z][\p{L}-]+) Bank\b|\b([A-Z]{3,})\b/gu)) uit.add((m[1] || m[2]).toLowerCase());
+  return uit;
+}
 export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
   if (!a.tijd || !b.tijd || Math.abs(a.tijd - b.tijd) > 12 * 3600e3) return false;
   // Alleen een instorting van het bouwwerk zelf, met gedeelde plaatscontext.
@@ -63,6 +72,8 @@ export function zelfdeVerhaal(a: Verhaal, b: Verhaal): boolean {
   };
   const ia = instorting(a), ib = instorting(b);
   if (ia && ib && ia.naam === ib.naam && [...ia.plaatsen].some((x) => ib.plaatsen.has(x))) return true;
+  const bankenA = bankstoring(a), bankenB = bankstoring(b);
+  if ([...bankenA].filter((naam) => bankenB.has(naam)).length >= 2) return true;
   const na = namen(a.kop), nb = namen(b.kop);
   const gedeeld = [...na].filter((n) => nb.has(n)).length;
   // zelfde persoon, zelfde bedrag aan kosten, in beide koppen: één naam is genoeg (de ene kop noemt vaak alleen de achternaam)

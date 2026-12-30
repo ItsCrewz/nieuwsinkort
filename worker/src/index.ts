@@ -1,3 +1,4 @@
+import { intrekkingMerk } from "../../src/bronintrekking";
 import { laadOfficieleStand, officieleKaarten, planOfficieleTaak, toonOfficieleKaarten, type OfficieleStand, type OfficieleTaak } from "./officieel-run";
 // nieuwsinkort-uur: elke 5 minuten (06:00–23:00 Amsterdam; zwaardere bronnen elke 15 of 30 minuten, zie tier.ts) feeds ophalen, samenvatten met Workers AI en in KV zetten.
 // De Pages Function /data.json voegt dit samen met de data.json van de routine.
@@ -153,9 +154,11 @@ export class Runner extends DurableObject<Env> {
           const body = await berekenBody(stat, uur, sv);
           const tag = await etag(body), h = `${ams().iso}|${await etag(zonderOphaaltijd(await berekenBody(zonderGisteren(stat), zonderGisteren(uurData), sv)))}`;
           // alleen schrijven als de etag anders is (of de vorige write 24 uur of ouder is)
-          if (moetSchrijven(ks["data-vooraf"], h, Date.now(), DAG_MS)) {
+          const intrekking = intrekkingMerk(uurData);
+          const actueel: KvStand = (await opslag.get("kvstand")) || {};
+          if (actueel.uur?.at === ks.uur?.at && actueel.uur?.intrekking === intrekking && moetSchrijven(actueel["data-vooraf"], h, Date.now(), DAG_MS)) {
             await env.NIEUWS.put("data-vooraf", voorafTekst(ams().iso, tag, body));
-            wijz["data-vooraf"] = { at: Date.now(), h };
+            wijz["data-vooraf"] = { at: Date.now(), h, ...(intrekking ? { intrekking } : {}) };
           }
         }
       } catch { console.error("KV-schrijffout data-vooraf na video-alarm"); }

@@ -140,24 +140,23 @@ console.log("✓ feedvelden en HTML worden opgeschoond met behoud van hele zinne
   await run(5);
   assert.equal(w.samen, 1, "bestaande samenvatting wordt hergebruikt");
 
-  // Extra getal blijft controleerbaar nadat de lange feedtekst verdwijnt.
-  const s = Object.values(w.st.sums)[0] as any;
-  s.samenvatting = "De politie ontving 385 meldingen en de man is gezond thuis aangekomen.";
-  const { verificatieMerk } = await import("../../worker/src/verificatie");
-  s.geverifieerd = verificatieMerk(s);
+  // Weggevallen feedtekst geeft geen recht op hergebruik van de oude verificatie.
   delete w.cand.feedTekst;
   const later = await run(10);
-  assert.equal(w.samen, 1);
+  assert.equal(w.samen, 2);
   assert.equal(later.items.length, 1);
   assert.ok(!later.items[0].alleenLink);
+  assert.ok(!JSON.stringify(later.items).includes("385"));
 
-  // Bestaande correctie van de RSS-beschrijving blijft werken en gebruikt de oude invoer.
-  w.cand.feedTekst = lang;
+  // Bij een correctie gebruiken samenvatting en feitencontrole de actuele extra tekst.
+  const actueleExtra = extra.replace("385", "315");
+  w.cand.feedTekst = lang.replace(rss, negatief).replace(extra, actueleExtra);
   w.cand.s = negatief;
   const start = w.prompts.length;
   const gecorrigeerd = await run(15);
-  assert.equal(w.samen, 2);
+  assert.equal(w.samen, 3);
   assert.ok(w.prompts.slice(start).some((p) => p.includes(negatief)));
+  assert.equal(w.prompts.slice(start).filter((p) => p.includes(actueleExtra)).length, 2);
   assert.ok(w.prompts.slice(start).every((p) => !p.includes(extra)));
   assert.match(gecorrigeerd.items[0].ai, /niet gevonden/);
   console.log("✓ nieuwe samenvatting gebruikt extra feedtekst; hergebruik en correcties blijven werken");
@@ -190,8 +189,8 @@ console.log("✓ feedvelden en HTML worden opgeschoond met behoud van hele zinne
   const voor = JSON.stringify(Object.values(w.st.sums));
   w.cand.feedTekst = lang;
   await run(5);
-  assert.equal(w.samen, 1);
-  assert.equal(JSON.stringify(Object.values(w.st.sums)), voor, "eerder bewaarde samenvatting verandert niet");
+  assert.equal(w.samen, 2);
+  assert.notEqual(JSON.stringify(Object.values(w.st.sums)), voor, "toegevoegde feedtekst vraagt een nieuwe controle");
 }
 {
   const { w, run } = wereld("https://www.computable.nl/2026/12/29/kort-betaalverkeer-en-meer/");
@@ -199,7 +198,7 @@ console.log("✓ feedvelden en HTML worden opgeschoond met behoud van hele zinne
   await run(0);
   assert.ok(w.prompts.every((p) => !p.includes(extra)), "verzamelpagina blijft beperkt");
 }
-console.log("✓ budget, eerder bewaarde samenvattingen en verzamelpagina's blijven ongewijzigd");
+console.log("✓ budget en verzamelpagina's blijven begrensd, toegevoegde feedtekst wordt gecontroleerd");
 
 {
   const nrc = {

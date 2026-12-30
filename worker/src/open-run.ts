@@ -1,3 +1,4 @@
+import { registreer410 } from "./dagkaarten";
 import type { RunCtx } from "./run-ctx";
 import { sim, toks, type Cand, type Cluster } from "./cluster";
 import { normLink } from "../../src/linknorm";
@@ -174,6 +175,7 @@ export async function haalOpenArtikelen(c: RunCtx) {
     for (const url of nodig) {
       const l = normLink(url);
       const r = uit.find((x) => x?.url === url);
+      registreer410(c, r);
       if (r?.uitgesteld) continue;
       (st.artAt ||= {})[l] = now;
       if (r?.geblokkeerd) { st.art[l] = []; continue; }

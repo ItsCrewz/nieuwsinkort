@@ -6,7 +6,7 @@ const alleenTekst = (u: string): boolean => primairVan(u);
 export const oudeInstagramFeed = (url: string) => /kg\.meowing\.de|kittygram/i.test(url);
 
 // Kleine, regex-gebaseerde feed-parser (geen DOMParser in Workers). RSS 2.0, Atom, SRU, Google-news-sitemaps, een paar JSON-API's.
-export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[]; feedTekst?: string };
+export type Entry = { t: string; l: string; d: number | null; s: string; img?: string; volledig?: string[]; feedTekst?: string; feedId?: string; ingetrokken?: true };
 
 // #1615: per fractie hooguit zoveel stukken, voor elke partij gelijk.
 const TK_PER_PARTIJ = 4;
@@ -37,11 +37,14 @@ function parseKamerstukken(docs: any[]): Entry[] {
 const RECHT_WEL = /gevangenisstraf|celstraf|\btbs\b|veroordeel|vrijgesproken|vrijspraak|kort geding|de Staat\b|doodslag|\bmoord|fraude|oplichting|milieu|stikstof|staking|privacy|discriminatie/i;
 const RECHT_NIET = /\bBNT\b|\bPKV\b|inreisverbod|terugkeerbesluit|vreemdelingenbewaring|asiel|huisverbod|echtscheiding|alimentatie|ondertoezicht|uithuisplaats|curatele|minderjarig|gezag over|omgangsregeling|WSNP|schuldsanering|faillissement|belasting|\bWOZ\b|arbeidsovereenkomst/i;
 /** Alleen recente uitspraken met een inhoudsindicatie en nieuwswaarde; hooguit vijf. */
-function kiesUitspraken(entries: Entry[]): Entry[] {
+function kiesUitspraken(entries: Entry[], uitgesloten?: string[]): Entry[] {
   return entries.flatMap((e) => {
     const m = /^ECLI:[^,]+,\s*([^,]+),\s*(\d{2})-(\d{2})-(\d{4})/.exec(e.t);
-    if (!m || !e.d || e.s.length < 120 || !RECHT_WEL.test(e.s) || RECHT_NIET.test(e.s)) return [];
-    if (e.d - Date.parse(`${m[4]}-${m[3]}-${m[2]}`) > 45 * 864e5) return [];
+    if (!m || !e.d || e.s.length < 120 || !RECHT_WEL.test(e.s) || RECHT_NIET.test(e.s)
+      || e.d - Date.parse(`${m[4]}-${m[3]}-${m[2]}`) > 45 * 864e5) {
+      if (e.l) uitgesloten?.push(e.l);
+      return [];
+    }
     const zin = e.s.match(/^.{30,160}?[.!?](?=\s|$)/)?.[0] || e.s.slice(0, 160).replace(/\s+\S*$/, "");
     return [{ ...e, t: `${m[1]}: ${zin}` }];
   }).slice(0, 5);
@@ -249,7 +252,7 @@ function beeldUrl(b: string, base: string): string | undefined {
   }
 }
 
-export function parseFeed(body: string, url: string, pad?: string): Entry[] {
+export function parseFeed(body: string, url: string, pad?: string, uitgesloten?: string[]): Entry[] {
   const head = body.slice(0, 400).trim();
   if (head[0] === "{" || head[0] === "[") { const r = parseJson(body, url, pad); return pad ? r.filter((e) => padOk(e.l, pad)) : r; }
   const out: Entry[] = [];
@@ -272,6 +275,20 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
   // Platte <item>/<entry> via regex; Atom met prefix (<atom:entry>) via atomPrefixBlokken (namespace per element)
   const blokken: { i: number; b: string; ps: string[] }[] = atomPrefixBlokken(body);
   for (const bm of body.matchAll(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/gi)) blokken.push({ i: bm.index ?? 0, b: bm[0], ps: [] });
+  // Atom Tombstones (RFC 6721) verwijzen naar het Atom-ID, soms tevens de artikel-URL.
+  const tombstoneNs = "http://purl.org/atompub/tombstones/1.0";
+  if (body.includes(tombstoneNs)) {
+    const xml = body.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, "");
+    const feedAttrs = attrs(/<(?:[\w.-]+:)?feed\b[^>]*>/.exec(xml)?.[0] || "");
+    for (const m of xml.matchAll(/<(?:([\w.-]+):)?deleted-entry\b[^>]*>/g)) {
+      const ns = m[1] ? `xmlns:${m[1].toLowerCase()}` : "xmlns";
+      const a = attrs(m[0]);
+      if ((a[ns] || feedAttrs[ns]) !== tombstoneNs || !a.ref) continue;
+      const ref = decode(a.ref);
+      const l = /^https?:\/\//i.test(ref) ? absUrl(ref, url) : "";
+      if (!pad || !l || padOk(l, pad)) out.push({ t: "", l, d: null, s: "", feedId: ref, ingetrokken: true });
+    }
+  }
   blokken.sort((x, y) => x.i - y.i);
   for (const { b, ps } of blokken) {
     const pn = (n: string[]) => (ps.length ? n.flatMap((x) => [...ps.map((p) => `${p}:${x}`), x]) : n); // prefixed eerst, daarna ongeprefixt
@@ -282,26 +299,34 @@ export function parseFeed(body: string, url: string, pad?: string): Entry[] {
     // GUID alleen als bestemming bij permalink (standaard of isPermaLink="true"); "false" is slechts een identificatie
     if (!l) { const g = tag(b, ["guid"]), ga = /<guid\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i.exec(b)?.[1] ?? ""; let np = ""; for (const x of ga.matchAll(/([^\s=/<>"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) if (x[1].toLowerCase() === "ispermalink") { np = (x[2] ?? x[3]).trim().toLowerCase(); break; } if (/^https?:/.test(g) && np !== "false") l = decode(g); }
     l = absUrl(l, url);
-    if (pad && !padOk(l, pad)) continue;
+    if (pad && l && !padOk(l, pad)) continue;
     let d = date(tag(b, [...pn(["pubDate", "published"]), "dc:date", ...pn(["updated"]), "a10:updated"]));
     if (kg) d = igTime(l); // Kittygram: geen echte datum in de feed
     const raw = tag(b, [...pn(["description"]), "media:description", ...pn(["summary"]), "content:encoded", ...pn(["content"])]);
+    const feedId = decode(tag(b, pn(["id", "guid"])));
+    if (/^(?:ingetrokken|verwijderd|withdrawn|retracted|deleted)$/i.test(tag(b, pn(["status"])))
+      || /^(?:\[(?:ingetrokken|verwijderd)\]|dit (?:bericht|artikel) is (?:ingetrokken|verwijderd)\b)/i.test(t)) {
+      if (l || feedId) out.push({ t, l, d, s: "", ...(feedId ? { feedId } : {}), ingetrokken: true });
+      continue;
+    }
+    if (pad && !l) continue;
     const tekstbron = alleenTekst(url) || alleenTekst(l);
     const im = tekstbron ? undefined : beeldUrl(b, url);
     if (primairVan(url)) {
       const encoded = tag(b, ["content:encoded"]);
       const desc = stripHtml(raw);
       const volledig = encoded ? cdata(encoded).split(/<\/(?:p|li|h[1-6]|div)>|<br\s*\/?>/i).map((x) => stripHtml(x)).filter(Boolean) : [];
-      if ((t || l) && !geenBericht(url, t, l)) out.push({ t, l, d, s: desc.slice(0, 600), ...(volledig.length ? { volledig } : {}) });
+      if (geenBericht(url, t, l)) { if (l) uitgesloten?.push(l); continue; }
+      if (t || l) out.push({ t, l, d, s: desc.slice(0, 600), ...(feedId ? { feedId } : {}), ...(volledig.length ? { volledig } : {}) });
       continue;
     }
     if (t || l) {
       const s = stripHtml(raw).slice(0, 600);
       const feedTekst = tekstbron || kg ? "" : extraFeedTekst(b, pn, s);
-      out.push({ t, l, d, s, ...(im ? { img: im } : {}), ...(feedTekst ? { feedTekst } : {}) });
+      out.push({ t, l, d, s, ...(feedId ? { feedId } : {}), ...(im ? { img: im } : {}), ...(feedTekst ? { feedTekst } : {}) });
     }
   }
-  return /^https:\/\/data\.rechtspraak\.nl\//.test(url) ? kiesUitspraken(out) : out;
+  return /^https:\/\/data\.rechtspraak\.nl\//.test(url) ? [...kiesUitspraken(out.filter((e) => !e.ingetrokken), uitgesloten), ...out.filter((e) => e.ingetrokken)] : out;
 }
 
 function parseJson(body: string, url: string, pad?: string): Entry[] {

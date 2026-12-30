@@ -1,3 +1,4 @@
+import { betwisteInvoer, registreer410 } from "./dagkaarten";
 import { verseYoutube } from "../../src/youtube-api";
 import { openBron, openLicentie } from "../../src/open-bronnen";
 import { alleenTekst, licentieBron } from "../../src/primaire-bronnen";
@@ -101,6 +102,7 @@ export async function fotos(c: RunCtx) {
       verwerkYt(rs);
       // zelfde regels als voorheen: gelukt, 404 en 403 worden gecachet
       const ogSet = new Set(ogOnbekend);
+      for (const r of rs) if (ogSet.has(r?.url)) registreer410(c, r);
       let nieuwOg = false;
       for (const r of rs) if (ogSet.has(r?.url) && typeof r.text === "string" && (r.ok || r.status === 404 || r.status === 403)) { ogCache[ogSl(r.url)] = [r.text, now]; nieuwOg = true; }
       if (nieuwOg) { ogCache = ruimOg(ogCache, now); await opslag.put("ogcache", ogCache).catch(() => console.error("ogcache schrijven mislukt")); }
@@ -127,19 +129,8 @@ export async function fotos(c: RunCtx) {
       const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
-      const routineItems = c.routineOvergenomen?.get(k.key);
-      const gemaakt = items[items.length - 1];
-      if (routineItems?.length && gemaakt) {
-        // De nieuwe kaart moet alle overeenkomende routinekaarten vervangen, ook bij een overeenkomst zonder gedeelde link.
-        for (const ri of routineItems) {
-          const eigen = new Set((gemaakt.bronnen || []).map((b: any) => normLink(b.href || "")));
-          const rb = (ri.bronnen || []).filter((b: any) => b && typeof b.href === "string" && b.href);
-          if (rb.length && !rb.some((b: any) => eigen.has(normLink(b.href)))) {
-            gemaakt.bronnen = [...(gemaakt.bronnen || []), { site: rb[0].site || "", href: rb[0].href }];
-          }
-        }
-      }
+      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, betwisteInvoer(c.dagsignalen, k.c) ? undefined : k.c[0]?.t));
+
     }
     for (let i = items.length - 1; i >= 0; i--) if (!magPubliceren(items[i])) items.splice(i, 1);
     items.sort((a, b) => b._t - a._t);

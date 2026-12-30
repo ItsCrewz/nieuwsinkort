@@ -1,3 +1,4 @@
+import { registreer410 } from "./dagkaarten";
 import { openBron } from "../../src/open-bronnen";
 import type { RunCtx } from "./run-ctx";
 import { normLink } from "../../src/linknorm";
@@ -90,7 +91,9 @@ export async function verversArtikels(c: RunCtx): Promise<void> {
     for (const r of rs) {
       if (!r || typeof r.url !== "string") continue;
       const l = normLink(r.url);
-      if (!gevraagd.has(l) || r.ok === false || !Array.isArray(r.json)) continue;
+      if (!gevraagd.has(l)) continue;
+      if (jobs.some((j) => j.kind === "art" && j.url === r.url)) registreer410(c, r);
+      if (r.ok === false || !Array.isArray(r.json)) continue;
       const al = r.json.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
       if (al.join(" ").length < 300) continue;
       gelukt.add(l);

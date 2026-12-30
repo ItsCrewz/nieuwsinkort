@@ -1,3 +1,4 @@
+import { registreer410 } from "./dagkaarten";
 import type { RunCtx } from "./run-ctx";
 import type { Cand, Cluster } from "./cluster";
 import { normLink } from "../../src/linknorm";
@@ -77,6 +78,7 @@ export async function haalPrimaireArtikelen(c: RunCtx) {
     for (const url of urls) {
       const l = normLink(url);
       const r = uit.find((x) => x?.url === url);
+      registreer410(c, r);
       const al = r?.ok && Array.isArray(r.json) ? r.json.filter((x: unknown): x is string => typeof x === "string" && !!x.trim()) : [];
       if (al.length) {
         st.art[l] = al;

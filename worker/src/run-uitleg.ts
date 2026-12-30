@@ -1,3 +1,4 @@
+import { registreer410 } from "./dagkaarten";
 import { vulRoutineBronAan } from "./run-samenvatten";
 import { alleenTekst, primairVan } from "../../src/primaire-bronnen";
 import { aparteKaart, officieleKaart } from "../../src/aparte-kaart";
@@ -79,6 +80,7 @@ export async function leesVerder(c: RunCtx) {
     c.artErr = artErr;
     try {
       const { uit: rs, mislukt } = await haalArtikelBatches(env, "art", artB, since);
+      for (const r of rs) registreer410(c, r);
       for (const i of mislukt) {
         const aantal = artB[i].filter((j) => j.kind === "art").length;
         c.artFout += aantal;
@@ -181,6 +183,7 @@ export async function leesVerder(c: RunCtx) {
       for (let i = 0; i < extra.length; i += 30) batches.push(extra.slice(i, i + 30).map((url) => ({ url, kind: "art" as const })));
       try {
         const { uit: rs, mislukt } = await haalArtikelBatches(env, "art", batches, since);
+        for (const r of rs) registreer410(c, r);
         for (const i of mislukt) {
           c.artFout += batches[i].length;
           artErr["batch-aanvulling" + i] = "fetcher-batch mislukt (" + batches[i].length + " artikelen)";
