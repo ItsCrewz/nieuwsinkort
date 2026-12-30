@@ -53,7 +53,9 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
     };
     io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near && dirty) run(); }, { rootMargin: "200% 0px" });
     io?.observe(el);
-    if (!io) run();
+    // Zichtbare kaarten vóór de eerste paint passen; de IO-callback komt daarvoor te laat (CLS).
+    near = meetNabij();
+    run();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(run);
     ro?.observe(el);
     // Zonder IO: alleen meten als de kaart nog gepast moet worden, hooguit één keer per frame.
