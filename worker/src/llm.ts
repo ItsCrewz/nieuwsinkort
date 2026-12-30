@@ -99,7 +99,8 @@ export function verschilStand(voor: LlmState, na: LlmState): LlmState {
     const v = voor[k], zelfde = v && v.dag === n.dag;
     const laatste = zelfde ? Math.max(-Infinity, ...v.venster.map((x) => x.tijd)) : -Infinity;
     d[k] = { dag: n.dag, calls: Math.max(0, n.calls - (zelfde ? v.calls : 0)), tokens: Math.max(0, n.tokens - (zelfde ? v.tokens : 0)), venster: n.venster.filter((x) => x.tijd > laatste),
-      ...(n.maand ? { maand: n.maand, maandTokens: Math.max(0, (n.maandTokens || 0) - (zelfde && v.maand === n.maand ? v.maandTokens || 0 : 0)) } : {}) };
+      // maandtotaal loopt over dagen heen: ook na een dagwissel alleen het verschil, anders verdubbelt het (#1683)
+      ...(n.maand ? { maand: n.maand, maandTokens: Math.max(0, (n.maandTokens || 0) - (v?.maand === n.maand ? v.maandTokens || 0 : 0)) } : {}) };
   }
   return d;
 }
