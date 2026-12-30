@@ -416,18 +416,21 @@ export async function samenvattingen(c: RunCtx) {
     c.artikelGewijzigd = new Set<string>();
     const sumOf = (k: Cluster) => {
       const s = ruweSumOf(k);
-      if (!s) return null;
-      const bt = bronTekstVan(k);
       // Caches van vóór de verplichte AI-feitencontrole nooit publiceren.
-      if (!isGeverifieerd(s) || !s.bronVersie) return null;
+      const geldig = s && isGeverifieerd(s) && s.bronVersie;
+      const basis = geldig || st.herzien?.[k.key]?.bronVersie;
+      if (!basis) return null;
       const versie = bronVersieVan(c, k);
-      const v = vergelijkBron(s.bronVersie, versie);
-      if (v.rss || v.art.length) {
+      const v = vergelijkBron(basis, versie);
+      if (!geldig || v.rss || v.art.length) {
+        (st.herzien ||= {})[k.key] ||= { sinds: st.aiGezien?.[k.key] ?? now, bronVersie: basis };
         c.herzienClusters!.add(k.key);
         if (v.art.length) c.artikelGewijzigd!.add(k.key);
         return null;
       }
-      vulBronAan(s.bronVersie, versie);
+      if (!s) return null;
+      vulBronAan(geldig, versie);
+      const bt = bronTekstVan(k);
       // Nieuwe samenvattingen met extra invoer blijven controleerbaar als het feeditem verdwijnt.
       const schoon = zuiver(s, bt) || (s.extraInvoer ? zuiver(s, bt + " " + s.extraInvoer) : null);
       if (k.c[0] && alleenTekst(k.c[0].href)) {
@@ -542,7 +545,7 @@ export async function budget(c: RunCtx) {
     // hier aan bod, zodat ze samen hooguit de helft van de plekken krijgen; F1/Voetbal/Auto houden één kaart per run.
     const eenPerRun = new Set<string>();
     const herzien = todoAI.filter((k) => c.herzienClusters?.has(k.key) && (tier0 < 3 || ["nl", "haarlem"].includes(k.cat)))
-      .sort((a, b) => (st.aiGezien?.[a.key] ?? now) - (st.aiGezien?.[b.key] ?? now))
+      .sort((a, b) => (st.herzien?.[a.key]?.sinds ?? now) - (st.herzien?.[b.key]?.sinds ?? now))
       .filter((k) => {
         if (!["f1", "voetbal", "auto"].includes(k.cat)) return true;
         if (eenPerRun.has(k.cat)) return false;
@@ -567,7 +570,7 @@ export async function budget(c: RunCtx) {
     if (pick.length > maximum) pick.splice(maximum);
     const gekozen = new Set(pick.map((k) => k.key));
     const ruimte = maximum - pick.length;
-    const extraOud = ruimte > 0 ? todoAI.filter((k) => !gekozen.has(k.key) && !!oudeCache(k) && (tier0 < 3 || ["nl", "haarlem"].includes(k.cat))).slice(0, ruimte) : [];
+    const extraOud = ruimte > 0 ? todoAI.filter((k) => !gekozen.has(k.key) && !c.herzienClusters?.has(k.key) && !bezet.has(k.cat) && !!oudeCache(k) && (tier0 < 3 || ["nl", "haarlem"].includes(k.cat))).slice(0, ruimte) : [];
     pick.push(...extraOud);
     // budget op (>=100%): geen AI-aanroep, wel één eenduidige logregel per run (alleen als er werk lag)
     if (tier0 === 4 && todo.length) logLlmFout("LLM_BUDGET", "budget", "-", 0);
@@ -633,7 +636,8 @@ export async function budget(c: RunCtx) {
       const extraGebruikt = tekst !== oorspronkelijkeTekst;
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
         // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
-        const gewijzigd = vorige?.bronVersie ? new Set(vergelijkBron(vorige.bronVersie, bronVersieVan(c, k)).art) : null;
+        const bronVersie = vorige?.bronVersie || st.herzien?.[k.key]?.bronVersie;
+        const gewijzigd = bronVersie ? new Set(vergelijkBron(bronVersie, bronVersieVan(c, k)).art) : null;
         const artikelen = cs.slice(0, 3).filter((b, idx) => !verzamelUrl(b.href) && (gewijzigd ? gewijzigd.has(tekstHash(normLink(b.href))) : idx === 0))
           .map((b) => artikelTekstCache(st, normLink(b.href)) || c.artVooraf.get(normLink(b.href)) || "").filter(Boolean);
         if (artikelen.length) {
@@ -691,13 +695,15 @@ export async function budget(c: RunCtx) {
           const herzien = !!c.herzienClusters?.has(k.key);
           const vorige = ruweCache(k);
           const versie = bronVersieVan(c, k);
-          if (herzien && vorige?.bronVersie) vulBronAan(versie, vorige.bronVersie);
+          const vorigeVersie = st.herzien?.[k.key]?.bronVersie;
+          if (herzien && vorigeVersie) vulBronAan(versie, vorigeVersie);
           const bijgewerkt = herzien ? now : vorige && isGeverifieerd(vorige) ? vorige.bijgewerkt : undefined;
           if (vorige && (herzien || oudeCache(k))) verwijderOude(k);
           st.sums[id] = { ...s, at: now, bronKern: bronTekstKern(bt), bronVersie: versie,
             ...(invoer[i].extraInvoer ? { extraInvoer: invoer[i].extraInvoer } : {}),
             ...(!s.geenNieuws && !isWeigering(s) ? { geverifieerd: verificatieMerk(s) } : {}),
             ...(bijgewerkt ? { bijgewerkt } : {}) };
+          if (st.herzien) delete st.herzien[k.key];
           if (openBron(k.c[0]?.href)) {
             st.sums[id].feiten = [normLink(k.c[0].href)];
             st.links[normLink(k.c[0].href)] = id;
@@ -721,6 +727,11 @@ export async function budget(c: RunCtx) {
     };
     for (const groep of groups) await doGroup(groep);
     bijwerkGezien(st.aiGezien, todoAI.filter((k) => !sumOf(k)).map((k) => k.key), now);
+    if (st.herzien) {
+      const wachtend = new Set(c.clusters.filter((k) => st.herzien![k.key] && !sumOf(k)).map((k) => k.key));
+      for (const sleutel of Object.keys(st.herzien)) if (!wachtend.has(sleutel)) delete st.herzien[sleutel];
+      if (!wachtend.size) delete st.herzien;
+    }
 }
 
 export async function items(c: RunCtx) {

@@ -1,1 +1,1 @@
-- Kaarten waarvan de bron is aangepast krijgen voorrang bij het opnieuw samenvatten, zodat ze niet uren op alleen link blijven staan (#1683).
+- Kaarten waarvan de bron is aangepast krijgen voorrang bij het opnieuw samenvatten. Ze behouden die voorrang als een controle uitvalt of als de bron na afkeuring opnieuw wijzigt (#1683).
