@@ -522,6 +522,10 @@ export async function budget(c: RunCtx) {
     c.runCapped = false;
     const modelsUsed = new Set<string>();
     c.modelsUsed = modelsUsed;
+    const feedtekstVoorHerziening = (k: Cluster) => c.herzienClusters?.has(k.key)
+      ? k.c.slice(0, 4).filter((b) => !verzamelUrl(b.href))
+        .flatMap((b) => [b.feedTekst, ...(b.volledig || [])]).filter(Boolean).join("\n")
+      : "";
     // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
     // Na Jina-verrijking: kandidaten beoordelen op de verrijkte invoer (RSS + Jina/cache) (#2512)
     const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).map((b, idx) => {
@@ -536,7 +540,9 @@ export async function budget(c: RunCtx) {
         const art = st.art?.[normLink(k.c[0].href)] || [];
         return art.length > 0 && bruikbareInvoer([{ t: k.c[0].t, s: "", artikel: art }]);
       }
-      return bruikbareInvoer(invoerMetArt(k));
+      if (bruikbareInvoer(invoerMetArt(k))) return true;
+      const feed = feedtekstVoorHerziening(k);
+      return !!feed && bruikbareInvoer([{ t: k.c[0].t, s: uitgebreideInvoer("", [feed], 0) }]);
     }));
     const byCat: Record<string, Cluster[]> = {};
     for (const k of todoAI.sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
@@ -580,13 +586,19 @@ export async function budget(c: RunCtx) {
     const modelNu = () => { const m = kiesModel(tier(), model, SMALL); modelsUsed.add(m); return m; };
     c.modelNu = modelNu;
     const toIn = (k: Cluster, id: number): In => {
+      const cs = k.c.slice(0, 4);
+      const herzien = c.herzienClusters?.has(k.key);
+      const feed = feedtekstVoorHerziening(k);
+      const vulHerzieningAan = (tekst: string, basis: string, extra = feed) => {
+        const aangevuld = extra ? uitgebreideInvoer(basis, [extra], 0) : basis;
+        return aangevuld === basis ? { tekst } : { tekst: aangevuld, extraInvoer: aangevuld };
+      };
       const open = openBron(k.c[0]?.href);
       if (open) {
         const b = k.c[0], artikel = st.art?.[normLink(b.href)] || [];
         const tekst = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
-        return { id, cat: k.cat, bronnen: [open.naam], titels: [b.t], tekst: tekst.slice(0, open.id === "cbg" ? 8000 : 3500), url: b.href, artikel };
+        return { id, cat: k.cat, bronnen: [open.naam], titels: [b.t], ...vulHerzieningAan(tekst.slice(0, open.id === "cbg" ? 8000 : 3500), tekst), url: b.href, artikel };
       }
-      const cs = k.c.slice(0, 4);
       if (alleenTekst(cs[0].href)) {
         const b = cs[0];
         const artikel = st.art?.[normLink(b.href)] || [];
@@ -596,18 +608,19 @@ export async function budget(c: RunCtx) {
         const fix = (t: string) => straf ? zonderSchuld(anonimiseer(t, namen)) : t;
         const volledig = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
-        return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
+        const tekst = vulHerzieningAan(fix(volledig.slice(0, max)), fix(volledig), fix(feed));
+        return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], ...tekst, url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
       const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
       // Verrijking met artikeltekst (Jina) als de RSS-beschrijving te kort is (#2512)
       const jinaT = c.artVooraf.get(normLink(k.c[0].href)) || "";
-      let tekst = basis.trim().length < 150 && jinaT
-        ? (jinaT + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
-        : basis.slice(0, 900);
+      const metJina = basis.trim().length < 150 && jinaT;
+      let bronTekst = metJina ? [jinaT, basis.trim()].filter(Boolean).join(" // ") : basis;
+      let tekst = bronTekst.slice(0, metJina ? 1500 : 900);
       const vorige = ruweCache(k);
       const oorspronkelijkeTekst = tekst;
-      // Alleen volledig nieuwe samenvattingen onder 70% van het AI-budget; correcties en caches blijven zoals ze waren.
-      if (!vorige && !c.artikelGewijzigd?.has(k.key) && !c.herzienClusters?.has(k.key) && tier() === 1 && !cs.some((b) => verzamelUrl(b.href))) {
+      // Nieuwe kaarten krijgen de extra verrijking alleen onder 70% van het AI-budget.
+      if (!vorige && !c.artikelGewijzigd?.has(k.key) && !herzien && tier() === 1 && !cs.some((b) => verzamelUrl(b.href))) {
         const hoofd = cs[0];
         const l = normLink(hoofd.href);
         // Tekst uit de feed zelf gaat voor; anders de al opgeslagen artikeltekst van de hoofdbron.
@@ -627,10 +640,12 @@ export async function budget(c: RunCtx) {
         if (artikelen.length) {
           const per = Math.floor(1500 / artikelen.length);
           const actueel = artikelen.map((a) => kortBronTekstAf([a], per)).join(" // ");
+          bronTekst = [actueel, basis.trim()].filter(Boolean).join(" // ");
           tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
         }
       }
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3),
+        ...vulHerzieningAan(tekst, bronTekst), ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};

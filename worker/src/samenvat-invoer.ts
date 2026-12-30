@@ -56,11 +56,11 @@ export function zonderPromotie(tekst: string): string {
 }
 
 /** Behoudt de volledige oorspronkelijke invoer en voegt hooguit 1.500 tekens extra toe. */
-export function uitgebreideInvoer(basisOud: string, kandidaten: string[]): string {
+export function uitgebreideInvoer(basisOud: string, kandidaten: string[], minLengte = 300): string {
   const basisPlat = " " + plat(basisOud) + " ";
   for (const kandidaat of kandidaten) {
     const schoon = zonderPromotie(kandidaat);
-    if (schoon.length < 300) continue;
+    if (schoon.length < minLengte) continue;
     const extra = heleZinnen(schoon, EXTRA_INVOER_MAX);
     if (!extra) continue;
     const nieuw = extra.split("\n").flatMap((a) => zinnen(a)).some((z) => {

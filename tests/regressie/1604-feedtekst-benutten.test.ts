@@ -76,7 +76,9 @@ function wereld(href = "https://www.nhnieuws.nl/nieuws/haarlem-vermist") {
       id: 1,
       kop: niet ? "Politie Haarlem zoekt nog naar vermiste man" : "Vermiste man uit Haarlem gezond thuis",
       ai: niet ? "Volgens de politie is de vermiste man van 72 jaar in Haarlem niet gevonden." : "Volgens de politie is de vermiste man van 72 jaar in Haarlem gevonden.",
-      samenvatting: niet ? "De politie zoekt verder naar de man met een blauwe jas." : "De man met een blauwe jas is gezond thuis aangekomen bij zijn familie.",
+      samenvatting: niet ? "De politie zoekt verder naar de man met een blauwe jas."
+        : user.includes("386 meldingen") ? "De politie ontving 386 meldingen en de man is gezond thuis aangekomen."
+        : "De man met een blauwe jas is gezond thuis aangekomen bij zijn familie.",
       punten: [],
     }] }) };
   };
@@ -151,8 +153,7 @@ console.log("✓ feedvelden en HTML worden opgeschoond met behoud van hele zinne
   assert.equal(later.items.length, 1);
   assert.ok(!later.items[0].alleenLink);
 
-  // Bestaande correctie van de RSS-beschrijving blijft werken en gebruikt de oude invoer.
-  w.cand.feedTekst = lang;
+  // Een RSS-correctie zonder extra feedtekst blijft mogelijk.
   w.cand.s = negatief;
   const start = w.prompts.length;
   const gecorrigeerd = await run(15);
@@ -162,6 +163,59 @@ console.log("✓ feedvelden en HTML worden opgeschoond met behoud van hele zinne
   assert.match(gecorrigeerd.items[0].ai, /niet gevonden/);
   console.log("✓ nieuwe samenvatting gebruikt extra feedtekst; hergebruik en correcties blijven werken");
 }
+for (const veld of ["feedTekst", "volledig"] as const) {
+  const { w, run } = wereld();
+  const voorwaardeOud = "Volgens de politie kunnen inwoners zonder afspraak terecht bij het steunpunt.";
+  const voorwaardeNieuw = "Volgens de politie kunnen inwoners alleen na een telefonische afspraak terecht bij het steunpunt.";
+  const oud = lang + "\n" + voorwaardeOud;
+  const nieuw = lang.replace("385 meldingen", "386 meldingen") + "\n" + voorwaardeNieuw;
+  const zetExtra = (tekst: string) => {
+    if (veld === "volledig") w.cand.volledig = tekst.split("\n");
+    else w.cand.feedTekst = tekst;
+  };
+  w.cand.s = rss + " De politie heeft inwoners over de zoektocht geïnformeerd.".repeat(15) + " De informatie geldt voor het centrum.";
+  zetExtra(oud);
+  await run(0);
+  const start = w.prompts.length;
+  zetExtra(nieuw);
+  await run(5, { neurons: 6500 });
+  assert.equal(w.samen, 2);
+  assert.equal(w.controles, 2);
+  const [samenvatten, controleren] = w.prompts.slice(start);
+  const [bericht] = JSON.parse(samenvatten.split("Berichten:\n")[1]);
+  const [controle] = JSON.parse(controleren.split("Te controleren:\n")[1]);
+  assert.equal(bericht.titel, w.cand.t);
+  assert.deepEqual(controle.titels, [w.cand.t]);
+  assert.ok(bericht.tekst.startsWith(w.cand.s + " // "));
+  assert.ok(bericht.tekst.includes(voorwaardeNieuw));
+  assert.ok(!bericht.tekst.includes(voorwaardeOud));
+  assert.equal(controle.brontekst, bericht.tekst);
+  const som = Object.values(w.st.sums)[0] as any;
+  assert.ok(isGeverifieerd(som));
+  assert.equal(som.extraInvoer, bericht.tekst);
+
+  await run(10);
+  delete w.cand[veld];
+  const later = await run(15);
+  assert.equal(w.samen, 2);
+  assert.equal(w.controles, 2);
+  assert.match(later.items[0].samenvatting, /386 meldingen/);
+  assert.equal((Object.values(w.st.sums)[0] as any).extraInvoer, bericht.tekst);
+}
+{
+  const { w, run } = wereld();
+  w.cand.feedTekst = lang;
+  await run(0);
+  w.cand.s = "De vermiste man is gevonden.";
+  w.cand.feedTekst = lang.replace("385 meldingen", "386 meldingen");
+  w.fetchFout = true;
+  await run(5, { cap: 0 });
+  assert.equal(w.samen, 1);
+  const herzien = await run(10);
+  assert.equal(w.samen, 2);
+  assert.match(herzien.items[0].samenvatting, /386 meldingen/);
+}
+console.log("✓ #1653: een feedcorrectie gaat met de volledige RSS-invoer naar samenvatting en feitencontrole");
 {
   const { w, run } = wereld();
   w.st = { datum: "2026-12-28", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {},

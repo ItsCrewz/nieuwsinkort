@@ -1,3 +1,4 @@
 - Gecontroleerde nieuwskaarten blijven tot Amsterdamse middernacht beschikbaar als ze uit een bronfeed schuiven. Correcties, expliciete intrekkingen en samenvoegingen blijven van kracht.
 - Bij samenvoeging blijven gecontroleerde teksten en bronlinks behouden. Een afwijkende feeddatum kan door een andere feed worden bevestigd. Intrekkingen gelden ook voor routinekaarten en bewaarde bronlinks worden roulerend op HTTP 410 gecontroleerd.
 - Correcties worden ook tussen feeds herkend. Bronintrekkingen laten een gecontroleerde vervanger met geldige bronnen toe en bereiken beide KV-versies direct. Parallelle statuscontroles behouden deelresultaten en draaien na een fout verder.
+- Bij een herziening krijgen de samenvatting en feitencontrole ook de actuele aanvullende feedtekst, met behoud van de oorspronkelijke titel en tekst.
