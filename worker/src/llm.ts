@@ -69,12 +69,15 @@ export function mistral(sleutel?: string, maandTokens?: string, tussenpoos?: str
 // Geschatte tokens voor één verzoek (invoer + gereserveerde uitvoer); keten en ruimteVoor gebruiken dezelfde schatting.
 const schatVerzoek = (a: Aanbieder, model: string, v: Verzoek) => Math.ceil((v.sys.length + v.user.length) / 3.5) + (a.naam === "groq" && groqJson(model, v) ? v.maxTokens * 2 : v.maxTokens);
 
+// Begin alleen de Mistral-maandtelling opnieuw: de oude stand kan bij dagwissels zijn verdubbeld (#1683).
+const maandSleutel = (a: Aanbieder, dag: string) => dag.slice(0, 7) + (a.naam === "mistral" ? ":v2" : "");
+
 // Past er nog een verzoek binnen de dag-, maand- en minuutlimieten van minstens één model? Zonder iets te reserveren of te wachten (voor de ene terugval, #431).
 export function ruimteVoor(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, nu = Date.now()): boolean {
   const dag = new Date(nu).toISOString().slice(0, 10);
   return aanbieders.some((a) => a.modellen.some((model) => {
     const s = schatVerzoek(a, model, v), t = state[`${a.naam}:${model}`], vandaag = !!t && t.dag === dag;
-    const maand = t?.maand === dag.slice(0, 7) ? t.maandTokens || 0 : 0;
+    const maand = t?.maand === maandSleutel(a, dag) ? t.maandTokens || 0 : 0;
     return s <= a.limieten.tpm && (!vandaag || (t.calls < a.limieten.rpd && t.tokens + s <= a.limieten.tpd)) && (a.limieten.maandTokens === undefined || maand + s <= a.limieten.maandTokens);
   }));
 }
@@ -149,7 +152,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
     const schatting = schatVerzoek(a, model, v);
     const nu = klok(), dag = new Date(nu).toISOString().slice(0, 10), sleutel = `${a.naam}:${model}`;
     let t = state[sleutel];
-    const maand = dag.slice(0, 7);
+    const maand = maandSleutel(a, dag);
     if (!t || t.dag !== dag) t = state[sleutel] = { dag, calls: 0, tokens: 0, venster: [], ...(t?.maand === maand ? { maand, maandTokens: t.maandTokens } : {}) };
     if (a.limieten.maandTokens !== undefined && t.maand !== maand) { t.maand = maand; t.maandTokens = 0; }
     t.venster = t.venster.filter((x) => x.tijd > nu - 60000);

@@ -1,7 +1,7 @@
 // #1683: technische uitval van de herpoging is geen afkeuring (geen blokkade van 24 uur), en de maandteller van de externe keten mag niet verdubbelen.
 import assert from "node:assert/strict";
 import { summarizeMetVerificatie, type In, type Usage } from "../../worker/src/ai";
-import { kopieStand, telOp, verschilStand, type LlmState } from "../../worker/src/llm";
+import { keten, kopieStand, mistral, ruimteVoor, telOp, verschilStand, type LlmState } from "../../worker/src/llm";
 import kaart from "./fixtures/1683-uitval-nibc.json";
 
 // Echte kaart uit data.json van 30-12; de samenvatting dient ook als brontekst.
@@ -39,10 +39,30 @@ assert.deepEqual(await draai("afgekeurd"), { afgekeurd: [1], controleUitval: [] 
 // Maandtotaal over een dagwissel: de eigen state krijgt alleen het verschil.
 {
   const sleutel = "mistral:mistral-small-latest";
-  const stand: LlmState = { [sleutel]: { dag: "2026-12-29", calls: 1, tokens: 100, venster: [], maand: "2026-12", maandTokens: 5000 } };
+  const stand: LlmState = { [sleutel]: { dag: "2026-12-29", calls: 1, tokens: 100, venster: [], maand: "2026-12:v2", maandTokens: 5000 } };
   const voor = kopieStand(stand);
-  const na: LlmState = { [sleutel]: { dag: "2026-12-30", calls: 1, tokens: 200, venster: [], maand: "2026-12", maandTokens: 5200 } };
+  const na: LlmState = { [sleutel]: { dag: "2026-12-30", calls: 1, tokens: 200, venster: [], maand: "2026-12:v2", maandTokens: 5200 } };
   telOp(stand, verschilStand(voor, na));
   assert.equal(stand[sleutel].maandTokens, 5200);
 }
-console.log("✓ #1683: uitval is geen afkeuring, maandteller verdubbelt niet");
+
+// Een verdubbelde stand boven de limiet mag de terugval niet blokkeren tot januari.
+{
+  const sleutel = "mistral:mistral-small-latest";
+  const stand: LlmState = { [sleutel]: { dag: "2026-12-30", calls: 1, tokens: 5, venster: [], maand: "2026-12", maandTokens: 24 } };
+  const aanbieder = mistral("voorbeeld", "22", "0")!;
+  aanbieder.call = async () => ({ tekst: "antwoord", inTok: 1, outTok: 10 });
+  const verzoek = { sys: "s", user: "u", maxTokens: 10, json: false };
+  const nu = Date.UTC(2026, 11, 30, 12);
+  for (const maandTokens of [11, 22]) {
+    const na = kopieStand(stand);
+    assert.ok(ruimteVoor([aanbieder], na, verzoek, nu));
+    assert.equal(await keten([aanbieder], na, verzoek, () => {}, { totaal: 0, nu: () => nu }), "antwoord");
+    telOp(stand, verschilStand(stand, na));
+    assert.equal(stand[sleutel].maandTokens, maandTokens);
+  }
+  assert.equal(stand[sleutel].calls, 3);
+  assert.equal(stand[sleutel].tokens, 27);
+  assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), false);
+}
+console.log("✓ #1683: uitval is geen afkeuring, Mistral-maandteller herstelt en verdubbelt niet");
