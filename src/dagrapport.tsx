@@ -1,6 +1,7 @@
 // Offline dagrapport (#1616): dagfeed, API-hoofdselectie, standaard-Home en rubriek Nederland per opgeslagen meetmoment.
 // Alleen voor scripts/dagrapport.mjs en de tests; niet door de site geïmporteerd. Geen netwerk, rekenmoment = meettijd uit het manifest.
 import { renderToStaticMarkup } from "react-dom/server";
+import { officieelToegelaten } from "./aparte-kaart";
 import Redactie from "./redactie";
 import { bewaarId } from "./bewaard";
 import { meetDubbels } from "./dubbelmeting";
@@ -77,9 +78,11 @@ function verwerk(data: any, nu: number) {
     const item: Item | undefined = geldig.length ? (schoon({ ...leeg, items: geldig }) as Data).items[0] : undefined;
     const id = bewaarId((item ?? { kop: String(ruwItem?.kop ?? ""), bronnen: [], ...(ruwItem?.id ? { id: ruwItem.id } : {}) }) as Item);
     let status: Kaartstatus = !geldig.length ? "afgewezen" : !item ? "verborgen" : "dagfeed";
+    const uitsluiting = !geldig.length ? "clientvalidatie wijst de kaart af" : item ? undefined
+      : officieelToegelaten(geldig[0]) ? "client verbergt afgebroken tekst" : "client verbergt de kaart volgens de regel voor officiële bronnen";
     if (item && !alleenVandaag({ ...leeg, items: [item] }, nu).items.length) status = "niet-vandaag";
     if (status === "dagfeed") { if (gezien.has(id)) status = "dubbele-id"; else gezien.add(id); }
-    return { id, kop: String(ruwItem?.kop ?? ""), status, item };
+    return { id, kop: String(ruwItem?.kop ?? ""), status, item, uitsluiting };
   });
 }
 
@@ -236,8 +239,11 @@ function meetOpname(opname: Opname, invoer: Invoer, dedup: Dedup1608 | null, his
     ];
 
     const volledigVandaag = filterNieuws(zichtbaar, { ...STANDAARD, tijd: "vandaag" }, 0, data.gegenereerd, true).items;
-    const clientRedenen = new Map(kaarten.filter((k) => k.status === "verborgen").map((k) => [k.id, "client verbergt afgebroken tekst"]));
-    const vandaag = meetVandaag(opname.naam, nu, data0, { ...invoer.kv, statisch: invoer.statisch ?? null }, volledigVandaag, historie, clientRedenen, opname.responsbron);
+    const clientRedenen = new Map(kaarten.flatMap((k) => k.status === "verborgen" && k.uitsluiting ? [[k.id, k.uitsluiting]] : []));
+    const vandaag = meetVandaag(
+      opname.naam, nu, data0, { ...invoer.kv, statisch: invoer.statisch ?? null }, volledigVandaag, historie, clientRedenen, opname.responsbron,
+      { uitsluitingen: kaarten.map((k) => k.uitsluiting), voorDagfilter: zichtbaar },
+    );
     const render = {
       homeFilter: homeFilter.tijd, kandidaten: new Set(homeFilter.items.map(bewaarId)).size,
       model: { mobiel: home.mobiel.length, desktop: home.desktop.length },

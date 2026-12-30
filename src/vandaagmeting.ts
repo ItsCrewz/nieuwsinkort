@@ -21,6 +21,7 @@ type Dataset = {
   routine_gegenereerd?: string | null;
 };
 type Kaart = { id: string; links: string[]; tijd: number | null; item: Bericht };
+type ClientStappen = { uitsluitingen: (string | undefined)[]; voorDagfilter: Item[] };
 type Observatie = { naam: string; dag: string; invoer: Kaart[]; respons: Kaart[]; vandaag: Kaart[]; intrekkingen: unknown[] };
 export type VandaagHistorie = Observatie[];
 export type Responsbron = "statisch" | "uurmerge" | "data-vooraf";
@@ -74,14 +75,14 @@ function perId(kaarten: Kaart[]) {
   return [...uit.values()].map(({ kaart }) => kaart);
 }
 
-const verliesSoorten = ["gebundeld", "ingetrokken", "uitgesloten", "onverklaard"] as const;
+const verliesSoorten = ["gebundeld", "ingetrokken", "uitgesloten", "dagfilter", "onverklaard"] as const;
 type Verlies = { id: string; soort: typeof verliesSoorten[number]; reden: string; naar: string[]; ontbrekendeLinks: string[] };
 
 function magKaartPubliceren(k: Kaart) {
   return !k.item.ingetrokken && magPubliceren(k.item) && magPubliceren(publiekePrimaireKaart(veiligGepubliceerdItem(corrigeerItem(k.item))));
 }
 
-function vergelijk(invoer: Kaart[], uitvoer: Kaart[], intrekkingen: unknown[], dag: string, uitsluitingen: Map<string, string>) {
+function vergelijk(invoer: Kaart[], uitvoer: Kaart[], intrekkingen: unknown[], dag: string, uitsluitingen: Map<string, string>, dagfilter?: Map<string, string>) {
   const ids = new Set(uitvoer.map((k) => k.id));
   const dragers = new Map<string, Kaart[]>();
   for (const k of uitvoer) for (const link of k.links) {
@@ -96,10 +97,13 @@ function vergelijk(invoer: Kaart[], uitvoer: Kaart[], intrekkingen: unknown[], d
     const naar = uniek(k.links.flatMap((l) => (dragers.get(l) ?? []).map((o) => o.id))).sort();
     const uitgeslotenLinks = new Set((k.item.bronnen ?? []).filter((b) => verwijderdeBronNaam(b.site, b.href)).map((b) => normLink(b.href)));
     const uitsluiting = uitsluitingen.get(k.id);
+    const filterReden = dagfilter?.get(k.id);
     let soort: Verlies["soort"] = "onverklaard";
     let reden = zelfdeId ? "bronlink ontbreekt" : "ID ontbreekt zonder volledig behoud van bronlinks op één kaart";
     if (k.item.ingetrokken || intrekkingen.some((v) => pastBij(v, artikelId(k.item) || k.id, dag))) {
       soort = "ingetrokken"; reden = "expliciete intrekking";
+    } else if (!zelfdeId && filterReden) {
+      soort = "dagfilter"; reden = filterReden;
     } else if (!zelfdeId && k.links.length && (dragers.get(k.links[0]) ?? []).some((o) => k.links.every((l) => o.links.includes(l)))) {
       soort = "gebundeld"; reden = "alle bronlinks staan samen op een andere kaart";
     } else if (!zelfdeId && uitsluiting) {
@@ -141,18 +145,18 @@ function tellingPerUur(invoer: Kaart[], respons: Kaart[], vandaag: Kaart[], begi
 export function meetVandaag(
   naam: string, nu: number, data: Dataset, bronnen: Record<string, string | null>,
   vandaagItems: Item[], historie: VandaagHistorie, clientRedenen: Map<string, string>,
-  responsbron?: Responsbron,
+  responsbron?: Responsbron, clientStappen?: ClientStappen,
 ) {
   const begin = midnight(nu), gisteren = midnight(begin - 1), dag = ams(nu).iso;
   const gen = leesMeettijd(data.gegenereerd);
   const routine = data.routine_gegenereerd;
   const heeftRoutineVeld = routine === null || Number.isFinite(leesMeettijd(routine));
   const uurGen = leesMeettijd(data.uur?.gegenereerd);
-  const route = responsbron ?? (Number.isFinite(uurGen) || heeftRoutineVeld ? "uurmerge" : "onbekend");
+  const route = responsbron ?? (heeftRoutineVeld ? "uurmerge" : "onbekend");
   const uurReferentie = data.uur === undefined && heeftRoutineVeld ? gen : uurGen;
   const gelezen: Dataset[] = [];
   const nieuweIntrekkingen: unknown[] = [];
-  let passendeUur = NaN, passendeStatisch = NaN, statischBuitenMeetdag = false;
+  let passendeUur = NaN, passendeStatisch = NaN, statischBuitenMeetdag = false, statischZonderRoutine = false;
   const bronstatus = BRONNEN.map((bron) => {
     const tekst = bronnen[bron];
     const d = tekst == null ? null : leesDataset(tekst, bron === "data-vooraf");
@@ -164,13 +168,16 @@ export function meetVandaag(
     const binnenMeetdag = Number.isFinite(tijd) && ams(tijd).iso === dag;
     const passend = gebruikt && binnenMeetdag && tijd <= nu && tijd <= gen && tijd === verwacht;
     if (bron === "statisch" && gebruikt && d && !binnenMeetdag) statischBuitenMeetdag = true;
+    // De echte merge neemt routinekaarten alleen op bij dezelfde Amsterdamse dag.
+    const oudereAsset = bron === "statisch" && route === "uurmerge" && routine === undefined && tijd < begin;
+    if (oudereAsset) statischZonderRoutine = true;
     if (d && passend) {
       gelezen.push(d);
       if (bron === "uur") passendeUur = tijd;
       if (bron === "statisch") passendeStatisch = tijd;
     }
     const status = tekst == null ? "ontbreekt" : !d ? "onleesbaar" : route === "onbekend" ? "gebruik onbekend"
-      : !gebruikt ? "ongebruikt" : passend ? "passend" : "andere generatie of meetdag";
+      : !gebruikt || oudereAsset ? "ongebruikt" : passend ? "passend" : "andere generatie of meetdag";
     return { bron, status, gegenereerd: d?.gegenereerd ?? null, aantal: d?.items.length ?? null };
   });
 
@@ -198,6 +205,14 @@ export function meetVandaag(
   const responsVanVandaag = respons.filter(tijdensMeting), selectie = vandaag.filter(tijdensMeting);
   const tegenRespons = vergelijk(invoer, responsVanVandaag, intrekkingen, dag, uitsluitingen);
   const tegenVandaag = vergelijk(invoer, selectie, intrekkingen, dag, vandaagUitsluitingen);
+  const directeUitsluitingen = new Map(clientRedenen);
+  clientStappen?.uitsluitingen.forEach((reden, n) => {
+    if (reden) directeUitsluitingen.set(respons[n].id, reden);
+  });
+  const dagfilter = new Map(maakKaarten(clientStappen?.voorDagfilter ?? [], gen).map((k) => [
+    k.id, k.tijd !== null && k.tijd < begin && k.tijd >= gisteren ? "Vandaag-filter: kaart van gisteren" : "kaart valt buiten het Vandaag-filter",
+  ]));
+  const responsNaarVandaag = vergelijk(perId(respons), vandaag, intrekkingen, dag, directeUitsluitingen, dagfilter);
   const sindsVorige = vorige ? {
     naam: vorige.naam,
     respons: vergelijk(perId(vorige.respons.filter(tijdensMeting)), responsVanVandaag, intrekkingen, dag, uitsluitingen),
@@ -220,25 +235,25 @@ export function meetVandaag(
   const doelmoment = (meetuur.h === 12 || meetuur.h === 21) && meetuur.min === 0;
   const onbekendeInvoertijd = perId(actueel.filter((k) => k.tijd === null)).map((k) => k.id);
   const invoerNaMeetmoment = uniek(naMeetmoment(actueel));
-  // De uurmerge neemt de nieuwste generatie over. Alleen expliciet null bevestigt dat er geen routine was.
+  // De uurmerge neemt de nieuwste generatie over van de invoer die daadwerkelijk meedeed.
   const voorafBekend = route === "statisch" ? passendeStatisch === gen
-    : route === "uurmerge" && Math.max(passendeUur, routine === null ? passendeUur : passendeStatisch) === gen;
+    : route === "uurmerge" && Math.max(passendeUur, routine === null || statischZonderRoutine ? passendeUur : passendeStatisch) === gen;
   const invoerReden = voorafBekend ? null
     : statischBuitenMeetdag ? "statische asset valt buiten de meetdag"
       : route === "onbekend" ? "herkomst van de respons is niet vastgesteld"
         : route === "data-vooraf" ? "data-vooraf heeft de selectie al doorlopen"
           : "de gebruikte invoer en generaties zijn niet volledig aangetoond";
-  const signalen = [tegenRespons, tegenVandaag, sindsVorige?.respons, sindsVorige?.vandaag];
+  const signalen = [tegenRespons, tegenVandaag, responsNaarVandaag, sindsVorige?.respons, sindsVorige?.vandaag];
   const verlies = signalen.some((v) => v?.verschillen.some((x) => x.soort === "onverklaard"));
   const behoud: Doel = !voorafBekend || !geldigeInvoer.length || onbekendeInvoertijd.length ? "onbekend" : verlies ? "niet gehaald" : "gehaald";
-  const behoudWaargenomen: Doel = verlies ? "niet gehaald" : invoer.length ? "gehaald" : "onbekend";
+  const behoudWaargenomen: Doel = verlies ? "niet gehaald" : invoer.length || respons.length ? "gehaald" : "onbekend";
   return {
     responsbron: route, bronstatus, invoerReden, eerdereOpnamen: eerdere.map((h) => h.naam), geldigeInvoer: geldigeInvoer.length, onbekendeInvoertijd, invoerNaMeetmoment,
     behoud, behoudWaargenomen, invoerVoorSelectie: voorafBekend ? "beschikbaar" : "onbekend",
     geenGisterenInVandaag: (afwijkingen.gisteren.length || afwijkingen.ouder.length ? "niet gehaald" : !vandaag.length || afwijkingen.onbekendeTijd.length ? "onbekend" : "gehaald") as Doel,
     respons: { aantal: respons.length, ...dagAfwijkingen(respons), vergelijking: tegenRespons },
     vandaag: { aantal: vandaag.length, ...afwijkingen, vergelijking: tegenVandaag },
-    sindsVorige,
+    responsNaarVandaag, sindsVorige,
     uren: tellingPerUur(geldigeInvoer, respons, vandaag, begin, nu, tegenVandaag.verschillen),
     tijdsdekking: vroegeInvoer ? "vroege invoer waargenomen" : "onbekend",
     vroegeInvoer,
@@ -264,6 +279,8 @@ export function vandaagRegels(m: ReturnType<typeof meetVandaag>) {
     `  Volledige Vandaag-weergave: ${m.vandaag.aantal}; gisteren: ${lijst(m.vandaag.gisteren)}; ouder: ${lijst(m.vandaag.ouder)}; onbekende tijd: ${lijst(m.vandaag.onbekendeTijd)}; na meetmoment: ${lijst(m.vandaag.naMeetmoment)}`,
     ...toon("Invoer → respons", m.respons.vergelijking),
     ...toon("Invoer → Vandaag", m.vandaag.vergelijking),
+    ...toon("Respons → Vandaag", m.responsNaarVandaag),
+    ...m.responsNaarVandaag.verschillen.map(({ id, reden }) => `    ${id}: ${reden}`),
     ...(m.sindsVorige ? [...toon(`Sinds ${m.sindsVorige.naam} → respons`, m.sindsVorige.respons), ...toon(`Sinds ${m.sindsVorige.naam} → Vandaag`, m.sindsVorige.vandaag)] : []),
     `  Tijdsdekking: ${m.tijdsdekking}; vroege invoer t/m 06:00: ${m.vroegeInvoer}; oudste (respons / Vandaag): ${m.oudsteRespons?.tijd ?? "onbekend"} / ${m.oudsteVandaag?.tijd ?? "onbekend"}`,
     `  Oudste Vandaag ≤06:00: ${m.oudsteUiterlijkZes}${m.doelmoment ? "" : " (buiten doelmoment)"}; de oudste kaart geeft enkel het begin van de gemeten spanne aan.`,

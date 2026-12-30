@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { merge, slim } from "../../src/dagdata";
+import { dagdata, merge, voorafTekst, slim } from "../../src/dagdata";
 import type { Invoer } from "../../src/dagrapport";
 import { meetVandaag } from "../../src/vandaagmeting";
 import type { Item } from "../../src/types";
@@ -83,6 +84,9 @@ assert.equal(later.vandaag.sindsVorige?.naam, "eerder");
 assert.deepEqual(later.vandaag.sindsVorige?.respons.verschillen.map((v) => v.id), ["vroeg001"]);
 assert.deepEqual(later.vandaag.respons.gisteren, ["gister01"]);
 assert.deepEqual(later.vandaag.vandaag.gisteren, []);
+assert.deepEqual(later.vandaag.responsNaarVandaag.verschillen.map(({ id, soort, reden }) => [id, soort, reden]), [
+  ["gister01", "dagfilter", "Vandaag-filter: kaart van gisteren"],
+]);
 const volgende = r.opnamen[2];
 assert.ok("vandaag" in volgende);
 assert.equal(volgende.vandaag.sindsVorige, null);
@@ -102,9 +106,8 @@ test("publieke uurmerge vereist bewijs over de routine-invoer en accepteert een 
   assert.deepEqual(new Set(publiek.items.map((k: Item) => k.id)), new Set([vroeg.id, laat.id]));
   const meet = (exportData?: typeof statisch) => meetVandaag("merge", meettijd, publiek, {
     uur: JSON.stringify(uur), statisch: exportData ? JSON.stringify(exportData) : null,
-  }, publiek.items, [], new Map());
+  }, publiek.items, [], new Map(), "uurmerge");
   assert.equal(meet().behoud, "onbekend");
-  assert.equal(meet(data([vroeg], "2026-10-24T09:00:00+02:00")).behoud, "onbekend");
   assert.equal(meet(data([vroeg], "2026-10-25T13:00:00+01:00")).behoud, "onbekend");
   assert.equal(meet(statisch).bronstatus.find((b) => b.bron === "statisch")?.status, "passend");
   assert.equal(meet(statisch).geldigeInvoer, 2);
@@ -191,14 +194,84 @@ test("de echte uurmerge gebruikt de asset van gisteren niet als routine-invoer",
   let publiek;
   try { publiek = slim(merge(statisch, uur)); } finally { Date.now = nu; }
   assert.deepEqual(publiek.items.map((k: Item) => k.id), [laat.id]);
-  const m = meetVandaag("merge", meettijd, publiek, { uur: JSON.stringify(uur), statisch: JSON.stringify(statisch) }, [laat], [], new Map());
-  assert.equal(m.invoerVoorSelectie, "onbekend");
-  assert.match(m.invoerReden ?? "", /statische asset valt buiten de meetdag/);
+  const bronnen = { uur: JSON.stringify(uur), statisch: JSON.stringify(statisch) };
+  const m = meetVandaag("merge", meettijd, publiek, bronnen, [laat], [], new Map(), "uurmerge");
+  assert.equal(m.invoerVoorSelectie, "beschikbaar");
+  assert.equal(m.behoud, "gehaald");
+  assert.equal(m.invoerReden, null);
   assert.equal(m.behoudWaargenomen, "gehaald");
   assert.equal(m.geldigeInvoer, 1);
+  assert.deepEqual(m.respons.vergelijking.verschillen, []);
+  const andereUur = { ...bronnen, uur: JSON.stringify(data([laat], eerste)) };
+  assert.equal(meetVandaag("merge", meettijd, publiek, andereUur, [laat], [], new Map(), "uurmerge").behoud, "onbekend");
   const terugval = meetVandaag("statisch", meettijd, statisch, { statisch: JSON.stringify(statisch) }, [vroeg], [], new Map(), "statisch");
   assert.equal(terugval.invoerVoorSelectie, "onbekend");
   assert.equal(terugval.bronstatus.find((b) => b.bron === "statisch")?.status, "andere generatie of meetdag");
+});
+
+test("een echte data-vooraf-respons met uurgeneratie bewijst geen uurmerge", async () => {
+  const uur = data([laat]);
+  const statisch = data([vroeg], eerste);
+  const body = JSON.stringify({ ...uur, uur: { gegenereerd: tijd } });
+  const vooraf = voorafTekst("2026-10-25", `W/"${"a".repeat(40)}"`, body, meettijd);
+  const gelezen: string[] = [];
+  const nu = Date.now;
+  const respons = await (async () => {
+    Date.now = () => meettijd;
+    try {
+      return await dagdata({
+        request: new Request("https://voorbeeld.test/data.json"),
+        env: {
+          NIEUWS: { get: async (sleutel) => { gelezen.push(sleutel); return sleutel === "data-vooraf" ? vooraf : null; } },
+          ASSETS: { fetch: async () => { gelezen.push("statisch"); return new Response(JSON.stringify(statisch)); } },
+        },
+      });
+    } finally { Date.now = nu; }
+  })();
+  assert.deepEqual(gelezen, ["data-vooraf"]);
+  const publiek = await respons.text();
+  assert.equal(publiek, body);
+  const meet = (responsbron?: "data-vooraf") => {
+    const r = maakDagrapport({ versie: 1, opnamen: [{ ...opname("vooraf", tijd), responsbron }] }, {
+      vooraf: { ...invoerVan(uur), respons: publiek, kv: { uur: JSON.stringify(uur), "data-vooraf": vooraf }, statisch: JSON.stringify(statisch) },
+    }).opnamen[0];
+    assert.ok("vandaag" in r);
+    return r.vandaag;
+  };
+  const onbekend = meet();
+  assert.equal(onbekend.responsbron, "onbekend");
+  assert.equal(onbekend.behoud, "onbekend");
+  assert.equal(onbekend.invoerVoorSelectie, "onbekend");
+  assert.equal(onbekend.respons.vergelijking.vergeleken, 0);
+  assert.deepEqual(onbekend.respons.vergelijking.verschillen, []);
+  const bevestigd = meet("data-vooraf");
+  assert.equal(bevestigd.responsbron, "data-vooraf");
+  assert.equal(bevestigd.behoud, "onbekend");
+  assert.equal(bevestigd.respons.vergelijking.vergeleken, 1);
+  assert.deepEqual(bevestigd.respons.vergelijking.verschillen, []);
+});
+
+test("de Vandaag-vergelijking verklaart alle 19 door de client verborgen kaarten van 4 december", () => {
+  const [o] = JSON.parse(execFileSync(process.execPath, ["scripts/dagrapport.mjs", "tests/fixtures/1616/manifest-0412.json", "--json"], { encoding: "utf8", maxBuffer: 64e6 })).opnamen;
+  assert.equal(o.vandaag.invoerVoorSelectie, "onbekend");
+  assert.equal(o.vandaag.respons.aantal, 182);
+  assert.equal(o.vandaag.vandaag.aantal, 163);
+  assert.equal(o.vandaag.responsNaarVandaag?.vergeleken, 182);
+  const verborgen = o.kaarten.filter((k: { status: string }) => k.status === "verborgen").map((k: { id: string }) => k.id).sort();
+  assert.equal(verborgen.length, 19);
+  const verschillen = o.vandaag.responsNaarVandaag.verschillen as { id: string; soort: string; reden: string }[];
+  assert.deepEqual(verschillen.map((v) => v.id).sort(), verborgen);
+  assert.ok(verschillen.every((v) => v.soort === "uitgesloten" && v.reden === "client verbergt afgebroken tekst"));
+  assert.deepEqual(o.render.model, { mobiel: 28, desktop: 28 });
+});
+
+test("de directe vergelijking herkent bundeling, intrekking en onverklaard verlies zonder exports", () => {
+  const m = meetVandaag("direct", meettijd, data([gebundeld, ingetrokken, vroeg], tijd, [ingetrokken.id!]), {}, [drager], [], new Map());
+  assert.deepEqual(m.responsNaarVandaag.verschillen.map(({ id, soort }) => [id, soort]), [
+    [gebundeld.id, "gebundeld"], [ingetrokken.id, "ingetrokken"], [vroeg.id, "onverklaard"],
+  ]);
+  assert.equal(m.behoudWaargenomen, "niet gehaald");
+  assert.equal(m.behoud, "onbekend");
 });
 
 test("een ongebruikte uur-export met dezelfde generatie telt niet mee bij een statische respons", () => {
