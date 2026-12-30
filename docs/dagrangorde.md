@@ -1,6 +1,6 @@
 # Uitlegbare dagrangorde, offline vergeleken (#1624, #1469 stap 9)
 
-`src/dagrangorde.ts` vergelijkt drie volgordes van dezelfde geschikte kandidaten: de tijdvolgorde (nieuwste eerst), de huidige hoofdselectie en een vaste score. Home en de API gebruiken deze module niet; de presentatie verandert niet.
+`src/dagrangorde.ts` vergelijkt vier volgordes van dezelfde geschikte kandidaten: de tijdvolgorde (nieuwste eerst), de huidige hoofdselectie, de huidige Home (belangrijkste eerst, met het openingsverhaal vooraan) en een vaste score. Home en de API gebruiken deze module niet; de presentatie verandert niet.
 
 Draai `node scripts/vergelijk-dagrangorde.mjs <respons.json> [--tijd=<ISO-meettijd>] [--groepen=<dedup1608.json>]`. Zonder `--tijd` geldt `gegenereerd` uit de respons. `--groepen` neemt de gebeurtenisgroepen uit #1608: kaarten van dezelfde gebeurtenis worden één kandidaat met de bronnen van alle leden.
 

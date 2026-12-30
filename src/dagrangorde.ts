@@ -1,5 +1,6 @@
 import { officieleUrl } from "./aparte-kaart";
 import { hoofdselectie } from "./hoofdselectie";
+import { sortBelang } from "./nieuws-hulp";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import { bronSleutel } from "./uitgever";
 import { vanVandaag } from "./vandaag";
@@ -126,6 +127,13 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
   const huidig = hoofdselectie(lijst as never[], nu) as unknown as { items: RangKaart[]; woorden: number; tekort: number };
   const huidigIds = huidig.items.map(kaartId);
   const scoreSet = new Set(score.ids);
+  // Huidige Home: belangrijkste eerst (meeste verschillende bronnamen, dan nieuwste), met het openingsverhaal vooraan, zoals Redactie.
+  const belang = sortBelang(kand.map((k) => k.item) as never[]) as unknown as T[];
+  const bronAantal = (i: T) => new Set((i.bronnen ?? []).map((b) => b.site)).size;
+  let lead = -1, meeste = -1;
+  belang.forEach((it, n) => { const c = bronAantal(it); if (c > meeste) { meeste = c; lead = n; } });
+  const homeVolgorde = lead > 0 ? [belang[lead], ...belang.filter((_, n) => n !== lead)] : belang;
+  const home = vul(homeVolgorde.map((item) => ({ item, score: scoor(item, nu) })));
   const gelijk = opScore.filter((k, n) => n > 0 && opScore[n - 1].score.score === k.score.score).map((k) => k.score.id);
   return {
     gewichten: GEWICHTEN,
@@ -136,7 +144,10 @@ export function vergelijkDagrangorde<T extends RangKaart>(items: T[], nu: number
     gelijkeScores: gelijk,
     score, tijdvolgorde: tijd,
     huidigeHoofdselectie: { ids: huidigIds, woorden: huidig.woorden, tekort: huidig.tekort, laatsteId: huidigIds.at(-1) ?? null },
+    huidigeHome: home,
     verschil: {
+      scoreNietInHome: score.ids.filter((id) => !home.ids.includes(id)),
+      homeNietInScore: home.ids.filter((id) => !scoreSet.has(id)),
       scoreNietInHuidig: score.ids.filter((id) => !huidigIds.includes(id)),
       huidigNietInScore: huidigIds.filter((id) => !scoreSet.has(id)),
       scoreNietInTijd: score.ids.filter((id) => !tijd.ids.includes(id)),
