@@ -54,6 +54,7 @@ export interface RunCtx {
   cands: Cand[];
   buitenL: Set<string>;
   clusters: Cluster[];
+  cacheClusters?: Cluster[];
   officieleClusters?: Cluster[];
   officieleStukken?: Record<string, import("./officieel-run").Stuk>;
   statItems: any[];
@@ -108,6 +109,7 @@ export interface RunCtx {
   ogLinks: string[];
   ogOnbekend: string[];
   items: any[];
+  cacheItems?: any[];
   mc: MC[];
   nodig: string[];
   artOk: number;

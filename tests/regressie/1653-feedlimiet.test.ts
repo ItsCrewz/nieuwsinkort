@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ams, midnight } from "../../src/tijd";
+import { normLink } from "../../worker/src/cluster";
+import type { Job, Res } from "../../worker/src/ophalen";
+import type { Entry } from "../../worker/src/parse";
+import type { RunCtx } from "../../worker/src/run-ctx";
+import { fotos, voegCachekaartenToe } from "../../worker/src/run-media";
+import { budget, items, kandidaten, routine, samenvattingen, voorafArtikels } from "../../worker/src/run-samenvatten";
+import { leesVerder } from "../../worker/src/run-uitleg";
+import { bronTekstKern, tekstHash, verificatieMerk } from "../../worker/src/verificatie";
+
+const moment = JSON.parse(readFileSync("tests/fixtures/1616/respons-2912-1130.json", "utf8"));
+const { kop, ai, samenvatting, punten, bronnen, t } = moment.items.find((i: { id: string }) => i.id === "13ujmhm5");
+const oud: Entry = { t: kop, l: bronnen[0].href, s: samenvatting + " " + ai, d: t };
+const som = { kop, ai, samenvatting, punten };
+const feed = "https://www.autoweek.nl/rss/";
+const zonderLimiet = "https://www.autoweek.nl/rss/test/";
+const id = normLink(oud.l);
+const sleutel = tekstHash(id);
+const nu = Date.parse("2026-12-29T10:30:00Z");
+const recente = [
+  ["Mazda vernieuwt de achterlichten van de CX-30", "Het gewijzigde ontwerp verschijnt volgend voorjaar bij de dealers."],
+  ["Toyota presenteert een elektrische bestelbus", "De laadruimte is bedoeld voor leveringen in de binnenstad."],
+  ["Volvo past de garantie voor gebruikte wagens aan", "De garantie geldt straks ook voor occasions die via een dealer zijn gekocht."],
+].map(([t, s], i): Entry => ({ t, s, l: `https://www.autoweek.nl/autonieuws/artikel/nieuw-${i}/`, d: nu + (i + 1) * 60e3 }));
+
+function beginState(): RunCtx["st"] {
+  return {
+    datum: ams(nu).iso, neurons: 0, calls: 0, runs: 1, hashes: {}, links: { [id]: id }, llm: {},
+    sums: { [id]: { ...som, at: nu, geverifieerd: verificatieMerk(som), bronVersie: { rss: { [sleutel]: bronTekstKern(oud.t + "\n" + oud.s) }, art: {} } } },
+  };
+}
+
+async function draai(entries: Entry[], st: RunCtx["st"], now = nu + 10 * 60e3, extraFeed: Entry[] = []) {
+  const aiCalls: string[] = [], jobs: Job[] = [];
+  const bron = (url: string, max?: number) => ({ g: "auto", key: url, s: { id: "autoweek", naam: "AutoWeek", feeds: [{ url, max }] }, urls: [url] });
+  const result = (url: string, entries: Entry[]): Res => ({ url, entries, ok: true, status: 200, ms: 1 });
+  const c = {
+    st, now, since: midnight(now), A: ams(now), U: ams(now).iso, BUDGET: 9000, CAP: 40, interval: 60, force: true, model: "test",
+    runner: {}, opslag: { get: async () => undefined, put: async () => {} }, ytControles: 1, verwerkYt: () => {}, voegYtToe: () => {},
+    srcFeeds: [bron(feed, 3), bron(zonderLimiet)], R: new Map([[feed, result(feed, entries)], [zonderLimiet, result(zonderLimiet, extraFeed)]]),
+    env: {
+      NIEUWS: { get: async () => null, put: async () => {} },
+      AI: { run: async (_model: string, invoer: { messages: { content: string }[] }) => {
+        aiCalls.push(invoer.messages[1].content);
+        return { response: '{"items":[]}' };
+      } },
+      FETCHER: { idFromName: (x: string) => x, get: () => ({
+        fetch: async (_url: string, req: { body: string }) => {
+          const batch: Job[] = JSON.parse(req.body).jobs;
+          jobs.push(...batch);
+          return Response.json(batch.map((j) => ({ url: j.url, ok: true, status: 200, ms: 1, text: "", json: [] })));
+        },
+      }) },
+    },
+  } as unknown as RunCtx;
+  await kandidaten(c);
+  await routine(c);
+  await samenvattingen(c);
+  await voorafArtikels(c);
+  await budget(c);
+  await items(c);
+  await fotos(c);
+  await leesVerder(c);
+  await voegCachekaartenToe(c);
+  return { c, aiCalls, jobs };
+}
+
+const kaart = (c: RunCtx) => c.items.find((i) => i.bronnen.some((b: { href: string }) => normLink(b.href) === id));
+const st = beginState();
+const eerste = await draai([oud], st, nu);
+assert.equal(kaart(eerste.c)?.samenvatting, samenvatting, "de gecontroleerde kaart is eerst binnen de limiet gepubliceerd");
+const basis = await draai(recente, structuredClone(st));
+const gezakt = await draai([...recente, oud], structuredClone(st));
+assert.equal(kaart(gezakt.c)?.samenvatting, samenvatting, "de gezakte kaart houdt haar gecontroleerde samenvatting");
+assert.equal(kaart(gezakt.c)?.id, kaart(eerste.c)?.id);
+assert.deepEqual(gezakt.aiCalls, basis.aiCalls, "geen extra samenvatting, controle of uitleg");
+assert.deepEqual(gezakt.jobs, basis.jobs, "geen extra artikel-, Jina- of fotofetch");
+assert.equal(kaart(basis.c), undefined, "zonder het item in de feed verschijnt de kaart niet");
+
+const leeg = beginState();
+delete leeg.sums[id];
+const ongecachet = await draai([...recente, oud], leeg);
+assert.equal(ongecachet.c.cacheClusters?.length, 0);
+assert.deepEqual(ongecachet.aiCalls, basis.aiCalls);
+const ongecontroleerd = beginState();
+delete ongecontroleerd.sums[id].geverifieerd;
+assert.equal(kaart((await draai([...recente, oud], ongecontroleerd)).c), undefined);
+
+const gewijzigd = await draai([...recente, { ...oud, s: "Fiat komt niet naar de Autosalon in Brussel." }], beginState());
+assert.equal(kaart(gewijzigd.c), undefined);
+assert.deepEqual(gewijzigd.aiCalls, basis.aiCalls);
+assert.deepEqual(gewijzigd.jobs, basis.jobs);
+
+const artikelState = beginState();
+const artikel = (oud.s + " ").repeat(3).trim();
+artikelState.sums[id].bronVersie!.art[sleutel] = bronTekstKern(artikel);
+artikelState.art = { [id]: [artikel] };
+const metArtikel = await draai([...recente, oud], structuredClone(artikelState));
+assert.equal(kaart(metArtikel.c)?.samenvatting, samenvatting);
+assert.deepEqual(metArtikel.aiCalls, basis.aiCalls, "bestaande artikeltekst leidt ook zonder cached uitleg niet tot uitleg-AI");
+assert.deepEqual(metArtikel.jobs, basis.jobs, "een oude artikelcache wordt voor een extra kaart niet ververst");
+artikelState.art[id] = [artikel.replace(/mogelijk/g, "zeker niet")];
+const artikelGewijzigd = await draai([...recente, oud], artikelState);
+assert.equal(kaart(artikelGewijzigd.c), undefined, "bekende wijziging in artikeltekst laat de extra kaart weg");
+assert.deepEqual(artikelGewijzigd.aiCalls, basis.aiCalls);
+const artikelNogGewijzigd = await draai([...recente, oud], artikelState, nu + 20 * 60e3);
+assert.equal(kaart(artikelNogGewijzigd.c), undefined, "de volgende run kent de wijziging nog");
+
+const zelfdeVerhaal = { ...oud, l: "https://www.autoweek.nl/autonieuws/artikel/zelfde-autosalon/" };
+const dubbel = await draai([...recente, oud], beginState(), nu + 10 * 60e3, [oud, zelfdeVerhaal]);
+assert.equal(dubbel.c.cacheClusters?.length, 0, "een link die ook in een gewone feed staat telt maar één keer");
+assert.equal(dubbel.c.items.filter((i) => i.kop === kop).length, 1);
+
+const apart = await draai([...recente, oud], beginState(), nu + 10 * 60e3, [zelfdeVerhaal]);
+assert.equal(apart.c.cacheClusters?.length, 0, "een extra bron wijzigt een bestaand cluster niet");
+assert.ok(!apart.aiCalls.some((prompt) => prompt.includes(oud.l)), "de extra link gaat nooit mee naar AI");
+
+const gisteren = { ...oud, d: midnight(nu) - 60e3 };
+assert.equal(kaart((await draai([...recente, gisteren], beginState())).c), undefined);
+console.log("✓ feedlimiet hergebruikt alleen gecontroleerde, actuele cache zonder extra AI of artikelverzoeken");

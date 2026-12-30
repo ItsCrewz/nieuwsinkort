@@ -1,0 +1,1 @@
+- Nieuws van vandaag kan onder de feedlimiet zichtbaar blijven zolang het bericht nog in de bronfeed staat en de gecontroleerde samenvatting nog bij de broninhoud past. Dit kost geen extra AI-aanroepen of artikelverzoeken.

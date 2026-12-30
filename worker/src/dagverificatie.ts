@@ -81,6 +81,8 @@ type Opties = {
   vraag?: (sys: string, user: string) => Promise<string>;
   cache?: DagCache;
   nu?: number;
+  /** Bij extra cachekaarten blijft de gewone selectie leidend. */
+  basis?: ReadonlySet<DagKaart>;
 };
 
 /** Hooguit drie batches per run, met begrensde invoer. Complete-link over originele kaarten,
@@ -90,7 +92,9 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   for (const [k, v] of Object.entries(cache)) if (!v || !Number.isFinite(v.at) || v.at > nu || v.at < nu - 86400e3 || typeof v.zelfde !== "boolean") delete cache[k];
   const bekend = new Map<string, boolean>();
   // Inhoud + publicatiedag: gewijzigde tekst krijgt nooit een oud oordeel.
-  const kandidaten = dagKandidaten(items), sleutels = new Map<DagPaar, string>();
+  const { basis } = opties;
+  const kandidaten = dagKandidaten(items).filter((p) => !basis?.has(items[p.a]) || !basis.has(items[p.b]));
+  const sleutels = new Map<DagPaar, string>();
   await Promise.all(kandidaten.map(async (p) => {
     const data = JSON.stringify([p.a, p.b].map((n) => JSON.stringify({ ...compact(items[n]), dag: ams(items[n].t!).iso })).sort());
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
@@ -101,9 +105,14 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
     if (!hit) return true;
     bekend.set(sleutel(p.a, p.b), hit.zelfde); return false;
   });
+  const overslaan = new Set<T>();
+  if (basis) for (const { a, b } of wachtend) {
+    if (!basis.has(items[a])) overslaan.add(items[a]);
+    if (!basis.has(items[b])) overslaan.add(items[b]);
+  }
   const verwerkt = new Set<DagPaar>();
   const batch = async () => {
-    if (!opties.vraag) return;
+    if (basis || !opties.vraag) return;
     const nodig: DagPaar[] = [], kaarten = new Set<number>();
     for (const p of wachtend) {
       if (verwerkt.has(p) || nodig.length >= MAX_PAREN || new Set([...kaarten, p.a, p.b]).size > MAX_KAARTEN) continue;
@@ -127,12 +136,15 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   const oud = Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at);
   for (const k of oud.slice(256)) delete cache[k];
   const index = new Map(items.map((i, n) => [i, n]));
-  const groepen = dagGroepen(items, (a, b) => {
+  const selectie = basis ? items.filter((i) => !overslaan.has(i)) : items;
+  const groepen = dagGroepen(selectie, (a, b) => {
+    if (basis?.has(a) && basis.has(b)) return 0;
     const score = vergelijk(a, b);
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
   });
-  return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
+  return groepen.length === selectie.length ? selectie : groepen.map((leden) =>
+    leden.find((i) => basis?.has(i)) || voegDagSamen(leden));
 }
 
 /** Bestaande externe keten + verbruikstellers; nul extra Workers AI-neuronen.

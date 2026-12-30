@@ -21,7 +21,7 @@ import { magPubliceren } from "../../src/publicatie";
 import { DurableObject } from "cloudflare:workers";
 import { voorbereiden, jobs, bronstats } from "./run-voorbereiden";
 import { kandidaten, routine, samenvattingen, voorafArtikels, budget, items } from "./run-samenvatten";
-import { filmpjes, fotos } from "./run-media";
+import { filmpjes, fotos, voegCachekaartenToe } from "./run-media";
 import { leesVerder, weer } from "./run-uitleg";
 import { wegschrijven, kvOpslaan } from "./run-opslaan";
 import type { RunCtx } from "./run-ctx";
@@ -222,6 +222,7 @@ export class Runner extends DurableObject<Env> {
     await filmpjes(c);
     await fotos(c);
     await leesVerder(c);
+    await voegCachekaartenToe(c);
     await weer(c);
     const ruimte = Math.min(c.BUDGET - c.used(), c.runBudget - c.usage.neurons);
     toonOfficieleKaarten(c);
