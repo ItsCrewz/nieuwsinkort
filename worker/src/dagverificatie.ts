@@ -85,8 +85,8 @@ type Opties = {
   basis?: ReadonlySet<DagKaart>;
 };
 
-/** Hooguit drie batches per run, met begrensde invoer. Complete-link over originele kaarten,
- * dus ook na stap A kan een ja op een brug nooit een onbekend/nee/veto overstemmen. */
+/** Hooguit drie batches per run, met begrensde invoer. Alleen bevestigde paren
+ * mogen samenvoegen, en dan alleen als elk kruispaar bevestigd is. */
 export async function verifieerDag<T extends DagKaart>(items: T[], opties: Opties = {}): Promise<T[]> {
   const vergelijk = dagVergelijker(items), nu = opties.nu ?? Date.now(), cache = opties.cache || {};
   for (const [k, v] of Object.entries(cache)) if (!v || !Number.isFinite(v.at) || v.at > nu || v.at < nu - 86400e3 || typeof v.zelfde !== "boolean") delete cache[k];
@@ -132,7 +132,6 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
   for (const k of oud.slice(256)) delete cache[k];
   const index = new Map(items.map((i, n) => [i, n]));
   const samenvoegscore = (a: T, b: T) => {
-    if (basis?.has(a) && basis.has(b)) return 0;
     const score = vergelijk(a, b);
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
@@ -142,28 +141,41 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
     return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
   }
 
-  const blokkeert = new Map<T, Set<T>>();
-  const bewaarPaar = (a: T, b: T) => {
-    if (!blokkeert.has(a)) blokkeert.set(a, new Set());
-    if (!blokkeert.has(b)) blokkeert.set(b, new Set());
-    blokkeert.get(a)!.add(b);
-    blokkeert.get(b)!.add(a);
+  const buren = items.map(() => new Map<number, number>());
+  const verbind = (a: number, b: number, score: number) => {
+    buren[a].set(b, score);
+    buren[b].set(a, score);
   };
-  for (const { a, b } of wachtend) bewaarPaar(items[a], items[b]);
-  const groepen = dagGroepen(items, (a, b) => {
-    const score = samenvoegscore(a, b);
-    // Een sterkere groep kan een samenvoegbaar paar alsnog uit elkaar houden.
-    if (score >= 0.9) bewaarPaar(a, b);
-    return score;
-  });
-  const zichtbaar = new Set(basis);
-  return groepen.flatMap((leden) => {
-    const gewoon = leden.find((i) => basis.has(i));
-    if (gewoon) return [gewoon];
-    // Vergelijk met alle gewone kaarten en de eerder toegelaten cachegroepen.
-    if (leden.some((i) => [...(blokkeert.get(i) || [])].some((ander) => zichtbaar.has(ander)))) return [];
-    for (const i of leden) zichtbaar.add(i);
-    return [voegDagSamen(leden)];
+  for (const { a, b } of wachtend) verbind(a, b, 0);
+  const gewone = items.map((i) => basis.has(i));
+  for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+    if ((gewone[a] && gewone[b]) || buren[a].has(b)) continue;
+    const score = samenvoegscore(items[a], items[b]);
+    if (score >= 0.9) verbind(a, b, score);
+  }
+
+  // Ook kaarten die straks wegvallen geven blokkades door aan hun buren.
+  const bezocht = new Set<number>();
+  const gekozen = new Map<T, T>();
+  for (let start = 0; start < items.length; start++) {
+    if (bezocht.has(start) || gewone[start]) continue;
+    const leden = [start];
+    bezocht.add(start);
+    for (let n = 0; n < leden.length; n++) for (const buur of buren[leden[n]].keys()) {
+      if (bezocht.has(buur)) continue;
+      bezocht.add(buur);
+      leden.push(buur);
+    }
+    if (leden.some((n) => gewone[n])) continue;
+    const kaarten = leden.map((n) => items[n]).sort((a, b) => (b.t || 0) - (a.t || 0) ||
+      (a.bronnen?.[0]?.href || "").localeCompare(b.bronnen?.[0]?.href || "") ||
+      (a.kop || "").localeCompare(b.kop || ""));
+    const [groep] = dagGroepen(kaarten, (a, b) => buren[index.get(a)!].get(index.get(b)!) || 0);
+    gekozen.set(kaarten[0], voegDagSamen(groep));
+  }
+  return items.flatMap((i) => {
+    const kaart = basis.has(i) ? i : gekozen.get(i);
+    return kaart ? [kaart] : [];
   });
 }
 

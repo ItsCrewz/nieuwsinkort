@@ -187,7 +187,7 @@ await test("#1657: twee beschrijvingen van de Fiat Koala leveren onder de feedli
   }
 });
 
-await test("#1657: een sterkere cachegroep verdringt een bekend samenvoegoordeel niet", async () => {
+await test("#1657: een sterkere cachegroep verdringt een bekend samenvoegoordeel niet", async (t) => {
   const vers: Entry = {
     t: "Een afgedekte elektrische Koala staat klaar voor de Belgische autoshow",
     s: "De Italiaanse fabrikant brengt mogelijk zijn kleinste elektrische auto mee.",
@@ -256,6 +256,29 @@ await test("#1657: een sterkere cachegroep verdringt een bekend samenvoegoordeel
   const alleCache = { items: [], cacheItems: [gewoon, ...eerste.c.cacheItems!], st: { dagOordelen: cache }, now: tijd } as unknown as RunCtx;
   await voegCachekaartenToe(alleCache);
   assert.deepEqual(alleCache.items, [gewoon], "ook tussen twee extra cachegroepen blijft het bij één kaart");
+
+  await t.test("een opgenomen of tegengehouden cachekaart blijft indirecte duplicaten blokkeren", async () => {
+    const bovenLimiet = [cacheTwee, { ...vers, d: nu - 1000 }];
+    const basis = await draai(recente, structuredClone(st), tijd, [cacheTwee], 1);
+    for (const dagOordelen of [cache, {}]) {
+      const run = await draai(onderLimiet, { ...structuredClone(st), dagOordelen }, tijd, bovenLimiet, 1);
+      assert.deepEqual(run.c.cacheItems?.map((i) => i.bronnen[0].href).sort(), [cacheEen.l, vers.l].sort());
+      assert.deepEqual(run.c.items, basis.c.items, "alleen de gewone kaart blijft over");
+      assert.deepEqual(run.aiCalls, []);
+      assert.deepEqual(run.jobs, basis.jobs);
+      assert.deepEqual(await verifieerDag([...basis.c.items, ...run.c.cacheItems!].reverse(), {
+        basis: new Set(basis.c.items), cache: dagOordelen, nu: tijd,
+      }), basis.c.items, "de invoervolgorde verandert de uitkomst niet");
+      const echtNu = Date.now;
+      try {
+        Date.now = () => tijd;
+        const publiek = merge(null, { items: run.c.items, gegenereerd: new Date(tijd).toISOString() });
+        assert.deepEqual(publiek.items.map((i: { kop: string }) => i.kop), [cacheKop]);
+      } finally {
+        Date.now = echtNu;
+      }
+    }
+  });
 });
 
 const zonderExtra = await draai(recente, budgetOp(), tijd, [zelfdeVerhaal]);
