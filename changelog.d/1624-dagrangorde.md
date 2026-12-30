@@ -1,2 +1,2 @@
 - Vergelijk offline de tijdvolgorde, de huidige hoofdselectie en de zichtbare Home-volgorde op mobiel en desktop met een vaste, uitlegbare dagrangorde (#1624). Kies de bijbehorende #1608-opname met `--opname`.
-- Beoordeel voor de dagrangorde alle oorspronkelijke bronlinks, tel alleen geldige bronlinks mee voor bevestiging en leg uit wanneer een kortere tekst van dezelfde gebeurtenis helpt om tien kaarten te halen.
+- Tel alleen geldige bronlinks mee voor bevestiging en leid oude kaart-ID's af zoals op Home. Herken meerdere links naar hetzelfde officiële document als één document en gebruik waar nodig kortere teksten van dezelfde gebeurtenis om het kaarttekort te beperken.

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { linkId } from "../src/artikelid";
+import { bewaarId } from "../src/bewaard";
 import { GEWICHTEN, scoor, vergelijkDagrangorde, woordenVan, type RangKaart } from "../src/dagrangorde";
+import { schoon } from "../src/schoon";
+import type { Item } from "../src/types";
 
 const nu = Date.parse("2026-12-30T12:00:00Z");
 const bron = (site: string, href = `https://${site.toLowerCase()}.nl/a`) => ({ site, href });
@@ -136,6 +139,22 @@ for (const selectie of [zonderTekstwissel.score, zonderTekstwissel.tijdvolgorde]
   assert.deepEqual(selectie.tekstwissels, []);
 }
 
+// Ook met negen gebeurtenissen helpt de tekstwissel het tekort te beperken.
+const achtAndere = overigeKaarten.slice(0, 8).map((item, k) =>
+  k === 0 ? { ...item, samenvatting: `${item.samenvatting} drie extra woorden` } : item);
+const negen = [...leden1608, ...achtAndere];
+const metTekort = vergelijkDagrangorde(negen, nu, [groep1608]);
+const omgekeerdMetTekort = vergelijkDagrangorde([...negen].reverse(), nu, [[...groep1608].reverse()]);
+assert.equal(metTekort.kandidaten, 9);
+assert.deepEqual(metTekort.score, omgekeerdMetTekort.score);
+assert.deepEqual(metTekort.tijdvolgorde, omgekeerdMetTekort.tijdvolgorde);
+for (const selectie of [metTekort.score, metTekort.tijdvolgorde]) {
+  assert.equal(selectie.tekort, 1);
+  assert.equal(selectie.woorden, 101);
+  assert.deepEqual(new Set(selectie.ids), new Set([langLid.id, ...achtAndere.map((item) => item.id)]));
+  assert.deepEqual(selectie.tekstwissels.map(({ id, tekstId }) => [id, tekstId]), [[langLid.id, kortLid.id]]);
+}
+
 // Ruis blijft buiten de kandidaten, net als in de hoofdselectie.
 const ruis = vergelijkDagrangorde([kaart(), kaart({ geverifieerd: false }), kaart({ alleenLink: true })], nu);
 assert.equal(ruis.kandidaten, 1);
@@ -191,13 +210,34 @@ for (const invoer of [[laatOorspronkelijk, vroeg], [vroegExtra, laatOorspronkeli
   assert.deepEqual(uit.tijdvolgorde, normaal.tijdvolgorde);
 }
 
-// Een oude kaart koppelt aan het artikel-ID dat Home en het dagrapport uit de eerste link afleiden.
-const oudeKaart = { ...vroeg, id: undefined };
-const afgeleid = linkId(oudeKaart.bronnen![0].href);
+// Een extra URL naar dezelfde uitspraak telt als hetzelfde officiële document.
+const ecli = "ECLI:NL:GHARL:2026:7800";
+const uitspraakLink = bron("Rechtspraak", `https://uitspraken.rechtspraak.nl/details?id=${ecli}`);
+const uitspraak = kaart({ id: "uitsp001", officieel: true, kop: "Hof beslist over een vordering", bronnen: [uitspraakLink] });
+const dubbelDocument = kaart({
+  id: "uitsp002", officieel: true, kop: "Uitspraak in hoger beroep gepubliceerd",
+  bronnen: [uitspraakLink, bron("Rechtspraak", `https://data.rechtspraak.nl/uitspraken/content?id=${ecli}`)],
+});
+const andereUitspraak = kaart({
+  id: "uitsp003", officieel: true, kop: "Rechter beoordeelt een vergunning",
+  bronnen: [bron("Rechtspraak", "https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:RBNNE:2026:5741")],
+});
+const uitspraken = vergelijkDagrangorde([dubbelDocument, andereUitspraak, uitspraak], nu);
+assert.equal(uitspraken.kandidaten, 2);
+for (const selectie of [uitspraken.score, uitspraken.tijdvolgorde]) {
+  assert.deepEqual(selectie.ids, [uitspraak.id, andereUitspraak.id]);
+}
+
+// Home en de dagrangorde leiden het ID allebei af na het verwijderen van een ongeldige eerste link.
+const oudeKaart = { ...vroeg, id: undefined, bronnen: [bron("NOS", "javascript:void(0)"), ...vroeg.bronnen!] };
+const opgeschoond = schoon({ items: [oudeKaart as Item] }).items[0];
+const afgeleid = bewaarId(opgeschoond);
+assert.equal(afgeleid, linkId(vroeg.bronnen![0].href));
 const nieuwLid = { ...ander, id: "zzzzzzzz" };
 const gekoppeld = vergelijkDagrangorde([oudeKaart, nieuwLid], nu, [[nieuwLid.id, afgeleid]]);
 assert.equal(vergelijkDagrangorde([oudeKaart, nieuwLid], nu).kandidaten, 2);
 assert.deepEqual(gekoppeld.score.ids, [afgeleid]);
+assert.deepEqual(gekoppeld.tijdvolgorde.ids, [afgeleid]);
 assert.equal(gekoppeld.rangorde[0].uitgevers, 2);
 assert.equal(scoor(oudeKaart, nu).id, afgeleid);
 

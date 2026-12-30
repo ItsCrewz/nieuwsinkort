@@ -29,7 +29,7 @@ Kandidaten zijn unieke gebeurtenissen met geschikte kaarten van vandaag volgens 
 
 Eerst wordt berekend hoeveel kaarten binnen het woordbudget passen, tot het minimumdoel van 10. Daarna volgt de selectie de rangorde. Ze slaat een kaart over als de resterende ruimte door die keuze te klein zou zijn om het haalbare minimum te halen. Vanaf dat minimum vult de selectie de resterende ruimte met geschikte kaarten in rangorde, tot maximaal 15. Als minder dan 10 kaarten passen, kiest de selectie het grootste haalbare aantal zonder opvulling. `overgeslagen` geeft per kaart de reden, `tekortUitleg` vermeldt hoeveel geschikte kandidaten er waren en of het woordbudget het aantal verder beperkte. `laatsteId` legt het laatste gekozen ID vast.
 
-Als tien kaarten alleen passen met kortere teksten, mag de selectie vóór het minimum de kortste geschikte tekst van dezelfde gebeurtenis gebruiken zodra de standaardtekst te weinig ruimte laat om tien kaarten te halen. Bij een gelijk woordenaantal wint het eerste lid in de vaste kaartvolgorde. De kaart behoudt haar ID en score. `tekstwissels` vermeldt per wissel het kaart-ID, het ID van de gebruikte tekstversie en de reden met beide woordenaantallen.
+Als er met kortere teksten meer kaarten passen, verhoogt de selectie het haalbare minimum tot maximaal tien. Om dat aantal te halen mag de selectie de kortste geschikte tekst van dezelfde gebeurtenis gebruiken als de standaardtekst te weinig ruimte overlaat. Bij een gelijk woordenaantal wint het eerste lid in de vaste kaartvolgorde. De kaart behoudt haar ID en score. `tekstwissels` vermeldt per wissel het kaart-ID, het ID van de gebruikte tekstversie en de reden met beide woordenaantallen.
 
 ## Beperkingen
 
