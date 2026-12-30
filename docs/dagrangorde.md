@@ -8,7 +8,7 @@ De huidige hoofdselectie komt uit `hoofdselectie.items` in de opgeslagen respons
 
 De toelatingsregels beoordelen de geldige, genormaliseerde bronlinks, eenmaal per URL. De gewone ontdubbeling en de #1608-groepen bepalen welke kaarten één kandidaat vormen. Een expliciete #1608-groep verbindt geschikte kaarten ook als de gewone ontdubbeling ze als aparte bronkaarten behandelt. Het lid met het kleinste artikel-ID levert het ID, de tekst voor de score en de rubriek. Bij gelijke ID's beslist de vaste tekstuele volgorde van de kaartgegevens. Het nieuwste geschikte groepslid bepaalt de tijdsvolgorde en de actualiteit. Bij gelijke tijd krijgt een lid met een bijwerkmarkering voorrang. Voor oudere kaarten geldt hetzelfde afgeleide ID als op Home en in het dagrapport.
 
-De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige link naar het domein van een actieve primaire bron uit de bronnenlijst. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
+De bevestiging gebruikt alle leden en telt elke genormaliseerde uitgever met minstens één geldige, veilige bronlink eenmaal. Feednamen van dezelfde uitgever, zoals ‘NOS algemeen’ en ‘NOS binnenland’, delen één stem. Voor officiële bevestiging telt een expliciete markering op een van de leden of een geldige, veilige link naar het domein van een actieve primaire bron uit de bronnenlijst. Bij een gedeeld artikel-ID telt de Home-meting per scherm de tekst van de eerste kaart die daar daadwerkelijk verschijnt.
 
 ## Score
 
@@ -41,18 +41,20 @@ Leg voor een rustige en een drukke dag vóór het draaien van de vergelijking pe
 {
   "meettijdstip": "2026-12-29T11:30:13+01:00",
   "dagtype": "druk",
-  "beoordelaar": "Redactie",
+  "beoordelaar": "Vaste regressieset",
   "essentieel": ["47rnyg36"]
 }
 ```
 
 Gebruik het exacte meettijdstip van de vergelijking, inclusief eventuele milliseconden. Met `--beoordeling` geeft `essentieleVerhalen` het totaal aantal beoordeelde essentiële gebeurtenissen en per rangorde het aantal en de ID’s van de gemiste gebeurtenissen. Het rapport telt een gebeurtenis als aanwezig zodra een kaart uit haar groep in de selectie staat. Een essentiële gebeurtenis die helemaal ontbreekt in de respons kan als gemist meetellen. Zonder beoordeling is de uitkomst `null`.
 
-De [regressietest](../tests/regressie/joey-dagrangorde-1624.test.ts) legt de referentie-ID’s vast en controleert automatisch de gemiste gebeurtenissen per rangorde. Op 4 december zijn de hogere warmtetarieven en het onderzoek naar terrorismevervolging als essentieel gemarkeerd. Op 29 december geldt dat voor de vertraagde gemeentelijke uitkeringen door de bankstoring en de vermisten na de instorting in Leverkusen. De dagtypen zijn testlabels voor de opnamen. De meting volgt Joeys besluit om kwaliteit automatisch te toetsen met regressiesets. [Besluit in #1469](https://github.com/ItsCrewz/nieuwsinkort/issues/1469#issuecomment-8182805114)
+De regressieset legt per opname de essentiële gebeurtenissen en hun inhoudelijke gronden vast, onafhankelijk van de uitkomst van de rangordes. De [rustige referentie](../tests/fixtures/1624/beoordeling-rustig.json) toetst lokale vuurwerkregels en het herstel van de gemeentelijke bankdienst. De [drukke referentie](../tests/fixtures/1624/beoordeling-druk.json) toetst de bankstoring en de zoekactie na de instorting in Leverkusen. De [regressietest](../tests/regressie/joey-dagrangorde-1624.test.ts) telt de gemiste gebeurtenissen automatisch, zoals Joey in #1469 heeft besloten. [Besluit in #1469](https://github.com/ItsCrewz/nieuwsinkort/issues/1469#issuecomment-8182805114)
 
-| Opname | Essentieel | Gemist door score | Gemist door tijd | Gemist door hoofdselectie | Gemist door Home mobiel / desktop |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 4 december, rustig | 2 | 2 | 2 | 0 | 0 / 0 |
-| 29 december, druk | 2 | 1 | 1 | 1 | 0 / 0 |
+| Opname | Geschikte kandidaten | Essentieel | Gemist door score | Gemist door tijd | Gemist door hoofdselectie | Gemist door Home mobiel / desktop |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 december 09.30 uur, rustige uitsnede | 27 | 2 | 0 | 2 | 2 | 1 / 1 |
+| 29 december 11.30 uur, drukke opname | 165 | 2 | 1 | 1 | 1 | 0 / 0 |
 
-De oudere opname van 4 december bevat geen verificatiemarkeringen. Daardoor vallen beide verhalen af voor score en tijd. De gelijke aantallen bij de opname van 29 december verhullen een verschil in uitkomst. De score mist Leverkusen, de tijdvolgorde en de opgeslagen hoofdselectie missen de bankstoring.
+De [ochtendfixture](../tests/fixtures/1624/respons-3012-ochtend.json) is een uitsnede van de publieke `/data.json` van 30 december. De opgeslagen hoofdselectie behoudt voor deze uitsnede de aanwezige kaarten in de oorspronkelijke volgorde. Home wordt voor dezelfde uitsnede berekend. Beide essentiële gebeurtenissen zijn geschikt en doen mee aan score en tijd. De tijdvolgorde mist ze allebei. De laatste kaart-ID’s zijn `dkxe5d8h` voor score en `2ej8a1c1` voor tijd.
+
+Op 29 december mist de vaste score Leverkusen. De tijdvolgorde en de opgenomen hoofdselectie missen de bankstoring. De drukke meting gebruikt voor die gebeurtenis de #1608-groep van 11.30 uur.

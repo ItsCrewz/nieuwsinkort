@@ -8,7 +8,7 @@ import { hostVan, primairVan } from "./primaire-bronnen";
 import { heeftNlAnker } from "./regio-woorden";
 import { ruisredenen, type RuisKaart } from "./ruis";
 import type { Item } from "./types";
-import { bronSleutel } from "./uitgever";
+import { bevestigingsUitgever } from "./uitgever";
 import { veiligeUrl } from "./url";
 import { vanVandaag } from "./vandaag";
 import { ontdubbelVerhalen } from "./verhaaldubbel";
@@ -87,7 +87,7 @@ export function scoor(i: RangKaart, nu: number): Score {
   uitleg.push(`impact Nederland ${impactNederland} (${concreet ? "Nederlandse aanduiding en concreet gevolg in dezelfde zin" : nlZinnen.length ? "Nederlandse aanduiding zonder concreet gevolg in dezelfde zin" : "geen Nederlandse aanduiding herkend"})`);
 
   // Extra links van dezelfde uitgever tellen niet als extra bevestiging.
-  const uitgevers = new Set(bronnen.map((b) => bronSleutel(tekst(b.site))).filter(Boolean)).size;
+  const uitgevers = new Set(bronnen.map((b) => bevestigingsUitgever(b.site)).filter(Boolean)).size;
   const officieel = i.officieel === true || bronnen.some(({ href }) => {
     const host = hostVan(href);
     return primaireDomeinen.some((domein) => host === domein || host.endsWith("." + domein));

@@ -25,6 +25,19 @@ assert.equal(een.uitgevers, 1);
 assert.equal(twee.uitgevers, 2);
 assert.ok(twee.delen.bevestiging > een.delen.bevestiging);
 
+for (const [site, alias, href, extraHref] of [
+  ["NOS algemeen", "NOS binnenland", "https://nos.nl/artikel/1", "https://nos.nl/artikel/2"],
+  ["NU.nl", "NU.nl Economie", "https://www.nu.nl/algemeen/1", "https://www.nu.nl/economie/2"],
+  ["Tweakers mixed", "Tweakers nieuws", "https://tweakers.net/nieuws/1", "https://tweakers.net/nieuws/2"],
+]) {
+  const basis = kaart({ bronnen: [bron(site, href)] });
+  const uitgebreid = { ...basis, bronnen: [...basis.bronnen!, bron(alias, extraHref)] };
+  const onafhankelijk = { ...uitgebreid, bronnen: [...uitgebreid.bronnen, bron("RTL Nieuws", "https://rtl.nl/nieuws/1")] };
+  assert.deepEqual(scoor(uitgebreid, nu), scoor(basis, nu));
+  assert.equal(vergelijkDagrangorde([uitgebreid], nu).rangorde[0].delen.bevestiging, 0.3);
+  assert.equal(vergelijkDagrangorde([onafhankelijk], nu).rangorde[0].delen.bevestiging, 0.7);
+}
+
 // Lege, kapotte en onveilige links leveren geen onafhankelijke bevestiging.
 const ongeldigeBronnen = [bron("AD", ""), bron("Trouw", "https:///artikel"), bron("RTL Nieuws", "javascript:void(0)")];
 const metOngeldigeBronnen = kaart({ bronnen: [bron("NOS"), ...ongeldigeBronnen] });

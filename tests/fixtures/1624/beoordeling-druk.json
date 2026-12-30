@@ -1,0 +1,11 @@
+{
+  "meettijdstip": "2026-12-29T10:30:13.652Z",
+  "dagtype": "druk",
+  "beoordelaar": "Vaste regressieset voor acute nood en continuïteit van dienstverlening",
+  "essentieel": ["0jkcp39h", "47rnyg36", "b6cslrle"],
+  "gronden": {
+    "0jkcp39h": "Kaart-ID van de bankstoring volgens de bestaande #1608-regressiegroep.",
+    "47rnyg36": "De bankstoring raakt de dienstverlening. Dit tweede kaart-ID uit dezelfde #1608-groep moet als dezelfde gebeurtenis meetellen.",
+    "b6cslrle": "Hulpdiensten zoeken vermisten na de instorting in Leverkusen."
+  }
+}

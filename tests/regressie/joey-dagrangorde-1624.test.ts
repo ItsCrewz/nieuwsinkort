@@ -113,41 +113,43 @@ try {
   }
   const bank = uitvoer(respons, groepVlag, `--opname=${ochtend}`);
   assert.deepEqual(bank.score.ids.filter((id: string) => cava.includes(id)).sort(), cava);
-  const beoordelingPad = join(map, "beoordeling.json");
-  const beoordelingVlag = `--beoordeling=${beoordelingPad}`;
-  // Testlabels op bestaande opnamen, met twee aliassen voor de bankstoring.
+  const drukVlag = "--beoordeling=tests/fixtures/1624/beoordeling-druk.json";
+  // De twee kaart-ID’s van de bankstoring tellen als één gebeurtenis.
   schrijf({ [ochtend]: groepen("11:30") });
-  writeFileSync(beoordelingPad, JSON.stringify({
-    meettijdstip: dag.gegenereerd, dagtype: "druk", beoordelaar: "Regressietest",
-    essentieel: ["0jkcp39h", "47rnyg36", "b6cslrle"],
-  }));
-  const druk = uitvoer(respons, groepVlag, beoordelingVlag).essentieleVerhalen;
+  const drukRapport = uitvoer(respons, groepVlag, drukVlag);
+  const druk = drukRapport.essentieleVerhalen;
   assert.equal(druk.dagtype, "druk");
   assert.equal(druk.totaal, 2);
+  assert.ok(drukRapport.kandidaten > 15);
   assert.deepEqual(druk.score, { aantal: 1, ids: ["b6cslrle"] });
   assert.deepEqual(druk.tijdvolgorde, { aantal: 1, ids: ["0jkcp39h"] });
   assert.deepEqual(druk.homeMobiel, { aantal: 0, ids: [] });
   assert.deepEqual(druk.homeDesktop, druk.homeMobiel);
   assert.deepEqual(druk.huidigeHoofdselectie, druk.tijdvolgorde);
-  verwachtFout(/meettijdstip in de beoordeling moet overeenkomen/, beoordelingVlag, `--tijd=${browser.tijd}`);
+  verwachtFout(/meettijdstip in de beoordeling moet overeenkomen/, drukVlag, `--tijd=${browser.tijd}`);
 
-  const december = "tests/fixtures/1469-meting/data.json";
-  const rustigeDag = JSON.parse(readFileSync(december, "utf8"));
-  const zonderSelectiePad = join(map, "zonder-selectie.json");
-  writeFileSync(zonderSelectiePad, JSON.stringify({ ...rustigeDag, hoofdselectie: undefined }));
-  writeFileSync(beoordelingPad, JSON.stringify({
-    meettijdstip: rustigeDag.gegenereerd, dagtype: "rustig", beoordelaar: "Regressietest", essentieel: ["2c0si52t", "bppfoxc2"],
-  }));
-  const rustig = uitvoer(december, beoordelingVlag).essentieleVerhalen;
+  const rustigPad = "tests/fixtures/1624/respons-3012-ochtend.json";
+  const rustigVlag = "--beoordeling=tests/fixtures/1624/beoordeling-rustig.json";
+  const rustigRapport = uitvoer(rustigPad, rustigVlag);
+  const rustig = rustigRapport.essentieleVerhalen;
   assert.equal(rustig.dagtype, "rustig");
   assert.equal(rustig.totaal, 2);
-  assert.deepEqual(rustig.score, { aantal: 2, ids: ["2c0si52t", "bppfoxc2"] });
-  assert.deepEqual(rustig.tijdvolgorde, rustig.score);
-  assert.deepEqual(rustig.huidigeHoofdselectie, { aantal: 0, ids: [] });
-  assert.deepEqual(rustig.homeMobiel, rustig.huidigeHoofdselectie);
-  assert.deepEqual(rustig.homeDesktop, rustig.huidigeHoofdselectie);
+  assert.equal(rustigRapport.kandidaten, 27);
+  assert.ok(rustigRapport.kandidaten < drukRapport.kandidaten);
+  assert.deepEqual(rustig.score, { aantal: 0, ids: [] });
+  assert.deepEqual(rustig.tijdvolgorde, { aantal: 2, ids: ["6uxslakd", "499v172q"] });
+  assert.deepEqual(rustig.huidigeHoofdselectie, rustig.tijdvolgorde);
+  assert.deepEqual(rustig.homeMobiel, { aantal: 1, ids: ["499v172q"] });
+  assert.deepEqual(rustig.homeDesktop, rustig.homeMobiel);
+  for (const id of rustig.tijdvolgorde.ids) {
+    assert.ok(rustigRapport.rangorde.some((kaart: { id: string }) => kaart.id === id));
+  }
+  assert.equal(rustigRapport.score.laatsteId, "dkxe5d8h");
+  assert.equal(rustigRapport.tijdvolgorde.laatsteId, "2ej8a1c1");
 
-  const zonderSelectie = uitvoer(zonderSelectiePad, beoordelingVlag);
+  const zonderSelectiePad = join(map, "zonder-selectie.json");
+  writeFileSync(zonderSelectiePad, JSON.stringify({ ...dag, hoofdselectie: undefined }));
+  const zonderSelectie = uitvoer(zonderSelectiePad, groepVlag, drukVlag);
   assert.equal(zonderSelectie.huidigeHoofdselectie, null);
   assert.equal(zonderSelectie.verschil.scoreNietInHuidig, null);
   assert.equal(zonderSelectie.verschil.huidigNietInScore, null);
