@@ -1,11 +1,13 @@
 import { test, expect, devices } from "@playwright/test";
-import { ARTIKEL } from "./hulp.mjs";
+import { ARTIKEL, layoutStil } from "./hulp.mjs";
 
 // Terugvegen in een artikel (iPhone-emulatie, echte aanraakgebeurtenissen via CDP). Fixture-data, externe verzoeken geblokkeerd.
 // Lokaal zonder Playwright-chromium: PW_CHROME=/usr/bin/google-chrome.
 // Draait alleen in het chromium-project (CDP-aanraking; zie playwright.config.mjs).
 const { defaultBrowserType: _d, ...iphone } = devices["iPhone 15"];
 test.use({ ...iphone, launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
+const BEELD = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576"><rect width="1024" height="576" fill="#456"/></svg>';
+const vulBeeld = (r) => r.fulfill({ contentType: "image/svg+xml", body: BEELD });
 
 async function veeg(page, van, naar, stappen = 8) {
   const cdp = await page.context().newCDPSession(page);
@@ -17,12 +19,17 @@ async function veeg(page, van, naar, stappen = 8) {
 
 async function openArtikel(page) {
   await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) => route.abort("blockedbyclient"));
+  // Houd de hoogte van de kaarten stabiel als Home opnieuw wordt opgebouwd.
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.request().resourceType() === "image" ? vulBeeld(r) : r.abort("blockedbyclient"));
+  await page.route("**/media/beeld/**", vulBeeld);
   await page.goto("#/");
   const kop = page.locator(ARTIKEL).filter({ visible: true }).nth(2);
   await kop.scrollIntoViewIfNeeded();
-  await page.evaluate(() => { window.positie583 = window.scrollY; });
+  await page.evaluate(() => document.fonts.ready);
+  await layoutStil(page);
   await expect(kop).toBeVisible();
+  // Playwright kan vlak vóór de klik nog scrollen. Meet de positie waarmee het artikel echt opent.
+  await kop.evaluate((el) => el.addEventListener("click", () => { window.positie583 = window.scrollY; }, { once: true, capture: true }));
   await kop.click();
   await expect(page.locator("article.detail")).toBeVisible();
   await expect(page.locator("article.detail .d-lead").first()).toBeVisible();
