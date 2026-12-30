@@ -171,6 +171,7 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 }
 
 export { escapeSluit } from "./kopfocus";
+export { kaartReis } from "./kaartreis";
 
 export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, filterBronnen, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; filterBronnen?: (item: Item) => Item | null; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
   if (bewaard) {
