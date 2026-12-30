@@ -27,7 +27,7 @@ import { DurableObject } from "cloudflare:workers";
 // ---------------------------------------------------------------- fetcher-DO
 export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
-export type Res = { auteursrecht?: true; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
+export type Res = { auteursrecht?: true; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; uitgeslotenLinks?: string[]; ingetrokkenLinks?: string[]; ingetrokkenRefs?: string[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
 export async function haalArtikelBatches(env: Env, fase: "og" | "art", batches: Job[][], since: number, timeout = 180000): Promise<{ uit: Res[]; mislukt: number[] }> {
   const mislukt: number[] = [];
@@ -300,11 +300,26 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     else {
       if (!body.trim()) return { url: j.url, ok: false, status, code: "SRC_EMPTY", err: "lege respons", ms: Date.now() - t0 };
       if (/^\s*<!doctype html|^\s*<html/i.test(body.slice(0, 300))) throw new Error("HTML i.p.v. feed");
-      const all = parseFeed(body, j.url, j.pad);
+      const uitgeslotenLinks: string[] = [];
+      const all = parseFeed(body, j.url, j.pad, uitgeslotenLinks);
       const now = Date.now();
       base.total = all.length;
       base.newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
-      base.entries = all.flatMap((e) => { if (isPromotie(e.t, e.l, e.s)) return []; const d = publicatieTijd(e.d, now); return d != null && vanVandaag(d, now) ? [{ ...e, d }] : []; });
+      base.entries = [];
+      for (const e of all) {
+        if (e.ingetrokken) {
+          if (e.l) (base.ingetrokkenLinks ||= []).push(e.l);
+          if (e.feedId) (base.ingetrokkenRefs ||= []).push(e.feedId);
+          continue;
+        }
+        const d = publicatieTijd(e.d, now);
+        if (d == null || !vanVandaag(d, now) || isPromotie(e.t, e.l, e.s)) {
+          if (e.l) uitgeslotenLinks.push(e.l);
+          continue;
+        }
+        base.entries.push({ ...e, d });
+      }
+      if (uitgeslotenLinks.length) base.uitgeslotenLinks = uitgeslotenLinks.slice(0, 500);
       if (/youtube\.com\/feeds/.test(j.url)) base.videos = parseYouTube(body, j.label || "YouTube", since, hhmm);
     }
     base.ms = Date.now() - t0;

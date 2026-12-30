@@ -1,3 +1,4 @@
+import { schrijfDagkaarten } from "./dagkaarten";
 import type { RunCtx } from "./run-ctx";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 import { schrijfRun, uurFout } from "../../src/kv";
@@ -24,7 +25,8 @@ export async function wegschrijven(c: RunCtx) {
       datum: datumNL(now), gegenereerd: new Date(now).toISOString(), weer: W.weer, filmpjes: fOut, ...(env.YOUTUBE_API_KEY ? { artikelVideos: c.artikelVideos || [] } : {}), items, bronstats, meerKeys, ytGeblokkeerd,
       meta: { tier: bronTier, xFouten: xDiagnose, ytStoring: c.ytStoring, ytFeeds: gehaaldYt.filter((r) => r.ytPad).map((r) => ({ url: r.url, pad: r.ytPad })), bronnenOvergeslagen: vd.overgeslagen, fetcherHoofd: c.fetcherHoofd, kvWrites: 0, kvWritesRun: 0, kvWritesDag: 0, publiceerInterval: 10 as number | string, kvSleutels: [] as string[], kvWritesOg: 0, ogTreffers: ogLinks.length - ogOnbekend.length, ogNieuw: ogOnbekend.length, ytWeggelaten, ytControles: c.ytControles, ytDiag, model, routine: stat?.gegenereerd || null, nieuweSamenvattingen: Object.values(st.sums).filter((s) => s.at === now).length, kandidaten: cands.length, clusters: c.clusters.length + nCovered, alInRoutine: nCovered, items: items.length, ruw: items.filter((i) => i.ruw).length, quotaOp: c.quotaOut, aiStand: ["", "normaal", "zuinig", "krap", "op"][c.quotaOut ? 4 : tier()], aiModellen: [...modelsUsed], runBudget: Math.round(runBudget), runInterval: interval, runsLeft: Math.round(runsLeft * 100) / 100, runVol: c.runCapped, aiWachtend: bundel.uitgesteld ? bundel.wachtend : 0, aiGebundeld: bundel.uitgesteld, dubbeleFilmpjes: dF.removed, filmGroepNieuw: fg.nieuw, filmGroepAi: fg.aiCall, filmGroepUitgesteld: fg.uitgesteld, dubbelVoorbeelden: dF.groups.slice(0, 8), metFoto: items.filter((i) => i.beelden?.length).length, ogOpgehaald: ogLinks.length, leesVerder: { berichten: mc.length, metMeer: meerKeys.length, metUitleg: meerKeys.filter((k) => meer[k].uitleg).length, nieuweUitleg: c.diepNieuw, uitlegStop: c.diepStop, uitlegRunBudget: Math.round(diepRun), neuronenUitleg: Math.round(diepN), artikelenOpgehaald: nodig.length, artikelenMetTekst: c.artOk, artikelenZonderTekst: c.artFout, viaJina: c.artJina, jinaGeprobeerd: jLinks.length, artikelFouten: artErr }, neuronenRun: Math.round(usage.neurons), tokensRun: { in: usage.inTok, uit: usage.outTok }, aiGeschat: usage.geschat || 0, neuronenFoutRun: Math.round(usage.foutN || 0), aiTijdelijk: c.tijdelijk, quotaReden: c.quotaReden || null, neuronFactor: FACTOR, budgetDag: U, dag: { neuronen: Math.round(st.neurons), calls: st.calls, tokensIn: st.inTok, tokensUit: st.outTok, geschat: st.geschat, neuronenFout: Math.round(st.foutN || 0) }, neuronenVandaag: Math.round(st.neurons), neuronenVideo: Math.round(c.vidN), aiTokens: usage.aanbieders || {}, aiCalls: usage.calls, aiFouten: usage.fails, aiFoutenAanroep: usage.fAanroep || 0, aiFoutenOutput: usage.fOutput || 0, aiLaatsteFout: usage.laatsteFout || null, aiTerugval: usage.terugval || 0, aiTerugvalGroq: usage.terugvalGroq || 0, somAfgekeurd: usage.somAfgekeurd || 0, somHerpoging: usage.somHerpoging || 0, somOpgegeven: usage.somOpgegeven || 0, somOpgegevenOpen: Object.keys(st.somAfgekeurd!).length, groqTokensVandaag: groqVandaag, feeds: results.length, feedsFout: results.filter((r) => !r.ok).map((r) => `${r.url} ${r.err}`), msOphalen: T1 - T0, msTotaal: Date.now() - T0 },
     };
-    c.out = out;
+    const ingetrokken = c.dagkaarten?.volgende.ingetrokken;
+    c.out = Object.assign(out, ingetrokken?.length ? { ingetrokken } : {});
     // De inhoudshash volgt uitsluitend de oorspronkelijke selectie van vandaag.
     const momenten: [string, { dag: string; lijst: any[] }][] = [];
     c.momenten = momenten;
@@ -97,6 +99,7 @@ export async function kvOpslaan(c: RunCtx) {
       const gepland = await opslag.getAlarm(), over = Date.now() + 60e3;
       if (gepland === null || gepland > over) await opslag.setAlarm(over);
     });
+    await schrijfDagkaarten(c, schrijfUur && uurGelukt);
     if (schrijfUur && uurGelukt) for (const [sleutel, moment] of momenten) {
       await opslag.put(sleutel, moment).catch(() => console.error("videomoment schrijven mislukt"));
     }

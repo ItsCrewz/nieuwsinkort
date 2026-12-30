@@ -157,21 +157,23 @@ export async function routine(c: RunCtx) {
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
-  const rss: Record<string, string> = {}, art: Record<string, string> = {};
+  const rss: Record<string, string> = {}, art: Record<string, string> = {}, extra: Record<string, string> = {};
   k.c.slice(0, 4).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
     rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
+    if (b.feedTekst || b.volledig?.length) extra[id] = bronTekstKern([b.feedTekst, ...(b.volledig || [])].join("\n"));
     if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
     }
   });
-  return { rss, art };
+  return { rss, art, ...(Object.keys(extra).length ? { extra } : {}) };
 }
 
 function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art: string[] } {
   return {
-    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h),
+    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && (oud.rss[id] !== h
+      || (oud.extra?.[id] && nieuw.extra?.[id] && oud.extra[id] !== nieuw.extra[id]))),
     art: Object.entries(nieuw.art).filter(([id, h]) => id in oud.art && oud.art[id] !== h).map(([id]) => id),
   };
 }
@@ -188,12 +190,12 @@ function routineSleutel(c: RunCtx, i: any): string {
 
 function routineVersie(c: RunCtx, r: NonNullable<RunCtx["routineClusters"]>[number]): BronVersie {
   const v = bronVersieVan(c, r.k);
-  if (r.zonderFeed) v.rss = {};
+  if (r.zonderFeed) { v.rss = {}; delete v.extra; }
   return v;
 }
 
 function kloonVersie(v: BronVersie): BronVersie {
-  return { rss: { ...v.rss }, art: { ...v.art } };
+  return { rss: { ...v.rss }, art: { ...v.art }, ...(v.extra ? { extra: { ...v.extra } } : {}) };
 }
 
 /** Leg de eerste bekende bronversie van elk routineartikel vast. */

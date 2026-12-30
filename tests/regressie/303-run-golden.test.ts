@@ -90,10 +90,23 @@ globalThis.fetch = (async (u: any) => {
 
 const antwoorden: unknown[] = [];
 try {
+  let aiEersteRun = 0;
+  let techKaart: unknown;
   for (const [min, force] of [[0, true], [65, false]] as const) {
     klok = T0 + min * MIN;
     const res = await runner.fetch(new Request(`https://do/run${force ? "?force=1" : ""}`));
     antwoorden.push({ status: res.status, body: await res.json() });
+    const kaart = JSON.parse(km.get("uur") || "{}").items?.find((i: any) => i.bronnen.some((b: any) => b.href === "https://tech.test/a/1"));
+    if (!min) {
+      assert.equal(kaart?.geverifieerd, true);
+      techKaart = kaart;
+      aiEersteRun = tellers.samen;
+      feeds["https://tech.test/rss"] = [];
+    } else {
+      assert.equal(kaart?.id, (techKaart as { id: string }).id, "Kaart blijft zichtbaar na wegvallen uit de RSS-feed");
+      assert.equal(kaart?.samenvatting, (techKaart as { samenvatting: string }).samenvatting);
+      assert.equal(tellers.samen, aiEersteRun, "Geen nieuwe samenvattingsaanroep door behoud");
+    }
   }
 } finally { globalThis.fetch = echteFetch; (globalThis as any).Date = EchteDate; console.log = echteLog; AbortSignal.timeout = echteTimeout; globalThis.setTimeout = echteSetTimeout; globalThis.clearTimeout = echteClearTimeout; }
 assert.deepEqual(timeouts, [15000, 15000, 15000, 15000], "alle fetch-timeouts zijn gestubd");

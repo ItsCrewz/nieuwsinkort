@@ -47,11 +47,16 @@ export async function haalOpenFeed(url: string, t0 = Date.now()): Promise<Res> {
   if (!body.trim()) return { ...fout(r.status, "lege respons"), code: "SRC_EMPTY" };
   if (/^\s*<!doctype html|^\s*<html/i.test(body.slice(0, 300))) return fout(r.status, paginaBeperking(r, body) || "HTML i.p.v. feed");
   const now = Date.now();
-  const all = parseOpenFeed(body, url, now);
+  const signalen = { uitgeslotenLinks: [] as string[], ingetrokkenLinks: [] as string[], ingetrokkenRefs: [] as string[] };
+  const all = parseOpenFeed(body, url, now, signalen);
   const entries = url === PRORAIL_SITEMAP ? all : all.flatMap((e) => {
     const d = publicatieTijd(e.d, now);
     return d != null && vanVandaag(d, now) ? [{ ...e, d }] : [];
   });
   const newest = all.reduce<number | null>((m, e) => (e.d && e.d <= now && (m == null || e.d > m) ? e.d : m), null);
-  return { url, ok: true, status: r.status, ms: Date.now() - t0, total: all.length, newest, entries };
+  return { url, ok: true, status: r.status, ms: Date.now() - t0, total: all.length, newest, entries,
+    ...(signalen.uitgeslotenLinks.length ? { uitgeslotenLinks: signalen.uitgeslotenLinks.slice(0, 500) } : {}),
+    ...(signalen.ingetrokkenLinks.length ? { ingetrokkenLinks: signalen.ingetrokkenLinks } : {}),
+    ...(signalen.ingetrokkenRefs.length ? { ingetrokkenRefs: signalen.ingetrokkenRefs } : {}),
+  };
 }

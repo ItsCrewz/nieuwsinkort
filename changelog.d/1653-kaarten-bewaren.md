@@ -1,0 +1,1 @@
+- Gecontroleerde nieuwskaarten blijven tot Amsterdamse middernacht beschikbaar als ze uit een bronfeed schuiven. Correcties, expliciete intrekkingen en samenvoegingen blijven van kracht.

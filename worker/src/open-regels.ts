@@ -107,14 +107,22 @@ export function parseProRailSitemap(body: string, now = Date.now()): Entry[] {
 }
 
 /** RSS van de nieuwe bronnen: eigen links, alleen tekst en alleen nieuwswaardige berichten. */
-export function parseOpenFeed(body: string, url: string, now = Date.now()): Entry[] {
+export function parseOpenFeed(body: string, url: string, now = Date.now(), signalen?: {
+  uitgeslotenLinks: string[]; ingetrokkenLinks: string[]; ingetrokkenRefs: string[];
+}): Entry[] {
   if (url === PRORAIL_SITEMAP) return parseProRailSitemap(body, now);
   const out: Entry[] = [], gezien = new Set<string>();
   for (const e of parseFeed(body, url)) {
     const l = openArtikelUrl(url, e.l);
-    if (!l || gezien.has(l) || !openNieuwswaardig(e.t, e.s, l)) continue;
+    if (e.ingetrokken) {
+      if (l) signalen?.ingetrokkenLinks.push(l);
+      if (e.feedId) signalen?.ingetrokkenRefs.push(e.feedId);
+      continue;
+    }
+    if (!l || gezien.has(l)) continue;
+    if (!openNieuwswaardig(e.t, e.s, l)) { signalen?.uitgeslotenLinks.push(l); continue; }
     gezien.add(l);
-    out.push({ t: e.t, l, d: e.d, s: e.s });
+    out.push({ t: e.t, l, d: e.d, s: e.s, ...(e.feedId ? { feedId: e.feedId } : {}) });
   }
   return out;
 }

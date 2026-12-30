@@ -132,4 +132,4 @@ export function isGeverifieerd(s: Sum): boolean {
   return typeof s.geverifieerd === "string" && s.geverifieerd === verificatieMerk(s);
 }
 
-export type BronVersie = { rss: Record<string, string>; art: Record<string, string> };
+export type BronVersie = { rss: Record<string, string>; art: Record<string, string>; extra?: Record<string, string> };
