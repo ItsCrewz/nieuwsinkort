@@ -3,7 +3,7 @@
 // Dit bestand wijst alleen aan wat reist (data-reis) en meet begin en eind; de beweging zelf staat in kaartreis-stijl.ts.
 import { REIS_CSS } from "./kaartreis-stijl";
 
-const VARS = ["--kr", "--kx", "--ky", "--ks", "--fx", "--fy", "--fw", "--fh", "--fvan"];
+const VARS = ["--kr", "--ka", "--kx", "--ky", "--ks", "--fx", "--fy", "--fw", "--fh", "--fvan"];
 let laatste: object | null = null;
 let stijl: HTMLStyleElement | null = null;
 const zetStijl = () => {
@@ -14,9 +14,9 @@ const zetStijl = () => {
 };
 
 /** Raakt het element het scherm? Een foto die van ver buiten beeld komt aanvliegen leidt af. */
-const inBeeld = (el: Element | null | undefined) => {
+const inBeeld = (el: Element | null | undefined, dy = 0) => {
   const r = el?.getBoundingClientRect();
-  return !!r && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+  return !!r && r.width > 0 && r.height > 0 && r.bottom + dy > 0 && r.top + dy < window.innerHeight;
 };
 const maat = (el: HTMLElement | null) => {
   if (!el) return null;
@@ -25,8 +25,8 @@ const maat = (el: HTMLElement | null) => {
 };
 
 /** De kaart van dit bericht. Een bericht kan twee keer op de voorpagina staan: de aangeklikte (focus) gaat voor, anders de eerste in beeld. */
-function meetKaart(id: string) {
-  const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].filter(inBeeld);
+function meetKaart(id: string, dy = 0) {
+  const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)].filter((el) => inBeeld(el, dy));
   const el = kaarten.find((k) => k.contains(document.activeElement)) ?? kaarten[0];
   if (!el) return null;
   const foto = el.querySelector<HTMLElement>(".row-img, .held-beeld, .nc-img");
@@ -43,7 +43,7 @@ function meetArtikel() {
   return el ? { el, foto: el.querySelector<HTMLElement>(".d-head .d-img"), kop: maat(kop) } : null;
 }
 
-/** Aanroepen vlak vóór de overgang; `na` direct na de DOM-wissel, `klaar` als de overgang voorbij is. */
+/** Eerst het oude beeld meten; `na` meet de nieuwe DOM en telt de geplande scrollverschuiving erbij. */
 export function kaartReis(id: string, openen: boolean) {
   zetStijl();
   const root = document.documentElement;
@@ -63,28 +63,35 @@ export function kaartReis(id: string, openen: boolean) {
   const begin = foto ? (kaart ?? artikel)?.foto?.getBoundingClientRect() : null;
   if (soort) (kaart ?? artikel)?.el.setAttribute("data-reis", soort);
   return {
-    na() {
+    na(dy: number) {
       if (!soort || laatste !== eigen) return;
-      if (openen) artikel = meetArtikel(); else kaart = meetKaart(id);
+      if (openen) artikel = meetArtikel(); else kaart = meetKaart(id, dy);
       if (!kaart || !artikel) return;
       const zet = (v: string, w: string | number) => root.style.setProperty(v, String(w));
       if (foto) {
         const eind = (openen ? artikel.foto : kaart.foto)?.getBoundingClientRect();
         if (!begin?.width || !begin.height || !eind?.width || !eind.height) return;
-        zet("--fx", `${eind.left}px`);
-        zet("--fy", `${eind.top}px`);
-        zet("--fw", `${eind.width}px`);
-        zet("--fh", `${eind.height}px`);
-        zet("--fvan", `translate(${begin.left - eind.left}px,${begin.top - eind.top}px) scale(${begin.width / eind.width},${begin.height / eind.height})`);
+        // Gebruik in beide richtingen de artikelfoto. Schaal hem uniform tot hij de kaart bedekt en snijd de overmaat weg.
+        const bestemming = { left: eind.left, top: eind.top + dy, width: eind.width, height: eind.height };
+        const [detail, klein] = openen ? [bestemming, begin] : [begin, bestemming];
+        const schaal = Math.max(klein.width / detail.width, klein.height / detail.height);
+        const x = Math.max(0, (detail.width - klein.width / schaal) / 2);
+        const y = Math.max(0, (detail.height - klein.height / schaal) / 2);
+        zet("--fx", `${detail.left}px`);
+        zet("--fy", `${detail.top}px`);
+        zet("--fw", `${detail.width}px`);
+        zet("--fh", `${detail.height}px`);
+        zet("--fvan", `translate(${klein.left - detail.left - x * schaal}px,${klein.top - detail.top - y * schaal}px) scale(${schaal})`);
+        zet("--ka", `${y}px ${x}px`);
         root.dataset.reisFoto = "";
-        zet("--kr", kaart.hoek);
+        zet("--kr", kaart.hoek.replace(/[\d.]+px/g, (r) => `${parseFloat(r) / schaal}px`));
         // De kaart kent vaak alleen een kleine versie: die ligt achter de grote foto tot die geladen is.
         const plek = openen && kaart.bron ? artikel.foto?.querySelector<HTMLElement>(".bl-slide") : null;
         if (plek) plek.style.background = `center/cover url(${JSON.stringify(kaart.bron)})`;
       } else {
         if (kaart.foto || artikel.foto || !kaart.kop || !artikel.kop) return;
         zet("--kx", `${kaart.kop.x - artikel.kop.x}px`);
-        zet("--ky", `${kaart.kop.y - artikel.kop.y}px`);
+        zet("--ky", `${kaart.kop.y - artikel.kop.y - dy}px`);
         zet("--ks", kaart.kop.letter / artikel.kop.letter);
       }
       (openen ? artikel : kaart).el.setAttribute("data-reis", soort);

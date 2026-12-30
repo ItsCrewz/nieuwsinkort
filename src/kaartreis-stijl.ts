@@ -5,7 +5,7 @@ export const REIS_CSS = `
 @keyframes kr-rol{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
 @keyframes kr-kop{from{transform:translate(var(--kx),var(--ky)) scale(var(--ks))}}
 @keyframes kr-foto{from{transform:var(--fvan)}}
-@keyframes kr-hoek{from{clip-path:inset(0 round var(--kr))}to{clip-path:inset(0 round var(--rad4))}}
+@keyframes kr-hoek{from{clip-path:inset(var(--ka,0) round var(--kr))}to{clip-path:inset(0 round var(--rad4))}}
 html[data-overgang]{--reis:440ms}
 html[data-overgang="terug"]{--reis:360ms}
 /* De balken blijven boven de reizende foto. */
@@ -17,11 +17,12 @@ html:is([data-overgang="open"],[data-overgang="terug"]) .zoek-knop{view-transiti
 html[data-overgang] [data-reis="foto"] :is(.row-img,.held-beeld,.nc-img,.d-head .d-img){view-transition-name:kaartfoto}
 html[data-overgang="terug"] .detail :is(.bl-dots,.bl-nav){visibility:hidden}
 ::view-transition-group(kaartfoto){z-index:1;animation-duration:var(--reis);animation-timing-function:var(--ease-standaard)}
-/* De eindmaat ligt vast: de browser animeert de foto alleen via de transform van de groep. */
+/* De artikelfoto houdt zijn maat; het kader wordt met de groep mee geschaald. */
 html[data-reis-foto]::view-transition-group(kaartfoto){left:var(--fx);top:var(--fy);width:var(--fw);height:var(--fh);transform:none;transform-origin:0 0;animation-name:kr-foto}
+html[data-overgang="terug"][data-reis-foto]::view-transition-group(kaartfoto){animation-direction:reverse}
 ::view-transition-image-pair(kaartfoto){overflow:clip;animation:kr-hoek var(--reis) var(--ease-standaard) both}
 html[data-overgang="terug"]::view-transition-image-pair(kaartfoto){animation-direction:reverse}
-::view-transition-old(kaartfoto),::view-transition-new(kaartfoto){height:100%;object-fit:cover;mix-blend-mode:normal;animation:none}
+::view-transition-old(kaartfoto),::view-transition-new(kaartfoto){width:100%;height:100%;object-fit:cover;mix-blend-mode:normal;animation:none}
 html[data-overgang="open"]::view-transition-old(kaartfoto),html[data-overgang="terug"]::view-transition-new(kaartfoto){opacity:0}
 html[data-overgang]::view-transition-old(kaartfoto):only-child{opacity:1;animation:fadeout var(--dur-2) var(--ease-standaard) both}
 /* Hoofdkaart: verloop, tekst en bladwijzer liggen boven de foto en vervagen op hun plek. */

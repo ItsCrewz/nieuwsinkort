@@ -70,7 +70,16 @@ export function SourcesSheet({
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const sluiting = useRef<{ bezig: boolean; klaar: boolean; timer?: number }>({ bezig: false, klaar: false });
-  const trek = useRef<{ id: number; begin: number; afstand: number; getoond: number; frame: number } | null>(null);
+  const trek = useRef<{ id: number; begin: number; start: number; afstand: number; getoond: number; frame: number } | null>(null);
+  const terugveer = useRef<Animation | null>(null);
+  const pakTerugveer = (el: HTMLElement) => {
+    const animatie = terugveer.current;
+    if (!animatie) return 0;
+    const transform = getComputedStyle(el).transform;
+    animatie.cancel();
+    terugveer.current = null;
+    return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+  };
   const afronden = () => {
     if (sluiting.current.klaar) return;
     sluiting.current.klaar = true;
@@ -81,25 +90,29 @@ export function SourcesSheet({
     if (sluiting.current.bezig || sluiting.current.klaar) return;
     sluiting.current.bezig = true;
     const t = trek.current, el = panel.current;
-    if (t && el) {
+    if (el && (t || terugveer.current)) {
+      const getoond = t?.getoond ?? pakTerugveer(el);
       trek.current = null;
-      if (t.frame) cancelAnimationFrame(t.frame);
+      if (t?.frame) cancelAnimationFrame(t.frame);
       el.style.removeProperty("transform");
-      el.style.setProperty("--sh-trek", `${t.getoond}px`);
+      el.style.setProperty("--sh-trek", `${getoond}px`);
     }
     if (rustig()) return afronden();
     setClosing(true);
     sluiting.current.timer = window.setTimeout(afronden, 360); // vangnet als animationend niet komt
   };
   const beginTrek = (e: PointerEvent<HTMLSpanElement>) => {
-    if (trek.current || !e.isPrimary || e.button !== 0 || sluiting.current.bezig) return;
+    const el = panel.current;
+    if (!el || trek.current || !e.isPrimary || e.button !== 0 || sluiting.current.bezig) return;
+    const start = pakTerugveer(el);
+    if (start) el.style.transform = `translateY(${start}px)`;
     e.currentTarget.setPointerCapture(e.pointerId);
-    trek.current = { id: e.pointerId, begin: e.clientY, afstand: 0, getoond: 0, frame: 0 };
+    trek.current = { id: e.pointerId, begin: e.clientY, start, afstand: start, getoond: start, frame: 0 };
   };
   const volgTrek = (e: PointerEvent<HTMLSpanElement>) => {
     const t = trek.current;
     if (!t || t.id !== e.pointerId) return;
-    t.afstand = Math.max(0, e.clientY - t.begin);
+    t.afstand = Math.max(0, t.start + e.clientY - t.begin);
     if (!t.frame && !rustig()) t.frame = requestAnimationFrame(() => {
       t.frame = 0;
       t.getoond = t.afstand;
@@ -114,7 +127,7 @@ export function SourcesSheet({
     if (t.frame) cancelAnimationFrame(t.frame);
     if (!el) return;
     el.style.removeProperty("transform");
-    if (t.getoond) animeer(el, [{ transform: `translateY(${t.getoond}px)` }, { transform: "none" }]);
+    if (t.getoond) terugveer.current = animeer(el, [{ transform: `translateY(${t.getoond}px)` }, { transform: "none" }]);
   };
   useEffect(() => {
     sluiting.current.klaar = false;
@@ -150,6 +163,8 @@ export function SourcesSheet({
     return () => {
       sluiting.current.klaar = true;
       if (trek.current?.frame) cancelAnimationFrame(trek.current.frame);
+      terugveer.current?.cancel();
+      terugveer.current = null;
       window.clearTimeout(sluiting.current.timer);
       window.removeEventListener("keydown", onKey);
       document.removeEventListener?.("focusin", onIn);

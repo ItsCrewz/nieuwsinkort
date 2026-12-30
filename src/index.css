@@ -492,7 +492,7 @@ iframe.f-media{opacity:1}
 .verhaal h2{font-size:clamp(1.25rem,.5vw + 1.05rem,1.5rem);line-height:1.22;letter-spacing:-.02em}
 .verhaal-som{font-size:var(--t-tekst);line-height:1.6;color:var(--soft);text-wrap:pretty}
 .verhaal:not(.held,.held-tekst) .verhaal-som{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.verhaal .row-img{content-visibility:auto;display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:0;margin:0;box-shadow:none}
+.verhaal .row-img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:0;margin:0;box-shadow:none}
 .bronchips{display:flex;flex-wrap:wrap;gap:6px;padding-right:56px}
 .bron{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:var(--rad1);background:var(--tint);color:var(--soft);font-size:var(--t-meta);font-weight:600}
 .held{background:#08090B;border:1px solid rgba(255,255,255,.08);border-radius:var(--rad4);color:#fff;min-height:560px;box-shadow:var(--float);isolation:isolate}

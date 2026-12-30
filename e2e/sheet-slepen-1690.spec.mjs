@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { animatiesKlaar } from "./hulp.mjs";
+import { animatiesKlaar, frames } from "./hulp.mjs";
 
 for (const reducedMotion of ["no-preference", "reduce"]) {
   test(`mobiel bronblad volgt de sleepbeweging (${reducedMotion})`, async ({ page }) => {
@@ -33,3 +33,49 @@ for (const reducedMotion of ["no-preference", "reduce"]) {
     await expect(instellingen).toBeFocused();
   });
 }
+
+test.describe("bronblad met aanraking", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("de greep volgt de vinger bij opnieuw pakken tijdens het terugveren", async ({ page }) => {
+    await page.goto("#/");
+    await page.locator(".leesinstellingen summary").tap();
+    await page.getByRole("button", { name: "Bronnen", exact: true }).tap();
+    const panel = page.getByRole("dialog", { name: "Bronnen" }).locator(".sheet");
+    const greep = panel.locator(".grab");
+    await expect(greep).toBeVisible();
+    await frames(page);
+    await animatiesKlaar(page);
+    const cdp = await page.context().newCDPSession(page);
+    const raak = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+    const midden = async () => {
+      const { x, y, width, height } = await greep.boundingBox();
+      return [Math.round(x + width / 2), Math.round(y + height / 2)];
+    };
+    const boven = () => panel.evaluate((el) => el.getBoundingClientRect().top);
+    const begin = await boven();
+    const [x, y] = await midden();
+    await raak("touchStart", x, y);
+    await raak("touchMove", x, y + 66);
+    await expect.poll(boven).toBeCloseTo(begin + 66, 0);
+    // Houd het terugveren halverwege vast zodat CDP op een trage machine ook nog tijd heeft om de greep te pakken.
+    await panel.evaluate((el) => window.addEventListener("pointerup", () => {
+      const terug = el.getAnimations().find((a) => !(a instanceof CSSAnimation));
+      terug.pause();
+      terug.currentTime = 20;
+    }, { once: true }));
+    await raak("touchEnd");
+    await frames(page);
+    const halverwege = await boven();
+    expect(halverwege).toBeGreaterThan(begin);
+    expect(halverwege).toBeLessThan(begin + 66);
+    const [x2, y2] = await midden();
+    await raak("touchStart", x2, y2);
+    expect(await boven()).toBeCloseTo(halverwege, 0);
+    await raak("touchMove", x2, y2 + 42);
+    await expect.poll(boven).toBeCloseTo(halverwege + 42, 0);
+    await raak("touchEnd");
+    await animatiesKlaar(page);
+    await expect.poll(boven).toBeCloseTo(begin, 0);
+  });
+});

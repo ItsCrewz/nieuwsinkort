@@ -122,7 +122,8 @@ export default function App() {
   const prevSel = useRef(route.selected);
   const lijstPlek = useRef({ view: route.view, y: 0 });
   const bewaarLijstPlek = useCallback(() => { lijstPlek.current.y = window.scrollY; }, []);
-  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek);
+  const meetVoorScroll = useRef<(dy: number) => void>();
+  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
 
   useLayoutEffect(() => {
     const was = prevSel.current;
@@ -130,23 +131,31 @@ export default function App() {
     const plek = lijstPlek.current;
     if (!route.selected && !was && plek.view !== route.view) { plek.view = route.view; plek.y = 0; window.scrollTo(0, 0); return; }
     if (was === route.selected) return;
-    if (route.selected) window.scrollTo(0, 0);
+    const hoogte = window.innerHeight;
+    const maxY = Math.max(0, document.documentElement.scrollHeight - hoogte);
+    const scroll = (doel: number) => {
+      const y = Math.max(0, Math.min(doel, maxY));
+      meetVoorScroll.current?.(window.scrollY - y);
+      window.scrollTo(0, y);
+    };
+    if (route.selected) scroll(0);
     else if (was) {
       const n = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].find((el) => el.getClientRects().length > 0);
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
-      const y = plek.y; // zelfde rubriek: de oude positie, ook als de kaart zelf (nog) niet in de DOM staat
+      const y = Math.min(plek.y, maxY);
       if (n) {
         if (!n.closest(".nf")) {
-          window.scrollTo(0, plek.y); // ook 0: exact de oude plek (de browser herstelt niet zelf, scrollRestoration is manual)
-          const r = n.getBoundingClientRect(); // lijst korter geworden: kaart toch in beeld; anders niet verschuiven
-          if (r.bottom < 0 || r.top > window.innerHeight) n.scrollIntoView({ block: "center" });
-        }
+          const r = n.getBoundingClientRect();
+          const top = r.top + window.scrollY;
+          // Kies de scrollbestemming vóór de write, ook als de lijst intussen korter is.
+          scroll(top + r.height < y || top > y + hoogte ? top + (r.height - hoogte) / 2 : y);
+        } else meetVoorScroll.current?.(0);
         // Focus terug op de link/kaart (toetsenbord, schermlezer)
         const f = n instanceof HTMLAnchorElement ? n : n.querySelector<HTMLElement>("a[href]") ?? n;
         if (f === n && !n.hasAttribute("tabindex")) n.tabIndex = -1;
         f.focus({ preventScroll: true });
       } else {
-        window.scrollTo(0, y > 0 ? y : 0);
+        scroll(y);
         // Zoekknop alleen als er echt gezocht wordt, anders de hoofdinhoud
         (document.querySelector<HTMLElement>('.zoek-knop[aria-expanded="true"]') ?? document.querySelector<HTMLElement>("main#top"))?.focus({ preventScroll: true });
       }
