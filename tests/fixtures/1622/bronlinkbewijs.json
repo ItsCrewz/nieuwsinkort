@@ -1,0 +1,54 @@
+{
+  "versie": 1,
+  "opnametijd": "2026-12-29T12:00:00+01:00",
+  "controles": [
+    {
+      "url": "https://krant.example/artikel/kapot",
+      "http": { "tijdstip": "2026-12-29T12:05:00+01:00", "status": 404, "eindUrl": "https://krant.example/artikel/kapot" }
+    },
+    {
+      "url": "https://omroep.example/kort/42",
+      "verwachtArtikel": "https://omroep.example/artikel/42-brug-opent",
+      "http": {
+        "tijdstip": "2026-12-29T12:05:00+01:00",
+        "status": 200,
+        "eindUrl": "https://omroep.example/artikel/42-brug-opent",
+        "pagina": "artikel",
+        "artikelUrl": "https://omroep.example/artikel/42-brug-opent"
+      },
+      "volledigeTekst": false
+    },
+    {
+      "url": "https://krant.example/artikel/soft404",
+      "http": {
+        "tijdstip": "2026-12-29T12:05:00+01:00",
+        "status": 200,
+        "eindUrl": "https://krant.example/artikel/soft404",
+        "pagina": "foutpagina"
+      }
+    },
+    {
+      "url": "https://krant.example/artikel/99",
+      "verwachtArtikel": "https://krant.example/artikel/99",
+      "http": {
+        "tijdstip": "2026-12-29T12:05:00+01:00",
+        "status": 200,
+        "eindUrl": "https://krant.example/artikel/100",
+        "pagina": "artikel",
+        "artikelUrl": "https://krant.example/artikel/100"
+      }
+    },
+    {
+      "url": "https://krant.example/artikel/onbekend",
+      "http": { "tijdstip": "2026-12-29T12:05:00+01:00", "status": null }
+    },
+    {
+      "url": "https://krant.example/artikel/verboden",
+      "http": { "tijdstip": "2026-12-29T12:05:00+01:00", "status": 403 }
+    },
+    {
+      "url": "https://krant.example/artikel/timeout",
+      "http": { "tijdstip": "2026-12-29T12:05:00+01:00", "status": null, "probleem": "timeout" }
+    }
+  ]
+}

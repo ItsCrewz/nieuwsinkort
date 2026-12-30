@@ -1,0 +1,1 @@
+- De offline bronlinkmeting toont per kaart of de lezer het juiste artikel bereikt, telt ook alleen-linkkaarten mee en rapporteert ontbrekende, defecte en onbevestigde links per uitgever (#1622).

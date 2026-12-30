@@ -1,7 +1,8 @@
 // Resultaten volgen de geldige HTTP(S)-bronlinks in berichtvolgorde.
 export function meetBronlinks(items, resultaten) {
   if (!Array.isArray(items) || !Array.isArray(resultaten)) throw new Error("Ongeldige invoer");
-  let index = 0, werkend = 0, nietWerkend = 0, onbekend = 0;
+  let index = 0;
+  const kaarten = [];
   for (const item of items) {
     const links = Array.isArray(item?.bronnen) ? item.bronnen : [];
     const uitslagen = [];
@@ -14,10 +15,25 @@ export function meetBronlinks(items, resultaten) {
       if (!["werkend", "niet-werkend", "onbekend"].includes(uitslag)) throw new Error("Ontbrekende of ongeldige uitslag");
       uitslagen.push(uitslag);
     }
-    if (uitslagen.includes("werkend")) werkend++;
-    else if (uitslagen.includes("onbekend")) onbekend++;
-    else nietWerkend++;
+    kaarten.push(bronlinkUitslag(uitslagen));
   }
   if (index !== resultaten.length) throw new Error("Te veel uitslagen");
-  return { totaal: items.length, werkend, nietWerkend, onbekend, percentageWerkend: items.length ? werkend / items.length * 100 : null, grenzen: items.length ? { onder: werkend / items.length * 100, boven: (werkend + onbekend) / items.length * 100 } : null };
+  return telBronlinkUitslagen(kaarten);
+}
+
+export function bronlinkUitslag(uitslagen) {
+  if (uitslagen.includes("werkend")) return "werkend";
+  if (uitslagen.includes("onbekend")) return "onbekend";
+  return "niet-werkend";
+}
+
+export function telBronlinkUitslagen(kaarten) {
+  const totaal = kaarten.length;
+  let werkend = 0, nietWerkend = 0, onbekend = 0;
+  for (const uitslag of kaarten) {
+    if (uitslag === "werkend") werkend++;
+    else if (uitslag === "onbekend") onbekend++;
+    else nietWerkend++;
+  }
+  return { totaal, werkend, nietWerkend, onbekend, percentageWerkend: totaal ? werkend / totaal * 100 : null, grenzen: totaal ? { onder: werkend / totaal * 100, boven: (werkend + onbekend) / totaal * 100 } : null };
 }

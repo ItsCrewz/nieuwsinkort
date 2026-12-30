@@ -1,0 +1,7 @@
+{
+  "versie": 1,
+  "opnamen": [
+    { "naam": "middag", "tijd": "2026-12-29T12:00:00+01:00", "respons": "respons.json", "bronlinkbewijs": "bronlinkbewijs.json" },
+    { "naam": "avond", "tijd": "2026-12-29T21:00:00+01:00", "respons": "respons.json" }
+  ]
+}

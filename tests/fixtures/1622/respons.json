@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "id": "tweede-bron",
+      "bronnen": [
+        { "site": "Voorbeeldkrant", "href": "https://krant.example/artikel/kapot" },
+        { "site": "Voorbeeldomroep", "href": "https://omroep.example/kort/42" }
+      ]
+    },
+    {
+      "id": "alleen-link",
+      "ai": "Lees bij Voorbeeldomroep",
+      "alleenLink": true,
+      "bronnen": [{ "site": "Voorbeeldomroep", "href": "https://omroep.example/kort/42" }]
+    },
+    { "id": "soft-404", "bronnen": [{ "site": "Voorbeeldkrant", "href": "https://krant.example/artikel/soft404" }] },
+    { "id": "ander-artikel", "bronnen": [{ "site": "Voorbeeldkrant", "href": "https://krant.example/artikel/99" }] },
+    { "id": "onbekende-status", "bronnen": [{ "site": "Voorbeeldkrant", "href": "https://krant.example/artikel/onbekend" }] },
+    { "id": "verboden", "bronnen": [{ "site": "Voorbeeldkrant", "href": "https://krant.example/artikel/verboden" }] },
+    { "id": "timeout", "bronnen": [{ "site": "Voorbeeldkrant", "href": "https://krant.example/artikel/timeout" }] },
+    { "id": "ontbrekende-link", "bronnen": [{ "site": "Voorbeeldkrant" }] },
+    { "id": "ontbrekende-bronnen", "bronnen": [] }
+  ]
+}
