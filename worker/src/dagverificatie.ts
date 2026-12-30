@@ -81,7 +81,7 @@ type Opties = {
   vraag?: (sys: string, user: string) => Promise<string>;
   cache?: DagCache;
   nu?: number;
-  /** Bij extra cachekaarten blijft de gewone selectie leidend. */
+  /** Bij extra cachekaarten blijft de gewone selectie leidend en blokkeert een onbekend paar. */
   basis?: ReadonlySet<DagKaart>;
 };
 
@@ -137,8 +137,24 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
     if (score >= 0.9) return dagFeitenBotsen(a, b) ? 0 : score;
     return bekend.get(sleutel(index.get(a)!, index.get(b)!)) === true && mag(a, b) ? 0.9 : 0;
   });
-  return groepen.length === items.length ? items : groepen.map((leden) =>
-    leden.find((i) => basis?.has(i)) || voegDagSamen(leden));
+  if (!basis) return groepen.length === items.length ? items : groepen.map((leden) => voegDagSamen(leden));
+
+  const onbekend = new Map<number, number[]>();
+  for (const { a, b } of wachtend) {
+    if (!onbekend.has(a)) onbekend.set(a, []);
+    if (!onbekend.has(b)) onbekend.set(b, []);
+    onbekend.get(a)!.push(b);
+    onbekend.get(b)!.push(a);
+  }
+  const zichtbaar = new Set(basis);
+  return groepen.flatMap((leden) => {
+    const gewoon = leden.find((i) => basis.has(i));
+    if (gewoon) return [gewoon];
+    // Vergelijk met alle gewone kaarten en de eerder toegelaten cachegroepen.
+    if (leden.some((i) => onbekend.get(index.get(i)!)?.some((n) => zichtbaar.has(items[n])))) return [];
+    for (const i of leden) zichtbaar.add(i);
+    return [voegDagSamen(leden)];
+  });
 }
 
 /** Bestaande externe keten + verbruikstellers; nul extra Workers AI-neuronen.

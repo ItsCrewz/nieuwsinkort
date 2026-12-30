@@ -174,7 +174,8 @@ function bouwKaarten(c: RunCtx, shown: Cluster[], sumOf: RunCtx["sumOf"], beeldB
 
 export async function voegCachekaartenToe(c: RunCtx) {
   if (!c.cacheItems?.length) return;
+  const basis = new Set(c.items);
   const items = [...c.items, ...c.cacheItems].sort((a, b) => b.t - a.t);
-  const dag = await verifieerDag(items, { basis: new Set(c.items), cache: c.st.dagOordelen, nu: c.now });
-  c.items = ontdubbelSport(dag).items;
+  const dag = await verifieerDag(items, { basis, cache: c.st.dagOordelen, nu: c.now });
+  if (dag.some((i) => !basis.has(i))) c.items = ontdubbelSport(dag, basis).items;
 }

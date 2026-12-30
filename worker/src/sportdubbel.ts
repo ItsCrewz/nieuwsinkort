@@ -40,19 +40,23 @@ const sleutel = (i: Item) => {
 };
 
 /** voegt sportitems met dezelfde namen en afstand samen: meest complete (meeste bronnen, dan nieuwste) blijft, bronnen unie; behoudt de volgorde */
-export function ontdubbelSport<T extends Item>(items: T[]): { items: T[]; samengevoegd: number } {
+export function ontdubbelSport<T extends Item>(items: T[], basis?: ReadonlySet<T>): { items: T[]; samengevoegd: number } {
   const groepen: T[][] = [];
   const sl = new Map<T, string>();
   for (const i of items) {
     const s = i.cat === "sport" && !openKaart(i) && !aparteKaart(i) ? sleutel(i) : "";
     sl.set(i, s);
-    const g = s && groepen.find((g) => sl.get(g[0]) === s && g.some((x) => Math.abs((x.t || 0) - (i.t || 0)) <= 12 * 3600e3));
+    const g = s && groepen.find((g) => sl.get(g[0]) === s &&
+      !(basis?.has(i) && g.some((x) => basis.has(x))) &&
+      g.some((x) => Math.abs((x.t || 0) - (i.t || 0)) <= 12 * 3600e3));
     if (g) g.push(i); else groepen.push([i]);
   }
   let samengevoegd = 0;
   const uit = groepen.map((g) => {
     if (g.length < 2) return g[0];
     samengevoegd += g.length - 1;
+    const gewoon = g.find((i) => basis?.has(i));
+    if (gewoon) return gewoon;
     const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     // bronnen van het hoofditem eerst, zodat de eerste bron (sleutel van "Lees verder") stabiel blijft
     // één link per uitgever (#443), het hoofditem eerst

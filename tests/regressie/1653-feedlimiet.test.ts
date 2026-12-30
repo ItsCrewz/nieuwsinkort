@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { merge } from "../../src/dagdata";
 import { ams, midnight } from "../../src/tijd";
 import { normLink } from "../../worker/src/cluster";
-import { dagKandidaten, verifieerDag } from "../../worker/src/dagverificatie";
+import { dagKandidaten, verifieerDag, type DagCache } from "../../worker/src/dagverificatie";
 import type { Job, Res } from "../../worker/src/ophalen";
 import type { Entry } from "../../worker/src/parse";
 import type { RunCtx } from "../../worker/src/run-ctx";
@@ -130,6 +131,62 @@ assert.equal(verhaalKaarten(dubbel.c).length, 1, "een link die ook in een gewone
 
 const budgetOp = () => ({ ...beginState(), neurons: 9000 });
 const tijd = nu + 10 * 60e3;
+
+await test("#1657: twee beschrijvingen van de Fiat Koala leveren onder de feedlimiet één publieke kaart op", async () => {
+  const auto = {
+    ...oud, t: "Fiat laat stadsauto vermoedelijk voor het eerst zien op Brusselse beurs",
+    s: "Onder een doek op de stand van de Italiaanse fabrikant staat vermoedelijk een elektrische stadsauto.",
+  };
+  const ander = {
+    ...oud, t: "Een afgedekte elektrische Koala staat klaar voor de Belgische autoshow",
+    s: "De Italiaanse fabrikant brengt mogelijk zijn kleinste elektrische auto mee.", l: "https://www.autoblog.nl/nieuws/koala-autoshow",
+  };
+  const anderSom = {
+    kop: "Elektrische Koala van Fiat vermoedelijk te zien op autobeurs",
+    ai: "De Italiaanse fabrikant heeft vermoedelijk zijn kleinste elektrische auto onder een doek gezet op zijn stand in Brussel.",
+    samenvatting: "Op de Belgische autoshow verwacht Fiat de Koala te onthullen. De fabrikant houdt de stadsauto voorlopig nog afgedekt.",
+    punten: [],
+  };
+  for (const neurons of [9000, 0]) {
+    const st = { ...beginState(), neurons };
+    st.sums[id].bronVersie!.rss[sleutel] = bronTekstKern(auto.t + "\n" + auto.s);
+    const anderId = normLink(ander.l);
+    st.links[anderId] = anderId;
+    st.sums[anderId] = {
+      ...anderSom, at: nu, geverifieerd: verificatieMerk(anderSom),
+      bronVersie: { rss: { [tekstHash(anderId)]: bronTekstKern(ander.t + "\n" + ander.s) }, art: {} },
+    };
+    const basis = await draai(recente, structuredClone(st), tijd, [ander], 3);
+    const gezakt = await draai([...recente, auto], st, tijd, [ander], 3);
+    assert.equal(gezakt.c.cacheItems?.length, 1, "de gecontroleerde cachekaart bereikt de extra dagcontrole");
+    const echteTijd = Date.now;
+    try {
+      Date.now = () => tijd;
+      const publiek = merge(null, { items: gezakt.c.items, gegenereerd: new Date(tijd).toISOString() });
+      assert.deepEqual(publiek.items.map((i: { kop: string }) => i.kop), [anderSom.kop]);
+    } finally {
+      Date.now = echteTijd;
+    }
+    assert.deepEqual(gezakt.c.items, basis.c.items, "de gewone kaart behoudt alle velden");
+    assert.deepEqual(gezakt.aiCalls, basis.aiCalls);
+    assert.deepEqual(gezakt.jobs, basis.jobs);
+
+    const cachekaart = gezakt.c.cacheItems![0];
+    const gewoneKaart = basis.c.items[0];
+    const cache: DagCache = {};
+    const samengevoegd = await verifieerDag([gewoneKaart, cachekaart], {
+      cache, nu: tijd, vraag: async () => '{"paren":[{"id":"0:1","zelfde":true}]}',
+    });
+    assert.equal(samengevoegd.length, 1, "het paar kan een bekend samenvoegoordeel krijgen");
+    const metOordeel = await draai([...recente, auto], { ...st, dagOordelen: cache }, tijd, [ander], 3);
+    assert.deepEqual(metOordeel.c.items, basis.c.items, "ook een bekend ja houdt de gewone kaart intact");
+    const beideCache = { items: [], cacheItems: [gewoneKaart, cachekaart], st: { dagOordelen: cache }, now: tijd } as unknown as RunCtx;
+    await voegCachekaartenToe(beideCache);
+    assert.equal(beideCache.items.length, 1, "een bekend ja voegt de twee cachekaarten samen");
+    assert.equal(beideCache.items[0].bronnen.length, 2);
+  }
+});
+
 const zonderExtra = await draai(recente, budgetOp(), tijd, [zelfdeVerhaal]);
 assert.equal(verhaalKaarten(zonderExtra.c).length, 0, "de gewone kandidaat heeft geen kaart");
 const metExtra = await draai([...recente, oud], budgetOp(), tijd, [zelfdeVerhaal]);
@@ -197,9 +254,20 @@ const beren = dagFixture.items.find((i) => i.id === "37z06d83")!;
 const los = [beren, finland];
 assert.equal(dagKandidaten(los).length, 1, "de twee gebeurtenissen vormen een grijs paar");
 assert.deepEqual(await verifieerDag(los), los, "boven de limiet blijven de kaarten zonder oordeel los");
-const naLimiet = { items: [finland], cacheItems: [beren], st: { dagOordelen: {} }, now: beren.t } as unknown as RunCtx;
-await voegCachekaartenToe(naLimiet);
-assert.deepEqual(naLimiet.items, los, "ook onder de limiet blijft de kaart bij een ontbrekend oordeel zichtbaar");
+const cacheToevoegen = async (items: typeof los, cacheItems: typeof los, dagOordelen: DagCache = {}) => {
+  const c = { items, cacheItems, st: { dagOordelen }, now: Math.max(beren.t, finland.t) } as unknown as RunCtx;
+  await voegCachekaartenToe(c);
+  return c.items;
+};
+assert.deepEqual(await cacheToevoegen([finland], [beren]), [finland], "een onbekend paar geeft voorrang aan de gewone kaart");
+assert.deepEqual(await cacheToevoegen([], los), [beren], "bij twee cachekaarten met een onbekend paar blijft de nieuwste over");
+const losOordeel: DagCache = {};
+await verifieerDag(los, {
+  cache: losOordeel, nu: Math.max(beren.t, finland.t),
+  vraag: async () => '{"paren":[{"id":"0:1","zelfde":false}]}',
+});
+assert.deepEqual(await cacheToevoegen([finland], [beren], losOordeel), los, "een bekend nee laat de extra kaart toe");
+assert.deepEqual(await cacheToevoegen([], los, losOordeel), los, "twee cachekaarten met een bekend nee blijven los");
 
 test("een transferkaart behoudt vijf bronnen onder de feedlimiet", async () => {
   const transfer = moment.items.find((i: { id: string }) => i.id === "5s4fjosb");

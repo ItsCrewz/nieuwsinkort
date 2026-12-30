@@ -33,6 +33,15 @@ t("Nuis-item: bronnen uniek, meest complete eerst; Kok-item krijgt alleen eigen 
   assert.equal(kok.t, 1793470037000); // nieuwste tijd van de groep
 });
 
+t("een extra cachekaart over dezelfde race verandert de gewone kaart niet", () => {
+  const gewoon = items.find((i) => /Nuis/.test(i.kop) && i.bronnen.length === 1);
+  const extra = items[5];
+  assert.equal(ontdubbelSport([extra, gewoon]).samengevoegd, 1);
+  const resultaat = ontdubbelSport([extra, gewoon], new Set([gewoon]));
+  assert.equal(resultaat.items.length, 1);
+  assert.strictEqual(resultaat.items[0], gewoon);
+});
+
 t("overige items blijven apart", () => {
   for (const re of [/routinematig/, /sensatie/, /reist met/, /Van Heemst/, /Pogacar/, /Sherrock/, /starten komend weekend/]) assert.equal(met(re).length, 1, String(re));
   assert.equal(uit.filter((i) => /Lancee/.test(i.kop)).length, 2);
