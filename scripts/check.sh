@@ -23,7 +23,7 @@ stap "Performancebudget" node scripts/performance-budget.mjs
 if [ ! -d worker/node_modules ]; then
   stap "Worker-afhankelijkheden installeren" npm --prefix worker ci
 fi
-stap "Worker-typecheck" npm --prefix worker exec -- tsc --noEmit
+stap "Worker-typecheck" npx tsc -p worker/tsconfig.json --noEmit
 stap "Functions-typecheck" npx tsc -p functions/tsconfig.json --noEmit
 stap "Tests-typecheck" npm run -s typecheck:tests
 printf "\nAlle controles geslaagd.\n"

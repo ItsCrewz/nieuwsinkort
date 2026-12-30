@@ -6,18 +6,20 @@ export function fitCard(el: HTMLElement) {
 }
 
 function pasKaarten() {
-  // Lees alle natuurlijke maten vóór de eerste DOM-wijziging.
-  const pas = [...wacht].map((el) => el.classList.contains("fit-imgsm") ? () => herstel(el) : meetKaart(el));
+  // Herstellen, meten en opnieuw passen gebeurt in hetzelfde frame: zo is er nooit een ongepaste paint.
+  const kaarten = [...wacht];
   wacht.clear();
-  for (const schrijf of pas) schrijf?.();
+  const standen = kaarten.map((el) => el.scrollTop);
+  kaarten.forEach(herstel);
+  // Lees alle natuurlijke maten vóór de eerste schrijfactie van het passen.
+  for (const schrijf of kaarten.map(meetKaart)) schrijf?.();
+  kaarten.forEach((el, i) => { if (standen[i]) el.scrollTop = standen[i]; });
 }
 
 function herstel(el: HTMLElement) {
-  if (!el.isConnected) return;
   el.classList.remove("fit-imgsm", "fit-imgxs", "fit-noimg", "fit-nopts", "fit-scroll");
   el.querySelectorAll<HTMLElement>(".nc-pts li").forEach((li) => (li.hidden = false));
   el.querySelector(".nc-sum")?.classList.remove("clamp");
-  fitCard(el);
 }
 
 function meetKaart(el: HTMLElement) {

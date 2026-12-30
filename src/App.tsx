@@ -124,6 +124,7 @@ export default function App() {
   const meetVoorScroll = useRef<(dy: number) => void>();
   const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
 
+  const geopendeHerhaalrij = useRef<string | null>(null);
   useLayoutEffect(() => {
     const was = prevSel.current;
     prevSel.current = route.selected;
@@ -139,7 +140,10 @@ export default function App() {
     };
     if (route.selected) scroll(0);
     else if (was) {
-      const n = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].find((el) => el.getClientRects().length > 0);
+      const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].filter((el) => el.getClientRects().length > 0);
+      const herhaalrij = was === geopendeHerhaalrij.current && kaarten.find((el) => el.classList.contains("besproken-herhaal"));
+      // De focus wijst ook de eindkaart van de inklapanimatie aan.
+      const n = herhaalrij || kaarten[0];
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
       const y = Math.min(plek.y, maxY);
       if (n) {
@@ -245,7 +249,8 @@ export default function App() {
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
   const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
   const zoekt = zoekcontext && !route.bewaard;
-  const open = useCallback((key: string) => {
+  const open = useCallback((key: string, herhaal?: boolean) => {
+    geopendeHerhaalrij.current = herhaal ? key : null;
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
     markeerFeed(key);
     openBericht(key, { binnen: true, zoekfilters });

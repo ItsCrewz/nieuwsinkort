@@ -6,8 +6,20 @@ export const REIS_CSS = `
 @keyframes kr-kop{from{transform:translate(var(--kx),var(--ky)) scale(var(--ks))}}
 @keyframes kr-foto{from{transform:var(--fvan)}}
 @keyframes kr-hoek{from{clip-path:inset(var(--ka,0) round var(--kr))}to{clip-path:inset(0 round var(--rad4))}}
+@keyframes kr-blad{from{transform:var(--bt);clip-path:inset(var(--kb) round 0px)}to{transform:var(--et);clip-path:inset(var(--ke) round 20px)}}
+@keyframes kr-bladschaal{to{transform:scale(var(--bs))}}
+@keyframes kr-los{0%,32%{opacity:1}85%,to{opacity:0}}
+@keyframes kr-leeg{0%,8%{opacity:1}42%,to{opacity:0}}
+@keyframes kr-zak{to{opacity:0;transform:translateY(40px)}}
 html[data-overgang]{--reis:440ms}
-html[data-overgang="terug"]{--reis:360ms}
+html[data-overgang="terug"]{--reis:420ms}
+/* Terug: het artikel wordt een blad dat inklapt tot zijn kaart. De tekst is weg voor het landt, daarna lost het blad op in de kaart. */
+html[data-overgang="terug"] .detail{view-transition-name:artikelblad}
+::view-transition-old(artikelblad){animation:kr-zak var(--dur-3) var(--ease-uit) both;mix-blend-mode:normal}
+html[data-vouw]::view-transition-group(artikelblad){width:var(--bb);height:var(--bh);overflow:clip;background:var(--p);animation:kr-blad var(--reis) var(--ease-standaard) both,kr-los var(--reis) linear both}
+html[data-vouw]::view-transition-image-pair(artikelblad){transform-origin:0 0;animation:kr-bladschaal var(--reis) var(--ease-standaard) both}
+html[data-vouw]::view-transition-old(artikelblad){left:var(--bi);width:calc(100% - 2*var(--bi));height:auto;margin-top:var(--bo);animation:kr-leeg var(--reis) linear both}
+html[data-vouw]::view-transition-new(root){animation:vtn var(--reis) var(--ease-standaard) both}
 /* De balken blijven boven de reizende foto. */
 html:is([data-overgang="open"],[data-overgang="terug"]) .zweef{view-transition-name:ondernavigatie}
 html:is([data-overgang="open"],[data-overgang="terug"]) .zoek-knop{view-transition-name:zoekknop}
@@ -16,9 +28,9 @@ html:is([data-overgang="open"],[data-overgang="terug"]) .zoek-knop{view-transiti
 /* Foto */
 html[data-overgang] [data-reis="foto"] :is(.row-img,.held-beeld,.nc-img,.d-head .d-img){view-transition-name:kaartfoto}
 html[data-overgang="terug"] .detail :is(.bl-dots,.bl-nav){visibility:hidden}
-::view-transition-group(kaartfoto){z-index:1;animation-duration:var(--reis);animation-timing-function:var(--ease-standaard)}
+::view-transition-group(kaartfoto){z-index:1}
 /* De artikelfoto houdt zijn maat; het kader wordt met de groep mee geschaald. */
-html[data-reis-foto]::view-transition-group(kaartfoto){left:var(--fx);top:var(--fy);width:var(--fw);height:var(--fh);transform:none;transform-origin:0 0;animation-name:kr-foto}
+html[data-reis-foto]::view-transition-group(kaartfoto){left:var(--fx);top:var(--fy);width:var(--fw);height:var(--fh);transform:none;transform-origin:0 0;animation:kr-foto var(--reis) var(--ease-standaard) both}
 html[data-overgang="terug"][data-reis-foto]::view-transition-group(kaartfoto){animation-direction:reverse}
 ::view-transition-image-pair(kaartfoto){overflow:clip;animation:kr-hoek var(--reis) var(--ease-standaard) both}
 html[data-overgang="terug"]::view-transition-image-pair(kaartfoto){animation-direction:reverse}

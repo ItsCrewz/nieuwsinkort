@@ -90,6 +90,9 @@
 html[data-overgang] .topbar{view-transition-name:topbalk}
 html[data-overgang="thema"] .topbar{view-transition-name:none}
 html[data-overgang]::view-transition-old(topbalk),html[data-overgang]::view-transition-new(topbalk){animation:none;mix-blend-mode:normal}
+/* De standaardgroep interpoleert breedte en hoogte: uit, wat reist heeft een eigen animatie (kaartreis-stijl.ts). */
+html[data-overgang]::view-transition-group(*){animation:none}
+html[data-overgang]::view-transition-old(topbalk):not(:only-child){opacity:0}
 html[data-overgang="thema"]::view-transition-old(root),html[data-overgang="thema"]::view-transition-new(root){animation-duration:var(--dur-2);animation-timing-function:var(--ease-standaard);mix-blend-mode:normal}
 html[data-overgang]::view-transition{background:var(--p)}
 html[data-overgang="open"]::view-transition-old(root){animation:voo var(--dur-2) var(--ease-standaard) both;mix-blend-mode:normal}

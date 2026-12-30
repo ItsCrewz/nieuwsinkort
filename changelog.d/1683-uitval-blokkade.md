@@ -1,0 +1,3 @@
+- Samenvattingen blijven niet meer 24 uur geblokkeerd als de herpoging technisch mislukt (leeg antwoord, daglimiet, onleesbare uitvoer); de volgende run probeert het opnieuw (#1683).
+- De maandteller van de externe AI-terugval verdubbelt niet meer bij een dagwissel (#1683).
+- Mistral begint eenmalig met een nieuwe maandstand, zodat een eerder verdubbelde stand de terugval niet tot de volgende maand blokkeert (#1683).

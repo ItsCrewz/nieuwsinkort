@@ -46,7 +46,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     let vorigeHash = window.location.hash;
     let vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
     let actief = true;
-    const volgRoute = async (handmatig = false) => {
+    const volgRoute = async (handmatig = false, alGeanimeerd = false) => {
       const urlNu = window.location.pathname + window.location.search + window.location.hash;
       if (!actief || (!handmatig && vorigeUrl === urlNu)) return;
       const vorigeBerichtpad = vorigeUrl.startsWith("/bericht/");
@@ -74,7 +74,8 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         setFocusKey(back);
         setRoute(next);
       };
-      if (kanOvergang(prev, next, veeg)) {
+      if (alGeanimeerd && (openen || sluiten)) flushSync(update);
+      else if (kanOvergang(prev, next, veeg)) {
         const reis = kaartReis(next.selected ?? back, openen);
         void metOvergang(() => {
           meetVoorScroll.current = reis?.na;
@@ -93,7 +94,8 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     };
     const onHash = (e: Event) => { void volgRoute(!e.isTrusted); };
     // Terug naar een URL met een andere querystring geeft in Chromium alleen popstate.
-    const onPop = () => queueMicrotask(() => { void volgRoute(); });
+    // Veegt het toestel zelf al terug (iOS, Android), dan animeren we niet nog een keer.
+    const onPop = (e: PopStateEvent) => queueMicrotask(() => { void volgRoute(false, !!e.hasUAVisualTransition); });
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
     return () => {
