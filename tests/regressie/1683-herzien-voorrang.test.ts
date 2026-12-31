@@ -312,3 +312,24 @@ console.log("✓ #1683: na alleen een kopwijziging levert de artikelcache tekst 
   }
 }
 console.log("✓ #1683: de correctie van de derde bron bereikt samenvatter en feitencontrole");
+
+{
+  const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, art: {}, aiGezien: {} };
+  const basis = "Explosief gevonden in schuur in Heeswijk-Dinther";
+  const omschrijving = "In Heeswijk-Dinther werden negen woningen ontruimd. De politie onderzoekt het voorwerp dat in de schuur is gevonden.";
+  const bronnen: Cand[] = ["NOS", "NU.nl", "AD", "Omroep Brabant"].map((site, i) => ({
+    cat: "nl", site, href: `https://voorbeeld-${i}.nl/heeswijk`, t: [basis, `${basis}, woningen ontruimd`, `${basis}, politie ter plaatse`, `${basis}, straat afgezet`][i],
+    s: omschrijving, d: t0 - 120 * MIN + i,
+  }));
+  const eerst = await draai(bronnen, t0, stand, 1);
+  assert.ok(eerst.sumOf(eerst.clusters[0])?.geverifieerd);
+
+  const kop = `${basis}, toch vuurwerk`;
+  const prompts: string[] = [];
+  const run = await draai([...bronnen.slice(0, 3), { ...bronnen[3], t: kop }], t0 + MIN, stand, 1, "goed", prompts);
+  assert.equal(run.clusters.length, 1);
+  assert.ok(run.herzienClusters.has(run.clusters[0].key), "de kop van de vierde bron start een herziening");
+  assert.equal(prompts.length, 2, "samenvatting en feitencontrole");
+  for (const prompt of prompts) assert.ok(prompt.includes(kop), "de gewijzigde vierde kop bereikt beide aanroepen");
+}
+console.log("✓ #1683: een gewijzigde vierde kop bereikt samenvatter en feitencontrole");

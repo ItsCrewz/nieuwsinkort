@@ -1,7 +1,8 @@
 - Kaarten waarvan de bron is aangepast krijgen voorrang bij het opnieuw samenvatten. Ze behouden die voorrang als een controle uitvalt of als de bron na afkeuring opnieuw wijzigt (#1683).
 - Een oudere tweede bron wist de wachttijd van een herziening niet. Ook bij één samenvattingsplek kan de Worker een gewijzigd artikel opnieuw controleren (#1683).
-- De lijst en de detailpagina gebruiken de nieuwe dagdata zodra die in de gedeelde cache staat. Bij een schrijffout gebruiken beide de vorige versie zolang die bruikbaar is. Voor herziene artikelen zonder feedfoto haalt de Worker de OG-foto opnieuw op (#1683).
+- De lijst en de detailpagina gebruiken de nieuwe dagdata zodra die in de gedeelde cache staat. Bij een geweigerde schrijfactie krijgen beide een nieuwere versie uit de cache of anders het vers gebouwde antwoord. Voor herziene artikelen zonder feedfoto haalt de Worker de OG-foto opnieuw op (#1683).
 - Na het schrijven controleert de dagdatacache of Cloudflare de nieuwe versie daadwerkelijk heeft opgeslagen (#1683).
 - Korte RSS-correcties blijven leidend bij het samenvatten en controleren. Na een leesfout probeert de dagdatacache de schrijfcontrole één keer opnieuw (#1683).
 - Bij een herziening met te korte of lege RSS-tekst gebruikt de Worker de gecachete artikeltekst voor de samenvatting en feitencontrole (#1683).
 - Lijst en detail schakelen ook bij gelijktijdige edgecache-schrijfacties over op dezelfde verse versie. Korte RSS-correcties krijgen voorrang binnen de invoerlimiet voor samenvatting en feitencontrole (#1683).
+- Bij een herziening bereiken alle gewijzigde koppen en RSS-teksten de samenvatter en de feitencontrole, ongeacht de positie van de bron (#1683).

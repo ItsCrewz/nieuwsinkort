@@ -101,10 +101,10 @@ try {
     assert.equal(bijSchrijffout.status, 200);
     const oudeHtml = await bijSchrijffout.text();
     const lijstBijSchrijffout = await (await lijst(context("/data.json"))).json();
-    assert.deepEqual(startdata(oudeHtml), lijstBijStilleSchrijffout);
+    // Een geweigerde write levert het vers gebouwde antwoord, niet de oude terugval.
     assert.deepEqual(startdata(oudeHtml), lijstBijSchrijffout);
-    assert.equal(lijstBijSchrijffout.items[0].samenvatting, gepubliceerd.samenvatting);
-    assert.ok(oudeHtml.includes(gepubliceerd.samenvatting));
+    assert.equal(lijstBijSchrijffout.items[0].samenvatting, tekst);
+    assert.ok(oudeHtml.includes(tekst));
     await wachtOpCache();
   } finally { voorCacheWrite = undefined; }
 
@@ -137,6 +137,31 @@ try {
   assert.ok(naHtml.includes(`<p>${tweedeTekst}</p>`));
   assert.equal(lijstNaVerversing.items[0].samenvatting, tweedeTekst);
   assert.deepEqual(lijstNaVerversing.items[0].beelden, item.beelden);
+  await wachtOpCache();
+
+  // Eigen write mislukt terwijl een andere isolate intussen een nieuwere versie opslaat.
+  nu += 121_000;
+  const eigenBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: "De politie sloot het onderzoek in de schuur af." }] });
+  vooraf = voorafTekst(dag, await etag(eigenBody), eigenBody);
+  const derdeTekst = "De burgemeester bedankte de omwonenden voor hun geduld tijdens het onderzoek.";
+  const derdeBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: derdeTekst }] });
+  const derdeTag = await etag(derdeBody);
+  voorCacheWrite = async () => {
+    const [sleutel, oudeEntry] = [...cache].find(([url]) => url.includes("/data.json?_ec="))!;
+    const headers = new Headers(oudeEntry.headers);
+    headers.set("ETag", derdeTag);
+    headers.set("X-Edge-Tot", String(nu + 120_000));
+    headers.set("X-Edge-Hard", String(nu + 420_000));
+    cache.set(sleutel, new Response(derdeBody, { headers }));
+    throw new Error("cache tijdelijk onbeschikbaar");
+  };
+  try {
+    const naMislukteWrite = await lijst(context("/data.json"));
+    assert.equal(naMislukteWrite.headers.get("ETag"), derdeTag);
+    assert.equal((await naMislukteWrite.json()).items[0].samenvatting, derdeTekst);
+    await wachtOpCache();
+  } finally { voorCacheWrite = undefined; }
+  assert.ok((await (await detail(context(nieuwPad))).text()).includes(`<p>${derdeTekst}</p>`));
   await wachtOpCache();
 
   nu += 421_000;

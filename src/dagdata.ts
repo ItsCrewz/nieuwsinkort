@@ -433,7 +433,9 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     const h = new Headers(g.headers);
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
-    await cache.put(sleutel, antwoord(200, g.body, h));
+    let geschreven = true;
+    try { await cache.put(sleutel, antwoord(200, g.body, h)); }
+    catch { geschreven = false; console.error("data.json: edgecache schrijven mislukt"); }
     if (variant === "statisch") return true;
     // Cloudflare kan put afronden zonder te schrijven. Een andere isolate kan intussen een verse versie hebben opgeslagen.
     let hit: Response | undefined;
@@ -442,16 +444,17 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     } catch {
       // Na een geslaagde put kan detail de nieuwe versie al lezen. Probeer de controle nog één keer.
       try { hit = await cache.match(sleutel); }
-      catch { console.error("data.json: edgecache schrijfcontrole mislukt"); return null; }
+      catch { console.error("data.json: edgecache schrijfcontrole mislukt"); return geschreven ? null : true; }
     }
-    if (!hit) return false;
+    // Na een mislukte eigen write telt alleen een nieuwere versie; anders gaat het vers gebouwde antwoord uit, niet de oude terugval (#1683).
+    if (!hit) return !geschreven;
     const vers = Number(hit.headers.get(EDGE_TOT)) > Date.now();
     if (vers && hit.headers.get("ETag") !== h.get("ETag")) {
       try { return { hit, body: await hit.text() }; }
       catch { console.error("data.json: verse edgecacheversie lezen mislukt"); return null; }
     }
     void hit.body?.cancel().catch(() => { /* Alleen de headers zijn nodig. */ });
-    return vers;
+    return vers || !geschreven;
   };
   const naarClient = (hit: Response, body: string, verouderd: boolean) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
