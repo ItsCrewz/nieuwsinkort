@@ -138,7 +138,7 @@ export async function verifieerDag<T extends DagKaart>(items: T[], opties: Optie
 /** Bestaande externe keten + verbruikstellers; nul extra Workers AI-neuronen.
  * Zonder externe aanbieder houdt stap A zelfstandig de dagfeed schoon. */
 export function dagLlm(ai: Ai, model: string, usage: Usage | undefined): Opties["vraag"] {
-  if (!usage || (!usage.llm?.sleutel && !usage.llm?.mistralSleutel)) return;
+  if (!usage || (!usage.llm?.sleutel && !usage.llm?.openrouterSleutel && !usage.llm?.mistralSleutel)) return;
   const u = usage;
   return async (sys, user) => {
     try {

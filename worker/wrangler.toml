@@ -8,6 +8,7 @@ workers_dev = false  # geen workers.dev-subdomein op dit account; handmatig star
 [triggers]
 crons = ["*/15 4-22 * * *"]
 
+# Optioneel Worker-secret: OPENROUTER_API_KEY (gratis reserve voor samenvattingen).
 [vars]
 SITE = "https://nieuwsinkort.pages.dev"
 MODEL = "@cf/google/gemma-4-26b-a4b-it"

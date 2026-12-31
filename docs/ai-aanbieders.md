@@ -1,16 +1,20 @@
 # AI-aanbieders en secrets
 
-De uur-Worker probeert voor tekst eerst Workers AI en daarna de Groq-modellen `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` en `openai/gpt-oss-20b`. Daarna volgt Mistral als extra reserve. Bij een fout of een bereikte limiet volgt het volgende model. Zonder beschikbare aanbieder blijft de bestaande fallback zonder AI actief. Voor Lees verder heeft Groq voorrang; zonder sleutel gebruikt de Worker Workers AI onder 65% van het neuronbudget.
+De uur-Worker probeert voor tekst eerst Workers AI en daarna de Groq-modellen `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` en `openai/gpt-oss-20b`. Daarna volgen OpenRouter en Mistral als extra reserves. Bij een fout of een bereikte limiet volgt het volgende model. Zonder beschikbare aanbieder blijft de bestaande fallback zonder AI actief. Voor Lees verder heeft Groq voorrang; zonder sleutel gebruikt de Worker Workers AI onder 65% van het neuronbudget.
 
 Voor JSON-verzoeken krijgen de twee Groq gpt-oss-modellen `reasoning_effort: low` en tweemaal de gevraagde uitvoerlimiet als `max_completion_tokens`, zodat redenering ruimte laat voor JSON. De reservering houdt rekening met deze hogere limiet. Dit is een hypothese voor de gemelde HTTP 400; het effect is zonder live verzoek niet bevestigd.
 
 Groq gebruikt per model een UTC-dagteller en een voortschrijdend minuutvenster. De Worker reserveert vooraf een schatting van invoer en maximale uitvoer; ook mislukte verzoeken tellen mee. Verzoeken die niet binnen de limieten passen worden overgeslagen. De state wordt bij de normale run opgeslagen in KV. Neuronen betreffen alleen Workers AI; de runmetadata vermeldt tokens per aanbieder.
 
-Bij een mislukte Groq- of Mistral-call logt de Worker naast aanbieder, model en HTTP-status ook eventuele `error.code` en `error.type` uit de JSON-body. Alleen korte identificaties met letters, cijfers, punt, streepje of underscore worden meegenomen; ontbrekende of ongeldige waarden worden weggelaten. Berichttekst, headers en de gebruikte sleutel worden niet gelogd. De terugval blijft ongewijzigd.
+Bij een mislukte externe AI-aanroep logt de Worker naast aanbieder, model en HTTP-status ook eventuele `error.code` en `error.type` uit de JSON-body. Alleen korte identificaties met letters, cijfers, punt, streepje of underscore worden meegenomen; ontbrekende of ongeldige waarden worden weggelaten. Berichttekst, headers en de gebruikte sleutel worden niet gelogd.
 
 Joey kan het optionele secret later zelf instellen met `wrangler secret put GROQ_API_KEY` voor de uur-Worker. Zonder `GROQ_API_KEY` slaat de Worker Groq stil over. Plaats geen secretwaarde in bestanden of logs.
 
-Bij een Cloudflare-quotafout gaat de rest van de run direct naar Groq. Zijn alle modellen alleen door het minuutvenster geblokkeerd, dan wacht de keten eenmaal maximaal 20 seconden; per run is de totale wachttijd maximaal drie minuten. Bij uitputting blijft de Cloudflare-foutmelding behouden.
+Bij een Cloudflare-quotafout gaat de rest van de run direct naar de externe keten. Zijn alle modellen alleen door het minuutvenster geblokkeerd, dan wacht de keten eenmaal maximaal 20 seconden; per run is de totale wachttijd maximaal drie minuten. Bij uitputting blijft de Cloudflare-foutmelding behouden.
+
+## OpenRouter
+
+Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen uit de [OpenRouter-catalogus](https://openrouter.ai/api/v1/models). Eerst komt `google/gemma-4-31b-it:free`, daarna `z-ai/glm-5.3:free` en ten slotte `google/gemma-4-26b-a4b-it:free`. De Runner reserveert elk verzoek in één gedeelde DO-teller voor alle modellen en runs, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. HTTP 429 of 402 blokkeert OpenRouter tot 00:00 UTC. De teller en de blokkade worden apart van de artikelstate bewaard. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
 
 ## Mistral
 
@@ -22,7 +26,7 @@ Bij timeout of HTTP 5xx volgt maximaal één herpoging na 1,5 seconde, mits de a
 
 ## Fallbackketen en foutcodes (#874)
 
-Volgorde per tekstverzoek: hoofdmodel → klein model → externe aanbieder (Groq, dan Mistral; alleen met aanwezige sleutel) → extractief (feedtekst met `ruw: true`). De neurontiers in `worker/src/index.ts` bepalen het eerste model; `chat()` in `worker/src/ai.ts` probeert bij een fout binnen het budget het kleine model en daarna de externe keten (`keten()` in `worker/src/llm.ts`). Zonder sleutel is de keten leeg en volgt direct de extractieve route. Alle LLM-paden (`tabsam.ts`, `filmgroep.ts`, de JSON-stappen in `ai.ts`) gebruiken `chat()`; `functions/samenvatting.ts` heeft een eigen Cloudflare-aanroep en gebruikt voor Groq `keten()`. Whisper (audio) valt buiten de keten. `tests/llm-fallback.test.ts` bewaakt met een zoekopdracht dat er geen directe aanroepen bijkomen.
+Volgorde per tekstverzoek: hoofdmodel → klein model → externe aanbieder (Groq, OpenRouter, Mistral; alleen met aanwezige sleutel) → extractief (feedtekst met `ruw: true`). De neurontiers in `worker/src/index.ts` bepalen het eerste model; `chat()` in `worker/src/ai.ts` probeert bij een fout binnen het budget het kleine model en daarna de externe keten (`keten()` in `worker/src/llm.ts`). Zonder sleutel is de keten leeg en volgt direct de extractieve route. Alle LLM-paden (`tabsam.ts`, `filmgroep.ts`, de JSON-stappen in `ai.ts`) gebruiken `chat()`; `functions/samenvatting.ts` heeft een eigen Cloudflare-aanroep en gebruikt voor Groq `keten()`. Whisper (audio) valt buiten de keten. `tests/llm-fallback.test.ts` bewaakt met een zoekopdracht dat er geen directe aanroepen bijkomen.
 
 Foutcodes (`worker/src/llmfout.ts`), gelogd als `LLM-fout <code> <bron> <model> <duur>ms`; nooit prompts, antwoorden, headers of sleutels:
 

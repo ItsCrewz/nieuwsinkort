@@ -1,16 +1,21 @@
-// Generieke, opeenvolgende keten met conservatieve reserveringen per model.
+// Generieke, opeenvolgende keten met conservatieve reserveringen per model of account.
 // Volgorde (#874): hoofdmodel → klein model (kiest index.ts per tier) → externe aanbieder (alleen met sleutel; `externe()` in ai.ts) → extractief (feedtekst, `ruw: true`).
 import { llmCode, logLlmFout, LLM_TIMEOUT_MS } from "./llmfout";
 import { UA } from "./ua";
-import { verwijderDumpertState } from "./opslag";
+import { OPENROUTER_TELLER, verwijderDumpertState } from "./opslag";
 import { llmFetch, metRetry, type Timer } from "../../src/llm-aanroep";
-export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number };
+export type Teller = { dag: string; calls: number; tokens: number; venster: { tijd: number; tokens: number }[]; maand?: string; maandTokens?: number; dagOp?: boolean };
 export type LlmState = Record<string, Teller>;
+export type OpenRouterOpslag = (wijzig?: (stand: Teller | undefined) => Teller | undefined) => Promise<Teller | undefined>;
 export type Verzoek = { sys: string; user: string; maxTokens: number; json: boolean; timeoutMs?: number };
 export type Antwoord = { tekst: string; inTok: number; outTok: number; afgekapt?: boolean };
 // tussenpoos: minimale ms tussen twee verzoeken naar dezelfde aanbieder (over alle modellen).
-export type Aanbieder = { naam: string; modellen: string[]; limieten: { rpm: number; rpd: number; tpm: number; tpd: number; maandTokens?: number; tussenpoos?: number }; call: (model: string, verzoek: Verzoek) => Promise<Antwoord> };
+export type Aanbieder = { naam: string; modellen: string[]; limieten: { rpm: number; rpd: number; tpm: number; tpd: number; maandTokens?: number; tussenpoos?: number }; call: (model: string, verzoek: Verzoek) => Promise<Antwoord>; opslag?: OpenRouterOpslag };
 export const MISTRAL_TUSSENPOOS = 1100, MAX_RETRY_AFTER = 5000;
+// Laat 30 van de 50 Free-subrequests over voor de rest van de uurrun.
+export const MAX_EXTERNE_VERZOEKEN_PER_RUN = 20;
+const OPENROUTER_GLM = "z-ai/glm-5.3:free";
+const OPENROUTER_MODELLEN = ["google/gemma-4-31b-it:free", OPENROUTER_GLM, "google/gemma-4-26b-a4b-it:free"];
 
 // Retry-After in ms (seconden of HTTP-datum); undefined als hij ontbreekt of onleesbaar is.
 export function retryAfterMs(waarde: string | null | undefined, nu: number): number | undefined {
@@ -22,7 +27,7 @@ export function retryAfterMs(waarde: string | null | undefined, nu: number): num
 }
 
 class HttpFout extends Error {
-  constructor(status: number, readonly details: { code?: string; type?: string }, readonly retryAfter: string | null = null) { super(`AI-aanbieder HTTP ${status}`); }
+  constructor(readonly status: number, readonly details: { code?: string; type?: string }, readonly retryAfter: string | null = null) { super(`AI-aanbieder HTTP ${status}`); }
 }
 
 async function httpFout(r: Response, sleutel: string): Promise<HttpFout> {
@@ -52,6 +57,38 @@ export function groq(sleutel?: string): Aanbieder | undefined {
     } };
 }
 
+export function openrouter(sleutel?: string, opslag?: OpenRouterOpslag): Aanbieder | undefined {
+  if (!sleutel) return undefined;
+  return { naam: "openrouter", modellen: [...OPENROUTER_MODELLEN], limieten: { rpm: 20, rpd: 50, tpm: 1000000, tpd: 10000000 }, opslag,
+    async call(model, v) {
+      if (!model.endsWith(":free") || !OPENROUTER_MODELLEN.includes(model)) throw new Error("OpenRouter-model niet toegestaan");
+      const r = await llmFetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": UA, "HTTP-Referer": "https://nieuwsinkort.nl", "X-Title": "nieuwsinkort" },
+        body: JSON.stringify({
+          model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }],
+          max_tokens: v.maxTokens, temperature: 0.3,
+          // GLM redeneert verplicht. Met lage inspanning blijft meer ruimte voor de eindtekst.
+          ...(model === OPENROUTER_GLM ? { reasoning: { effort: "low" } } : {}),
+          ...(v.json ? { response_format: { type: "json_object" } } : {}),
+        }),
+        signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS),
+      });
+      if (r.status === 429 || r.status === 402) throw new HttpFout(r.status, {});
+      if (!r.ok) throw await httpFout(r, sleutel);
+      const data: any = await r.json();
+      const keuze = data?.choices?.[0];
+      // OpenRouter kan fouten ook in de body van een HTTP 200 melden.
+      for (const code of [data?.error?.code, keuze?.error?.code]) {
+        if (code === 429 || code === "429" || code === 402 || code === "402") throw new HttpFout(Number(code), {});
+      }
+      if (data?.error || keuze?.error || keuze?.finish_reason === "error") throw new Error("OpenRouter-antwoord mislukt");
+      const tekst = keuze?.message?.content;
+      if (typeof tekst !== "string" || !tekst.trim()) throw new Error("Leeg AI-antwoord");
+      return { tekst, afgekapt: keuze?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
+    } };
+}
+
 export function mistral(sleutel?: string, maandTokens?: string, tussenpoos?: string): Aanbieder | undefined {
   if (!sleutel) return undefined;
   const max = Number(maandTokens), poos = Number(tussenpoos);
@@ -71,15 +108,66 @@ const schatVerzoek = (a: Aanbieder, model: string, v: Verzoek) => Math.ceil((v.s
 
 // Begin alleen de Mistral-maandtelling opnieuw: de oude stand kan bij dagwissels zijn verdubbeld (#1683).
 const maandSleutel = (a: Aanbieder, dag: string) => dag.slice(0, 7) + (a.naam === "mistral" ? ":v2" : "");
+const tellerSleutel = (a: Aanbieder, model: string) => a.naam === "openrouter" ? OPENROUTER_TELLER : `${a.naam}:${model}`;
+const utcDag = (nu: number) => new Date(nu).toISOString().slice(0, 10);
+
+function tellerVoor(state: LlmState, sleutel: string, dag: string, maand?: string): Teller {
+  const t = state[sleutel];
+  if (t?.dag === dag) return t;
+  // De daglimiet reset om middernacht, het gedeelde minuutvenster loopt door.
+  return state[sleutel] = { dag, calls: 0, tokens: 0, venster: sleutel === OPENROUTER_TELLER ? t?.venster || [] : [],
+    ...(maand && t?.maand === maand ? { maand, maandTokens: t.maandTokens } : {}) };
+}
+
+const dagVol = (t: Teller, l: Aanbieder["limieten"], schatting: number) =>
+  t.dagOp || t.calls >= l.rpd || t.tokens + schatting > l.tpd || schatting > l.tpm ||
+  (l.maandTokens !== undefined && (t.maandTokens || 0) + schatting > l.maandTokens);
+const minuutVol = (venster: Teller["venster"], l: Aanbieder["limieten"], schatting: number) =>
+  venster.length >= l.rpm || venster.reduce((n, x) => n + x.tokens, 0) + schatting > l.tpm;
+
+function reserveer(t: Teller, l: Aanbieder["limieten"], schatting: number, nu: number, tijd = nu): boolean {
+  t.venster = t.venster.filter((x) => x.tijd > nu - 60000);
+  if (dagVol(t, l, schatting) || minuutVol(t.venster, l, schatting)) return false;
+  t.calls++;
+  t.tokens += schatting;
+  if (l.maandTokens !== undefined) t.maandTokens = (t.maandTokens || 0) + schatting;
+  t.venster.push({ tijd, tokens: schatting });
+  return true;
+}
+
+const dagblokkade = (e: unknown) => e instanceof HttpFout && (e.status === 429 || e.status === 402);
+const lokaleOpenRouterBlokkade = new WeakMap<LlmState, string>();
 
 // Past er nog een verzoek binnen de dag-, maand- en minuutlimieten van minstens één model? Zonder iets te reserveren of te wachten (voor de ene terugval, #431).
 export function ruimteVoor(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, nu = Date.now()): boolean {
-  const dag = new Date(nu).toISOString().slice(0, 10);
+  const dag = utcDag(nu);
   return aanbieders.some((a) => a.modellen.some((model) => {
-    const s = schatVerzoek(a, model, v), t = state[`${a.naam}:${model}`], vandaag = !!t && t.dag === dag;
+    const s = schatVerzoek(a, model, v), t = state[tellerSleutel(a, model)], vandaag = !!t && t.dag === dag;
     const maand = t?.maand === maandSleutel(a, dag) ? t.maandTokens || 0 : 0;
-    return s <= a.limieten.tpm && (!vandaag || (t.calls < a.limieten.rpd && t.tokens + s <= a.limieten.tpd)) && (a.limieten.maandTokens === undefined || maand + s <= a.limieten.maandTokens);
+    return s <= a.limieten.tpm && (!vandaag || (!t.dagOp && t.calls < a.limieten.rpd && t.tokens + s <= a.limieten.tpd)) && (a.limieten.maandTokens === undefined || maand + s <= a.limieten.maandTokens);
   }));
+}
+
+// Kies de herkansing op basis van de gedeelde teller, zonder alvast een verzoek te reserveren.
+export async function ruimteVoorHerpoging(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, klok = Date.now): Promise<boolean> {
+  for (const a of aanbieders) {
+    if (!a.opslag) {
+      if (ruimteVoor([a], state, v, klok())) return true;
+      continue;
+    }
+    let bewaard: Teller | undefined;
+    try { bewaard = await a.opslag(); }
+    catch { console.error("OpenRouter-teller lezen mislukt"); continue; }
+    const nu = klok(), dag = utcDag(nu);
+    if (lokaleOpenRouterBlokkade.get(state) === dag) continue;
+    const stand = tellerVoor(bewaard ? { [OPENROUTER_TELLER]: bewaard } : {}, OPENROUTER_TELLER, dag);
+    const venster = stand.venster.filter((x) => x.tijd > nu - 60000);
+    if (a.modellen.some((model) => {
+      const schatting = schatVerzoek(a, model, v);
+      return !dagVol(stand, a.limieten, schatting) && !minuutVol(venster, a.limieten, schatting);
+    })) return true;
+  }
+  return false;
 }
 
 // ---- dagstanden samenvoegen (#431): Worker (`state.llm`) en Pages Function (`groq-chat:<dag>`) houden elk een stand bij.
@@ -100,8 +188,9 @@ export function verschilStand(voor: LlmState, na: LlmState): LlmState {
   const d: LlmState = {};
   for (const [k, n] of Object.entries(na)) {
     const v = voor[k], zelfde = v && v.dag === n.dag;
-    const laatste = zelfde ? Math.max(-Infinity, ...v.venster.map((x) => x.tijd)) : -Infinity;
+    const laatste = v && (zelfde || k === OPENROUTER_TELLER) ? Math.max(-Infinity, ...v.venster.map((x) => x.tijd)) : -Infinity;
     d[k] = { dag: n.dag, calls: Math.max(0, n.calls - (zelfde ? v.calls : 0)), tokens: Math.max(0, n.tokens - (zelfde ? v.tokens : 0)), venster: n.venster.filter((x) => x.tijd > laatste),
+      ...(n.dagOp && (!zelfde || !v.dagOp) ? { dagOp: true } : {}),
       // maandtotaal loopt over dagen heen: ook na een dagwissel alleen het verschil, anders verdubbelt het (#1683)
       ...(n.maand ? { maand: n.maand, maandTokens: Math.max(0, (n.maandTokens || 0) - (v?.maand === n.maand ? v.maandTokens || 0 : 0)) } : {}) };
   }
@@ -110,10 +199,10 @@ export function verschilStand(voor: LlmState, na: LlmState): LlmState {
 /** Telt een verschil op bij een verse stand (muteert `basis`); een andere dag in `basis` wordt vervangen. */
 export function telOp(basis: LlmState, verschil: LlmState): LlmState {
   for (const [k, d] of Object.entries(verschil)) {
-    if (!d.calls && !d.tokens && !d.maandTokens) continue;
-    let t = basis[k];
-    if (!t || t.dag !== d.dag) t = basis[k] = { dag: d.dag, calls: 0, tokens: 0, venster: [], ...(t?.maand && t.maand === d.maand ? { maand: t.maand, maandTokens: t.maandTokens } : {}) };
+    if (!d.calls && !d.tokens && !d.maandTokens && !d.dagOp && !(k === OPENROUTER_TELLER && d.venster.length)) continue;
+    const t = tellerVoor(basis, k, d.dag, d.maand);
     t.calls += d.calls; t.tokens += d.tokens; t.venster = [...t.venster, ...d.venster].filter((x) => x.tijd > Date.now() - 60000);
+    if (d.dagOp) t.dagOp = true;
     if (d.maand) { if (t.maand !== d.maand) { t.maand = d.maand; t.maandTokens = 0; } t.maandTokens = (t.maandTokens || 0) + (d.maandTokens || 0); }
   }
   return basis;
@@ -133,10 +222,11 @@ export async function bewaarLlmVerschil(kv: { get(k: string, t: "json"): Promise
 export const groqTokens = (dag: string, ...standen: (LlmState | null | undefined)[]) =>
   standen.reduce((n, s) => n + Object.entries(s || {}).reduce((m, [k, t]) => m + (k.startsWith("groq:") && t?.dag === dag ? +t.tokens || 0 : 0), 0), 0);
 
-export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void>; timer?: Timer };
+export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void>; timer?: Timer; verzoekenOver?: number };
 
 export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, gebruik: (naam: string, model: string, antwoord: Antwoord) => void, wacht: Wacht = { totaal: 0 }, bijFout?: (naam: string, e: unknown) => void): Promise<string> {
   const klok = wacht.nu || Date.now;
+  const geenVerzoekenOver = () => wacht.verzoekenOver === 0;
   const slaap = async (ms: number) => { if (ms <= 0) return; wacht.totaal += ms; await (wacht.slaap || ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(ms); };
   // Eerstvolgende vrije tijd voor de aanbieder; het venster bevat ook nog lopende reserveringen.
   const slot = (a: Aanbieder, vanaf: number) => {
@@ -145,46 +235,97 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
     return Math.max(vanaf, laatste + (a.limieten.tussenpoos || 0));
   };
   let aangeroepen = false;
-  for (let poging = 0; poging < 2; poging++) {
+  pogingen: for (let poging = 0; poging < 2; poging++) {
   let alleenVenster = true, modellen = 0, eerste = Infinity;
   for (const a of aanbieders) for (const model of a.modellen) {
+    if (geenVerzoekenOver()) break pogingen;
     modellen++;
+    const opslag = a.opslag;
     const schatting = schatVerzoek(a, model, v);
-    const nu = klok(), dag = new Date(nu).toISOString().slice(0, 10), sleutel = `${a.naam}:${model}`;
-    let t = state[sleutel];
+    const sleutel = tellerSleutel(a, model);
+    const dagGeblokkeerd = (dag: string) => lokaleOpenRouterBlokkade.get(state) === dag;
+    let stand = state;
+    if (opslag) {
+      if (dagGeblokkeerd(utcDag(klok()))) { alleenVenster = false; continue; }
+      try {
+        const bewaard = await opslag();
+        stand = bewaard ? { [OPENROUTER_TELLER]: bewaard } : {};
+      } catch {
+        console.error("OpenRouter-teller lezen mislukt");
+        alleenVenster = false;
+        continue;
+      }
+    }
+    const nu = klok(), dag = utcDag(nu);
+    const gedeeld = sleutel === OPENROUTER_TELLER;
     const maand = maandSleutel(a, dag);
-    if (!t || t.dag !== dag) t = state[sleutel] = { dag, calls: 0, tokens: 0, venster: [], ...(t?.maand === maand ? { maand, maandTokens: t.maandTokens } : {}) };
+    let t = tellerVoor(stand, sleutel, dag, maand);
     if (a.limieten.maandTokens !== undefined && t.maand !== maand) { t.maand = maand; t.maandTokens = 0; }
     t.venster = t.venster.filter((x) => x.tijd > nu - 60000);
-    if ((a.limieten.maandTokens !== undefined && (t.maandTokens || 0) + schatting > a.limieten.maandTokens) || t.calls >= a.limieten.rpd || t.tokens + schatting > a.limieten.tpd || schatting > a.limieten.tpm) { alleenVenster = false; continue; }
-    if (t.venster.length >= a.limieten.rpm || t.venster.reduce((n, x) => n + x.tokens, 0) + schatting > a.limieten.tpm) {
+    if (dagVol(t, a.limieten, schatting)) { alleenVenster = false; continue; }
+    if (minuutVol(t.venster, a.limieten, schatting)) {
       const venster = [...t.venster].sort((x, y) => x.tijd - y.tijd);
-      while (venster.length && (venster.length >= a.limieten.rpm || venster.reduce((n, x) => n + x.tokens, 0) + schatting > a.limieten.tpm)) {
+      while (venster.length && minuutVol(venster, a.limieten, schatting)) {
         const vervalt = venster.shift()!.tijd + 60000 - nu;
-        if (venster.length < a.limieten.rpm && venster.reduce((n, x) => n + x.tokens, 0) + schatting <= a.limieten.tpm) eerste = Math.min(eerste, vervalt);
+        if (!minuutVol(venster, a.limieten, schatting)) eerste = Math.min(eerste, vervalt);
       }
       continue;
     }
     alleenVenster = false;
     try {
       const antwoord = await metRetry(async () => {
-        const tijd = slot(a, klok());
-        t.venster = t.venster.filter((x) => x.tijd > klok() - 60000);
-        if (t.calls >= a.limieten.rpd || t.tokens + schatting > a.limieten.tpd ||
-            (a.limieten.maandTokens !== undefined && (t.maandTokens || 0) + schatting > a.limieten.maandTokens) ||
-            t.venster.length >= a.limieten.rpm || t.venster.reduce((n, x) => n + x.tokens, 0) + schatting > a.limieten.tpm) throw new Error("AI-budget uitgeput");
-        t.calls++; t.tokens += schatting; if (a.limieten.maandTokens !== undefined) t.maandTokens = (t.maandTokens || 0) + schatting; t.venster.push({ tijd, tokens: schatting });
-        await slaap(tijd - klok());
+        if (geenVerzoekenOver()) throw new Error("Budget voor externe AI-verzoeken uitgeput");
+        if (opslag) {
+          let gereserveerd: Teller | undefined;
+          do {
+            gereserveerd = await opslag((laatst) => {
+              const tijd = klok();
+              const vandaag = utcDag(tijd);
+              if (dagGeblokkeerd(vandaag)) return undefined;
+              const vers = tellerVoor(laatst ? { [sleutel]: laatst } : {}, sleutel, vandaag);
+              return reserveer(vers, a.limieten, schatting, tijd) ? vers : undefined;
+            });
+            if (!gereserveerd) throw new Error("AI-budget uitgeput");
+          } while (gereserveerd.dag !== utcDag(klok()));
+        } else {
+          if (gedeeld) t = tellerVoor(state, sleutel, utcDag(klok()), maand);
+          const tijd = slot(a, klok());
+          if (!reserveer(t, a.limieten, schatting, klok(), tijd)) throw new Error("AI-budget uitgeput");
+          await slaap(tijd - klok());
+        }
+        if (wacht.verzoekenOver !== undefined) {
+          if (geenVerzoekenOver()) throw new Error("Budget voor externe AI-verzoeken uitgeput");
+          wacht.verzoekenOver--;
+        }
         aangeroepen = true;
-        return a.call(model, v);
+        try { return await a.call(model, v); }
+        catch (e) {
+          if (gedeeld && dagblokkade(e)) {
+            const blokdag = utcDag(klok());
+            // De keten stopt met OpenRouter zodra de daglimiet is gemeld, ook bij een opslagfout.
+            if (opslag) {
+              lokaleOpenRouterBlokkade.set(state, blokdag);
+              const bewaarBlokkade = () => opslag((laatst) => {
+                if (utcDag(klok()) !== blokdag) return undefined;
+                const teller = tellerVoor(laatst ? { [sleutel]: laatst } : {}, sleutel, blokdag);
+                teller.dagOp = true;
+                return teller;
+              });
+              try { await bewaarBlokkade().catch(() => bewaarBlokkade()); }
+              catch { console.error("OpenRouter-dagblokkade opslaan mislukt"); }
+            } else tellerVoor(state, sleutel, blokdag).dagOp = true;
+          }
+          throw e;
+        }
       }, { model, timer: wacht.timer, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => true, slaap, nu: klok,
         log: () => {}, onFout: (e, soort, duur) => {
+          const dagOp = gedeeld && dagblokkade(e);
           bijFout?.(a.naam, e);
           const melding = e instanceof Error ? e.message : "";
           const http = /^AI-aanbieder HTTP (\d{3})$/.exec(melding);
           const details = e instanceof HttpFout && Object.keys(e.details).length ? [e.details] : [];
           console.error("AI-aanbieder mislukt", a.naam, model, http ? `HTTP ${http[1]}` : melding === "Leeg AI-antwoord" ? melding : "overige fout", ...details);
-          logLlmFout(soort === "timeout" ? "LLM_TIMEOUT" : llmCode(e), a.naam, model, duur);
+          logLlmFout(dagOp ? "LLM_BUDGET" : soort === "timeout" ? "LLM_TIMEOUT" : llmCode(e), a.naam, model, duur);
         } });
       gebruik(a.naam, model, antwoord); return antwoord.tekst;
     } catch { /* Volgend model of volgende aanbieder. */ }

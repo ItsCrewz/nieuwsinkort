@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import worker, { Runner, Fetcher } from "../worker/src/index";
 import { BR_URL, KNMI_VERW } from "../worker/src/weer";
-import { leesState, moetSchrijven, uurInhoud, splitState, schrijfState, kvStateWint, herstelBasis, onvolledigMelding, ruimOg, HARTSLAG_MS, OG_MAX, DEEL_MAX } from "../worker/src/opslag";
+import { leesState, moetSchrijven, uurInhoud, splitState, schrijfState, kvStateWint, herstelBasis, onvolledigMelding, ruimOg, HARTSLAG_MS, OG_MAX, DEEL_MAX, OPENROUTER_TELLER, openRouterOpslag } from "../worker/src/opslag";
 import { uurSleutel } from "../worker/src/runslot";
-import type { LlmState } from "../worker/src/llm";
+import { keten, openrouter, type LlmState } from "../worker/src/llm";
 import { verificatieMerk } from "../worker/src/verificatie";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
@@ -28,7 +28,15 @@ function nepKv() {
 function nepOpslag() {
   const m = new Map<string, unknown>(), puts: string[] = [];
   let alarm: number | null = null;
-  return { m, puts, get: async (k: string) => (m.has(k) ? structuredClone(m.get(k)) : undefined), put: async (k: string, v: unknown) => { puts.push(k); m.set(k, structuredClone(v)); }, delete: async (k: string) => { m.delete(k); }, getAlarm: async () => alarm, setAlarm: async (a: number) => { alarm = a; } };
+  let transacties: Promise<unknown> = Promise.resolve();
+  const opslag = { m, puts, get: async (k: string) => (m.has(k) ? structuredClone(m.get(k)) : undefined), put: async (k: string, v: unknown) => { puts.push(k); m.set(k, structuredClone(v)); }, delete: async (k: string) => { m.delete(k); }, getAlarm: async () => alarm, setAlarm: async (a: number) => { alarm = a; } };
+  return { ...opslag,
+    transaction: <T>(fn: (txn: Pick<typeof opslag, "get" | "put">) => Promise<T>): Promise<T> => {
+      const resultaat = transacties.then(() => fn(opslag));
+      transacties = resultaat.catch(() => {});
+      return resultaat;
+    },
+  };
 }
 
 const iso = (min: number) => new Date(T0 + min * MIN).toISOString();
@@ -345,6 +353,114 @@ try {
     assert.equal(kvState.sums && typeof kvState.sums, "object", "volledige state in de KV-kopie");
     const leeg = harnas();
     assert.equal(await (leeg.r as any).bewaarLlmDo({ opslag: leeg.opslag, kv: leeg.kv }, {}, {}), false, "zonder state niets schrijven");
+  });
+
+  await t("Afgebroken eerste run bewaart OpenRouter-verbruik en de dagblokkade voor de volgende Runner", async () => {
+    const h = harnas();
+    klok = T0;
+    h.env.OPENROUTER_API_KEY = "voorbeeld-openrouter";
+    h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];
+    let verzoeken = 0, afbreken = true;
+    const fetch = globalThis.fetch, get = h.opslag.get;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== "https://openrouter.ai/api/v1/chat/completions") return fetch(input, init);
+      verzoeken++;
+      return Response.json({ error: { code: 429 } });
+    };
+    h.opslag.get = async (sleutel) => {
+      if (sleutel === "kvstand" && verzoeken > 0 && afbreken) {
+        afbreken = false;
+        throw new Error("Run afgebroken vóór opslag");
+      }
+      return get(sleutel);
+    };
+    const foutlog = console.error;
+    console.error = () => {};
+    try {
+      assert.equal(await leesState(h.opslag), null);
+      assert.equal(await h.kv.get("state", "json"), null);
+      await assert.rejects(h.r.run(true), /Run afgebroken vóór opslag/);
+      assert.equal(verzoeken, 1);
+      const stand = await openRouterOpslag(h.opslag as unknown as DurableObjectStorage)();
+      assert.equal(stand?.calls, 1);
+      assert.ok((stand?.tokens ?? 0) > 0);
+      assert.equal(stand?.dagOp, true);
+      assert.equal(stand?.dag, "2026-11-02");
+      assert.equal(h.kv.puts.filter((k) => k === "state").length, 0);
+      klok += 10 * MIN;
+      const volgende = await new Runner(h.ctx, h.env).run(true);
+      assert.equal(volgende.kandidaten, 1);
+      assert.equal(verzoeken, 1);
+      assert.equal(h.kv.puts.filter((k) => k === "state").length, 1);
+    } finally {
+      globalThis.fetch = fetch;
+      console.error = foutlog;
+    }
+  });
+
+  await t("Twee overlappende ketens met elk een oude stand van 40 delen de laatste 10 verzoeken", async () => {
+    const opslag = nepOpslag() as unknown as DurableObjectStorage;
+    klok = T0;
+    const oud = { dag: "2026-11-02", calls: 40, tokens: 400, venster: [] };
+    const aanbieder = () => openrouter("voorbeeld-openrouter", openRouterOpslag(opslag, oud))!;
+    const eerste = aanbieder(), tweede = aanbieder();
+    const v = { sys: "systeem", user: "vraag", maxTokens: 10, json: false };
+    let verzoeken = 0;
+    const fetch = globalThis.fetch, foutlog = console.error;
+    globalThis.fetch = async () => {
+      verzoeken++;
+      return Response.json({ choices: [{ message: { content: "antwoord" } }] });
+    };
+    console.error = () => {};
+    try {
+      const vraag = (a: typeof eerste, stand: LlmState) => keten([a], stand, v, () => {});
+      const standA = { [OPENROUTER_TELLER]: structuredClone(oud) }, standB = structuredClone(standA);
+      const uitslagen = await Promise.allSettled(Array.from({ length: 20 }, (_, i) =>
+        i % 2 ? vraag(eerste, standA) : vraag(tweede, standB)));
+      assert.equal(uitslagen.filter((r) => r.status === "fulfilled").length, 10);
+      assert.equal(verzoeken, 10);
+      assert.equal((await openRouterOpslag(opslag)())?.calls, 50);
+      assert.equal(oud.calls, 40);
+    } finally {
+      globalThis.fetch = fetch;
+      console.error = foutlog;
+    }
+  });
+
+  await t("Herstel na UTC-middernacht bewaart de nieuwere OpenRouter-teller en dezelfde-dagblokkade", async () => {
+    const oud = { dag: "2026-11-02", calls: 41, tokens: 410, venster: [] };
+    const nieuw = { dag: "2026-11-03", calls: 3, tokens: 30, venster: [], dagOp: true };
+    const kv = { neuronDag: oud.dag, llm: { [OPENROUTER_TELLER]: oud } };
+    const doSt = { ...kv, llm: { [OPENROUTER_TELLER]: nieuw } };
+    assert.deepEqual(herstelBasis(doSt, kv).llm[OPENROUTER_TELLER], nieuw);
+    assert.deepEqual(herstelBasis(doSt, { ...kv, neuronDag: nieuw.dag }).llm[OPENROUTER_TELLER], nieuw);
+    const laterZonderBlokkade = { ...nieuw, calls: 5, dagOp: false };
+    assert.deepEqual(herstelBasis(doSt, { ...kv, llm: { [OPENROUTER_TELLER]: laterZonderBlokkade } }).llm[OPENROUTER_TELLER],
+      { ...laterZonderBlokkade, dagOp: true });
+
+    const h = harnas();
+    await h.run(0);
+    h.env.OPENROUTER_API_KEY = "voorbeeld-openrouter";
+    h.kv.m.set("state", JSON.stringify({ ...JSON.parse(h.kv.m.get("state")!), ...kv }));
+    h.opslag.m.set("st:bezig", true);
+    h.opslag.m.set("st:llm", JSON.stringify(doSt.llm));
+    const middernacht = (Date.parse("2026-11-03T00:00:00Z") - T0) / MIN;
+    h.feed.entries = [e("nieuw", "Kabinet praat over de begroting van volgend jaar", middernacht)];
+    let verzoeken = 0;
+    const fetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== "https://openrouter.ai/api/v1/chat/completions") return fetch(input, init);
+      verzoeken++;
+      return new Response(null, { status: 402 });
+    };
+    try {
+      const volgende = await h.run(middernacht + 5);
+      assert.equal(volgende.body.kandidaten, 1);
+      assert.equal(verzoeken, 0);
+      assert.deepEqual((await leesState(h.opslag))?.st.llm[OPENROUTER_TELLER], nieuw);
+    } finally {
+      globalThis.fetch = fetch;
+    }
   });
 
   await t("bewaarLlmDo na halve DO-write: de KV-kopie is de basis, niet de halve DO-state (review-blokker 1)", async () => {

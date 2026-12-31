@@ -2,6 +2,7 @@
 // van 50 minuten zodat een uurlijkse cron gedrag en inhoud houdt. State en caches staan primair in DO-opslag.
 // Pure logica (geen Cloudflare-imports), getest met nep-opslag in tests/kv-opslag.test.ts.
 import { zonderOphaaltijd } from "../../src/youtube-api";
+import type { OpenRouterOpslag, Teller } from "./llm";
 
 /** Hartslag: bij uurlijks draaien (±60 min tussen runs) is een schrijfactie altijd "aan de beurt"; 50, niet 60, vangt jitter op. */
 export const HARTSLAG_MS = 50 * 60e3;
@@ -17,8 +18,23 @@ export const OG_TTL_MS = 3 * DAG_MS;
 export const IG_TTL_MS = 20 * 3600e3;
 export const TELLERS_MAX = 48;
 
-type Opslag = any; // DurableObjectStorage of nep-opslag; alleen get/put/delete worden gebruikt
+type Opslag = any; // DurableObjectStorage of nep-opslag
 type Kv = any;
+export const OPENROUTER_TELLER = "openrouter:account";
+
+type TellerLezer = { get<T>(sleutel: string): Promise<T | undefined> };
+type TellerOpslag = TellerLezer & {
+  transaction<T>(fn: (txn: TellerLezer & { put(sleutel: string, stand: Teller): Promise<unknown> }) => Promise<T>): Promise<T>;
+};
+/** Eén stand voor alle runs, ook als het schrijven van de artikelstate wordt onderbroken. */
+export function openRouterOpslag(opslag: TellerOpslag, oud?: Teller): OpenRouterOpslag {
+  const lees = async (bron: TellerLezer) => (await bron.get<Teller>(OPENROUTER_TELLER)) ?? structuredClone(oud);
+  return (wijzig) => wijzig ? opslag.transaction(async (txn) => {
+    const nieuw = wijzig(await lees(txn));
+    if (nieuw) await txn.put(OPENROUTER_TELLER, nieuw);
+    return nieuw;
+  }) : lees(opslag);
+}
 
 // ---------------------------------------------------------------- tellers
 export interface Tel { kv: Kv; opslag: Opslag; kvN(): number; kvSleutels(): string[]; doN(): number }
@@ -33,14 +49,15 @@ export function maakTel(kv: Kv, opslag: Opslag): Tel {
     if (p === "put" || p === "delete") return (k: string, ...a: unknown[]) => { kvN++; if (!/^(og|ig):/.test(k) && !sleutels.includes(k)) sleutels.push(k); return f.call(t, k, ...a); };
     return f.bind(t);
   } });
-  const doP = opslag && new Proxy(opslag, { get(t, p) {
+  const telDo = (doOpslag: Opslag): Opslag => new Proxy(doOpslag, { get(t, p) {
     const f = Reflect.get(t, p);
     if (typeof f !== "function") return f;
     if (p === "put") return (k: unknown, ...a: unknown[]) => { doN += typeof k === "string" ? 1 : Object.keys(k as object).length; return f.call(t, k, ...a); };
     if (p === "delete") return (k: unknown) => { doN += Array.isArray(k) ? k.length : 1; return f.call(t, k); };
+    if (p === "transaction") return (fn: (txn: Opslag) => Promise<unknown>) => f.call(t, (txn: Opslag) => fn(telDo(txn)));
     return f.bind(t);
   } });
-  return { kv: kvP, opslag: doP, kvN: () => kvN, kvSleutels: () => [...sleutels], doN: () => doN };
+  return { kv: kvP, opslag: opslag && telDo(opslag), kvN: () => kvN, kvSleutels: () => [...sleutels], doN: () => doN };
 }
 
 export interface TellerRegel { at: string; soort: "run" | "alarm"; kv: number; doWrites: number; leeg?: true }
@@ -226,11 +243,22 @@ export function kvStateWint(doSt: any, kvSt: any, doAt?: number | null): boolean
   return llmSom(kvSt, kd) > llmSom(doSt, kd);
 }
 
-/** Basis na een onderbroken schrijfronde (`st:bezig`) als de KV-kopie wint: de KV-kopie, maar de tellers van dezelfde neuronendag nooit lager dan in de DO-stand (de KV-kopie kan tot 50 minuten ouder zijn). Per llm-sleutel op dezelfde dag krijgen calls en tokens elk het maximum van beide versies (venster van de versie met de grootste som). Andere dag: KV ongewijzigd (kvStateWint laat dan al de nieuwste dag winnen). */
+/** De oude OpenRouter-stand heeft een eigen UTC-dag: een run kan na middernacht nog verzoeken doen. */
+export function herstelOpenRouter(a?: Teller, b?: Teller): Teller | undefined {
+  if (!a || !b || a.dag !== b.dag) return !a || (b && b.dag > a.dag) ? b : a;
+  const ruimste = b.calls > a.calls || (b.calls === a.calls && b.tokens > a.tokens) ? b : a;
+  return { ...ruimste, calls: Math.max(a.calls, b.calls), tokens: Math.max(a.tokens, b.tokens),
+    ...(a.dagOp || b.dagOp ? { dagOp: true } : {}) };
+}
+
+/** Basis na een onderbroken schrijfronde (`st:bezig`) als de KV-kopie wint: de KV-kopie met ten minste de tellers uit DO-opslag van dezelfde neuronendag. OpenRouter volgt zijn eigen dag. */
 export function herstelBasis(doSt: any, kvSt: any): any {
   if (!doSt || !kvSt) return kvSt ?? doSt;
   const dd = doSt.neuronDag ?? doSt.datum, kd = kvSt.neuronDag ?? kvSt.datum;
-  if (typeof dd !== "string" || dd !== kd) return kvSt;
+  const openrouter = herstelOpenRouter(kvSt.llm?.[OPENROUTER_TELLER], doSt.llm?.[OPENROUTER_TELLER]);
+  if (typeof dd !== "string" || dd !== kd) {
+    return openrouter ? { ...kvSt, llm: { ...kvSt.llm, [OPENROUTER_TELLER]: openrouter } } : kvSt;
+  }
   const uit = { ...kvSt };
   for (const k of ["neurons", "officieleNeuronen", "calls", "inTok", "outTok", "geschat", "foutN"]) {
     const m = Math.max(Number(kvSt[k]) || 0, Number(doSt[k]) || 0);
@@ -239,6 +267,7 @@ export function herstelBasis(doSt: any, kvSt: any): any {
   const som = (x: any) => (x?.dag === kd ? (x.calls || 0) + (x.tokens || 0) : 0);
   const llm = { ...(kvSt.llm || {}) };
   for (const [k, v] of Object.entries<any>(doSt.llm || {})) {
+    if (k === OPENROUTER_TELLER) continue;
     const a = llm[k];
     if (!a) { llm[k] = v; continue; }
     if (v?.dag !== kd || a.dag !== kd) { if (v?.dag === kd) llm[k] = v; continue; }
@@ -250,6 +279,7 @@ export function herstelBasis(doSt: any, kvSt: any): any {
     }
     llm[k] = n;
   }
+  if (openrouter) llm[OPENROUTER_TELLER] = openrouter;
   if (Object.keys(llm).length) uit.llm = llm;
   return uit;
 }
