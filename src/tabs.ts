@@ -18,17 +18,17 @@ export const CAT_LABEL = Object.fromEntries(CATS.map((c) => [c.id, c.label])) as
 /** Stabiele id van een rubriektab; het tabpaneel verwijst ernaar via aria-labelledby. */
 export const rubriekTabId = (v: View) => `rubriek-tab-${v}`;
 
-export type TabOpt = { value: View; id: string; label: string; short: string };
+type TabOpt = { value: View; id: string; label: string };
 
 /** Tabbalk: nieuws-tabs zonder items verdwijnen, behalve de actieve (deeplink); Home en Filmpjes blijven altijd. */
 export function tabOpties(items: { cat: Cat }[], view: View): TabOpt[] {
   const gevuld = new Set(items.map((i) => i.cat));
   return [
-    { value: "alles", id: "all", label: "Home", short: "Home" },
+    { value: "alles", id: "all", label: "Home" },
     ...CATS.filter((c) => gevuld.has(c.id) || c.id === view).map((c) => ({
-      value: c.id as View, id: c.id, label: c.label, short: c.id === "nl" ? "NL" : c.id === "tech" ? "Tech" : c.label,
+      value: c.id as View, id: c.id, label: c.label,
     })),
-    { value: "filmpjes", id: "filmpjes", label: "Filmpjes", short: "Filmpjes" },
+    { value: "filmpjes", id: "filmpjes", label: "Filmpjes" },
   ];
 }
 

@@ -36,7 +36,7 @@ t("Sport-tab: slug, label en positie na Auto", () => {
 });
 
 t("eerste tab heet Home", () => {
-  assert.deepEqual(tabOpties([], "alles")[0], { value: "alles", id: "all", label: "Home", short: "Home" });
+  assert.deepEqual(tabOpties([], "alles")[0], { value: "alles", id: "all", label: "Home" });
 });
 
 t("pijltjestoetsen doorlopen de zichtbare tabs in beide richtingen", () => {
@@ -92,14 +92,6 @@ t("actieve video-view of Home voegt geen nieuws-tab toe", () => {
 });
 t("actieve lege tab is de enige lege die zichtbaar blijft", () => {
   assert.deepEqual(ids(tabOpties([], "haarlem")), ["alles", "haarlem", "filmpjes"]);
-});
-t("korte labels: NL en Tech ingekort, rest gelijk aan label", () => {
-  const o = tabOpties(items(...CATS.map((c) => c.id)), "alles");
-  const kort = (id: string) => o.find((x) => x.id === id)?.short;
-  assert.equal(kort("nl"), "NL");
-  assert.equal(kort("tech"), "Tech");
-  assert.equal(kort("f1"), "Formule 1");
-  assert.equal(kort("buitenland"), "Buitenland");
 });
 t("Home blijft eerste, Filmpjes laatste; invoer blijft ongewijzigd", () => {
   const invoer = items("auto", "nl");

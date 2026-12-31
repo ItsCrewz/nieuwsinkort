@@ -111,16 +111,11 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .tabs{margin:44px -32px 0;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:10;background:var(--p);padding:10px 32px;border-bottom:1px solid var(--rl);touch-action:pan-x pan-y pinch-zoom}
 .tabs-in{position:relative;min-width:0}
 .seg{position:relative;display:inline-flex;align-items:center;border-radius:12px;max-width:100%}
-.tab,.tab-m{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 13px;font-size:0.875rem;color:var(--muted);white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.tab{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 13px;font-size:0.875rem;color:var(--muted);white-space:nowrap;-webkit-tap-highlight-color:transparent}
 @media (hover:hover){.tab:hover{color:var(--ink)}}
 .tab[aria-selected="true"]{color:var(--ink)}
-.more-btn.open{color:var(--ink)}
-.more-btn.open .ic{transform:rotate(180deg)}
 /* Pil op de eindbreedte; schuift met transform (FLIP), dus alleen compositor-werk */
 .seg-tabs{display:contents}
-.seg-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;height:0;overflow:hidden;contain:layout paint}
-.seg-measure .seg{position:absolute;left:0;top:0;width:max-content;max-width:none}
-.more-wrap{position:relative;display:inline-flex}
 .filternote{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:12px 0;font-size:0.8125rem;color:var(--muted);border-bottom:1px solid var(--r2)}
 .textbtn{font-size:0.8125rem;font-weight:500;color:var(--a);min-height:32px}
 .textbtn:disabled{color:var(--muted);opacity:.6;cursor:default;text-decoration:none}
@@ -266,9 +261,8 @@ iframe.f-media{opacity:1}
   .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   .tabs{top:calc(56px + env(safe-area-inset-top));margin:32px -16px 0;padding:8px 16px}
   .seg{display:flex;width:100%}
-  .seg-tabs > .tab,.seg > .more-wrap{flex:1 1 auto;justify-content:center}
-  .seg > .more-wrap > .tab{width:100%;justify-content:center}
-  .tab,.tab-m{padding:0 10px}
+  .seg-tabs > .tab{flex:1 1 auto;justify-content:center}
+  .tab{padding:0 10px}
   .date{font-size:1.5rem}
   .wrap{--g:12px}
   .front{padding-top:20px}
@@ -470,7 +464,7 @@ iframe.f-media{opacity:1}
 .nf-tabs .wrap{max-width:var(--page-max);padding-inline:var(--page-pad)}
 .app-feed .tabs{margin:0;padding:4px 0 8px;background:transparent}
 .seg{background:none;box-shadow:none;padding:0;gap:8px;overflow:visible}
-.tab,.tab-m{height:36px;border-radius:22px;background:var(--card);font-weight:600}
+.tab{height:36px;border-radius:22px;background:var(--card);font-weight:600}
 .tab[aria-selected="true"]{background:var(--on);color:var(--onink)}
 .redactie{max-width:var(--page-max);width:100%;margin:auto;padding:20px var(--page-pad) calc(112px + env(safe-area-inset-bottom))}
 .redactie-laden{padding:32px;color:var(--soft)}
