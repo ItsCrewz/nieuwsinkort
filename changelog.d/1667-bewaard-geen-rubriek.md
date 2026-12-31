@@ -1,0 +1,1 @@
+- Op Bewaard is geen rubriek meer gemarkeerd (ook via de ondernavigatie en bij een bewaard bericht) (#1667).

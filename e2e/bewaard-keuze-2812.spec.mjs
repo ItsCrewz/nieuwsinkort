@@ -1,3 +1,4 @@
+import "../tests/regressie/1667-bewaard-tabs.mjs";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 

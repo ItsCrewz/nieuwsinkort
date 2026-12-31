@@ -86,7 +86,7 @@ const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()])
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
 const lijstGeheugen = { sleutel: "", limiet: LIMIET };
-export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken, filterBronnen }: { zoeken?: boolean; terugZoeken?: () => void; filterBronnen?: (item: Item) => Item | null; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
+export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken, filterBronnen, opZonderRubriek }: { opZonderRubriek?: (verlaat: (() => (() => void)) | null) => void; zoeken?: boolean; terugZoeken?: () => void; filterBronnen?: (item: Item) => Item | null; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [pagina, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
   const modus = zoeken ? "vandaag" : pagina;
@@ -149,6 +149,14 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     : undefined;
   const gekozenBewaard = directBewaard ?? (!zoeken ? lijst.find((b) => bewaardSleutel(b) === openBewaard) : undefined);
   const bewaard = gekozenBewaard?.item.alleenLink && gekozenBewaard.status !== "ingetrokken" && !gekozenBewaard.ontbreekt ? undefined : gekozenBewaard;
+  // Bewaard (lijst, leesstand of bericht) hoort bij geen rubriek; ook de ondernavigatie opent het zonder de hash te wijzigen (#1667).
+  const zonderRubriek = modus === "bewaard" || (modus === "feed" && feedVanuit.current === "bewaard") || !!(direct && bewaard);
+  useLayoutEffect(() => {
+    if (!zonderRubriek) return;
+    // Een state-setter voert een functie uit, dus verpakt doorgeven.
+    opZonderRubriek?.(() => () => { setDirect(null); setModus("vandaag"); setOpenBewaard(null); window.scrollTo(0, 0); });
+    return () => opZonderRubriek?.(null);
+  }, [zonderRubriek, opZonderRubriek]);
   const [lead, ...rest] = sorted;
   const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
   const verder = rest.filter((i) => !besproken.includes(i));
