@@ -1,0 +1,1 @@
+- Laat het lichte en donkere thema vanuit de themaknop groeien (#1671).

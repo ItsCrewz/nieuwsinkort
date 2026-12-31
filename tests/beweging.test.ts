@@ -127,8 +127,8 @@ await t("metOvergang: met startViewTransition, zonder, en bij reduced motion", a
   assert.deepEqual(log, ["vt:open", "update"]);
   assert.equal(dataset.overgang, undefined);
   log.length = 0;
-  await metOvergang(() => { log.push("update"); }, "thema");
-  assert.deepEqual(log, ["vt:thema", "update"]);
+  await metOvergang(() => { log.push("update"); }, "terug");
+  assert.deepEqual(log, ["vt:terug", "update"]);
   assert.equal(dataset.overgang, undefined);
   log.length = 0;
   delete doc.startViewTransition;
