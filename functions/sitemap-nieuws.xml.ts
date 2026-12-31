@@ -48,7 +48,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (deelTekst !== null && (!/^[1-9]\d*$/.test(deelTekst) || !Number.isSafeInteger(Number(deelTekst)))) return new Response("", { status: 404, headers: { "Cache-Control": "no-store" } });
   const deel = deelTekst === null ? undefined : Number(deelTekst);
   const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
-  const sleutel = new Request(`${u.origin}${u.pathname}${deel === undefined ? "" : `?deel=${deel}`}`);
+  const sleutel = new Request(`${u.origin}${u.pathname}?v=1669${deel === undefined ? "" : `&deel=${deel}`}`);
   const bestaand = await cache?.match(sleutel).catch(() => undefined); // cachefout mag de sitemap niet breken
   const start = Date.now();
   if (bestaand && nogGeldig(bestaand, start)) return cacheHit(bestaand, start);

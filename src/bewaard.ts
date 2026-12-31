@@ -89,6 +89,8 @@ export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
   item.bronnen = item.bronnen.map((b) => {
     const bron = { ...b };
     for (const k of ["licentie", "licentieUrl", "vermelding"] as const) if (typeof bron[k] !== "string") delete bron[k];
+    // Een opgeslagen bronvermelding kan nog de oude sitenaam bevatten.
+    if (bron.vermelding) bron.vermelding = bron.vermelding.replace(/(De tekst is bewerkt door Nieuws in )het kort\b/, "$1Kort");
     return bron;
   });
   herstelItemTekst(item);

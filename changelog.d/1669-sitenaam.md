@@ -1,1 +1,2 @@
 - De sitenaam is overal "Nieuws in Kort": paginatitels, deelkaarten, structured data, manifest, aria-labels, Over, Contact en 404.
+- Ook eerder bewaarde artikelen tonen de actuele sitenaam in de bronvermelding. De caches van het dagoverzicht, gedeelde artikelen en de nieuwssitemap krijgen nieuwe sleutels.

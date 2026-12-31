@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": "463do0by",
+    "cat": "nl",
+    "kop": "Cava is populairste bubbel in Nederland in 2025",
+    "ai": "Volgens het CBS importeerde Nederland 6 miljoen liter cava in 2025. Dat is meer dan champagne, dat 3,58 miljoen liter was.",
+    "samenvatting": "Het CBS meldt dat de totale invoer van mousserende wijn met 19 procent steeg. Cava was in het vierde kwartaal de meest geïmporteerde soort.",
+    "punten": [
+      "Champagne was goed voor 54 procent van de invoerwaarde",
+      "Prosecco-invoer groeide met 54 procent ten opzichte van 2022"
+    ],
+    "tijd": "06:30",
+    "t": 1798522200000,
+    "geverifieerd": true,
+    "bronnen": [
+      {
+        "site": "CBS",
+        "href": "https://www.cbs.nl/nl-nl/nieuws/2026/53/cava-haalt-champagne-in-als-populairste-bubbel",
+        "licentie": "CC BY 4.0",
+        "vermelding": "Bron: CBS (Centraal Bureau voor de Statistiek), CC BY 4.0. De tekst is bewerkt door Nieuws in het kort."
+      }
+    ]
+  },
+  "dag": "2026-12-29"
+}
