@@ -17,3 +17,8 @@ assert.match(html, /id="rubriek-tab-filmpjes" data-video-tab=""/);
 assert.doesNotMatch(html, /rubriek-tab-dumpert/);
 assert.doesNotMatch(html, /id="rubriek-tab-sport"/);
 assert.match(tabs("sport"), /id="rubriek-tab-sport"[^>]*aria-selected="true"/);
+
+// Bewaard (#1667): niets gemarkeerd, wel nog precies één tabstop.
+const geen = renderToStaticMarkup(createElement(Tabs, { data, view: "alles", geen: true, onChange: () => {} }));
+assert.doesNotMatch(geen, /aria-selected="true"/);
+assert.equal(geen.match(/tabindex="0"/g)?.length, 1);
