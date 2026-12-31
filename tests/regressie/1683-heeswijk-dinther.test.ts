@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { onRequestGet as lijst } from "../../functions/data.json";
 import { onRequestGet as detail } from "../../functions/bericht/[[pad]]";
 import { artikelPad } from "../../src/artikelid";
 import { etag, merge, voorafTekst } from "../../src/dagdata";
 import { maakControleTerugval } from "../../src/controle-terugval";
+import { dagcacheBinding } from "../budget-do";
 
 const item = JSON.parse(readFileSync("tests/regressie/fixtures/1683-heeswijk-dinther.json", "utf8"));
 const dag = "2026-12-30";
@@ -46,7 +48,9 @@ const uur = { gegenereerd: datum, items: [item] };
 const oudeBody = JSON.stringify({ ...uur, items: [leeg] });
 let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=7 ", " v=4 ");
 const sjabloon = readFileSync("index.html", "utf8");
+let slotAangevraagd: (() => void) | undefined;
 const env = {
+  BUDGET_DO: dagcacheBinding(() => slotAangevraagd?.()),
   ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
     ? Response.json({ gegenereerd: "2026-12-29T18:00:00Z", items: [] }) : new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
   NIEUWS: { get: async (key: string) => key === "data-vooraf" ? vooraf : key === "uur" ? uur : null },
@@ -192,6 +196,46 @@ try {
   assert.equal((await lijst(context("/data.json"))).headers.get("ETag"), tweedeTag);
   assert.ok((await (await detail(context(nieuwPad))).text()).includes(`<p>${tweedeTekst}</p>`));
   await wachtOpCache();
+
+  // Twee bundels hebben elk hun eigen lopendeBouw, maar delen het DO-slot en de edgecache.
+  const { build } = createRequire(`${process.cwd()}/package.json`)("esbuild") as typeof import("esbuild");
+  const bundel = await build({ entryPoints: ["functions/data.json.ts"], bundle: true, platform: "node", format: "esm", write: false });
+  const code = Buffer.from(bundel.outputFiles[0].contents).toString("base64");
+  const andereLijst: typeof lijst = (await import(`data:text/javascript;base64,${code}`)).onRequestGet;
+  nu += 121_000;
+  vooraf = voorafTekst(dag, tweedeTag, tweedeBody);
+  let houdWriteVast!: () => void, geefWriteVrij!: () => void, meldTweedeSlot!: () => void;
+  const writeGestart = new Promise<void>((klaar) => { houdWriteVast = klaar; });
+  const vertraagdeWrite = new Promise<void>((klaar) => { geefWriteVrij = klaar; });
+  const tweedeSlot = new Promise<void>((klaar) => { meldTweedeSlot = klaar; });
+  let writes = 0;
+  voorCacheWrite = async () => {
+    writes++;
+    if (writes !== 1) return;
+    houdWriteVast();
+    await vertraagdeWrite;
+  };
+  const achterloper = lijst(context("/data.json"));
+  let correctie: Promise<Response>;
+  try {
+    await writeGestart;
+    slotAangevraagd = meldTweedeSlot;
+    const verzoek = context("/data.json");
+    correctie = andereLijst({ ...verzoek, env: { ...env, NIEUWS: { get: async () => voorafTekst(dag, derdeTag, derdeBody) } } });
+    await Promise.race([tweedeSlot, correctie]);
+  } finally { geefWriteVrij(); slotAangevraagd = undefined; }
+  try {
+    const [oud, nieuw] = await Promise.all([achterloper, correctie]);
+    assert.equal(writes, 1, "de tweede isolate moet de lopende write afwachten");
+    assert.equal(oud.headers.get("ETag"), tweedeTag);
+    assert.equal(nieuw.headers.get("ETag"), tweedeTag);
+    assert.deepEqual(startdata(await (await detail(context(nieuwPad))).text()), await nieuw.json());
+    await wachtOpCache();
+  } finally { voorCacheWrite = undefined; }
+  nu += 121_000;
+  vooraf = voorafTekst(dag, derdeTag, derdeBody);
+  assert.equal((await lijst(context("/data.json"))).headers.get("ETag"), derdeTag);
+  assert.ok((await (await detail(context(nieuwPad))).text()).includes(`<p>${derdeTekst}</p>`));
 
   nu += 421_000;
   vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody);

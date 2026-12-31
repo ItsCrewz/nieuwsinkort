@@ -8,6 +8,7 @@ import { onRequestGet as bericht } from "../functions/bericht/[[pad]]";
 import { voorafTekst } from "../src/dagdata";
 import { bearerGeldig } from "../src/bearer";
 import { dataVerouderd, isTerugval, laadData } from "../src/vroeg";
+import { dagcacheBinding } from "./budget-do";
 
 const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); console.log("✓", naam); };
 const dag = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
@@ -22,7 +23,7 @@ const S = { gegenereerd: nu, items: [], filmpjes: [] };
 const body = await berekenBody(S, S, null);
 const tag = await etag(body);
 let kvLezingen = 0;
-const env = { ASSETS: { fetch: async () => Response.json(S) }, NIEUWS: { get: async (key: string) => { kvLezingen++; await new Promise((r) => setTimeout(r, 5)); if (key === "data-vooraf") return `${dag}\n${tag}\n${body}`; return null; } } };
+const env = { BUDGET_DO: dagcacheBinding(), ASSETS: { fetch: async () => Response.json(S) }, NIEUWS: { get: async (key: string) => { kvLezingen++; await new Promise((r) => setTimeout(r, 5)); if (key === "data-vooraf") return `${dag}\n${tag}\n${body}`; return null; } } };
 const vraag = (pad = "/data.json", h: Record<string, string> = {}, e: any = env) => onRequestGet({ request: new Request(`https://nieuwsinkort.nl${pad}`, { headers: h }), env: e, waitUntil: () => {} });
 
 await t("C1: gelijktijdige missers delen één berekening; daarna uit de edgecache zonder KV", async () => {
@@ -159,7 +160,7 @@ await t("C1: verlopen edge-entry wordt ververst vóór het antwoord, ook binnen 
   let versie = 1, bouwen = 0;
   const wacht: Promise<unknown>[] = [];
   const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; return `${dag}\n${tag} klaar=${Date.now() + 1e6} v=7 rubriek=3 selectie=2\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
-  const e = { ASSETS: env.ASSETS, NIEUWS: kv };
+  const e = { ...env, NIEUWS: kv };
   const req = () => ({ request: new Request("https://nieuwsinkort.nl/data.json"), env: e, waitUntil: (p: Promise<unknown>) => { wacht.push(p); } });
   const echteNow = Date.now; let klok = echteNow();
   Date.now = () => klok;

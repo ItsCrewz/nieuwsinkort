@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { onRequestGet, voorafTekst, etag } from "../../functions/data.json";
 import { volgende6 } from "../../src/vandaag";
+import { dagcacheBinding } from "../budget-do";
 
 let n = 0;
 const t = async (naam: string, fn: () => Promise<void> | void) => { await fn(); n++; console.log("✓", naam); };
@@ -52,7 +53,7 @@ try {
       put: async (r: Request, res: Response) => { opslag.set(r.url, res.clone()); },
     } };
     let assets = 0;
-    const env = { ASSETS: { fetch: async () => { assets++; return Response.json(S); } }, NIEUWS: { get: async (k: string) => k === "data-vooraf" ? `2026-11-04\n${tag}\n${body}` : null } };
+    const env = { BUDGET_DO: dagcacheBinding(), ASSETS: { fetch: async () => { assets++; return Response.json(S); } }, NIEUWS: { get: async (k: string) => k === "data-vooraf" ? `2026-11-04\n${tag}\n${body}` : null } };
     om("2026-11-05T04:59:50Z");
     const eerste = await onRequestGet({ request: new Request("https://site.test/data.json"), env });
     assert.equal(eerste.status, 200);

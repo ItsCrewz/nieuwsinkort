@@ -23,7 +23,10 @@ import { ams, midnight, vorigeDag } from "./tijd";
 import { normaliseerOptioneel } from "./valideer";
 import { ontdubbelVerhalen, zelfdeVerhaal } from "./verhaaldubbel";
 interface KV { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }
-interface Env { NIEUWS?: KV; ASSETS: { fetch(req: Request | string): Promise<Response> } }
+interface DagcacheBinding {
+  getByName(naam: string): { schrijfDagcache(schrijf: () => Promise<void>): Promise<void> };
+}
+interface Env { NIEUWS?: KV; ASSETS: { fetch(req: Request | string): Promise<Response> }; BUDGET_DO?: DagcacheBinding }
 interface Ctx { request: Request; env: Env; waitUntil?: (p: Promise<unknown>) => void }
 
 const dag = (iso?: string) => {
@@ -389,12 +392,14 @@ const antwoord = (status: number, body: string | null, h: Headers | [string, str
 const EDGE_TOT = "X-Edge-Tot", EDGE_HARD = "X-Edge-Hard", EDGE_CC = "X-Edge-Cc";
 
 export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => {
-  const { request } = ctx;
+  const { request, env } = ctx;
   const cache = edgeCache();
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=r1683-verif7-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const slot = env.BUDGET_DO;
+  const versie = variant === "live" ? "verif8" : "verif7";
+  const sleutelUrl = `${u.origin}/data.json?_ec=r1683-${versie}-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {
@@ -447,8 +452,26 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
     const tag = h.get("ETag");
-    if (variant === "live") {
-      // Een andere isolate kan tijdens de bouw al een verversing hebben opgeslagen.
+    const schrijf = async () => {
+      try { await cache.put(sleutel, antwoord(200, g.body, h)); return true; }
+      catch { console.error("data.json: edgecache schrijven mislukt"); return false; }
+    };
+    if (variant === "statisch") {
+      await schrijf();
+      return true;
+    }
+    if (!slot) return true; // Zonder binding geen gedeelde live-cache schrijven.
+
+    // De DO houdt het slot vast terwijl Pages zijn eigen edgecache leest en schrijft.
+    let resultaat: Schrijfresultaat = null;
+    try {
+      await slot.getByName(`dagcache:${sleutelUrl}`).schrijfDagcache(async () => {
+        resultaat = await ververs();
+      });
+    } catch { console.error("data.json: edgecache slot mislukt"); return null; }
+    return resultaat;
+
+    async function ververs(): Promise<Schrijfresultaat> {
       try {
         const vers = await leesVerseCache(tag);
         if (vers !== undefined) return vers;
@@ -456,18 +479,16 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
         console.error("data.json: edgecache vooraf controleren mislukt");
         return true; // Bij een onleesbare cache gaat het gebouwde antwoord ongecachet uit.
       }
-    }
-    let geschreven = true;
-    try { await cache.put(sleutel, antwoord(200, g.body, h)); }
-    catch { geschreven = false; console.error("data.json: edgecache schrijven mislukt"); }
-    if (variant === "statisch") return true;
-    // Cloudflare kan put afronden zonder te schrijven. Een andere isolate kan intussen een verse versie hebben opgeslagen.
-    try {
-      const vers = await leesVerseCache(tag);
-      return vers === undefined ? !geschreven : vers;
-    } catch {
-      console.error("data.json: edgecache schrijfcontrole mislukt");
-      return geschreven ? null : true;
+      if (Date.now() >= nu + smax * 1000) return null;
+      const geschreven = await schrijf();
+      // Cloudflare kan put afronden zonder te schrijven.
+      try {
+        const vers = await leesVerseCache(tag);
+        return vers === undefined ? !geschreven : vers;
+      } catch {
+        console.error("data.json: edgecache schrijfcontrole mislukt");
+        return geschreven ? null : true;
+      }
     }
   };
   const naarClient = (hit: Response, body: string, verouderd: boolean) => {

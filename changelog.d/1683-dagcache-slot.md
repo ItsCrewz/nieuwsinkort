@@ -1,0 +1,1 @@
+- Gelijktijdige verversingen van de nieuwslijst delen een cacheslot, zodat een vertraagde write de artikelversie in de detailpagina niet kan terugzetten (#1683).

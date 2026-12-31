@@ -14,3 +14,18 @@ export function budget(kv: Map<string, string> = new Map(), opties: { putFout?: 
   const call = async (actie: string, body: unknown): Promise<any> => (await b.fetch(new Request(`https://do/${actie}`, { method: "POST", body: JSON.stringify(body) }))).json();
   return { b, data, kv, call, telling };
 }
+
+export function dagcacheBinding(bijAanvraag?: () => void) {
+  const instanties = new Map<string, Budget>();
+  return {
+    getByName(naam: string) {
+      let instantie = instanties.get(naam);
+      if (!instantie) {
+        instantie = budget().b;
+        instanties.set(naam, instantie);
+      }
+      const b = instantie;
+      return { schrijfDagcache(schrijf: () => Promise<void>) { bijAanvraag?.(); return b.schrijfDagcache(schrijf); } };
+    },
+  };
+}

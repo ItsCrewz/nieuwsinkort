@@ -33,6 +33,10 @@ export class Budget extends DurableObject<BudgetEnv> {
     this.keten = r.catch(() => {}); // de fout zelf gaat via `r` naar de aanroeper; de keten mag er niet op blijven hangen
     return r;
   }
+  // Pages gebruikt voor de dagcache een aparte instantie per cachesleutel.
+  schrijfDagcache(schrijf: () => Promise<void>): Promise<void> {
+    return this.serieel(schrijf);
+  }
   async fetch(req: Request): Promise<Response> {
     if (req.method !== "POST") return new Response("nee", { status: 405 });
     const b: any = await req.json().catch(() => { console.error("budget: ongeldige request-body"); return {}; });
