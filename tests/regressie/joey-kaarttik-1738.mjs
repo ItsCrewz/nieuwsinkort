@@ -99,15 +99,24 @@ export function testKaarttik(serveer, fixture, nu) {
     });
   }
 
-  test("#1738 ook de kop in de kaartfeed opent intern", async ({ page }) => {
-    const item = alleenLink({ ...fixture, t: +nu });
-    const pad = await serveer(page, item, () => []);
-    await fotoMock(page);
-    await openKaartFeed(page);
-    const kaart = page.locator(".nf .nc-in").first();
-    await expect(kaart.locator("a[href^='https://']")).toHaveCount(0);
-    await kaart.locator(".nc-body:not(.nc-meet) .nc-title a").click();
-    await expect(page).toHaveURL(new URL(pad, page.url()).href);
-    await expect(page.locator(".detail h1")).toHaveText(item.kop);
+  test.describe("#1738 touch in de kaartfeed", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    for (const [naam, selector] of Object.entries({
+      kop: ".nc-body:not(.nc-meet) .nc-title a",
+      "Lees verder": ".nc-act a.btn",
+    })) {
+      test(`${naam} opent het eigen artikel`, async ({ page }) => {
+        const item = alleenLink({ ...fixture, t: +nu });
+        const pad = await serveer(page, item, () => []);
+        await fotoMock(page);
+        await openKaartFeed(page);
+        const kaart = page.locator(".nf .nc-in").first();
+        await expect(kaart.locator("a[href^='https://']")).toHaveCount(0);
+        const bestemming = new URL(pad, page.url()).href;
+        await kaart.locator(selector).tap();
+        await expect(page).toHaveURL(bestemming);
+        await expect(page.locator(".detail h1")).toHaveText(item.kop);
+      });
+    }
   });
 }
