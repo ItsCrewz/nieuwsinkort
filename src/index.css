@@ -401,8 +401,8 @@ iframe.f-media{opacity:1}
 .f-ook{font-size:0.78125rem;line-height:1.4;color:rgba(255,255,255,.72);margin-top:-2px}
 
 /* ---------- Filters: één knop onder de rubrieken, onderblad met chips ---------- */
-.fbar{display:flex;align-items:center;gap:8px;min-width:0}
-.fpill{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 7px;max-width:100%;border-radius:16px;border:1px solid var(--rl);color:var(--ink);line-height:1.3;text-align:left;cursor:pointer}
+.fbar{display:flex;align-items:center;gap:8px;padding:0 0 6px;min-width:0}
+.fpill{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 7px;max-width:100%;min-height:28px;padding:3px 9px;border-radius:16px;border:1px solid var(--rl);background:transparent;color:var(--ink);font-size:11px;line-height:1.3;text-align:left;cursor:pointer}
 .fpill .ic{width:14px;height:14px;flex:none;color:var(--muted)}
 .fpill.has{border-color:var(--a)}
 .fpill.has .ic{color:var(--a)}
@@ -465,7 +465,7 @@ iframe.f-media{opacity:1}
 .app-feed:has(.redactie) .shell{height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .nf-main,.app-feed:has(.redactie) .nf-panel{display:block}
 .app-feed:has(.redactie) .nf-tabs{position:sticky;top:calc(var(--hh) + env(safe-area-inset-top));z-index:var(--z-tabs)}
-.nf-tabs{background:var(--glass);backdrop-filter:blur(20px) saturate(1.6)}
+.nf-tabs{background:var(--glass);backdrop-filter:blur(8px) saturate(1.6)}
 .nf-tabs .wrap{max-width:var(--page-max);padding-inline:var(--page-pad)}
 .app-feed .tabs{margin:0;padding:4px 0 8px;background:transparent}
 .seg{background:none;box-shadow:none;padding:0;gap:8px;overflow:visible}
@@ -581,10 +581,8 @@ iframe.f-media{opacity:1}
 /* Zoekknop in de glazen kopbalk, ook buiten de React-container bereikbaar. */
 .zoek-knop{top:12px;bottom:auto;left:auto;right:64px;width:44px;height:44px;box-shadow:none;border:0;background:transparent;color:var(--ink)}
 .ctrls{padding-right:0}
-.fbar{padding:0 0 6px}
-.fpill{min-height:28px;font-size:11px;padding:3px 9px;background:transparent}
 /* Leesweergave: dezelfde redactionele kop en zachte samenvattingskaart. */
-.detail{max-width:var(--read-max);margin:auto;padding:var(--sp1) 0 calc(112px + env(safe-area-inset-bottom))}
+.detail{position:relative;max-width:var(--read-max);margin:auto;padding:var(--sp1) 0 calc(112px + env(safe-area-inset-bottom))}
 .d-title{font-size:clamp(2.25rem,1.9rem + 1.4vw,3.25rem);line-height:1.1}
 .d-img.bl{border-radius:20px;max-height:420px}
 .d-lead{font-size:17px;line-height:1.62;color:var(--soft)}
@@ -653,7 +651,6 @@ iframe.f-media{opacity:1}
 .kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 @media(max-width:480px){.bar{gap:4px}.topbar :is(.iconbtn,.leesinstellingen summary){width:36px;height:40px}.kop-bewaard{position:relative;min-width:36px;min-height:40px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:1px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar .wx-knop{padding:0 2px;gap:3px}}
 .nf-tabs .fbar{display:none}
-.detail{position:relative}
 .d-cat{background:#E11D48;color:#fff;padding:4px 11px;border-radius:8px;font-size:13px;font-weight:600}
 .d-head .meta > :first-child::before{display:none}
 .nf-main:has(.redactie) > h1{display:none}
