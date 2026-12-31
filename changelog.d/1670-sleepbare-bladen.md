@@ -1,1 +1,1 @@
-- Sleep Bronnen en Filters op mobiel naar halve schermhoogte, terug omhoog of dicht. Een tik op de kop behoudt de stand en scrollpositie, en bij terugtabben blijft de focus zichtbaar (#1670).
+- Sleep Bronnen en Filters op mobiel naar een tussenstand rond halve schermhoogte of sleep ze dicht. Korte bladen openen op hun eigen hoogte. Een tik of afgebroken sleepbeweging behoudt de stand en scrollpositie, en bij terugtabben blijft de focus zichtbaar (#1670).

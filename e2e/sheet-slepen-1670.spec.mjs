@@ -102,6 +102,17 @@ for (const width of [375, 768, 1280]) {
             await page.mouse.up();
             await expect(paneel).not.toHaveClass(/\bhalf\b/);
             await expect.poll(() => boven(paneel)).toBeCloseTo(hoog, 0);
+            await expect.poll(() => paneel.evaluate((el) => el.style.getPropertyValue("--sh-trek"))).toBe("");
+
+            if (reducedMotion === "reduce") {
+              await sleep(page, kop, 620 - hoog);
+              expect(await boven(paneel)).toBe(hoog);
+              await naVenster(page, 110);
+              await page.mouse.up();
+              await expect(blad).toHaveCount(0);
+              await expect(instellingen(page)).toBeFocused();
+              continue;
+            }
           }
           await sluit.click();
           await expect(blad).toHaveCount(0);
@@ -112,7 +123,7 @@ for (const width of [375, 768, 1280]) {
   }
 }
 
-test("het korte filterblad bij Filmpjes klikt vast op een half scherm", async ({ page }) => {
+test("het korte filterblad bij Filmpjes opent op inhoudshoogte en slaat de tussenstand over", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("#/filmpjes");
   await page.locator("button.fpill").first().click();
@@ -122,13 +133,43 @@ test("het korte filterblad bij Filmpjes klikt vast op een half scherm", async ({
   await expect(blad.getByRole("heading", { name: "Regio", exact: true })).toHaveCount(0);
   await animatiesKlaar(page);
   const hoog = await boven(paneel);
-  expect(hoog).toBeLessThan(406);
-  await sleep(page, paneel.locator(".sh-title"), 406 - hoog);
+  expect(hoog).toBeGreaterThan(406);
+  await sleep(page, paneel.locator(".sh-title"), 18);
   await naVenster(page, 110);
   await page.mouse.up();
-  await expect(paneel).toHaveClass(/\bhalf\b/);
-  await expect.poll(() => boven(paneel)).toBeCloseTo(406, 0);
+  await expect.poll(() => boven(paneel)).toBeCloseTo(hoog, 0);
+  await expect(paneel).not.toHaveClass(/\bhalf\b/);
 });
+
+for (const tekst of [100, 150]) {
+  test(`Bronnen houdt op 320×568 bij ${tekst}% tekst ruimte voor de lijst`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.route("**/bronnen.json", (route) => route.abort());
+    await page.goto("#/");
+    await page.evaluate((grootte) => { document.documentElement.style.fontSize = `${grootte}%`; }, tekst);
+    const blad = await open(page, "Bronnen");
+    await expect(blad.getByRole("alert")).toBeVisible();
+    const paneel = blad.locator(".sheet");
+    const hoog = await boven(paneel);
+    const kop = paneel.locator(".sh-title");
+    await sleep(page, kop, tekst === 100 ? 135 : 30);
+    await naVenster(page, 110);
+    await page.mouse.up();
+    const lijst = paneel.locator(".sh-body");
+    if (tekst === 100) {
+      await expect(paneel).toHaveClass(/\bhalf\b/);
+      expect((await lijst.boundingBox()).height).toBeGreaterThanOrEqual(112);
+      expect(await boven(paneel)).toBeLessThan(284);
+    } else {
+      await expect.poll(() => boven(paneel)).toBeCloseTo(hoog, 0);
+      await expect(paneel).not.toHaveClass(/\bhalf\b/);
+    }
+    expect(await lijst.evaluate((el) => {
+      el.scrollTop = 100;
+      return el.scrollTop;
+    })).toBeGreaterThan(0);
+  });
+}
 
 test.describe("aanraking op het mobiele blad", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
@@ -189,6 +230,21 @@ test.describe("aanraking op het mobiele blad", () => {
       const kopY = Math.round(await boven(kop)) + 8;
       await raak("touchStart", 60, kopY);
       expect(await body.evaluate((el) => el.scrollTop)).toBe(onder);
+      await raak("touchEnd");
+      await expect(paneel).toHaveClass(/\bhalf\b/);
+      expect(await body.evaluate((el) => el.scrollTop)).toBe(onder);
+
+      await raak("touchStart", 60, kopY);
+      await raak("touchMove", 60, kopY - 55);
+      await expect.poll(() => boven(paneel)).toBeCloseTo(351, 0);
+      await raak("touchCancel");
+      await expect(paneel).toHaveClass(/\bhalf\b/);
+      expect(await body.evaluate((el) => el.scrollTop)).toBe(onder);
+
+      await raak("touchStart", 60, kopY);
+      await raak("touchMove", 60, kopY + 18);
+      await expect.poll(() => boven(paneel)).toBeCloseTo(424, 0);
+      await naVenster(page, 110);
       await raak("touchEnd");
       await expect(paneel).toHaveClass(/\bhalf\b/);
       expect(await body.evaluate((el) => el.scrollTop)).toBe(onder);

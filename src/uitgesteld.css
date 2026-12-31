@@ -161,8 +161,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 @media (max-width:640px){
   .sheet-root{align-items:flex-end;overflow:hidden}
   .sheet{width:100%;height:auto;max-height:88vh;margin:0;border-radius:20px 20px 0 0}
-  .sheet:not(.half){min-height:60%}
-  .sheet.half{height:50%}
+  .sheet.half{height:max(50%,var(--sh-min-half))}
   .sh-head{padding:8px 20px 0;touch-action:none;user-select:none}
   .grab{display:block;width:64px;height:20px;margin:-8px auto 0;touch-action:none;cursor:grab}
   .grab::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--rl);margin:auto;transform:translateY(8px)}

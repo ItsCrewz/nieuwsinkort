@@ -12,7 +12,7 @@ const dim = (y: number, hoogte: number) => Math.max(0, 1 - y / hoogte);
 type Maat = {
   start: number;
   hoogte: number;
-  halve: number;
+  halve: number | null;
 };
 
 type Trek = {
@@ -31,6 +31,7 @@ export function useBladSlepen(panel: RefObject<HTMLDivElement>, scrim: RefObject
   const veer = useRef<Animation | null>(null);
   const dimVeer = useRef<Animation | null>(null);
   const half = useRef(false);
+  const lijststand = useRef<{ lijst: HTMLElement; boven: number } | null>(null);
 
   const stop = useRef(() => {
     if (trek.current?.frame) cancelAnimationFrame(trek.current.frame);
@@ -58,6 +59,8 @@ export function useBladSlepen(panel: RefObject<HTMLDivElement>, scrim: RefObject
     if (!el || !doek || sluitBezig || trek.current || !mobiel() || !e.isPrimary || e.button !== 0 ||
       (e.target as Element).closest("button,a,input,select,textarea")) return;
 
+    // WebKit kan anders tekst verslepen en de pointerup onderscheppen.
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     trek.current = {
       id: e.pointerId, begin: e.clientY, maat: null,
@@ -65,8 +68,10 @@ export function useBladSlepen(panel: RefObject<HTMLDivElement>, scrim: RefObject
     };
   };
 
-  const pakBlad = (el: HTMLElement, doek: HTMLElement): Maat => {
+  const pakBlad = (el: HTMLElement, doek: HTMLElement, kop: HTMLElement): Maat => {
     const boven = el.getBoundingClientRect().top, opacity = getComputedStyle(doek).opacity;
+    const lijst = el.querySelector<HTMLElement>(".sh-body");
+    if (lijst && el.classList.contains("half")) lijststand.current = { lijst, boven: lijst.scrollTop };
     veer.current = null;
     dimVeer.current = null;
     el.getAnimations().forEach((a) => a.cancel());
@@ -74,10 +79,16 @@ export function useBladSlepen(panel: RefObject<HTMLDivElement>, scrim: RefObject
     el.style.removeProperty("--sh-trek");
     el.classList.remove("half");
     const { top, height } = el.getBoundingClientRect();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const minimum = kop.getBoundingClientRect().height + 7 * rem;
+    const halveHoogte = Math.max(el.parentElement!.getBoundingClientRect().height / 2, minimum);
+    el.style.setProperty("--sh-min-half", `${minimum}px`);
     const start = Math.max(0, boven - top);
     el.style.setProperty("--sh-trek", `${start}px`);
     doek.style.setProperty("--sh-dim", opacity);
-    return { start, hoogte: height, halve: height - el.parentElement!.getBoundingClientRect().height / 2 };
+    // Houd ruimte over voor de lijst en bied de tussenstand aan als de afstand merkbaar is.
+    const verschil = height - halveHoogte;
+    return { start, hoogte: height, halve: verschil >= 30 ? verschil : null };
   };
 
   const positie = (maat: Maat, dy: number) => Math.min(maat.hoogte, Math.max(0, maat.start + dy));
@@ -90,7 +101,7 @@ export function useBladSlepen(panel: RefObject<HTMLDivElement>, scrim: RefObject
     if (!t || !el || !doek || t.id !== e.pointerId) return;
     // Een tik laat de openingsanimatie, stand en scrollpositie ongemoeid.
     if (!t.maat && Math.abs(e.clientY - t.begin) < 6) return;
-    const maat = t.maat ??= pakBlad(el, doek);
+    const maat = t.maat ??= pakBlad(el, doek, e.currentTarget);
     if (e.clientY !== t.y) {
       t.snelheid = (e.clientY - t.y) / Math.max(1, e.timeStamp - t.tijd);
       t.y = e.clientY;
@@ -114,20 +125,27 @@ export function useBladSlepen(panel: RefObject<HTMLDivElement>, scrim: RefObject
     const dy = e.clientY - t.begin;
     const y = positie(maat, close ? dy : t.y - t.begin);
     const snelOmlaag = dy >= 32 && e.timeStamp - t.tijd <= 100 && t.snelheid >= 0.65;
-    const diepOmlaag = dy > Math.max(0, maat.halve - maat.start) + (maat.hoogte - maat.halve) * 0.35;
+    const tussen = maat.halve ?? 0;
+    const diepOmlaag = dy > Math.max(0, tussen - maat.start) + (maat.hoogte - tussen) * 0.35;
     if (close && (snelOmlaag || diepOmlaag)) {
       if (!rustig()) toon(el, doek, maat, y);
       close();
       return;
     }
 
-    if (close) half.current = y > maat.halve / 2;
-    const doel = half.current ? maat.halve : 0;
+    if (maat.halve === null) half.current = false;
+    else if (close) half.current = y > tussen / 2;
+    const doel = half.current ? tussen : 0;
     const nu = stand(el), opacity = getComputedStyle(doek).opacity;
     toon(el, doek, maat, doel);
     const klaar = () => {
       el.classList.toggle("half", half.current);
       el.style.removeProperty("--sh-trek");
+      if (lijststand.current) {
+        const { lijst, boven } = lijststand.current;
+        if (half.current) lijst.scrollTop = boven;
+        lijststand.current = null;
+      }
     };
     if (nu === doel) { klaar(); return; }
     const opties = { duration: DUUR[2], easing: getComputedStyle(el).getPropertyValue("--ease-standaard").trim() };
