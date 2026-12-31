@@ -1,0 +1,1 @@
+- Sleep Bronnen en Filters op mobiel naar halve hoogte, terug omhoog of dicht (#1670).

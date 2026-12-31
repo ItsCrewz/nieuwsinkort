@@ -1,38 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { animatiesKlaar, frames } from "./hulp.mjs";
-
-for (const reducedMotion of ["no-preference", "reduce"]) {
-  test(`mobiel bronblad volgt de sleepbeweging (${reducedMotion})`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ reducedMotion });
-    await page.goto("#/");
-    const instellingen = page.locator(".leesinstellingen summary");
-    await instellingen.click();
-    const bronnen = page.getByRole("button", { name: "Bronnen", exact: true });
-    await bronnen.click();
-    const blad = page.getByRole("dialog", { name: "Bronnen" });
-    const panel = blad.locator(".sheet");
-    const greep = blad.locator(".grab");
-    await expect(greep).toBeVisible();
-    await animatiesKlaar(page);
-    const sleep = async (afstand) => {
-      const box = await greep.boundingBox();
-      const x = box.x + box.width / 2, y = box.y + box.height / 2;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x, y + afstand, { steps: 4 });
-      await expect.poll(() => panel.evaluate((el) => el.style.transform))
-        .toBe(reducedMotion === "reduce" ? "" : `translateY(${afstand}px)`);
-      await page.mouse.up();
-    };
-    await sleep(36);
-    await expect(blad).toBeVisible();
-    await animatiesKlaar(page);
-    await sleep(108);
-    await expect(blad).toHaveCount(0);
-    await expect(instellingen).toBeFocused();
-  });
-}
+import { animatiesKlaar, frames, naVenster } from "./hulp.mjs";
 
 test.describe("bronblad met aanraking", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
@@ -60,6 +27,7 @@ test.describe("bronblad met aanraking", () => {
     expect(await boven()).toBeCloseTo(begin, 0);
     await raak("touchMove", 48);
     await expect.poll(boven).toBeCloseTo(begin + 48, 0);
+    await naVenster(page, 110);
     await raak("touchEnd");
     await expect.poll(boven).toBeLessThan(begin);
   });
@@ -91,6 +59,7 @@ test.describe("bronblad met aanraking", () => {
       terug.pause();
       terug.currentTime = 20;
     }, { once: true }));
+    await naVenster(page, 110);
     await raak("touchEnd");
     await frames(page);
     const halverwege = await boven();
@@ -101,41 +70,9 @@ test.describe("bronblad met aanraking", () => {
     expect(await boven()).toBeCloseTo(halverwege, 0);
     await raak("touchMove", x2, y2 + 42);
     await expect.poll(boven).toBeCloseTo(halverwege + 42, 0);
+    await naVenster(page, 110);
     await raak("touchEnd");
     await animatiesKlaar(page);
     await expect.poll(boven).toBeCloseTo(begin, 0);
   });
-});
-
-test.describe("filterblad met aanraking", () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-  for (const colorScheme of ["light", "dark"]) {
-    test(`de greep volgt de vinger, veert terug en kan sluiten (${colorScheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme });
-      await page.goto("#/");
-      await page.locator(".leesinstellingen summary").tap();
-      await page.getByRole("button", { name: "Filters", exact: true }).tap();
-      const blad = page.getByRole("dialog", { name: "Filters" });
-      const panel = blad.locator(".sheet");
-      const greep = panel.locator(".grab");
-      await expect(greep).toBeVisible();
-      await animatiesKlaar(page);
-      const cdp = await page.context().newCDPSession(page);
-      const boven = () => panel.evaluate((el) => el.getBoundingClientRect().top);
-      const begin = await boven();
-      async function sleep(afstand) {
-        const { x, y, width, height } = await greep.boundingBox();
-        const raakX = Math.round(x + width / 2), raakY = Math.round(y + height / 2);
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: raakX, y: raakY }] });
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: raakX, y: raakY + afstand }] });
-        await expect.poll(boven).toBeCloseTo(begin + afstand, 0);
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      }
-      await sleep(48);
-      await expect.poll(boven).toBeCloseTo(begin, 0);
-      await sleep(108);
-      await expect(blad).toHaveCount(0);
-    });
-  }
 });

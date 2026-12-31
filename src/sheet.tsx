@@ -70,8 +70,9 @@ export function SourcesSheet({
   const [closing, setClosing] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const scrim = useRef<HTMLButtonElement>(null);
   const sluiting = useRef<{ bezig: boolean; klaar: boolean; timer?: number }>({ bezig: false, klaar: false });
-  const { sluitTrek, sleepgreep } = useBladSlepen(panel);
+  const { sluitTrek, sleepkop } = useBladSlepen(panel, scrim);
   const afronden = () => {
     if (sluiting.current.klaar) return;
     sluiting.current.klaar = true;
@@ -133,7 +134,7 @@ export function SourcesSheet({
   return createPortal(
     <div className="app modal-root">
       <div className={`sheet-root ${closing ? "out" : ""}`} role="dialog" aria-modal="true" aria-labelledby="bronnen-titel">
-        <button className="scrim" aria-label="Sluit bronnen" tabIndex={-1} onClick={close} />
+        <button ref={scrim} className="scrim" aria-label="Sluit bronnen" tabIndex={-1} onClick={close} />
         <div
           className="sheet"
           ref={panel}
@@ -141,8 +142,8 @@ export function SourcesSheet({
             if (closing && e.target === panel.current) afronden();
           }}
         >
-          <div className="sh-head">
-            <span className="grab" aria-hidden="true" {...sleepgreep(close, () => sluiting.current.bezig)} />
+          <div className="sh-head" {...sleepkop(close, () => sluiting.current.bezig)}>
+            <span className="grab" aria-hidden="true" />
             <div className="sh-row">
               <h2 id="bronnen-titel" className="sh-title">Bronnen</h2>
               <button ref={closeBtn} type="button" className="iconbtn" aria-label="Sluit bronnen" onClick={close}>
