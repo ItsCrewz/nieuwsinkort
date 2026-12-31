@@ -7,7 +7,7 @@ import type { Data, View } from "./types";
 export // ---------------------------------------------------------------- tabs
 // Gesegmenteerde rubriekkeuze. Past alles niet op één regel, dan gaan de laatste rubrieken in "Meer"
 // (er scrollt dus niets zijwaarts in de header). De actieve rubriek staat altijd zichtbaar.
-function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view: View; onChange: (v: View) => void; horizontaal?: boolean }) {
+function Tabs({ data, view, onChange, horizontaal = false, geen = false }: { data: Data; view: View; onChange: (v: View) => void; horizontaal?: boolean; geen?: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -140,7 +140,7 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
               id={rubriekTabId(o.value)}
               data-video-tab={o.value === "filmpjes" ? "" : undefined}
               aria-controls="rubriek-paneel"
-              aria-selected={view === o.value}
+              aria-selected={!geen && view === o.value}
               tabIndex={view === o.value ? 0 : -1}
               onKeyDown={tabToets}
               onClick={() => onChange(o.value)}

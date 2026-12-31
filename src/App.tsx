@@ -104,6 +104,8 @@ export default function App() {
   const focusZoekenNaRoute = useRef(false);
   const flt = useFilters();
   const [bewaardItems, setBewaardItems] = useState<Item[]>([]);
+  // Gezet zolang Redactie bewaarde berichten toont; aanroepen brengt de rubriek terug (#1667).
+  const [verlaatBewaard, setVerlaatBewaard] = useState<(() => void) | null>(null);
   const klok = useKlok(data, flt.f.tijd, flt.vorig);
   const videoKlok = useVideoKlok(route.video ? flt.f.tijd : "alles");
   const vids = useMemo(
@@ -195,7 +197,7 @@ export default function App() {
         return;
       }
     }
-    if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) return;
+    if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) { verlaatBewaard?.(); return; }
     if (!verlaatBerichtPadVoorHash(viewHash(v))) window.location.hash = viewHash(v);
   };
   const openFeed = useCallback((cat: "filmpjes", slug: string) => {
@@ -419,9 +421,11 @@ export default function App() {
   ) : null;
   const zoekLeeg = zoekt ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} onWisFilters={gekozen.length ? wisZoekFilters : undefined} /> : filterLeeg;
   const lijstItems = zoekt ? zoekUitkomst : uitkomst?.items ?? [];
+  // De route is al bekend voordat de lazy Redactie zich meldt (#1667).
+  const geenRubriek = !!route.bewaard || !!verlaatBewaard;
   const rubriekenBalk = zoekt || route.rubrieken ? null : (
     <RubriekenBalk>
-      <Tabs data={data} view={view} onChange={setView} horizontaal />
+      <Tabs data={data} view={view} onChange={setView} horizontaal geen={geenRubriek} />
       {!isVideo && filterBalk}
       {filterNote}
     </RubriekenBalk>
@@ -434,8 +438,8 @@ export default function App() {
           {!zoekt && <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>}
           {rubriekenBalk}
           {filterBlad}
-          <div id="rubriek-paneel" className="nf-panel" role={zoekt ? undefined : "tabpanel"} aria-labelledby={zoekt ? undefined : rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
+          <div id="rubriek-paneel" className="nf-panel" {...!(zoekt || geenRubriek) && { role: "tabpanel", "aria-labelledby": rubriekTabId(view) }}>
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}
