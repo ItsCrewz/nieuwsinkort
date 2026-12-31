@@ -184,5 +184,8 @@ export function KopBewaard({ data, live, onLijst, onOpen }: { data?: Data | null
   const n = lijst.length;
   const label = "Bewaard: " + n + (n === 1 ? " bewaard bericht" : " bewaarde berichten");
   const href = typeof window !== "undefined" && /^\/(?:over|contact)(?:\/|\.html)?$/.test(window.location.pathname) ? "/#/bewaard" : "#/bewaard";
-  return doel ? createPortal(<a className="kop-bewaard" href={href} onClick={onOpen} aria-label={label} title={label}><Icon name="bookmark" /><span className="kop-bewaard-aantal tnum" aria-hidden="true">{n}</span></a>, doel) : null;
+  return doel ? createPortal(<a className="kop-bewaard" href={href} onClick={onOpen} aria-label={label} title={label}>
+    <Icon name="bookmark" />
+    {n > 0 && <span className="kop-bewaard-aantal tnum" aria-hidden="true">{n}</span>}
+  </a>, doel) : null;
 }

@@ -1,0 +1,1 @@
+- De bladwijzer in de kop toont alleen bij bewaarde berichten een teller. Op mobiel staat het aantal naast het icoon.
