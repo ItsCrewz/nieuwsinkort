@@ -1,0 +1,1 @@
+- Een filmpje opent vanuit zijn miniatuur en sluit terug naar de kaart van het bekeken filmpje als die in beeld staat (#1672).

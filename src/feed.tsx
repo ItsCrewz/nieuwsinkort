@@ -33,6 +33,7 @@ import { useFeedZicht } from "./feed-zicht";
 import { useUnmuteNow } from "./feed-geluid-vrij";
 import { Slide } from "./feed-slide";
 import { maakPool } from "./feed-pool";
+import { filmreis } from "./filmreis";
 export type { Bar, PlayerProps, SeekApi, SeekRef } from "./feed-bar";
 
 // ------------------------------------------------------------- de feed
@@ -42,6 +43,8 @@ export function Feed({
   cat,
   start,
   startGepauzeerd,
+  vanafKaart,
+  miniatuur,
   onClose,
   groups,
   onGroup,
@@ -50,6 +53,8 @@ export function Feed({
   cat: "filmpjes";
   start: string | null;
   startGepauzeerd?: boolean; // hersteld bewust gepauzeerd filmpje (#1419)
+  vanafKaart?: boolean;
+  miniatuur?: (slug: string) => HTMLImageElement | null | undefined;
   onClose: () => void;
   groups?: FeedGroup[];
   onGroup?: (id: string) => void;
@@ -61,6 +66,7 @@ export function Feed({
     const k = gs.findIndex((g) => g.list.some((v) => videoSlug(v) === start));
     return k < 0 ? 0 : k;
   });
+  const eersteGroep = useRef(gi);
   const bronItems = gs ? (gs[gi]?.list ?? gs[0].list) : list;
   const items = bronItems;
   const [first] = useState(() => startIndex(items, start));
@@ -115,10 +121,22 @@ export function Feed({
   const swipeStart = useRef<SwipePoging | null>(null);
   useFeedZicht({ pool, root, verborgenRef, zichtGeneratie, swipeStart, setVerborgen });
 
+  const reis = useRef<ReturnType<typeof filmreis>>();
+  const spelerOp = useCallback((i: number) =>
+    scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(.f-yt, .f-slot)`), []);
+  const sluitAnimatie = useRef<() => void>();
+  sluitAnimatie.current = () => {
+    reis.current?.opruimen();
+    const i = activeRef.current;
+    const film = items[i];
+    reis.current = film && miniatuur ? filmreis(root.current, spelerOp(i), miniatuur(videoSlug(film)), true) : undefined;
+    setClosing(true);
+    if (reis.current) void reis.current.klaar.then(sluiter.rondAf, () => {});
+  };
   // Sluiten gebeurt precies één keer (timer én animationend, dubbel tikken, herhaald Escape); timer opruimen bij verdwijnen.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const [sluiter] = useState(() => maakSluiter({ rustig, start: () => setClosing(true), onClose: () => onCloseRef.current() }));
+  const [sluiter] = useState(() => maakSluiter({ rustig, start: () => sluitAnimatie.current?.(), onClose: () => onCloseRef.current() }));
   useEffect(() => sluiter.opruimen, [sluiter]);
   const rondAf = sluiter.rondAf;
   const close = sluiter.sluit;
@@ -146,6 +164,13 @@ export function Feed({
     const s = scroller.current;
     if (s) s.scrollTop = first * s.clientHeight;
   }, [first]);
+  useLayoutEffect(() => {
+    if (vanafKaart && start) reis.current = filmreis(root.current, spelerOp(first), miniatuur?.(start));
+    return () => reis.current?.opruimen();
+  }, [first, miniatuur, spelerOp, start, vanafKaart]);
+  useLayoutEffect(() => {
+    if ((gi !== eersteGroep.current || active !== first) && root.current?.dataset.filmReis === "heen") reis.current?.opruimen();
+  }, [active, first, gi]);
 
   // Welke video staat in beeld (≥60%)?
   useEffect(() => {
@@ -274,7 +299,7 @@ export function Feed({
         aria-modal="true"
         aria-label={`${label}: video ${active + 1} van ${items.length}`}
         onAnimationEnd={(e) => {
-          if (e.target === root.current && closing) rondAf();
+          if (e.target === root.current && closing && root.current.dataset.filmReis !== "terug") rondAf();
         }}
       >
         <div className={`feed-scroll ${gi ? "g1" : "g0"}`} id="feed-paneel" role={gs ? "tabpanel" : undefined} key={gi} ref={scroller} tabIndex={-1}>
