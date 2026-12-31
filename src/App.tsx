@@ -422,9 +422,11 @@ export default function App() {
   ) : null;
   const zoekLeeg = zoekt ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} onWisFilters={gekozen.length ? wisZoekFilters : undefined} /> : filterLeeg;
   const lijstItems = zoekt ? zoekUitkomst : uitkomst?.items ?? [];
+  // De route is al bekend voordat de lazy Redactie zich meldt (#1667).
+  const geenRubriek = !!route.bewaard || !!verlaatBewaard;
   const rubriekenBalk = zoekt || route.rubrieken ? null : (
     <RubriekenBalk>
-      <Tabs data={data} view={view} onChange={setView} horizontaal geen={!!verlaatBewaard} />
+      <Tabs data={data} view={view} onChange={setView} horizontaal geen={geenRubriek} />
       {!isVideo && filterBalk}
       {filterNote}
     </RubriekenBalk>
@@ -437,7 +439,7 @@ export default function App() {
           {!zoekt && <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>}
           {rubriekenBalk}
           {filterBlad}
-          <div id="rubriek-paneel" className="nf-panel" role={zoekt || verlaatBewaard ? undefined : "tabpanel"} aria-labelledby={zoekt || verlaatBewaard ? undefined : rubriekTabId(view)}>
+          <div id="rubriek-paneel" className="nf-panel" role={zoekt || geenRubriek ? undefined : "tabpanel"} aria-labelledby={zoekt || geenRubriek ? undefined : rubriekTabId(view)}>
           <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}

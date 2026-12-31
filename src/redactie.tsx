@@ -121,7 +121,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       vorigeHash = window.location.hash;
       setDirect(directeLink());
       if (opBewaard()) { setModus("bewaard"); setOpenBewaard(null); window.scrollTo(0, 0); requestAnimationFrame(() => kop.current?.focus()); }
-      else setModus((m) => m === "bewaard" ? (rubrieken ? "rubrieken" : "vandaag") : m);
+      else setModus((m) => m === "bewaard" || (m === "feed" && feedVanuit.current === "bewaard") ? (rubrieken ? "rubrieken" : "vandaag") : m);
     };
     window.addEventListener("popstate", volg);
     window.addEventListener("hashchange", volg);

@@ -5,6 +5,12 @@ import { test, expect } from "@playwright/test";
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/1469-meting/data.json", import.meta.url), "utf8"));
 const MAP = process.env.BEWAARD_SCREENSHOTS;
 
+// Via de gewone tabvolgorde, zodat een onbereikbare rubriekenbalk de test laat falen.
+const tabNaar = async (page, doel, toets = "Tab") => {
+  for (let i = 0; i < 40 && !(await doel.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press(toets);
+  await expect(doel).toBeFocused();
+};
+
 test.describe("regressie #1667: geen rubriek op Bewaard", () => {
   test.beforeEach(async ({ page }) => {
     const nu = Date.now();
@@ -39,7 +45,7 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
       await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
       if (MAP) await page.screenshot({ path: `${MAP}/${breedte}-${thema}.png` });
       // Toetsenbord: Home blijft bereikbaar en Enter gaat naar Home.
-      await home.focus();
+      await tabNaar(page, home);
       await page.keyboard.press("Enter");
       await expect(home).toHaveAttribute("aria-selected", "true");
       await expect(bewaard).toHaveCount(0);
@@ -53,12 +59,41 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
           await expect(tab).toHaveAttribute("aria-selected", "true");
           await nav.click();
           await geenRubriek();
-          await tab.focus();
+          await tabNaar(page, tab, "Shift+Tab");
           await page.keyboard.press("Enter");
           await expect(tab).toHaveAttribute("aria-selected", "true");
           await expect(bewaard).toHaveCount(0);
         }
       }
+    });
+  }
+
+  test("Home is niet gemarkeerd terwijl Redactie nog laadt", async ({ page }) => {
+    let laad;
+    const wacht = new Promise((r) => { laad = r; });
+    await page.route("**/src/redactie.tsx*", async (r) => { await wacht; await r.continue(); });
+    await page.goto("/#/bewaard", { waitUntil: "commit" });
+    const tabs = page.getByRole("tablist", { name: "Rubrieken" });
+    await expect(page.locator(".redactie-laden")).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
+    await expect(tabs.locator('[aria-selected="true"]')).toHaveCount(0);
+    await expect(page.getByRole("tabpanel")).toHaveCount(0);
+    laad();
+    await expect(page.getByRole("heading", { name: "Bewaard voor later", level: 1 })).toBeVisible();
+  });
+
+  for (const weg of ["Home-tab", "logo"]) {
+    test(`${weg} sluit de leesstand van Bewaard`, async ({ page }) => {
+      await page.goto("/#/bewaard");
+      await page.getByRole("button", { name: "Eén voor één lezen" }).click();
+      const terug = page.getByRole("button", { name: "Terug naar overzicht" });
+      await expect(terug).toBeVisible();
+      const home = page.getByRole("tablist", { name: "Rubrieken" }).getByRole("tab", { name: "Home", exact: true });
+      if (weg === "logo") await page.getByRole("link", { name: "Nieuws in het kort, naar de voorpagina" }).click();
+      else await home.click();
+      await expect(terug).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toHaveCount(0);
+      await expect(home).toHaveAttribute("aria-selected", "true");
     });
   }
 
