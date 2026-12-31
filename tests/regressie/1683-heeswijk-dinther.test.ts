@@ -164,6 +164,35 @@ try {
   assert.ok((await (await detail(context(nieuwPad))).text()).includes(`<p>${derdeTekst}</p>`));
   await wachtOpCache();
 
+  // Een tweede isolate slaat een correctie op terwijl de eerste nog oudere KV-data leest.
+  nu += 121_000;
+  const oudereVooraf = voorafTekst(dag, derdeTag, derdeBody);
+  let kvGestart!: () => void, geefOudeData!: (vooraf: string) => void;
+  const kvLeest = new Promise<void>((klaar) => { kvGestart = klaar; });
+  const traagKvAntwoord = new Promise<string>((klaar) => { geefOudeData = klaar; });
+  const traag = context("/data.json");
+  const trageLijst = lijst({ ...traag, env: { ...env, NIEUWS: { get: async (key: string) => {
+    if (key !== "data-vooraf") return env.NIEUWS.get(key);
+    kvGestart();
+    return traagKvAntwoord;
+  } } } });
+  try {
+    await kvLeest;
+    const [sleutel, oudeEntry] = [...cache].find(([url]) => url.includes("/data.json?_ec="))!;
+    const headers = new Headers(oudeEntry.headers);
+    headers.set("ETag", tweedeTag);
+    headers.set("X-Edge-Tot", String(nu + 120_000));
+    headers.set("X-Edge-Hard", String(nu + 420_000));
+    cache.set(sleutel, new Response(tweedeBody, { headers }));
+    assert.equal((await lijst(context("/data.json"))).headers.get("ETag"), tweedeTag);
+  } finally { geefOudeData(oudereVooraf); }
+  const naTrageVerversing = await trageLijst;
+  assert.equal(naTrageVerversing.headers.get("ETag"), tweedeTag);
+  assert.equal((await naTrageVerversing.json()).items[0].samenvatting, tweedeTekst);
+  assert.equal((await lijst(context("/data.json"))).headers.get("ETag"), tweedeTag);
+  assert.ok((await (await detail(context(nieuwPad))).text()).includes(`<p>${tweedeTekst}</p>`));
+  await wachtOpCache();
+
   nu += 421_000;
   vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody);
   const nieuw = await lijst(context("/data.json"));

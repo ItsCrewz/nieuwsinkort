@@ -6,3 +6,4 @@
 - Bij een herziening met te korte of lege RSS-tekst gebruikt de Worker de gecachete artikeltekst voor de samenvatting en feitencontrole (#1683).
 - Lijst en detail schakelen ook bij gelijktijdige edgecache-schrijfacties over op dezelfde verse versie. Korte RSS-correcties krijgen voorrang binnen de invoerlimiet voor samenvatting en feitencontrole (#1683).
 - Bij een herziening bereiken alle gewijzigde koppen en RSS-teksten de samenvatter en de feitencontrole, ongeacht de positie van de bron (#1683).
+- Een trage verversing neemt de verse dagdata over als een andere isolate die tijdens het ophalen al heeft opgeslagen (#1683).
