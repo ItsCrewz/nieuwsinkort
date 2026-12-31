@@ -465,7 +465,7 @@ iframe.f-media{opacity:1}
 .app-feed:has(.redactie) .shell{height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .nf-main,.app-feed:has(.redactie) .nf-panel{display:block}
 .app-feed:has(.redactie) .nf-tabs{position:sticky;top:calc(var(--hh) + env(safe-area-inset-top));z-index:var(--z-tabs)}
-.nf-tabs{background:var(--glass);backdrop-filter:blur(8px) saturate(1.6)}
+.nf-tabs{background:var(--glass);backdrop-filter:blur(20px) saturate(1.6)}
 .nf-tabs .wrap{max-width:var(--page-max);padding-inline:var(--page-pad)}
 .app-feed .tabs{margin:0;padding:4px 0 8px;background:transparent}
 .seg{background:none;box-shadow:none;padding:0;gap:8px;overflow:visible}

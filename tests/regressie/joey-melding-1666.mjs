@@ -26,6 +26,7 @@ for (const [width, height] of [[375, 667], [768, 1024], [1280, 800]]) {
         });
         const melding = page.locator(".melding[role=status][aria-live=polite]");
         const knop = page.getByRole("button", { name: `Bewaar bericht: ${voorbeeld.kop}` }).first();
+        let stopMeting;
         try {
           await page.goto("/#/", { waitUntil: "domcontentloaded" });
           await aangevraagd.promise;
@@ -45,12 +46,28 @@ for (const [width, height] of [[375, 667], [768, 1024], [1280, 800]]) {
           await expect(melding).toBeInViewport();
           await expect(melding).toBeEmpty();
           await expect(melding).toHaveCSS("opacity", "0");
+          // Bewaar elke zichtbare tussenstand, ook als de lege pil meteen weer verdwijnt.
+          stopMeting = await melding.evaluateHandle((el) => {
+            let hoogsteOpacity = 0;
+            let frame;
+            function meet() {
+              hoogsteOpacity = Math.max(hoogsteOpacity, Number(getComputedStyle(el).opacity));
+              frame = requestAnimationFrame(meet);
+            }
+            meet();
+            return async () => {
+              await new Promise((klaar) => requestAnimationFrame(klaar));
+              cancelAnimationFrame(frame);
+              return hoogsteOpacity;
+            };
+          });
         } finally {
           vrijgave.resolve();
         }
 
         await expect(melding).toHaveCSS("transition-property", "opacity, transform");
-        await expect(melding).toHaveCSS("opacity", "0");
+        expect(await stopMeting.evaluate((stop) => stop()), "de lege melding blijft verborgen tijdens het toepassen van de CSS").toBe(0);
+        await stopMeting.dispose();
         if (reducedMotion === "reduce") {
           const duur = await melding.evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration));
           expect(duur).toBeLessThan(0.001);
