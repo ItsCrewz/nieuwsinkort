@@ -29,22 +29,22 @@ try {
 
   // Cache API: eerste aanvraag leest KV en schrijft de cache, de tweede niet; query telt niet mee
   let r = await bezoek(env, pad, wu); await Promise.all(pending);
-  assert.equal(r.status, 200); assert.equal(tel.reads, 1); assert.equal(puts, 1);
-  assert.equal(r.headers.get("cache-control"), "public, max-age=300, stale-while-revalidate=600");
+  assert.equal(r.status, 200); assert.equal(tel.reads, 1); assert.equal(puts, 2);
+  assert.equal(r.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   const tag = r.headers.get("etag")!; assert.ok(tag);
   r = await bezoek(env, `${pad}?fbclid=abc&utm_source=x`, wu);
-  assert.equal(r.status, 200); assert.equal(tel.reads, 1, "tweede aanvraag uit cache: geen KV-read"); assert.equal(puts, 1);
+  assert.equal(r.status, 200); assert.equal(tel.reads, 1, "tweede aanvraag uit cache: geen KV-read"); assert.equal(puts, 2);
   assert.ok((await r.text()).includes(`<link rel="canonical" href="https://nieuwsinkort.nl${pad}" />`), "canonical zonder query");
   r = await bezoek(env, pad, wu, { "If-None-Match": tag }); assert.equal(r.status, 304); assert.equal(tel.reads, 1);
   // meerdere tags, zwakke vergelijking en wildcard (cachetreffer); niet-passend geeft 200 met inhoud en cacheheaders
   const sterk = tag.replace(/^W\//, "");
   for (const kop of [`"x", ${tag}`, sterk, `"x" , ${tag}, "y"`, "*"]) { r = await bezoek(env, pad, wu, { "If-None-Match": kop }); assert.equal(r.status, 304, kop); assert.equal(r.headers.get("etag"), tag); }
   r = await bezoek(env, pad, wu, { "If-None-Match": "foo*" }); assert.equal(r.status, 200, "losse * is geen wildcard");
-  r = await bezoek(env, pad, wu, { "If-None-Match": '"a", W/"b"' }); assert.equal(r.status, 200); assert.ok((await r.text()).length > 100); assert.match(r.headers.get("cache-control")!, /^public, max-age=\d+, stale-while-revalidate=600$/);
+  r = await bezoek(env, pad, wu, { "If-None-Match": '"a", W/"b"' }); assert.equal(r.status, 200); assert.ok((await r.text()).length > 100); assert.equal(r.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   // vers gegenereerd pad (lege cache)
   for (const [kop, status] of [[`"x", ${tag}`, 304], [sterk, 304], ["*", 304], ['"a", "b"', 200]] as const) {
     opslag.clear(); r = await bezoek(env, pad, wu, { "If-None-Match": kop }); await Promise.all(pending);
-    assert.equal(r.status, status, `vers ${kop}`); assert.equal(r.headers.get("etag"), tag); assert.equal(r.headers.get("cache-control"), "public, max-age=300, stale-while-revalidate=600");
+    assert.equal(r.status, status, `vers ${kop}`); assert.equal(r.headers.get("etag"), tag); assert.equal(r.headers.get("cache-control"), "public, max-age=0, must-revalidate");
     if (status === 200) assert.ok((await r.text()).length > 100);
   }
   opslag.clear(); await bezoek(env, pad, wu); await Promise.all(pending);
@@ -69,6 +69,7 @@ try {
   r = await bezoek(env2, `/bericht/${dag}/zzzzzzzz-niet`, wu);
   assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "/"); assert.equal(r.headers.get("cache-control"), "no-store"); assert.equal(r.headers.get("x-robots-tag"), "noindex");
   // dataset van een andere dag is tijdelijk onvolledig
+  opslag.clear();
   const envOud = maakEnv("2026-11-03", [item], { reads: 0 }); zet("2026-11-04T12:00:00Z");
   r = await bezoek(envOud, pad, wu); assert.equal(r.status, 503); assert.equal(r.headers.get("cache-control"), "no-store");
   // ongeldig: 404
@@ -76,6 +77,7 @@ try {
 
   // grens 06:00 (winter, UTC+1): gisteren leeft tot 05:59 Amsterdam
   const grens = async (nuIso: string, dagPad: string, verwacht: number) => {
+    opslag.clear();
     zet(nuIso); const t = { reads: 0 };
     const res = await bezoek(maakEnv(dagPad, [{ ...item }], t), artikelPad(item, dagPad), wu);
     assert.equal(res.status, verwacht, `${nuIso} voor ${dagPad}`);
@@ -101,12 +103,15 @@ try {
   await grens("2026-11-04T23:30:00Z", "2026-11-04", 200); // 00:30 op 05-11, gisteren < 06:00
   zet("2026-11-04T12:00:00Z");
 
-  // ruw en politiek: noindex en geen letterlijke feedtekst in beschrijving of body
-  for (const extra of [{ ruw: true }, { cat: "politiek" }]) {
-    const x = { ...item, ...extra, ai: "Letterlijke feedtekst.", samenvatting: "Meer letterlijke feedtekst.", punten: ["Letterlijk punt"] };
-    const h = berichtHtml(sjabloon, x, dag);
-    assert.ok(/<meta name="robots" content="noindex"/.test(h)); assert.ok(!h.includes("Letterlijke feedtekst")); assert.ok(!h.includes("Letterlijk punt"));
-  }
+  // Politieke artikelen houden hun gecontroleerde tekst en blijven noindex.
+  const politiek = { ...item, cat: "politiek" };
+  const politiekeHtml = berichtHtml(sjabloon, politiek, dag);
+  assert.match(politiekeHtml, /<meta name="robots" content="noindex"/);
+  assert.ok(politiekeHtml.includes(`<p>${item.samenvatting}</p>`));
+  assert.doesNotMatch(berichtHtml(sjabloon, { ...item, ruw: true }, dag), /<p>Eigen samenvatting/);
+  const politiekePagina = await bezoek(maakEnv(dag, [politiek], { reads: 0 }), pad, wu);
+  assert.equal(politiekePagina.status, 200);
+  assert.ok((await politiekePagina.text()).includes(`<p>${item.samenvatting}</p>`));
   assert.ok(berichtHtml(sjabloon, item, dag).includes("max-image-preview:large"));
   // eigen logo als og:image, nooit de bronfoto; ongeldige t geeft geen crash
   const h = berichtHtml(sjabloon, { ...item, t: "geen-datum", beelden: ["https://bron.nl/foto.jpg"] } as any, dag);

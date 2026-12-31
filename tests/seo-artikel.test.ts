@@ -14,9 +14,9 @@ assert.ok(beschrijving(lang).length <= 156 && beschrijving(lang).endsWith("…")
 assert.equal(beschrijving("Kort."), "Kort.");
 for (const t of [lang, "a".repeat(300), "woord ".repeat(60), `${"x".repeat(150)} ${"y".repeat(30)}`]) assert.ok(beschrijving(t).length <= 155, "hooguit 155 tekens incl. …");
 assert.ok(!beschrijving(`${"x".repeat(150)} ${"y".repeat(30)}`).includes("y"), "knip op spatie");
-const kaal = berichtHtml(sjabloon, { kop: "Unieke kop zonder tekst", cat: "nl", bronnen: [{ site: "NOS", href: "https://nos.nl/z" }] }, dag);
+const kaal = berichtHtml(sjabloon, { geverifieerd: true, kop: "Unieke kop zonder tekst", cat: "nl", bronnen: [{ site: "NOS", href: "https://nos.nl/z" }] }, dag);
 assert.ok(kaal.includes('name="description" content="Unieke kop zonder tekst"'), "unieke description zonder ai/samenvatting");
-assert.ok(berichtHtml(sjabloon, { kop: "K", cat: "nl", punten: ["Eerste punt"], bronnen: [] }, dag).includes('content="Eerste punt"'));
+assert.ok(berichtHtml(sjabloon, { geverifieerd: true, kop: "K", cat: "nl", punten: ["Eerste punt"], bronnen: [] }, dag).includes('content="Eerste punt"'));
 assert.ok(!berichtHtml(sjabloon, { kop: "Ruw", ruw: true, bronnen: [] }, dag).includes("Unieke"), "noindex houdt generieke zin");
 const html = berichtHtml(sjabloon, item, dag, [ander]);
 const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);

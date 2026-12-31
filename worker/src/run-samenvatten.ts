@@ -157,36 +157,29 @@ export async function routine(c: RunCtx) {
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
-  const rss: Record<string, string> = {}, art: Record<string, string> = {}, feed: Record<string, string> = {};
+  const rss: Record<string, string> = {}, art: Record<string, string> = {};
   k.c.slice(0, 4).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
     rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
-    if (b.feedTekst) feed[id] = bronTekstKern(b.feedTekst);
     if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
     }
   });
-  return { rss, art, ...(Object.keys(feed).length ? { feed } : {}) };
+  return { rss, art };
 }
 
 function vergelijkBron(oud: BronVersie, nieuw: BronVersie): { rss: boolean; art: string[] } {
   return {
-    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h) || gewijzigdeFeed(oud, nieuw).size > 0,
+    rss: Object.entries(nieuw.rss).some(([id, h]) => id in oud.rss && oud.rss[id] !== h),
     art: Object.entries(nieuw.art).filter(([id, h]) => id in oud.art && oud.art[id] !== h).map(([id]) => id),
   };
-}
-
-function gewijzigdeFeed(oud: BronVersie, nieuw: BronVersie): Set<string> {
-  const basis = oud.feed || {};
-  return new Set(Object.entries(nieuw.feed || {}).filter(([id, h]) => id in basis && basis[id] !== h).map(([id]) => id));
 }
 
 /** Nieuwe bronnen en voor het eerst opgehaalde artikelteksten worden het uitgangspunt; ontbrekende cache wist geen eerdere vingerafdruk. */
 function vulBronAan(oud: BronVersie, nieuw: BronVersie): void {
   for (const [id, h] of Object.entries(nieuw.rss)) if (!(id in oud.rss)) oud.rss[id] = h;
   for (const [id, h] of Object.entries(nieuw.art)) if (!(id in oud.art)) oud.art[id] = h;
-  if (oud.feed) for (const [id, h] of Object.entries(nieuw.feed || {})) oud.feed[id] ??= h;
 }
 
 function routineSleutel(c: RunCtx, i: any): string {
@@ -195,12 +188,12 @@ function routineSleutel(c: RunCtx, i: any): string {
 
 function routineVersie(c: RunCtx, r: NonNullable<RunCtx["routineClusters"]>[number]): BronVersie {
   const v = bronVersieVan(c, r.k);
-  if (r.zonderFeed) { v.rss = {}; v.feed = {}; }
+  if (r.zonderFeed) v.rss = {};
   return v;
 }
 
 function kloonVersie(v: BronVersie): BronVersie {
-  return { rss: { ...v.rss }, art: { ...v.art }, ...(v.feed ? { feed: { ...v.feed } } : {}) };
+  return { rss: { ...v.rss }, art: { ...v.art } };
 }
 
 /** Leg de eerste bekende bronversie van elk routineartikel vast. */
@@ -385,8 +378,8 @@ export async function samenvattingen(c: RunCtx) {
     // Ook een gecachete som wordt gecontroleerd (#476): een slechte telt als afwezig (en wordt binnen de normale caps opnieuw gemaakt), slechte punten vallen weg.
     const bronTekstVan = (k: Cluster) => {
       const l = normLink(k.c[0].href);
-      const art = st.art?.[l]?.join("\n") || c.artVooraf.get(l) || "";
-      return [...k.c.slice(0, 4).flatMap((b) => [b.t, b.s, b.feedTekst]), art].filter(Boolean).join("\n");
+      const art = st.art?.[l]?.join(" ") || c.artVooraf.get(l) || "";
+      return [k.c.slice(0, 4).map((b) => `${b.t || ""} ${b.s || ""}`).join(" "), art].filter(Boolean).join(" ");
     };
     c.bronTekstVan = bronTekstVan;
     const zuiver = (som: (Sum & { at: number }) | null | undefined, bron?: string) => som && !isWeigering(som) ? zuiverSom(som, bron) : null;
@@ -436,9 +429,7 @@ export async function samenvattingen(c: RunCtx) {
       }
       vulBronAan(s.bronVersie, versie);
       // Nieuwe samenvattingen met extra invoer blijven controleerbaar als het feeditem verdwijnt.
-      const schoon = zuiver(s, s.extraInvoer ? bt + "\n" + s.extraInvoer : bt);
-      // Punten weglaten kan, maar de zelfstandig gecontroleerde kop, kern en samenvatting moeten exact gelijk blijven.
-      if (!schoon || schoon.kop !== s.kop || schoon.ai !== s.ai || schoon.samenvatting !== s.samenvatting) return null;
+      const schoon = zuiver(s, bt) || (s.extraInvoer ? zuiver(s, bt + " " + s.extraInvoer) : null);
       if (k.c[0] && alleenTekst(k.c[0].href)) {
         const eerste = k.c[0], p = primairVan(eerste.href);
         if (!schoon || s.geenNieuws || !p) return null;
@@ -524,7 +515,6 @@ export async function budget(c: RunCtx) {
     c.runBudget = runBudget;
     const tier0 = tier();
     usage.kleinModel = SMALL;
-    usage.magCloudflare = () => tier() < 4 && usage.llm?.cloudflare !== false;
     usage.magKlein = () => tier() < 4 && usage.neurons < runBudget && usage.llm?.cloudflare !== false;
     usage.magRetry = () => tier() === 1 && usage.neurons < runBudget; // retry na timeout alleen in de ruimste tier en binnen het runplafond (#873)
     c.runCapped = false;
@@ -627,37 +617,18 @@ export async function budget(c: RunCtx) {
         }
       }
       const extraGebruikt = tekst !== oorspronkelijkeTekst;
-      const versie = vorige?.bronVersie ? bronVersieVan(c, k) : null;
-      const wijziging = vorige?.bronVersie && versie ? vergelijkBron(vorige.bronVersie, versie) : null;
-      const veranderdeFeeds = vorige?.bronVersie && versie && wijziging?.rss ? gewijzigdeFeed(vorige.bronVersie, versie) : new Set<string>();
-      const bronId = (b: (typeof cs)[number]) => tekstHash(normLink(b.href));
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
         // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
-        const artikelen = cs.slice(0, 3).filter((b, idx) => !verzamelUrl(b.href) && (wijziging ? wijziging.art.includes(bronId(b)) : idx === 0))
+        const gewijzigd = vorige?.bronVersie ? new Set(vergelijkBron(vorige.bronVersie, bronVersieVan(c, k)).art) : null;
+        const artikelen = cs.slice(0, 3).filter((b, idx) => !verzamelUrl(b.href) && (gewijzigd ? gewijzigd.has(tekstHash(normLink(b.href))) : idx === 0))
           .map((b) => artikelTekstCache(st, normLink(b.href)) || c.artVooraf.get(normLink(b.href)) || "").filter(Boolean);
         if (artikelen.length) {
           const per = Math.floor(1500 / artikelen.length);
           const actueel = artikelen.map((a) => kortBronTekstAf([a], per)).join(" // ");
-          tekst = actueel;
+          tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, 900) : "");
         }
       }
-      const nieuweFeeds = cs.filter((b) => {
-        const bid = bronId(b);
-        return !wijziging?.art.includes(bid) && (veranderdeFeeds.has(bid) ||
-          (!!vorige?.bronVersie?.rss[bid] && vorige.bronVersie.rss[bid] !== versie?.rss[bid]));
-      });
-      if (nieuweFeeds.length) {
-        const per = Math.floor(1500 / nieuweFeeds.length);
-        const actueel = nieuweFeeds.map((b) => {
-          const beschrijving = veranderdeFeeds.has(bronId(b)) ? b.feedTekst : invoerBijKop(b.s, b.href);
-          return kortBronTekstAf([beschrijving || ""], per);
-        });
-        tekst = [wijziging?.art.length ? tekst : "", ...actueel].filter(Boolean).join(" // ");
-      }
-      const titels = wijziging?.art.length || nieuweFeeds.length
-        ? nieuweFeeds.filter((b) => !veranderdeFeeds.has(bronId(b))).map((b) => b.t)
-        : [...new Set(cs.map((b) => b.t))].slice(0, 3);
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((b) => b.site))], titels, tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set(cs.map((c) => c.t))].slice(0, 3), tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};
@@ -688,7 +659,8 @@ export async function budget(c: RunCtx) {
           if (controleUitval.has(i + 1)) {
             c.controleUitval ||= new Set<string>();
             c.controleUitval.add(k.key);
-            // Bewaar de oude bronversie zodat ook de volgende run de bronwijziging herkent.
+            // Oude ongecontroleerde cache blijft verborgen en kan de volgende run opnieuw worden gecontroleerd.
+            if (c.herzienClusters?.has(k.key)) verwijderOude(k);
             return;
           }
           if (afgekeurd.has(i + 1)) {

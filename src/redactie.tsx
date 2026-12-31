@@ -17,6 +17,7 @@ import { toonBewaard, bewaarId, bewaardSleutel, type BewaardBericht } from "./be
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { ams } from "./tijd";
 import { berichtHref, oudeBerichtIdUitHash } from "./berichtnavigatie";
+import { veiligeBronlink } from "./url";
 import { resultatenId } from "./zoekbalk";
 import { zoekFragment } from "./zoek";
 import { Suspense, lazy } from "react";
@@ -44,7 +45,7 @@ export function heroTekstInhoud(item: Pick<Item, "ai" | "samenvatting" | "punten
 
 function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", heleWoorden = false, herhaal = false, gemengd = false, bewaard }: { item: Item; hero?: boolean; compact?: boolean; rij?: boolean; bionic: boolean; dag: string; onOpen: OpenFn; query?: string; heleWoorden?: boolean; herhaal?: boolean; gemengd?: boolean; bewaard?: BewaardBericht }) {
   const id = bewaard ? bewaardSleutel(bewaard) : bewaarId(item);
-  const click = useOpen(id, onOpen);
+  const click = useOpen(id, onOpen, herhaal);
   const verborgen = !!bewaard && (bewaard.status === "ingetrokken" || !!bewaard.ontbreekt);
   const fotoUrls = fotos(item);
   const [beeldWeg, setBeeldWeg] = useState(false);
@@ -57,7 +58,7 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
   const fragment = rij && query.trim() ? zoekFragment(item, query, [item.kop], undefined, heleWoorden) : null;
   const ouder = rij && query && item.t && ams(item.t).iso !== dag ? ams(item.t).iso : "";
   return <article className={tekstHero ? `verhaal nc held-tekst${heroInhoud?.kort ? " held-kort" : ""}` : `verhaal nc ${hero ? "held" : "kaart"} ${rij ? "rij" : ""} ${compact ? "kort" : ""} ${herhaal ? "besproken-herhaal" : ""} ${beeld ? "" : "geenbeeld"}`} data-id={id}>
-    <a className="verhaal-link" href={bewaard ? `#/bericht/${id}` : berichtHref(id)} onClick={click} onPointerDown={laadDetail} onFocus={() => { void laadDetail(); }}>
+    <a className="verhaal-link" href={item.alleenLink && !verborgen ? veiligeBronlink(item.bronnen) : bewaard ? `#/bericht/${id}` : berichtHref(id)} onClick={item.alleenLink && !verborgen ? undefined : click} onPointerDown={item.alleenLink ? undefined : laadDetail} onFocus={item.alleenLink ? undefined : laadDetail}>
       {beeld ? hero ? <Beelden urls={fotoUrls.slice(0, 1)} eager className="held-beeld" onLeeg={opLeeg} /> : <Thumb urls={fotos(item)} /> : null}
       <div className="verhaal-tekst">
         {rij ? <>
@@ -146,7 +147,8 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const directBewaard = direct && !data.items.some((i) => bewaarId(i) === direct || itemKey(i) === direct)
     ? lijst.find((b) => bewaardSleutel(b) === direct || bewaarId(b.item) === direct || itemKey(b.item) === direct)
     : undefined;
-  const bewaard = directBewaard ?? (!zoeken ? lijst.find((b) => bewaardSleutel(b) === openBewaard) : undefined);
+  const gekozenBewaard = directBewaard ?? (!zoeken ? lijst.find((b) => bewaardSleutel(b) === openBewaard) : undefined);
+  const bewaard = gekozenBewaard?.item.alleenLink && gekozenBewaard.status !== "ingetrokken" && !gekozenBewaard.ontbreekt ? undefined : gekozenBewaard;
   const [lead, ...rest] = sorted;
   const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
   const verder = rest.filter((i) => !besproken.includes(i));
@@ -182,6 +184,32 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const titel = modus === "bewaard" ? "Bewaard voor later" : modus === "rubrieken" ? "Jouw rubrieken" : view === "alles" ? "Vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL];
   const startKnop = !zoeken && <button className="textbtn leesknop" type="button" onClick={() => kies("feed")}><Icon name="layers" />Eén voor één lezen</button>;
   const voorpagina = modus === "vandaag" && !zoeken && !zoekterm.trim() && !!lead;
+  const raster = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!raster.current || typeof ResizeObserver === "undefined" || !globalThis.CSS?.supports?.("content-visibility", "auto")) return;
+    // Reserveer de gemeten hoogte voordat de browser een hele kaart buiten beeld mag overslaan.
+    const hoogtes = new Map<HTMLElement, number>();
+    let frame = 0;
+    const maten = new ResizeObserver((kaarten) => {
+      for (const { target, contentRect } of kaarten) {
+        if (!contentRect.height || !(target instanceof HTMLElement)) continue;
+        hoogtes.set(target, contentRect.height);
+      }
+      if (!frame && hoogtes.size) frame = requestAnimationFrame(() => {
+        frame = 0;
+        for (const [kaart, hoogte] of hoogtes) {
+          kaart.style.containIntrinsicBlockSize = `auto ${hoogte}px`;
+          kaart.style.contentVisibility = "auto";
+          maten.unobserve(kaart);
+        }
+        hoogtes.clear();
+      });
+    });
+    for (const kaart of raster.current.children) {
+      if (kaart instanceof HTMLElement && !kaart.style.contentVisibility) maten.observe(kaart);
+    }
+    return () => { maten.disconnect(); cancelAnimationFrame(frame); };
+  }, [voorpagina, sorted, limiet]);
   const feedTitel = feedVanuit.current === "bewaard" ? "Bewaard voor later" : zoekterm.trim() ? "Zoekresultaten" : view === "alles" ? "Verder vandaag" : CAT_LABEL[view as keyof typeof CAT_LABEL];
   return <>
     {modus === "feed" && !(direct && bewaard) ? <div className="redactie-feed"><div className="redactie-terug"><h1 className="kop" ref={kop} tabIndex={-1}>{feedTitel}</h1><button type="button" className="textbtn leesknop" onClick={() => kies(feedVanuit.current)}><Icon name="grid" />Terug naar overzicht</button></div>{feedVanuit.current === "bewaard" && isValidElement<Record<string, unknown>>(children) ? cloneElement(children, {
@@ -207,7 +235,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
       {voorpagina && lead ? <>
         <div className="bento"><Verhaal item={lead} hero bionic={bionic} dag={dag} onOpen={onOpen} /><section className="besproken" aria-label="Meest besproken"><h2>Meest besproken</h2>{besproken.map((it) => <Verhaal key={bewaarId(it)} item={it} compact bionic={bionic} dag={dag} onOpen={onOpen} />)}</section></div>
         <div className="leesrij leesrij-sectie"><h2 className="kop sectiekop">Verder vandaag</h2>{startKnop}</div>
-        <div className="redactie-raster">{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij gemengd={view === "alles"} herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
+        <div className="redactie-raster" ref={raster}>{verder.slice(0, MEDIUM).map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={onOpen} />)}{[...besproken, ...verder.slice(MEDIUM)].slice(0, limiet).map((it) => <Verhaal key={bewaarId(it)} item={it} rij gemengd={view === "alles"} herhaal={besproken.includes(it)} bionic={bionic} dag={dag} onOpen={onOpen} />)}</div>
         {rest.length > limiet + MEDIUM && <button className="btn redactie-meer" type="button" onClick={() => setLimiet(limiet + 24)}>Meer berichten tonen</button>}
       </> : <div className="redactie-raster" id={resultatenId} tabIndex={-1}>{modus === "bewaard" && lijst.length ? lijst.map((b) => <Verhaal key={bewaardSleutel(b)} item={b.item} bionic={bionic} dag={b.dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} bewaard={b} />) : lijstItems.length ? lijstItems.map((it) => <Verhaal key={bewaarId(it)} item={it} bionic={bionic} dag={dag} onOpen={open} query={zoekterm} heleWoorden={heleWoorden} rij={zoeken} gemengd={zoeken} />) : modus === "bewaard" ? <div className="empty"><Icon name="bookmark" /><strong>Nog niets bewaard</strong><p>Tik op het bladwijzericoon bij een bericht om het hier terug te lezen.</p><button type="button" className="textbtn" onClick={() => kies("vandaag")}>Naar het nieuws van vandaag</button></div> : empty}</div>}
       </>}

@@ -3,9 +3,8 @@ import { isPromptEcho } from "./ai";
 import { bevatMetaZin, bevatOpvulling, telefoonnummerFout, verzonnenCijfer } from "./somcheck";
 import { isWeigering } from "./weigering";
 import { verifieerSommen } from "./verificatie";
-import { eindigtNetjes } from "../../src/afkap";
+import { eindigtNetjes, eersteZin } from "../../src/afkap";
 import { overzichtMerk } from "../../src/overzicht-merk";
-import { tabZin } from "./tabsam";
 
 export { overzichtMerk };
 
@@ -19,6 +18,16 @@ export function deterministischeOverzichtFout(tekst: string, bron: string): stri
   if (telefoonnummerFout(som, bron)) return "verkeerd telefoonnummer vs bron";
   if (verzonnenCijfer(som, bron)) return "verzonnen cijfer vs bron";
   return null;
+}
+
+/** Gebruik een hele zin uit de samenvatting of val terug op de kop. */
+function tabZin(i: { kop: string; ai?: string }): string {
+  const hele = eersteZin(i.ai || "");
+  if (hele && hele.length <= 160) return hele.replace(/[.!?]+$/, ".");
+  const kop = (i.kop || "").replace(/\s+/g, " ").trim().replace(/[\s,:;–—-]+$/, "");
+  if (!kop) return hele;
+  if (kop.length <= 159) return /[.!?…]$/.test(kop) ? kop : `${kop}.`;
+  return `${kop.slice(0, 159).replace(/\s+\S*$/, "").replace(/[\s.,:;!?-]+$/, "")}…`;
 }
 
 /** Terugval bestaat alleen uit reeds gecontroleerde berichten. */

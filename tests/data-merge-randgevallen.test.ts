@@ -43,7 +43,7 @@ t("dubbele berichten via genormaliseerde bronlinks (www, https, query, slash, ho
     { geverifieerd: true, cat: "nl", kop: "Zonder bronnen", ai: "Korte uitleg zonder bronnen.", tijd: "10:00" },
     { geverifieerd: true, cat: "nl", kop: "Tweede bron dubbel", ai: "Korte uitleg tweede bron.", bronnen: [{ href: "https://x.nl/uniek" }, { href: "https://nos.nl/artikel/1?utm_source=2" }] }] };
   const out = merge(S, H);
-  assert.deepEqual(out.items.map((i: any) => i.kop), ["C", "Zonder bronnen", "A", "B"]);
+  assert.deepEqual(out.items.map((i: any) => i.kop), ["C", "Zonder bronnen", "A2", "B2"]);
   assert.equal(out.uur.nieuw, 2);
 });
 

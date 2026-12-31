@@ -73,7 +73,9 @@ export function useData() {
     }
   }, []);
   useEffect(() => {
-    load();
+    // De proefmount van StrictMode mag de eenmalige dagdata niet verbruiken.
+    const nummer = volgnummer.current;
+    queueMicrotask(() => { if (volgnummer.current === nummer) void load(); });
     // ververs als je terugkomt op het tabblad, en elk kwartier
     const onVis = () => { if (document.visibilityState === "visible" && Date.now() - laatsteLoad.current >= VIS_COOLDOWN_MS) void load(); };
     document.addEventListener("visibilitychange", onVis);

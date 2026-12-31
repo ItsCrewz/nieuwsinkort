@@ -3,12 +3,6 @@ import { isKleinModel } from "../../src/modellen";
 import { primairVan } from "../../src/primaire-bronnen";
 import { officieleUrl } from "../../src/aparte-kaart";
 
-export const VOORWAARDEN_INSTRUCTIE =
-  "Behoud bij elke claim de essentiële voorwaarden en beperkingen, ook als het veld los wordt getoond. " +
-  "Controleer wie wat beweert en behoud ontkenning en onzekerheid. Bij nood: behoud het onderscheid tussen spoed (112) en geen spoed. " +
-  "Bij gezondheid: behoud doelgroep, uitzonderingen en woorden als kan of vermoedelijk. Bij geld: behoud drempels, doelgroep en ingangs- of einddatum. " +
-  "Bij wetgeving: onderscheid een plan of wetsvoorstel, een aangenomen voorstel en een geldende wet.";
-
 export type VerifPaar = { id: number; bron: In; som: Sum };
 export type VerifOordeel = { ok: boolean; reden?: string };
 export type VerifResultaat =
@@ -43,8 +37,7 @@ export function verifPrompt(paren: VerifPaar[]): string {
     },
   }));
   return (
-    "Controleer kop, kern, samenvatting en ieder punt afzonderlijk. Keur het hele item af als één veld de bron sterker of ruimer maakt of als bewijs voor een claim ontbreekt. " +
-    VOORWAARDEN_INSTRUCTIE + " Bij tegenstrijdigheid gaat actuele artikeltekst voor op een oudere feedtitel of beschrijving.\n" +
+    "Controleer elke samenvatting streng op feitelijke juistheid, exacte nummers/telefoonnummers/data/bedragen, toeschrijving en afwezigheid van ongesourced commentaar of opvulling.\n" +
     (payload.some((p) => p.extraControle) ? "Volg per bericht ook de instructie in extraControle als dit veld aanwezig is.\n" : "") +
     'Antwoord als {"items":[{"id":1,"ok":true},{"id":2,"ok":false,"reden":"korte reden"}]}\n\n' +
     "Te controleren:\n" +
@@ -67,9 +60,8 @@ export function leesVerificatie(txt: string, verwacht: number[]): Map<number, Ve
   const toegestaan = new Set(verwacht);
   const uit = new Map<number, VerifOordeel>();
   for (const x of arr) {
-    const id = x?.id;
-    if (!toegestaan.has(id)) continue;
-    if (uit.has(id) || typeof x.ok !== "boolean") return null;
+    const id = Number(x?.id);
+    if (!toegestaan.has(id) || typeof x?.ok !== "boolean") continue;
     const reden = typeof x.reden === "string" ? x.reden.replace(/\s+/g, " ").trim().slice(0, 160) : undefined;
     uit.set(id, x.ok ? { ok: true } : { ok: false, reden: reden || "feitencontrole afgekeurd" });
   }
@@ -140,4 +132,4 @@ export function isGeverifieerd(s: Sum): boolean {
   return typeof s.geverifieerd === "string" && s.geverifieerd === verificatieMerk(s);
 }
 
-export type BronVersie = { rss: Record<string, string>; art: Record<string, string>; feed?: Record<string, string> };
+export type BronVersie = { rss: Record<string, string>; art: Record<string, string> };

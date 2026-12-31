@@ -8,14 +8,19 @@ import { ams } from "./tijd";
 type ItemLike = { id?: string; kop: string; bronnen?: { href: string }[] };
 const paden = new Map<string, string>();
 let dagVanData = "";
+let laatsteItems: ItemLike[] | undefined;
+let laatsteGeneratie: string | undefined;
 
 // Door App bijgewerkt zodra de dagdata er is.
 export function registreerBerichten(items: ItemLike[] | undefined, gegenereerd: string | undefined) {
+  if (items === laatsteItems && gegenereerd === laatsteGeneratie) return;
   const t = Date.parse(gegenereerd || "");
   if (!items || !Number.isFinite(t)) return;
   const dag = ams(t).iso;
   if (dag !== dagVanData) paden.clear();
   dagVanData = dag;
+  laatsteItems = items;
+  laatsteGeneratie = gegenereerd;
   for (const item of items) {
     const pad = artikelPad(item, dag);
     if (!pad) continue;

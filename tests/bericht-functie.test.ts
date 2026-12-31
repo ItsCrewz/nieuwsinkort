@@ -14,7 +14,7 @@ const item = { geverifieerd: true, kop: "Verdachten aangehouden", ai: "Eigen sam
 
 // Cache API-mock (Node heeft geen caches.default)
 const opslag = new Map<string, Response>(); let puts = 0;
-Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: { match: async (r: Request) => opslag.get(r.url)?.clone(), put: async (r: Request, res: Response) => { puts++; opslag.set(r.url, res); } } } });
+Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: { match: async (r: Request) => opslag.get(r.url)?.clone(), put: async (r: Request, res: Response) => { if (new URL(r.url).pathname.startsWith("/bericht/")) puts++; opslag.set(r.url, res); } } } });
 const pending: Promise<unknown>[] = [];
 const wu = (p: Promise<unknown>) => { pending.push(p); };
 
@@ -60,20 +60,24 @@ try {
 
   // onbekend of dubbelzinnig id: 302 naar / met noindex, nooit gecachet
   for (const [naam, items] of [["onbekend", [item]], ["dubbel", [{ ...item, id: "aaaaaaaa" }, { ...item, id: "aaaaaaaa", kop: "Andere kop" }]]] as [string, unknown[]][]) {
-    r = await bezoek(maakEnv({ items }), naam === "dubbel" ? "/bericht/2026-11-04/aaaaaaaa-kop" : "/bericht/2026-11-04/zzzzzzzz-kop");
+    opslag.clear(); r = await bezoek(maakEnv({ items }), naam === "dubbel" ? "/bericht/2026-11-04/aaaaaaaa-kop" : "/bericht/2026-11-04/zzzzzzzz-kop");
     assert.equal(r.status, 302, naam); assert.equal(r.headers.get("location"), "/"); assert.equal(r.headers.get("cache-control"), "no-store"); assert.equal(r.headers.get("x-robots-tag"), "noindex"); basis(r, naam);
   }
   assert.equal(puts, 0);
 
   // linkId en oudeLinkId op een bron: 301 naar het canonieke pad, query blijft behouden
+  opslag.clear();
   const metId = { ...item, id: linkId("https://ander.nl/anker") }, canoniek = artikelPad(metId, dag), href = item.bronnen[0].href;
+  opslag.clear();
   r = await bezoek(maakEnv({ items: [{ ...item, id: "ONGELDIG" }] }), pad);
   assert.equal(r.status, 200, "ongeldig opgeslagen id gebruikt dezelfde bronidentiteit als de client");
+  opslag.clear();
   for (const id of [linkId(href), oudeLinkId(href)]) {
     r = await bezoek(maakEnv({ items: [metId] }), `/bericht/${dag}/${id}-oud?utm=1`);
     assert.equal(r.status, 301, id); assert.equal(r.headers.get("location"), `${canoniek}?utm=1`); assert.equal(r.headers.get("cache-control"), "no-store"); assert.equal(r.headers.get("x-robots-tag"), null); basis(r, "301");
   }
   // een exacte id-treffer gaat vóór een bron-treffer
+  opslag.clear();
   const ander = { ...item, kop: "Andere", id: linkId(href), bronnen: [{ site: "X", href: "https://x.nl/z" }] };
   r = await bezoek(maakEnv({ items: [ander, { ...item, id: "bbbbbbbb" }] }), artikelPad(ander, dag)); assert.equal(r.status, 200);
 
@@ -84,6 +88,7 @@ try {
   zet("2026-11-04T12:00:00Z"); opslag.clear();
 
   // terugval naar de hash-route: niet-html, niet-ok, ontbrekend, fetch-fout of body-fout; query blijft behouden
+  opslag.clear();
   const putsTerugval = puts, hash = `/?q=1#/bericht/${linkId(href)}`;
   const kapot = new Response(new ReadableStream({ start(c) { c.error(new Error("afgebroken")); } }), { headers: { "Content-Type": "text/html" } });
   for (const [naam, sjabloon] of [
@@ -98,9 +103,9 @@ try {
   // succes: html, eigen headers, sjabloonheaders die niet kloppen verdwijnen, eigen cachebeleid
   opslag.clear(); const p0 = puts, env = maakEnv(); r = await bezoek(env, pad); await Promise.all(pending);
   assert.equal(r.status, 200); basis(r, "200"); assert.equal(r.headers.get("content-type"), "text/html; charset=utf-8");
-  assert.equal(r.headers.get("cache-control"), "public, max-age=300, stale-while-revalidate=600"); assert.match(r.headers.get("etag")!, /^W\/"[0-9a-f]{40}"$/);
+  assert.equal(r.headers.get("cache-control"), "public, max-age=0, must-revalidate"); assert.match(r.headers.get("etag")!, /^W\/"[0-9a-f]{40}"$/);
   assert.equal(r.headers.get("x-sjabloon"), "ja"); assert.equal(r.headers.get("content-length"), null); assert.equal(r.headers.get("cdn-cache-control"), null);
-  assert.equal(Number(r.headers.get(GELDIG_TOT)), klok + 300e3);
+  assert.equal(r.headers.get(GELDIG_TOT), null);
   const tekst = await r.text(); assert.ok(tekst.includes(`https://nieuwsinkort.nl${pad}`)); assert.ok(tekst.includes("Verdachten aangehouden"));
   assert.equal(puts, p0 + 1); assert.equal(env.tel.assets, 1, "alleen het sjabloon: de data komt uit KV data-vooraf");
   const tag = r.headers.get("etag")!;
@@ -111,7 +116,7 @@ try {
 
   // verlopen cache-item (X-Geldig-Tot voorbij) wordt genegeerd: opnieuw uit KV
   opslag.clear(); await bezoek(maakEnv(), pad); await Promise.all(pending);
-  klok += 301e3; const envNa = maakEnv(); r = await bezoek(envNa, pad); assert.equal(r.status, 200); assert.equal(envNa.tel.kv, 1, "verlopen item: opnieuw KV");
+  klok += 421e3; const envNa = maakEnv(); r = await bezoek(envNa, pad); assert.equal(r.status, 200); assert.equal(envNa.tel.kv, 1, "verlopen item: opnieuw KV");
   zet("2026-11-04T12:00:00Z");
 
   // dataset verloopt tijdens het ophalen (06:00 gisteren): 301 naar / en niets in de cache

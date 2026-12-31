@@ -20,11 +20,10 @@ try {
   assert.deepEqual(samen.bronnen, [bron, extra]);
   const ander = { ...item, kop: "Een ander verhaal", ai: "Verkeerde kern.", samenvatting: "Verkeerde samenvatting.", punten: ["Verkeerd punt"], beeld: "https://voorbeeld.nl/ander.jpg", beelden: ["https://voorbeeld.nl/ander2.jpg"], bronnen: [bron, extra] };
   const gedeeld = await lees(routine, { ...uur, items: [ander] });
-  assert.equal(gedeeld.items[0].ai, item.ai);
-  assert.equal(gedeeld.items[0].samenvatting, item.samenvatting);
-  assert.deepEqual(gedeeld.items[0].punten, item.punten);
-  assert.equal(gedeeld.items[0].beeld, undefined);
-  // Gedeelde bronlinks dragen sinds #1558 ook beelden van een Worker-bundel over.
+  assert.equal(gedeeld.items[0].kop, ander.kop);
+  assert.equal(gedeeld.items[0].ai, ander.ai);
+  assert.equal(gedeeld.items[0].samenvatting, ander.samenvatting);
+  assert.deepEqual(gedeeld.items[0].punten, ander.punten);
   assert.deepEqual(gedeeld.items[0].beelden, [ander.beelden[0], ander.beeld]);
   assert.deepEqual(gedeeld.items[0].bronnen, [bron, extra]);
   const tweedeBron = { site: "AD", href: "https://ad.nl/artikel/789" };

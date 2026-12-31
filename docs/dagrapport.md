@@ -87,11 +87,3 @@ De metingen bevatten geen passende KV-invoer van vóór selectie of opnamen om 1
 ## Rubrieken toetsen (#1620)
 
 Elke opname krijgt een rubriekmeting over de unieke kaarten van de volledige publieke respons. Het rapport toont de overeenstemming tussen twee automatische referenties, juistheid bij overeenstemming, de ondergrens over alle kaarten en de onbekenden. De Worker-uitvoer is vergelijkbaar met API en frontend als het manifest onder `kv.uur` een export van de bijbehorende uurgeneratie aanwijst. Methoden en historische resultaten staan bij de [rubriekmeting](rubriekmeting.md).
-
-## Automatische feitenmeting
-
-Draai `node scripts/meet-feiten.mjs <respons.json> [brontekst.json]` op een vaste dagelijkse opname of gebruik hetzelfde manifest als voor het dagrapport. Een opname in het manifest kan een extra pad `"brontekst": "bron-tekst.json"` bevatten. Dat bestand koppelt artikel-URL’s aan objecten met `tekst` en eventueel `volledig: true`. Gebruik die markering alleen als de opgeslagen tekst dezelfde bronversie volledig weergeeft. Het script doet geen netwerk- of AI-aanroepen. Het oude formaat met een lijst van aangeleverde beoordelingen blijft leesbaar.
-
-De datum van de respons bepaalt de vaste Amsterdamse dagvolgorde. Per stratum (nood, gezondheid, geld, wetgeving en overig) worden maximaal zes kaarten eerst getrokken. Vrije plaatsen gaan eerst naar de beschikbare gevoelige strata. De steekproef bevat hooguit 30 kaarten en voorkomt herhaling via ID, gedeelde bronlink of gelijke samenvatting.
-
-De automatische toets meldt concrete signalen zoals een verloren voorwaarde of een verwisseld cijfer. Alleen met volledige brontekst kunnen letterlijk gedekte tekstvelden automatisch slagen. Andere gevallen, onder meer parafrases zonder sluitend bewijs en ontbrekende brontekst, blijven onbekend. Een lege selectie heeft geen verificatiepercentage.

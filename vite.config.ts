@@ -57,6 +57,8 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    // Zonder polyfill blijft het hoofdbundel binnen budget; oudere browsers missen alleen de preload-hint.
+    modulePreload: { polyfill: false },
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       // CSS krijgt een eigen naampatroon: de edge cachete de oude URL als HTML (immutable), een nieuwe URL omzeilt dat (#419).

@@ -53,7 +53,7 @@ export async function kvOpslaan(c: RunCtx) {
     const ks: KvStand = (await opslag.get("kvstand")) || {}, wijz: KvStand = {};
     const uurH = await hash(`${A.iso}\n${uurInhoudVandaag(out)}`), meerH = await hash(JSON.stringify({ datum: A.iso, items: meer }));
     // publicatie hooguit elke PUBLICEER_MIN_MS (en bij veel writes vandaag langzamer, zie publiceerInterval); hartslag blijft 50 minuten
-    const kvDag = await leesKvDag(c.runner.ctx.storage, U), pubInt = publiceerInterval(kvDag);
+    const kvDag = await leesKvDag(opslag, U), pubInt = publiceerInterval(kvDag);
     const schrijfUur = moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
     // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
     let voorafNieuw: { h: string; waarde: string } | null = null;

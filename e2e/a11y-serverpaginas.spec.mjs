@@ -7,7 +7,7 @@ import { build } from "esbuild";
 const BASIS = "http://127.0.0.1:4173";
 const nu = new Date();
 const dag = nu.toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
-const item = { kop: "Verdachten aangehouden voor mishandeling", ai: "Twee verdachten zijn aangehouden.", samenvatting: "De politie zocht al langer.", punten: ["Eerste punt over de zaak", "Tweede punt over de aanhouding"], cat: "nl", tijd: "10:00", t: nu.getTime(), bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "NU.nl", href: "https://nu.nl/artikel/2" }] };
+const item = { geverifieerd: true, kop: "Verdachten aangehouden voor mishandeling", ai: "Twee verdachten zijn aangehouden.", samenvatting: "De politie zocht al langer.", punten: ["Eerste punt over de zaak", "Tweede punt over de aanhouding"], cat: "nl", tijd: "10:00", t: nu.getTime(), bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "NU.nl", href: "https://nu.nl/artikel/2" }] };
 let bericht, vandaag, artikelid;
 test.use({ launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--no-sandbox"] } });
 
@@ -39,7 +39,7 @@ async function serveer(page) {
 // Bekende app-bug (WCAG 2.5.3, label-content-name-mismatch): de merklink .brand heeft aria-label "Nieuws in het kort, naar de voorpagina",
 // maar de zichtbare tekst is "Nieuws in Kort." (src/app-topbar.tsx). Alleen die ene overtreding op alleen dat element wordt hieronder
 // uit de hoofdtest gefilterd en apart bewaakt met test.fail; alle andere serious/critical-overtredingen laten de test falen.
-const BEKEND = (v, n) => v.id === "label-content-name-mismatch" && n.target.join(" ") === ".brand";
+const BEKEND = (v, n) => v.id === "label-content-name-mismatch" && /\bclass="brand(?:\s|")/.test(n.html);
 const analyseer = async (page) => {
   const resultaat = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   return resultaat.violations.filter((v) => v.impact === "serious" || v.impact === "critical");

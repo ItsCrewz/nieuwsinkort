@@ -12,17 +12,17 @@ import { BionicText } from "./ui";
 import { CAT_LABEL } from "./tabs";
 import { Icon } from "./icons";
 import { fotos, heeftLeesVerder, leesVerderNaam } from "./leesverder";
-import { veiligeUrl } from "./url";
+import { veiligeBronlink, veiligeUrl } from "./url";
 import { voorlaadMeer, prefetchMeer } from "./meer";
 import { markeerDelen, zoekFragment } from "./zoek";
 import { laadDetail } from "./app-detail";
 
-export type OpenFn = (k: string) => void;
-export function useOpen(key: string, onOpen: OpenFn) {
+export type OpenFn = (k: string, herhaal?: boolean) => void;
+export function useOpen(key: string, onOpen: OpenFn, herhaal?: boolean) {
   return (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    onOpen(key);
+    onOpen(key, herhaal);
   };
 }
 
@@ -38,23 +38,24 @@ export const NewsCard = memo(function NewsCard({ item, i, total, bionic, onOpen,
 export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = false }: { item: Item; i: number; bionic: boolean; onOpen: OpenFn; zoekterm: string; heleWoorden?: boolean }) {
   const key = itemKey(item);
   const cardRef = useRef<HTMLElement>(null);
+  const herpas = useRef<() => void>();
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return;
     // Alleen kaarten in/naast beeld passend maken: 150+ kaarten tegelijk meten blokkeert een iPhone seconden lang.
-    let raf = 0, near = false, dirty = true;
+    let near = false, dirty = true;
     const meetNabij = () => { const r = el.getBoundingClientRect(); return r.top < innerHeight * 3 && r.bottom > -innerHeight * 2; };
     let io: IntersectionObserver | null = null;
     const run = () => {
       dirty = true;
       if (!io) near = meetNabij(); // zonder IO is near anders mogelijk verouderd
-      if (!near) return;
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { dirty = false; fitCard(el); });
+      if (near) { dirty = false; fitCard(el); }
     };
-    if (meetNabij()) { near = true; dirty = false; fitCard(el); }
     io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near && dirty) run(); }, { rootMargin: "200% 0px" });
     io?.observe(el);
+    // Plan het passen van nabije kaarten meteen, zonder op de IO-callback te wachten.
+    near = meetNabij();
+    run();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(run);
     ro?.observe(el);
     // Zonder IO: alleen meten als de kaart nog gepast moet worden, hooguit één keer per frame.
@@ -63,31 +64,23 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
       if (!dirty || scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (dirty) run(); });
     };
-    const bijResize = run;
     if (!io) window.addEventListener("scroll", controleerNabij, { capture: true, passive: true });
-    if (!ro || !io) window.addEventListener("resize", bijResize);
-    el.addEventListener("nc-dirty", run);
+    if (!ro || !io) window.addEventListener("resize", run);
+    herpas.current = run;
     document.fonts?.ready.then(run).catch(() => {});
     return () => {
       ro?.disconnect();
       io?.disconnect();
       if (!io) window.removeEventListener("scroll", controleerNabij, true);
       cancelAnimationFrame(scrollRaf);
-      if (!ro || !io) window.removeEventListener("resize", bijResize);
-      el.removeEventListener("nc-dirty", run);
-      cancelAnimationFrame(raf);
+      if (!ro || !io) window.removeEventListener("resize", run);
+      herpas.current = undefined;
     };
   }, [bionic, item, zoekterm, heleWoorden]);
   const pad = artikelId(item) || key; // #1278: eigen id i.p.v. kopsleutel, zodat dubbele koppen het eigen bericht openen
   const click = useOpen(pad, onOpen);
   const beelden = useMemo(() => fotos(item), [item]);
-  const refit = useCallback(() => {
-    const el = cardRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (r.top < innerHeight * 3 && r.bottom > -innerHeight * 2) requestAnimationFrame(() => fitCard(el));
-    else el.dispatchEvent(new Event("nc-dirty")); // wordt bij in-beeld-komen alsnog gepast (ResizeObserver/IO)
-  }, []);
+  const refit = useCallback(() => herpas.current?.(), []);
   const bronnen = item.bronnen ?? [];
   const first = bronnen[0];
   const tekst = toonBekendmaking(item);
@@ -111,7 +104,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
         </span>
       </div>
       <h2 className="nc-title">
-        <a href={berichtHref(pad)} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail}>
+        <a href={item.alleenLink ? veiligeBronlink(bronnen) : berichtHref(pad)} onClick={item.alleenLink ? undefined : click} onPointerDown={item.alleenLink ? undefined : laadDetail} onMouseEnter={item.alleenLink ? undefined : laadDetail}>
           <ZoekTekst tekst={item.kop} query={zoekterm} heleWoorden={heleWoorden} />
         </a>
       </h2>

@@ -29,7 +29,7 @@ const html = readFileSync("index.html", "utf8");
 assert.doesNotMatch(html, /prefers-color-scheme/);
 const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
 const draai = (opgeslagen: string | null, os: boolean) => {
-  const doc = { documentElement: { dataset: {} as Record<string, string> } };
+  const doc = { getElementById: () => ({ textContent: "" }), documentElement: { dataset: {} as Record<string, string> } };
   const w = { matchMedia: () => ({ matches: os }) };
   new Function("window", "document", "localStorage", "matchMedia", "fetch", "AbortController", script)(w, doc, { getItem: () => opgeslagen }, w.matchMedia, () => Promise.resolve(), AbortController);
   return doc.documentElement.dataset.theme;

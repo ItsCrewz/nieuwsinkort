@@ -32,12 +32,8 @@ function zetMeta(html: string, attr: "name" | "property", sleutel: string, waard
 }
 export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwant: Verwant[] = []): string {
   const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = indexeerbaar(item);
-  const toonTekst = indexeer || (item.officieel === true && officieelToegelaten(item));
-  const tekst = toonTekst ? item.ai || "" : "";
-  // Neem een volledig gecontroleerd veld over. Een afgekapt veld kan zijn doelgroep of voorwaarde verliezen.
-  const desc = (indexeer ? [tekst, item.samenvatting, ...(item.punten || []), title]
-    .map((veld) => veld?.replace(/\s+/g, " ").trim())
-    .find((veld) => veld && veld.length <= 155) : undefined) || "Het nieuws van vandaag in het kort.";
+  const toonTekst = !item.ruw && !item.alleenLink && (item.geverifieerd === true || (item.officieel === true && officieelToegelaten(item)));
+  const tekst = toonTekst ? item.ai || "" : "", desc = beschrijving((indexeer && toonTekst ? tekst : "") || (indexeer && toonTekst ? item.samenvatting || item.punten?.join(". ") || title : "")) || "Het nieuws van vandaag in het kort."; // indexeerbaar: altijd uniek (kop als laatste terugval)
   const open = openKaart(item);
   // Eigen kaart per bericht (#1611), zonder foto van de uitgever; de generator valt zelf terug op og-image.png.
   const beeld = `${url}/og.png`;

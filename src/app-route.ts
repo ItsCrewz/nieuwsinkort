@@ -6,7 +6,7 @@ import { stuurOudeBerichtlinkDoor } from "./berichtnavigatie";
 import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
 import { wisselRichting } from "./tabs";
-import { laadDetail } from "./app-detail";
+import { kaartReis, laadDetail } from "./app-detail";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
 export function huidigeRoute(): AppRoute {
@@ -34,7 +34,7 @@ export function markeerFeed(id: string) {
   else if (st && "feed" in st) { const { feed: _weg, ...rest } = st; window.history.replaceState(rest, ""); }
 }
 
-export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void) {
+export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<AppRoute>>, setFocusKey: Dispatch<SetStateAction<string | null>>, volgZoekroute: (vorigeHash: string, vorigeBerichtpad?: boolean) => void, bewaarLijstPlek: () => void, meetVoorScroll: { current: ((dy: number, doelkaart?: HTMLElement) => void) | undefined }) {
   const routeRef = useRef(route);
   routeRef.current = route;
 
@@ -46,7 +46,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     let vorigeHash = window.location.hash;
     let vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
     let actief = true;
-    const volgRoute = async (handmatig = false) => {
+    const volgRoute = async (handmatig = false, alGeanimeerd = false) => {
       const urlNu = window.location.pathname + window.location.search + window.location.hash;
       if (!actief || (!handmatig && vorigeUrl === urlNu)) return;
       const vorigeBerichtpad = vorigeUrl.startsWith("/bericht/");
@@ -62,6 +62,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       const veeg = geveegd.current;
       geveegd.current = false;
       const openen = !prev.selected && !!next.selected;
+      if (openen) bewaarLijstPlek();
       const sluiten = !!back;
       const video = [prev.view, next.view].some((v) => v === "filmpjes");
       if (openen && !video) {
@@ -73,8 +74,14 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         setFocusKey(back);
         setRoute(next);
       };
-      if (kanOvergang(prev, next, veeg)) {
-        void metOvergang(() => flushSync(update), openen ? "open" : "terug");
+      if (alGeanimeerd && (openen || sluiten)) flushSync(update);
+      else if (kanOvergang(prev, next, veeg)) {
+        const reis = kaartReis(next.selected ?? back, openen);
+        void metOvergang(() => {
+          meetVoorScroll.current = reis?.na;
+          try { flushSync(update); }
+          finally { meetVoorScroll.current = undefined; }
+        }, openen ? "open" : "terug").finally(reis?.klaar);
       }
       else {
         if (sluiten && (veeg || !video)) {
@@ -87,7 +94,8 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     };
     const onHash = (e: Event) => { void volgRoute(!e.isTrusted); };
     // Terug naar een URL met een andere querystring geeft in Chromium alleen popstate.
-    const onPop = () => queueMicrotask(() => { void volgRoute(); });
+    // Veegt het toestel zelf al terug (iOS, Android), dan animeren we niet nog een keer.
+    const onPop = (e: PopStateEvent) => queueMicrotask(() => { void volgRoute(false, !!e.hasUAVisualTransition); });
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
     return () => {
@@ -96,7 +104,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
       window.removeEventListener("popstate", onPop);
       window.removeEventListener("hashchange", onHash);
     };
-  }, [setFocusKey, setRoute, volgZoekroute]);
+  }, [setFocusKey, setRoute, volgZoekroute, bewaarLijstPlek, meetVoorScroll]);
 
   return geveegd;
 }

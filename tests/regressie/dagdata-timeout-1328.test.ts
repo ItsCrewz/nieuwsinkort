@@ -65,6 +65,7 @@ const main = async () => {
     assert.match(await res.text(), /Statisch/, pad);
     const cc = res.headers.get("Cache-Control") || "";
     if (pad === "/data.json") assert.equal(cc, "public, max-age=30, s-maxage=120, stale-while-revalidate=300");
+    else if (f === bericht) assert.equal(cc, "public, max-age=0, must-revalidate");
     else {
       assert.match(cc, /^public, max-age=\d+/, pad);
       assert.ok(res.headers.get("X-Geldig-Tot"), pad);

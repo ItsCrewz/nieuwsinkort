@@ -1,1 +1,0 @@
-- Bewaakt voorwaarden bij nood, gezondheid, geld en wetgeving per tekstveld, controleert gewijzigde bronnen opnieuw en voorkomt dat metabeschrijvingen een voorwaarde afkappen. De offline feitenmeting trekt dagelijks een gestratificeerde steekproef en meldt ontbrekende brontekst als onbekend.

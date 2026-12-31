@@ -21,12 +21,12 @@ for (const ontbreekt of [["IntersectionObserver", "ResizeObserver"]]) {
     await openKaartFeed(page);
     const kaarten = page.locator(".nf .nc");
     await expect(kaarten).toHaveCount(12);
-    await expect(kaarten.nth(0).locator(".nc-title")).toBeVisible();
+    await expect(kaarten.nth(0).locator(".nc-body:not(.nc-meet) .nc-title")).toBeVisible();
     expect(await kaarten.nth(10).locator(".nc-in").count()).toBe(0);
     for (const i of [0, 1, 8]) {
       await kaarten.nth(i).scrollIntoViewIfNeeded();
       const inhoud = kaarten.nth(i).locator(".nc-in");
-      await expect(inhoud.locator(".nc-title")).toBeVisible();
+      await expect(inhoud.locator(".nc-body:not(.nc-meet) .nc-title")).toBeVisible();
       await expect.poll(() => inhoud.evaluate((el) => el.scrollHeight <= el.clientHeight + 2 || el.classList.contains("fit-scroll"))).toBe(true);
     }
     await page.setViewportSize({ width: 320, height: 480 });
