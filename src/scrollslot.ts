@@ -4,6 +4,16 @@
 let teller = 0;
 let oorspronkelijk: [string, string] = ["", ""];
 
+// Body-overflow maakt de body een scrolcontainer en verandert de positie van sticky balken.
+export function meetZonderScrollslot<T>(meet: () => T): T {
+  if (!teller) return meet();
+  const stijl = document.body.style;
+  const overflow = stijl.overflow;
+  stijl.overflow = oorspronkelijk[1];
+  try { return meet(); }
+  finally { stijl.overflow = overflow; }
+}
+
 export function vergrendelScroll(): () => void {
   const html = typeof document !== "undefined" ? document.documentElement : undefined;
   const body = typeof document !== "undefined" ? document.body : undefined;

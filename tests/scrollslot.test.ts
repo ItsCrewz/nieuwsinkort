@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { vergrendelScroll } from "../src/scrollslot";
+import { meetZonderScrollslot, vergrendelScroll } from "../src/scrollslot";
 
 // Lokale doubles, geen DOM.
 const g = globalThis as any;
@@ -10,6 +10,12 @@ g.document = { documentElement: html, body };
 const a = vergrendelScroll();
 assert.equal(body.style.overflow, "hidden");
 assert.equal(html.style.overflow, "hidden");
+assert.throws(() => meetZonderScrollslot(() => {
+  assert.equal(body.style.overflow, "auto");
+  assert.equal(html.style.overflow, "hidden");
+  throw new Error("Meting mislukt");
+}), /Meting mislukt/);
+assert.equal(body.style.overflow, "hidden");
 a();
 assert.equal(body.style.overflow, "auto");
 assert.equal(html.style.overflow, "");

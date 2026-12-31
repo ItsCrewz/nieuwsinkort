@@ -18,9 +18,8 @@
 .playbtn{transition:transform var(--f) var(--e)}
 .vthumb{transition:transform var(--f) var(--e)}
 .back .ic{transition:transform var(--f) var(--e)}
-.feed{animation:fadein var(--dur-3) var(--ease-standaard) backwards}
-.feed.out{animation:fadeout var(--dur-2) var(--ease-uit) both}
-.feed[data-film-reis]:not(.out){animation:none}
+.feed:not([data-film-reis]){animation:fadein var(--dur-3) var(--ease-standaard) backwards}
+.feed.out:not([data-film-reis="terug"]){animation:fadeout var(--dur-2) var(--ease-uit) both}
 .feed:is([data-film-reis="heen"],[data-film-reis="terug"]) > .feed-scroll,
 .filmpje-dialoog:is([data-film-reis="heen"],[data-film-reis="terug"]) > :is(iframe,video){opacity:0}
 .film-reis{position:fixed;inset:0 auto auto 0;z-index:3;max-width:none;transform-origin:top left;pointer-events:none}

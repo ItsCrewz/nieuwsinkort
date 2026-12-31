@@ -20,9 +20,12 @@ export function filmreis(
     doel = new DOMRect(doel.x + (doel.width - breedte) / 2, doel.y + (doel.height - hoogte) / 2, breedte, hoogte);
   }
   const balk = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+  const rubrieken = document.querySelector(".nf-tabs")?.getBoundingClientRect();
   if (!kaart?.width || !kaart.height || !doel.width || !doel.height ||
       kaart.bottom <= Math.max(0, balk) || kaart.right <= 0 ||
       kaart.top >= document.documentElement.clientHeight || kaart.left >= document.documentElement.clientWidth) return;
+  if (rubrieken && kaart.bottom <= rubrieken.bottom && Math.max(kaart.top, balk, 0) >= rubrieken.top &&
+      kaart.left >= rubrieken.left && kaart.right <= rubrieken.right) return;
 
   const breedte = doel.width;
   const hoogte = breedte * miniatuur.naturalHeight / miniatuur.naturalWidth;

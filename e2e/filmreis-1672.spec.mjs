@@ -62,7 +62,7 @@ for (const breedte of [375, 768, 1280]) {
       const touch = breedte !== 1280;
       const beweegt = reducedMotion === "no-preference";
       lijst.describe(`${breedte} px, ${thema}, ${reducedMotion}`, () => {
-        lijst.use({ viewport: { width: breedte, height: 900 }, hasTouch: touch, reducedMotion });
+        lijst.use({ viewport: { width: breedte, height: 900 }, hasTouch: touch, isMobile: touch, reducedMotion });
         lijst("opent en sluit met toetsenbord", async ({ page }) => {
           await page.addInitScript((stand) => localStorage.setItem("nieuwsinkort-thema", stand), thema);
           await page.goto("/#/filmpjes");
@@ -109,17 +109,54 @@ for (const breedte of [375, 768, 1280]) {
   }
 }
 
-lijst("browserterug sluit de speler en ruimt de miniatuur op", async ({ page }) => {
-  await page.goto("/#/filmpjes");
-  await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
-  const knop = kaartknop(page);
-  await knop.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/#\/filmpjes$/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".film-reis")).toHaveCount(0);
-  await expect(knop).toBeFocused();
+lijst.describe("Desktopdialoog", () => {
+  lijst.use({ viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false });
+
+  lijst("browserterug krimpt naar de kaart en herstelt de focus", async ({ page }) => {
+    await page.goto("/#/filmpjes");
+    await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    const knop = kaartknop(page);
+    await knop.click();
+    const dialoog = page.locator(".filmpje-dialoog");
+    await expect(dialoog).toBeVisible();
+    await expect.poll(() => reizen(page)).toHaveLength(1);
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/filmpjes$/);
+    await expect(dialoog).toHaveCount(0);
+    await expect(page.locator(".film-reis")).toHaveCount(0);
+    await expect(knop).toBeFocused();
+    const log = await reizen(page);
+    expect(log).toHaveLength(2);
+    expect(log[1].frames).toEqual([...log[0].frames].reverse());
+  });
+
+  lijst.describe("Directe video", () => {
+    lijst.use({ metDirecteVideo: true });
+
+    lijst("meet het videovlak nadat de bron geladen is", async ({ page }) => {
+      let geefMediaVrij;
+      const wachtOpMedia = new Promise((klaar) => { geefMediaVrij = klaar; });
+      await page.route(direct.embed, async (r) => {
+        await wachtOpMedia;
+        await r.fallback();
+      });
+      await page.goto("/#/filmpjes");
+      await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+      await kaartknop(page).click();
+      const video = page.locator(".filmpje-dialoog video");
+      await expect(video).toBeAttached();
+      expect(await video.evaluate((el) => el.videoWidth)).toBe(0);
+      await expect(page.locator(".film-reis")).toHaveCount(0);
+      geefMediaVrij();
+      await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBe(160);
+      await expect.poll(() => reizen(page)).toHaveLength(1);
+      const doel = await video.evaluate((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return { transform: `translate(${x}px, ${y}px) scale(1)`, clipPath: "inset(0px 0px)" };
+      });
+      expect((await reizen(page))[0].frames[1]).toEqual(doel);
+    });
+  });
 });
 
 lijst.describe("Mobiele browsergeschiedenis", () => {
@@ -155,6 +192,46 @@ lijst.describe("Mobiele browsergeschiedenis", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await reizen(page)).toEqual([]);
     expect(await page.evaluate(() => window.feedFades)).toEqual([]);
+  });
+});
+
+lijst.describe("Sticky rubriekbalk", () => {
+  lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
+
+  lijst("vervaagt na vegen als de kaart onder de rubriekbalk ligt", async ({ page }) => {
+    await page.goto("/#/filmpjes");
+    const duim = page.locator(".vthumb img").nth(1);
+    await duim.scrollIntoViewIfNeeded();
+    await expect.poll(() => duim.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await kaartknop(page).tap();
+    await expect.poll(() => reizen(page)).toHaveLength(1);
+    const scroller = page.locator(".feed-scroll");
+    await scroller.evaluate((el) => { el.scrollTop = el.clientHeight; });
+    await expect(page.locator(".fslide[aria-current=true]")).toHaveAttribute("data-i", "1");
+    await expect(page).toHaveURL(/\/yt-testfilm1$/);
+    const scrollDoel = await duim.evaluate((img) => {
+      const balk = document.querySelector(".nf-tabs");
+      const midden = parseFloat(getComputedStyle(balk).top) + balk.offsetHeight / 2;
+      return scrollY + img.parentElement.getBoundingClientRect().bottom - midden;
+    });
+    await page.evaluate((doel) => scrollTo({ top: doel + 80, behavior: "instant" }), scrollDoel);
+    await expect(page.locator("html")).toHaveAttribute("data-balk", "weg");
+    await page.evaluate((doel) => scrollTo({ top: doel, behavior: "instant" }), scrollDoel);
+    await expect.poll(() => duim.evaluate((img) => {
+      const { style } = document.body;
+      const overflow = style.overflow;
+      style.overflow = "";
+      try {
+        const onder = img.parentElement.getBoundingClientRect().bottom;
+        const kop = document.querySelector(".topbar").getBoundingClientRect();
+        const rubrieken = document.querySelector(".nf-tabs").getBoundingClientRect();
+        return onder > Math.max(kop.bottom, rubrieken.top) && onder < rubrieken.bottom;
+      } finally { style.overflow = overflow; }
+    })).toBe(true);
+    await page.getByRole("button", { name: "Sluit de filmpjes" }).tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await reizen(page)).toHaveLength(1);
+    expect(await page.evaluate(() => window.feedFades)).toEqual([["1", "0"]]);
   });
 });
 

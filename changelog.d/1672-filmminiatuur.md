@@ -1,1 +1,1 @@
-- Een filmpje opent vanuit zijn miniatuur naar het zichtbare beeldvlak. Ook met browserterug krimpt de mobiele speler naar de kaart van het bekeken filmpje, of vervaagt hij als de kaart buiten beeld staat (#1672).
+- Een filmpje opent vanuit zijn miniatuur naar het zichtbare beeldvlak. Ook met browserterug krimpt de speler naar de kaart van het bekeken filmpje. De mobiele speler vervaagt als de kaart buiten beeld staat of volledig achter de rubriekbalk valt (#1672).

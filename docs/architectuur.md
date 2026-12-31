@@ -43,7 +43,7 @@ Video's worden naast platform-ID, media, URL en thumbnail ook gekoppeld op een l
 
 Miniaturen in het video-overzicht bewaren een laadfout per beeld-URL. Bij een gewijzigde URL probeert de bestaande kaart het nieuwe beeld; een late fout van het oude beeld beïnvloedt dat niet. Tests: `tests/regressie/video-miniatuur-790.test.ts`.
 
-Bij openen vanuit een kaart beweegt de miniatuur tussen de gemeten kaart- en spelerposities (`src/filmreis.ts`). Bij sluiten zoekt de veegfeed de kaart van de actieve video op en gebruikt een fade als het beeld ontbreekt of de kaart buiten beeld staat. Bij verminderde beweging vervalt de animatie. Browserproef: `e2e/filmreis-1672.spec.mjs`.
+Bij openen vanuit een kaart beweegt de miniatuur tussen de gemeten kaart- en spelerposities (`src/filmreis.ts`). Bij directe video in de desktopdialoog volgt de meting na de videometadata. Met browserterug krimpt ook de desktopdialoog terug naar de kaart. De veegfeed zoekt bij sluiten de kaart van de actieve video op en vervaagt als die ontbreekt, buiten beeld ligt of volledig achter de kop- en rubriekbalk valt. Bij verminderde beweging vervalt de animatie. Browserproef: `e2e/filmreis-1672.spec.mjs`.
 
 Video (#44): `src/stall.ts` bewaakt elke 300 ms de afspeeltijd. Na 600 ms stilstand bevriest de balk; bij beweging of meer dan 0,3 s afwijking wordt hij gelijkgezet. Bij minstens 1 s buffer vooruit of readyState 3 volgt na 3 s een herstelpoging; zonder data pas na 10 s. Na nog 3 s volgt zo nodig herladen, met hetzelfde herstelbudget als de frame-waakhond (twee per minuut, vier per speler). Pauze, verborgen tabblad en seeks tellen niet als stilstand. Tests: `tests/stall.test.ts`.
 

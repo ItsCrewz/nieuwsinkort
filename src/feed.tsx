@@ -8,9 +8,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from "react-dom";
 import type { Video } from "./types";
 import { Icon } from "./icons";
-import { vergrendelScroll } from "./scrollslot";
+import { meetZonderScrollslot, vergrendelScroll } from "./scrollslot";
 import { rustig, scrollGedrag } from "./beweging";
-import { maakSluiter, type SluitFeedBijTerug } from "./feedsluiten";
+import { maakSluiter, type SluitVideoBijTerug } from "./feedsluiten";
 import { playerFor } from "./videosoort";
 import { tabToets } from "./tabs";
 import { negeerFeedToets } from "./scrub";
@@ -46,7 +46,7 @@ export function Feed({
   vanafKaart,
   miniatuur,
   onClose,
-  sluitFeedBijTerug,
+  sluitVideoBijTerug,
   groups,
   onGroup,
 }: {
@@ -57,7 +57,7 @@ export function Feed({
   vanafKaart?: boolean;
   miniatuur?: (slug: string) => HTMLImageElement | null | undefined;
   onClose: () => void;
-  sluitFeedBijTerug?: { current: SluitFeedBijTerug | undefined };
+  sluitVideoBijTerug?: { current: SluitVideoBijTerug | undefined };
   groups?: FeedGroup[];
   onGroup?: (id: string) => void;
   // Melding over een actieve nieuwszoekopdracht (#1317): de feed bedekt het overzicht, dus hij hoort er zelf in.
@@ -126,14 +126,15 @@ export function Feed({
   const reis = useRef<ReturnType<typeof filmreis>>();
   const spelerOp = useCallback((i: number) =>
     scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(iframe.f-yt, .f-slot video)`), []);
-  const sluitAnimatie = useRef<() => void>();
+  const sluitAnimatie = useRef<() => Promise<unknown> | undefined>();
   sluitAnimatie.current = () => {
     reis.current?.opruimen();
     const i = activeRef.current;
     const film = items[i];
-    reis.current = film && miniatuur ? filmreis(root.current, spelerOp(i), miniatuur(videoSlug(film)), true) : undefined;
+    reis.current = film && miniatuur ?
+      meetZonderScrollslot(() => filmreis(root.current, spelerOp(i), miniatuur(videoSlug(film)), true)) : undefined;
     setClosing(true);
-    if (reis.current) void reis.current.klaar.then(sluiter.rondAf, () => {});
+    return reis.current?.klaar;
   };
   // Sluiten gebeurt precies één keer (timer én animationend, dubbel tikken, herhaald Escape); timer opruimen bij verdwijnen.
   const onCloseRef = useRef(onClose);
@@ -143,8 +144,8 @@ export function Feed({
   const rondAf = sluiter.rondAf;
   const close = useCallback(() => sluiter.sluit(), [sluiter]);
   useLayoutEffect(() => {
-    if (!sluitFeedBijTerug) return;
-    sluitFeedBijTerug.current = (klaar) => {
+    if (!sluitVideoBijTerug) return;
+    sluitVideoBijTerug.current = (klaar) => {
       sluiter.sluit(klaar);
       return () => {
         sluiter.opruimen();
@@ -152,8 +153,8 @@ export function Feed({
         setClosing(false);
       };
     };
-    return () => { sluitFeedBijTerug.current = undefined; };
-  }, [sluiter, sluitFeedBijTerug]);
+    return () => { sluitVideoBijTerug.current = undefined; };
+  }, [sluiter, sluitVideoBijTerug]);
 
   const metingen = useRef<SwipeMeting[]>([]);
   const lopendeMeting = useRef<SwipeMeting | null>(null);

@@ -5,13 +5,20 @@ import { veiligeUrl } from "./url";
 import { gebruiktNativeHls } from "./videopool";
 import { YouTubePrivacy, YouTubeSpeler } from "./youtube-speler";
 import { filmreis } from "./filmreis";
+import { maakSluiter, type SluitVideoBijTerug } from "./feedsluiten";
+import { rustig } from "./beweging";
 
-export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener }: {
+export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener, sluitVideoBijTerug }: {
   v: Video; gestart: boolean; onStart: () => void; onClose: () => void; opener: HTMLElement | null;
+  sluitVideoBijTerug?: { current: SluitVideoBijTerug | undefined };
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const reis = useRef<ReturnType<typeof filmreis>>();
-  const sluitend = useRef(false);
+  const stopWachten = useRef<() => void>();
+  const startSluiten = useRef<() => Promise<unknown> | false>();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [sluiter] = useState(() => maakSluiter({ rustig, start: () => startSluiten.current?.(), onClose: () => onCloseRef.current() }));
   const speler = playerFor(v);
   const [ytFout, setYtFout] = useState(false);
   const yt = speler?.kind === "youtube" ? youtubeId(speler.src) : null;
@@ -19,28 +26,47 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener }: {
     const dialoog = ref.current;
     if (!dialoog) return;
     dialoog.showModal();
-    const miniatuur = () => opener?.closest(".vcard")?.querySelector<HTMLImageElement>(".vthumb img");
-    reis.current = filmreis(dialoog, dialoog.querySelector<HTMLElement>("iframe, video"), miniatuur());
+    const doel = dialoog.querySelector<HTMLIFrameElement | HTMLVideoElement>("iframe, video");
+    const open = () => {
+      reis.current = filmreis(dialoog, doel, opener?.closest(".vcard")?.querySelector<HTMLImageElement>(".vthumb img"));
+    };
+    // De intrinsieke verhouding bepaalt ook de positie van de gecentreerde dialoog.
+    if (opener && !rustig() && doel && "videoWidth" in doel && !doel.videoWidth) {
+      doel.addEventListener("loadedmetadata", open, { once: true });
+      stopWachten.current = () => doel.removeEventListener("loadedmetadata", open);
+    } else open();
     return () => {
+      stopWachten.current?.();
+      sluiter.opruimen();
       reis.current?.opruimen();
-      sluitend.current = false;
       dialoog.close();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [opener]);
+  }, [opener, sluiter]);
+  useLayoutEffect(() => {
+    if (!sluitVideoBijTerug) return;
+    sluitVideoBijTerug.current = (klaar) => {
+      sluiter.sluit(klaar);
+      return () => {
+        sluiter.opruimen();
+        reis.current?.opruimen();
+      };
+    };
+    return () => { sluitVideoBijTerug.current = undefined; };
+  }, [sluiter, sluitVideoBijTerug]);
   useLayoutEffect(() => {
     ref.current?.querySelector<HTMLElement>("iframe, video, .filmpje-start")?.focus({ preventScroll: true });
   }, [gestart]);
-  const sluit = () => {
-    if (sluitend.current) return;
-    sluitend.current = true;
+  startSluiten.current = () => {
+    stopWachten.current?.();
     reis.current?.opruimen();
     const dialoog = ref.current;
-    reis.current = filmreis(dialoog, dialoog?.querySelector<HTMLElement>("iframe, video"),
-      opener?.closest(".vcard")?.querySelector<HTMLImageElement>(".vthumb img"), true);
-    if (reis.current) void reis.current.klaar.then(onClose, () => {});
-    else onClose();
+    const doel = dialoog?.querySelector<HTMLIFrameElement | HTMLVideoElement>("iframe, video");
+    reis.current = doel && "videoWidth" in doel && !doel.videoWidth ? undefined :
+      filmreis(dialoog, doel, opener?.closest(".vcard")?.querySelector<HTMLImageElement>(".vthumb img"), true);
+    return reis.current?.klaar ?? false;
   };
+  const sluit = () => sluiter.sluit();
   return <dialog ref={ref} className="filmpje-dialoog" aria-labelledby="filmpje-titel" onCancel={(e) => {
     e.preventDefault();
     sluit();

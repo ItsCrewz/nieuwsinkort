@@ -7,7 +7,7 @@ import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
 import { wisselRichting } from "./tabs";
 import { kaartReis, laadDetail } from "./app-detail";
-import type { SluitFeedBijTerug } from "./feedsluiten";
+import type { SluitVideoBijTerug } from "./feedsluiten";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
 export function huidigeRoute(): AppRoute {
@@ -40,7 +40,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
   routeRef.current = route;
 
   const geveegd = useRef(false);
-  const sluitFeedBijTerug = useRef<SluitFeedBijTerug>();
+  const sluitVideoBijTerug = useRef<SluitVideoBijTerug>();
   useEffect(() => {
     ruimOudeFocusKeuzeOp(browserStorage());
     stuurOudeBerichtlinkDoor();
@@ -48,15 +48,15 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     let vorigeHash = window.location.hash;
     let vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
     let actief = true;
-    let annuleerFeedSluiten: (() => void) | undefined;
+    let annuleerVideoSluiten: (() => void) | undefined;
     const volgRoute = async (handmatig = false, alGeanimeerd = false, browserNavigatie = false) => {
       const urlNu = window.location.pathname + window.location.search + window.location.hash;
       if (!actief || (!handmatig && vorigeUrl === urlNu)) return;
       const vorigeBerichtpad = vorigeUrl.startsWith("/bericht/");
       vorigeUrl = urlNu;
       const nummer = ++volgnummer;
-      annuleerFeedSluiten?.();
-      annuleerFeedSluiten = undefined;
+      annuleerVideoSluiten?.();
+      annuleerVideoSluiten = undefined;
       if (stuurOudeBerichtlinkDoor()) vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
       volgZoekroute(vorigeHash, vorigeBerichtpad);
       const next = huidigeRoute();
@@ -79,14 +79,14 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         setFocusKey(back);
         setRoute(next);
       };
-      if (browserNavigatie && !alGeanimeerd && prev.video && next.view === "filmpjes" && !next.video && sluitFeedBijTerug.current) {
+      if (browserNavigatie && !alGeanimeerd && prev.video && next.view === "filmpjes" && !next.video && sluitVideoBijTerug.current) {
         let afgerond = false;
-        const annuleer = sluitFeedBijTerug.current(() => {
+        const annuleer = sluitVideoBijTerug.current(() => {
           afgerond = true;
-          annuleerFeedSluiten = undefined;
+          annuleerVideoSluiten = undefined;
           flushSync(update);
         });
-        if (!afgerond) annuleerFeedSluiten = annuleer;
+        if (!afgerond) annuleerVideoSluiten = annuleer;
         return;
       }
       if (alGeanimeerd && (openen || sluiten)) flushSync(update);
@@ -121,7 +121,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     };
   }, [setFocusKey, setRoute, volgZoekroute, bewaarLijstPlek, meetVoorScroll]);
 
-  return { geveegd, sluitFeedBijTerug };
+  return { geveegd, sluitVideoBijTerug };
 }
 
 export function useRubriekAnimatie(route: AppRoute) {

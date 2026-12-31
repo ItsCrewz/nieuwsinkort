@@ -13,7 +13,7 @@ import { bewaarFeed, herstelFeed, leesFeed, wisFeed } from "./feedstatus";
 import { touchNu, volgTouch } from "./invoer";
 import { ytGereedLijst, ytOndertitelsBijBericht } from "./ytstart";
 import { parseHash } from "./route";
-import type { SluitFeedBijTerug } from "./feedsluiten";
+import type { SluitVideoBijTerug } from "./feedsluiten";
 
 const FilmpjeSpeler = lazyHerstel(() => import("./filmpje-speler").then((m) => ({ default: m.FilmpjeSpeler })));
 
@@ -140,7 +140,7 @@ export function VideoGrid({
   gedeeldeFilm,
   onOpen,
   onCloseFeed,
-  sluitFeedBijTerug,
+  sluitVideoBijTerug,
 }: {
   list: Video[];
   cat: "filmpjes";
@@ -152,7 +152,7 @@ export function VideoGrid({
   gedeeldeFilm?: Video | null;
   onOpen: (slug: string) => void;
   onCloseFeed: () => void;
-  sluitFeedBijTerug?: { current: SluitFeedBijTerug | undefined };
+  sluitVideoBijTerug?: { current: SluitVideoBijTerug | undefined };
 }) {
   const touch = useTouch();
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -304,7 +304,7 @@ export function VideoGrid({
       {film && !toonFeed ? (
         <Foutgrens code="CLIENT_FILMPJES" herstel={FilmpjeSpeler.herstel}><Suspense fallback={null}>
           <FilmpjeSpeler key={videoSlug(film)} v={film} gestart={gestart} opener={opener.current}
-            onStart={() => setGeladen(video)} onClose={onCloseFeed} />
+            onStart={() => setGeladen(video)} onClose={onCloseFeed} sluitVideoBijTerug={sluitVideoBijTerug} />
         </Suspense></Foutgrens>
       ) : null}
       {toonFeed ? (
@@ -318,7 +318,7 @@ export function VideoGrid({
             vanafKaart={!!opener.current}
             miniatuur={miniatuur}
             onClose={onCloseFeed}
-            sluitFeedBijTerug={sluitFeedBijTerug}
+            sluitVideoBijTerug={sluitVideoBijTerug}
             groups={groups}
             onGroup={(g) => {
               setBron("alle");
