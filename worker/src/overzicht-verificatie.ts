@@ -38,7 +38,7 @@ export function overzichtTerugval(items: any[]): string {
 
 export function overzichtAiBeschikbaar(c: RunCtx): boolean {
   if (c.tijdelijk) return false;
-  const extern = !!(c.env.GROQ_API_KEY || c.env.MISTRAL_API_KEY);
+  const extern = !!(c.env.GROQ_API_KEY || c.env.OPENROUTER_API_KEY || c.env.MISTRAL_API_KEY);
   if (c.usage?.llm?.cloudflare === false) return extern;
   if (c.quotaOut || c.tier() >= 4) return extern;
   return !!c.env.AI || extern;

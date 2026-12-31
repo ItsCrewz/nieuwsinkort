@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { chat, type Usage } from "../worker/src/ai";
+import { keten, kopieStand, openrouter, ruimteVoor, telOp, verschilStand, type LlmState } from "../worker/src/llm";
+
+const origineel = globalThis.fetch;
+const foutlog = console.error;
+const sleutel = "voorbeeld-openrouter";
+const urlOpenRouter = "https://openrouter.ai/api/v1/chat/completions";
+const verzoek = { sys: "systeem", user: "vraag", maxTokens: 100, json: true };
+const ok = (content: string | null = "antwoord") => Response.json({
+  choices: [{ message: { content } }], usage: { prompt_tokens: 2, completion_tokens: 3 },
+});
+
+assert.equal(openrouter(), undefined);
+assert.equal(openrouter(""), undefined);
+const aanbieder = openrouter(sleutel)!;
+const modellen = ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"];
+assert.deepEqual(aanbieder.modellen, modellen);
+
+const verzoeken: string[] = [];
+let antwoord: (url: string, model: string) => Response;
+console.error = () => {};
+try {
+  globalThis.fetch = async (input, init) => {
+    const url = String(input), body = JSON.parse(String(init?.body));
+    verzoeken.push(url === urlOpenRouter ? body.model : url);
+    if (url === urlOpenRouter) {
+      const headers = new Headers(init?.headers);
+      assert.equal(init?.method, "POST");
+      assert.equal(headers.get("Authorization"), `Bearer ${sleutel}`);
+      assert.equal(headers.get("HTTP-Referer"), "https://nieuwsinkort.nl");
+      assert.equal(headers.get("X-Title"), "nieuwsinkort");
+      assert.ok(modellen.includes(body.model));
+      assert.deepEqual(body.response_format, { type: "json_object" });
+    }
+    return antwoord(url, body.model);
+  };
+  await assert.rejects(aanbieder.call("betaald/model", verzoek), /niet toegestaan/);
+  assert.deepEqual(verzoeken, []);
+
+  // De productie-ingang probeert eerst Groq en valt bij null of lege inhoud door naar het volgende gratis model.
+  antwoord = (url, model) => {
+    if (url.includes("groq.com")) return new Response(null, { status: 429 });
+    assert.equal(url, urlOpenRouter);
+    return ok(model === modellen[0] ? null : model === modellen[1] ? "  " : "antwoord");
+  };
+  const usage: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llm: {
+    sleutel: "voorbeeld-groq", openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: {},
+  } };
+  const vraag = () => chat(undefined as unknown as Ai, "cf", verzoek.sys, verzoek.user, verzoek.maxTokens, usage, true, true);
+  assert.equal(await vraag(), "antwoord");
+  assert.equal(usage.laatsteBron, "openrouter");
+  assert.deepEqual(usage.aanbieders?.openrouter, { inTok: 2, outTok: 3 });
+  assert.equal(usage.neurons, 0);
+  assert.deepEqual(verzoeken.slice(0, 3), Array(3).fill("https://api.groq.com/openai/v1/chat/completions"));
+  assert.deepEqual(verzoeken.slice(3), modellen);
+
+  let nu = Date.UTC(2026, 11, 31, 23, 58, 30);
+  const wacht = { totaal: 0, nu: () => nu, slaap: async (ms: number) => { nu += ms; } };
+  const state: LlmState = {};
+  const draai = (stand: LlmState, modelIndex?: number) => keten(
+    [modelIndex === undefined ? aanbieder : { ...aanbieder, modellen: [modellen[modelIndex]] }],
+    stand, verzoek, () => {}, wacht,
+  );
+  antwoord = () => ok();
+  verzoeken.length = 0;
+  // Gelijktijdige aanroepen met verschillende modellen delen ook hun lopende reserveringen.
+  const minuut = await Promise.allSettled(Array.from({ length: 21 }, (_, i) => draai(state, i % 3)));
+  assert.equal(minuut.filter((r) => r.status === "fulfilled").length, 20);
+  assert.equal(verzoeken.length, 20);
+  nu += 60_000;
+  for (let i = 0; i < 20; i++) await draai(state, i % 3);
+  assert.equal(verzoeken.length, 40);
+  nu = Date.UTC(2027, 0, 1);
+  // Middernacht opent de daglimiet, maar het voorgaande minuutvenster blijft meetellen.
+  await assert.rejects(draai(state), /uitgeput/);
+  assert.equal(verzoeken.length, 40);
+
+  for (let i = 0; i < 50; i++) {
+    nu += 61_000;
+    await draai(state, i % 3);
+  }
+  assert.equal(verzoeken.length, 90);
+  assert.equal(ruimteVoor([aanbieder], state, verzoek, nu), false);
+  await assert.rejects(draai(state), /uitgeput/);
+  assert.equal(verzoeken.length, 90);
+  nu += 86_400_000;
+  assert.equal(ruimteVoor([aanbieder], state, verzoek, nu), true);
+  await draai(state);
+
+  for (const status of [429, 402]) {
+    const stand: LlmState = {};
+    usage.llm = { openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: stand, wacht };
+    antwoord = (url) => url === urlOpenRouter ? new Response(null, { status }) : ok("mistral");
+    verzoeken.length = 0;
+    assert.equal(await vraag(), "mistral");
+    assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), false);
+    // De blokkade blijft ook behouden wanneer de Runner alleen het verschil van een afgebroken run opslaat.
+    usage.llm.state = telOp({}, verschilStand({}, kopieStand(stand)));
+    assert.equal(await vraag(), "mistral");
+    assert.deepEqual(verzoeken, [modellen[0], ...Array(2).fill("https://api.mistral.ai/v1/chat/completions")]);
+    nu += 86_400_000;
+    antwoord = () => ok();
+    assert.equal(await vraag(), "antwoord");
+    assert.equal(verzoeken.at(-1), modellen[0]);
+  }
+} finally {
+  globalThis.fetch = origineel;
+  console.error = foutlog;
+}
+console.log("openrouter-tests geslaagd");
