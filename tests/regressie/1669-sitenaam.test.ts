@@ -73,6 +73,7 @@ try {
   for (const [vraag, url, oudeSleutel] of [
     [vandaag, "/vandaag", "/vandaag?v=2812"],
     [bericht, pad, `${pad}?versie=r1683&dag=${encodeURIComponent(dagTag)}`],
+    [bericht, pad, `${pad}?versie=r1738&dag=${encodeURIComponent(dagTag)}`],
     [sitemap, "/sitemap-nieuws.xml", "/sitemap-nieuws.xml"],
     [sitemap, "/sitemap-nieuws.xml?deel=1", "/sitemap-nieuws.xml?deel=1"],
   ] as const) {

@@ -80,9 +80,13 @@ try {
   assert.equal((await nieuw.json()).items[0].alleenLink, true);
   await wachtOpCache();
   pagina = await detail(context(nieuwPad));
-  assert.equal(pagina.status, 302);
-  assert.equal(pagina.headers.get("Location"), item.bronnen[0].href);
-  assert.equal(pagina.headers.get("Cache-Control"), "no-store");
+  assert.equal(pagina.status, 200);
+  assert.equal(pagina.headers.get("Location"), null);
+  const bronHtml = await pagina.text();
+  assert.match(bronHtml, /<meta name="robots" content="noindex"/);
+  assert.ok(bronHtml.includes(`href="${item.bronnen[0].href}" target="_blank"`));
+  assert.ok(!bronHtml.includes(`<p>${item.samenvatting}</p>`));
+  await wachtOpCache();
 
   const vorigeVersie = { ...item, bijgewerkt: undefined, beelden: ["https://images.cdn.nos.nl/oud.jpg"], samenvatting: "De politie onderzoekt of het om een explosief gaat." };
   const herzieneVersie = { ...item, bijgewerkt: undefined, kop: nieuweKop };

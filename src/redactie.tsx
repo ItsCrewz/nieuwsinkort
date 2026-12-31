@@ -17,7 +17,6 @@ import { toonBewaard, bewaarId, bewaardSleutel, type BewaardBericht } from "./be
 import { BewaarKnop, useBewaard } from "./bewaar-knop";
 import { ams } from "./tijd";
 import { berichtHref, oudeBerichtIdUitHash } from "./berichtnavigatie";
-import { veiligeBronlink } from "./url";
 import { resultatenId } from "./zoekbalk";
 import { zoekFragment } from "./zoek";
 import { Suspense, lazy } from "react";
@@ -58,7 +57,7 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
   const fragment = rij && query.trim() ? zoekFragment(item, query, [item.kop], undefined, heleWoorden) : null;
   const ouder = rij && query && item.t && ams(item.t).iso !== dag ? ams(item.t).iso : "";
   return <article className={tekstHero ? `verhaal nc held-tekst${heroInhoud?.kort ? " held-kort" : ""}` : `verhaal nc ${hero ? "held" : "kaart"} ${rij ? "rij" : ""} ${compact ? "kort" : ""} ${herhaal ? "besproken-herhaal" : ""} ${beeld ? "" : "geenbeeld"}`} data-id={id}>
-    <a className="verhaal-link" href={item.alleenLink && !verborgen ? veiligeBronlink(item.bronnen) : bewaard ? `#/bericht/${id}` : berichtHref(id)} onClick={item.alleenLink && !verborgen ? undefined : click} onPointerDown={item.alleenLink ? undefined : laadDetail} onFocus={item.alleenLink ? undefined : laadDetail}>
+    <a className="verhaal-link" href={bewaard ? `#/bericht/${id}` : berichtHref(id)} onClick={click} onPointerDown={laadDetail} onFocus={laadDetail}>
       {beeld ? hero ? <Beelden urls={fotoUrls.slice(0, 1)} eager className="held-beeld" onLeeg={opLeeg} /> : <Thumb urls={fotos(item)} /> : null}
       <div className="verhaal-tekst">
         {rij ? <>
@@ -147,8 +146,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const directBewaard = direct && !data.items.some((i) => bewaarId(i) === direct || itemKey(i) === direct)
     ? lijst.find((b) => bewaardSleutel(b) === direct || bewaarId(b.item) === direct || itemKey(b.item) === direct)
     : undefined;
-  const gekozenBewaard = directBewaard ?? (!zoeken ? lijst.find((b) => bewaardSleutel(b) === openBewaard) : undefined);
-  const bewaard = gekozenBewaard?.item.alleenLink && gekozenBewaard.status !== "ingetrokken" && !gekozenBewaard.ontbreekt ? undefined : gekozenBewaard;
+  const bewaard = directBewaard ?? (!zoeken ? lijst.find((b) => bewaardSleutel(b) === openBewaard) : undefined);
   // Bewaard (lijst, leesstand of bericht) hoort bij geen rubriek; ook de ondernavigatie opent het zonder de hash te wijzigen (#1667).
   const zonderRubriek = modus === "bewaard" || (modus === "feed" && feedVanuit.current === "bewaard") || !!(direct && bewaard);
   useLayoutEffect(() => {
