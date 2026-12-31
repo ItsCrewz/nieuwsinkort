@@ -65,6 +65,23 @@ try {
   const tekst = "Onderzoek wees uit dat er geen explosief lag. De bewoners mochten in de ochtend weer naar huis.";
   const nieuwBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: tekst }] });
   vooraf = voorafTekst(dag, await etag(nieuwBody), nieuwBody);
+  const startdata = (html: string) => {
+    const momentopname = /<script type="application\/json" id="dagdata-start">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    assert.ok(momentopname);
+    return JSON.parse(momentopname);
+  };
+  voorCacheWrite = async () => { throw new Error("cache tijdelijk onbeschikbaar"); };
+  try {
+    const bijSchrijffout = await detail(context(nieuwPad));
+    assert.equal(bijSchrijffout.status, 200);
+    const oudeHtml = await bijSchrijffout.text();
+    const lijstBijSchrijffout = await (await lijst(context("/data.json"))).json();
+    assert.deepEqual(startdata(oudeHtml), lijstBijSchrijffout);
+    assert.equal(lijstBijSchrijffout.items[0].samenvatting, gepubliceerd.samenvatting);
+    assert.ok(oudeHtml.includes(gepubliceerd.samenvatting));
+    await wachtOpCache();
+  } finally { voorCacheWrite = undefined; }
+
   let schrijfGestart!: () => void, rondSchrijvenAf!: () => void;
   const schrijven = new Promise<void>((klaar) => { schrijfGestart = klaar; });
   const afronden = new Promise<void>((klaar) => { rondSchrijvenAf = klaar; });
@@ -83,9 +100,7 @@ try {
   assert.equal(ververst.status, 200);
   const lijstNaDetail = await (await lijst(context("/data.json"))).json();
   const tijdensHtml = await ververst.text();
-  const momentopname = /<script type="application\/json" id="dagdata-start">([\s\S]*?)<\/script>/.exec(tijdensHtml)?.[1];
-  assert.ok(momentopname);
-  assert.deepEqual(JSON.parse(momentopname), lijstNaDetail);
+  assert.deepEqual(startdata(tijdensHtml), lijstNaDetail);
   assert.ok(tijdensHtml.includes(`<p>${tekst}</p>`));
   assert.equal(lijstNaDetail.items[0].samenvatting, tekst);
   assert.deepEqual(lijstNaDetail.items[0].beelden, item.beelden);

@@ -379,7 +379,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
 // de duur van s-maxage. De lijst en de berichtpagina delen de cache. Willekeurige queryparameters delen dezelfde sleutel.
 // Gelijktijdige missers delen één berekening per isolate.
 type Dagantwoord = { status: number; body: string; headers: [string, string][] };
-const lopendeBouw = new Map<string, { p: Promise<Dagantwoord>; opgeslagen: Promise<void> }>();
+const lopendeBouw = new Map<string, { p: Promise<Dagantwoord>; opgeslagen: Promise<boolean> }>();
 const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } | undefined => {
   try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
 };
@@ -416,7 +416,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true, wachtOpVerversing = fa
       return { status: r.status, body: await r.text(), headers };
     })();
     const opgeslagen = p.then(bewaar)
-      .catch(() => console.error("data.json: edgecache verversen mislukt"))
+      .catch(() => { console.error("data.json: edgecache verversen mislukt"); return false; })
       .finally(() => { lopendeBouw.delete(sleutelUrl); });
     const nieuw = { p, opgeslagen };
     lopendeBouw.set(sleutelUrl, nieuw);
@@ -425,12 +425,13 @@ export const dagdataEdge = async (ctx: Ctx, video = true, wachtOpVerversing = fa
   };
   const bewaar = async (g: Dagantwoord) => {
     const cc = new Headers(g.headers).get("Cache-Control") || "";
-    if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return; // een 503 (no-store) blijft ongecachet
+    if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return false; // een 503 (no-store) blijft ongecachet
     const smax = Number(/s-maxage=(\d+)/i.exec(cc)?.[1] || 0), swr = Number(/stale-while-revalidate=(\d+)/i.exec(cc)?.[1] || 0), nu = Date.now();
     const h = new Headers(g.headers);
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
-    try { await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
+    await cache.put(sleutel, antwoord(200, g.body, h));
+    return true;
   };
   const naarClient = (hit: Response, body: string, verouderd: boolean) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
@@ -438,22 +439,28 @@ export const dagdataEdge = async (ctx: Ctx, video = true, wachtOpVerversing = fa
     if (cc) h.set("Cache-Control", verouderd ? "public, max-age=0, must-revalidate" : cc);
     return uitCache(new Response(null, { status: hit.status, headers: h }), body);
   };
+  let terugval: { hit: Response; body: string; hard: number } | undefined;
   try {
     const hit = await cache.match(sleutel);
     if (hit) {
-      const nu = Date.now(), tot = hit.headers.get(EDGE_TOT), hard = hit.headers.get(EDGE_HARD);
+      const nu = Date.now(), tot = hit.headers.get(EDGE_TOT), hard = Number(hit.headers.get(EDGE_HARD));
       const body = await hit.text();
       if (!tot || nu < Number(tot)) return naarClient(hit, body, false);
-      // De lijst kan tijdens SWR het vorige antwoord geven. Een detail leest de ververste versie.
-      if (!wachtOpVerversing && hard && nu < Number(hard)) {
-        bouw();
-        return naarClient(hit, body, true);
+      if (nu < hard) {
+        if (!wachtOpVerversing) {
+          bouw();
+          return naarClient(hit, body, true);
+        }
+        terugval = { hit, body, hard };
       }
     }
   } catch { console.error("data.json: edgecache lezen mislukt"); }
   const { p, opgeslagen } = bouw();
   const g = await p;
   const res = antwoord(g.status, g.body, g.headers);
-  if (wachtOpVerversing || !ctx.waitUntil) await opgeslagen;
+  if (wachtOpVerversing || !ctx.waitUntil) {
+    // Zolang de lijst de vorige versie kan uitgeven, gebruikt het detail die bij een mislukte verversing ook.
+    if (!await opgeslagen && terugval && Date.now() < terugval.hard) return naarClient(terugval.hit, terugval.body, true);
+  }
   return uitCache(res, g.body);
 };

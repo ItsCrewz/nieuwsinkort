@@ -7,6 +7,8 @@ import { artikelPad } from "../../src/artikelid";
 import { samenvattingen, voorafArtikels, budget, items } from "../../worker/src/run-samenvatten";
 import { fotos } from "../../worker/src/run-media";
 import { cluster, normLink, type Cand } from "../../worker/src/cluster";
+import type { Job } from "../../worker/src/ophalen";
+import type { OgCache } from "../../worker/src/opslag";
 import kaart from "./fixtures/1683-herzien-bng.json";
 import heeswijk from "./fixtures/1683-heeswijk-dinther.json";
 
@@ -152,14 +154,27 @@ console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang ov
 {
   const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, aiGezien: {} };
   const oudeBron: Cand = {
-    ...heeswijk.bronnen[0], cat: heeswijk.cat, t: heeswijk.kop, d: heeswijk.t, img: heeswijk.beelden[0],
+    ...heeswijk.bronnen[0], cat: heeswijk.cat, t: heeswijk.kop, d: heeswijk.t,
     s: "In Heeswijk-Dinther werden negen woningen ontruimd rond 04.30 uur. De politie onderzoekt het voorwerp dat in de schuur is gevonden.",
   };
   const nieuweKop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
   const nieuweTekst = "Onderzoek door de Explosieven Opruimingsdienst Defensie wees uit dat er geen explosief was. De bewoners mochten rond 08.30 uur weer naar huis.";
   const gewijzigdeBron = { ...oudeBron, t: nieuweKop, s: nieuweTekst };
+  const oudeFoto = "https://images.cdn.nos.nl/oud.jpg";
+  const nieuweFoto = heeswijk.beelden[0];
+  let ogCache: OgCache = {}, aangebodenFoto = oudeFoto, ogVragen = 0;
   async function publiceer(bron: Cand, nu: number) {
     const run = await draai([bron], nu, stand, 1);
+    run.opslag = {
+      get: async () => structuredClone(ogCache),
+      put: async (_key: string, cache: OgCache) => { ogCache = structuredClone(cache); },
+    };
+    run.env.FETCHER.get = () => ({ fetch: async (_url: string, init: RequestInit) => {
+      const { jobs }: { jobs: Job[] } = JSON.parse(String(init.body));
+      assert.deepEqual(jobs, [{ url: oudeBron.href, kind: "og" }]);
+      ogVragen++;
+      return Response.json(aangebodenFoto ? [{ url: oudeBron.href, ok: true, status: 200, text: aangebodenFoto }] : [{ url: oudeBron.href, ok: false, status: 500 }]);
+    } });
     run.voegYtToe = () => {};
     run.verwerkYt = () => {};
     await fotos(run);
@@ -167,7 +182,16 @@ console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang ov
     return run.items[0];
   }
   const eerst = await publiceer(oudeBron, t0);
-  const daarna = await publiceer(gewijzigdeBron, t0 + MIN);
+  assert.deepEqual(eerst.beelden, [oudeFoto]);
+  aangebodenFoto = "";
+  const zonderFoto = await publiceer(gewijzigdeBron, t0 + MIN);
+  assert.equal(zonderFoto.kop, nieuweKop);
+  assert.equal(zonderFoto.beelden, undefined, "bij een mislukte OG-fetch blijft de oude foto weg");
+  aangebodenFoto = nieuweFoto;
+  const daarna = await publiceer(gewijzigdeBron, t0 + 2 * MIN);
+  assert.equal(ogVragen, 3, "de ongewijzigde URL wordt na de herziening opnieuw opgehaald");
+  assert.deepEqual((await publiceer(gewijzigdeBron, t0 + 3 * MIN)).beelden, [nieuweFoto]);
+  assert.equal(ogVragen, 3, "volgende run gebruikt de ververste OG-cache");
   assert.equal(eerst.kop, oudeBron.t);
   assert.equal(eerst.geverifieerd, true);
   assert.equal(daarna.id, eerst.id);
@@ -181,11 +205,11 @@ console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang ov
   const env = {
     ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
       ? Response.json({ gegenereerd: new Date(t0).toISOString(), items: [eerst] }) : new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
-    NIEUWS: { get: async (key: string) => key === "uur" ? { gegenereerd: new Date(t0 + MIN).toISOString(), items: [daarna] } : null },
+    NIEUWS: { get: async (key: string) => key === "uur" ? { gegenereerd: new Date(t0 + 2 * MIN).toISOString(), items: [daarna] } : null },
   };
   const context = (pad: string) => ({ request: new Request(`https://nieuwsinkort.nl${pad}`), env, waitUntil: () => {} });
   const echteKlok = Date.now;
-  Date.now = () => t0 + MIN;
+  Date.now = () => t0 + 2 * MIN;
   try {
     const data = await (await lijst(context("/data.json"))).json();
     const gepubliceerd = data.items.find((i: { id: string }) => i.id === daarna.id);
