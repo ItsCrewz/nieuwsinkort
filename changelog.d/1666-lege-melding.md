@@ -1,0 +1,1 @@
+- De lege meldingspil blijft ook tijdens het laden van de site onzichtbaar (#1666).

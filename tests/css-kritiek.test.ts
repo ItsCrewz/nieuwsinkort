@@ -22,6 +22,8 @@ try {
   assert.match(uitgesteld[0], /^uitgesteld-[\w-]{8}-s419\.css$/, "gehashte asset (immutable cache via /assets/*)");
   const lees = (f: string) => readFileSync(join(dir, "assets", f), "utf8");
   const k = lees(kritiek[0]), u = lees(uitgesteld[0]);
+  assert.match(k, /\.melding\{(?:[^}]*;)?opacity:0[;}]/, "de lege meldingspil is direct verborgen (#1666)");
+  assert.match(k, /\.melding\.zichtbaar\{(?:[^}]*;)?opacity:1[;}]/, "echte meldingen zijn al vóór de uitgestelde CSS zichtbaar (#1666)");
   assert.match(u, /\.ptr\{[^}]*transition:transform/);
   assert.match(u, /\.ptr\.trekt\{[^}]*transition:none/);
   const gz = (s: string) => gzipSync(s, { level: 9 }).length;
