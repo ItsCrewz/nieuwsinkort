@@ -134,6 +134,7 @@ function reserveer(t: Teller, l: Aanbieder["limieten"], schatting: number, nu: n
 }
 
 const dagblokkade = (e: unknown) => e instanceof HttpFout && (e.status === 429 || e.status === 402);
+const lokaleOpenRouterBlokkade = new WeakMap<LlmState, string>();
 
 // Past er nog een verzoek binnen de dag-, maand- en minuutlimieten van minstens één model? Zonder iets te reserveren of te wachten (voor de ene terugval, #431).
 export function ruimteVoor(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, nu = Date.now()): boolean {
@@ -215,8 +216,11 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
     modellen++;
     const opslag = a.opslag;
     const schatting = schatVerzoek(a, model, v);
+    const sleutel = tellerSleutel(a, model);
+    const dagGeblokkeerd = (dag: string) => lokaleOpenRouterBlokkade.get(state) === dag;
     let stand = state;
     if (opslag) {
+      if (dagGeblokkeerd(utcDag(klok()))) { alleenVenster = false; continue; }
       try {
         const bewaard = await opslag();
         stand = bewaard ? { [OPENROUTER_TELLER]: bewaard } : {};
@@ -226,7 +230,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
         continue;
       }
     }
-    const nu = klok(), dag = utcDag(nu), sleutel = tellerSleutel(a, model);
+    const nu = klok(), dag = utcDag(nu);
     const gedeeld = sleutel === OPENROUTER_TELLER;
     const maand = maandSleutel(a, dag);
     let t = tellerVoor(stand, sleutel, dag, maand);
@@ -249,7 +253,9 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
           do {
             gereserveerd = await opslag((laatst) => {
               const tijd = klok();
-              const vers = tellerVoor(laatst ? { [sleutel]: laatst } : {}, sleutel, utcDag(tijd));
+              const vandaag = utcDag(tijd);
+              if (dagGeblokkeerd(vandaag)) return undefined;
+              const vers = tellerVoor(laatst ? { [sleutel]: laatst } : {}, sleutel, vandaag);
               return reserveer(vers, a.limieten, schatting, tijd) ? vers : undefined;
             });
             if (!gereserveerd) throw new Error("AI-budget uitgeput");
@@ -264,13 +270,19 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
         try { return await a.call(model, v); }
         catch (e) {
           if (gedeeld && dagblokkade(e)) {
-            const blokkeer = (basis: LlmState) => {
-              const teller = tellerVoor(basis, sleutel, utcDag(klok()));
-              teller.dagOp = true;
-              return teller;
-            };
-            if (opslag) await opslag((laatst) => blokkeer(laatst ? { [sleutel]: laatst } : {}));
-            else blokkeer(state);
+            const blokdag = utcDag(klok());
+            // De keten stopt met OpenRouter zodra de daglimiet is gemeld, ook bij een opslagfout.
+            if (opslag) {
+              lokaleOpenRouterBlokkade.set(state, blokdag);
+              const bewaarBlokkade = () => opslag((laatst) => {
+                if (utcDag(klok()) !== blokdag) return undefined;
+                const teller = tellerVoor(laatst ? { [sleutel]: laatst } : {}, sleutel, blokdag);
+                teller.dagOp = true;
+                return teller;
+              });
+              try { await bewaarBlokkade().catch(() => bewaarBlokkade()); }
+              catch { console.error("OpenRouter-dagblokkade opslaan mislukt"); }
+            } else tellerVoor(state, sleutel, blokdag).dagOp = true;
           }
           throw e;
         }

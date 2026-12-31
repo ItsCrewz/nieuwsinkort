@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chat, summarizeMetVerificatie, type In, type Usage } from "../worker/src/ai";
-import { keten, kopieStand, openrouter, ruimteVoor, telOp, verschilStand, type LlmState } from "../worker/src/llm";
+import { keten, kopieStand, openrouter, ruimteVoor, telOp, verschilStand, type LlmState, type Teller } from "../worker/src/llm";
 import kaart from "./regressie/fixtures/1683-uitval-nibc.json";
 
 const origineel = globalThis.fetch;
@@ -138,6 +138,40 @@ try {
     usage.llm.state = telOp({}, verschilStand({}, kopieStand(stand)));
     assert.equal(await vraag(), "mistral");
     assert.deepEqual(verzoeken, [modellen[0], ...Array(2).fill("https://api.mistral.ai/v1/chat/completions")]);
+    nu += 86_400_000;
+    antwoord = () => ok();
+    assert.equal(await vraag(), "antwoord");
+    assert.equal(verzoeken.at(-1), modellen[0]);
+  }
+
+  for (const { status, tijdelijkeFout } of [
+    { status: 429, tijdelijkeFout: true },
+    { status: 402, tijdelijkeFout: false },
+  ]) {
+    let bewaard: Teller | undefined, schrijfpogingen = 0;
+    usage.llm = {
+      openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: {}, wacht,
+      openrouterOpslag: async (wijzig) => {
+        if (!wijzig) return structuredClone(bewaard);
+        const nieuw = wijzig(structuredClone(bewaard));
+        if (nieuw?.dagOp && (++schrijfpogingen === 1 || !tijdelijkeFout)) throw new Error("Opslagfout");
+        if (nieuw) bewaard = nieuw;
+        return nieuw;
+      },
+    };
+    const urlMistral = "https://api.mistral.ai/v1/chat/completions";
+    antwoord = (url) => url === urlOpenRouter ? new Response(null, { status }) : ok("mistral");
+    verzoeken.length = 0;
+    assert.equal(await vraag(), "mistral");
+    assert.deepEqual(verzoeken, [modellen[0], urlMistral]);
+    assert.equal(schrijfpogingen, 2);
+    assert.equal(bewaard?.calls, 1);
+    assert.equal(bewaard?.dagOp, tijdelijkeFout ? true : undefined);
+
+    // Na herstel blokkeert ook een nieuwe ketenstand; bij aanhoudende uitval blokkeert de lokale stand.
+    if (tijdelijkeFout) usage.llm.state = {};
+    assert.equal(await vraag(), "mistral");
+    assert.deepEqual(verzoeken, [modellen[0], urlMistral, urlMistral]);
     nu += 86_400_000;
     antwoord = () => ok();
     assert.equal(await vraag(), "antwoord");
