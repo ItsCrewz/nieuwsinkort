@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chat, summarizeMetVerificatie, type In, type Usage } from "../worker/src/ai";
-import { keten, kopieStand, openrouter, ruimteVoor, telOp, verschilStand, type LlmState, type Teller } from "../worker/src/llm";
+import { keten, kopieStand, MAX_EXTERNE_VERZOEKEN_PER_RUN, openrouter, ruimteVoor, telOp, verschilStand, type LlmState, type Teller } from "../worker/src/llm";
 import kaart from "./regressie/fixtures/1683-uitval-nibc.json";
 
 const origineel = globalThis.fetch;
@@ -66,6 +66,26 @@ try {
 
   const invoer: In[] = [{ id: 1, cat: kaart.cat, bronnen: [kaart.bronnen[0].site], titels: [kaart.kop], tekst: `${kaart.ai} ${kaart.samenvatting}` }];
   const som = { id: 1, kop: kaart.kop, ai: kaart.ai, samenvatting: kaart.samenvatting, punten: [] };
+  let batchTijd = Date.UTC(2026, 11, 31, 12);
+  const runWacht = {
+    totaal: 0, verzoekenOver: MAX_EXTERNE_VERZOEKEN_PER_RUN, nu: () => batchTijd,
+    slaap: async (ms: number) => { batchTijd += ms; },
+  };
+  const runGebruik: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llm: {
+    openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", cloudflare: false, state: {}, wacht: runWacht,
+  } };
+  const urlMistral = "https://api.mistral.ai/v1/chat/completions";
+  antwoord = (url) => new Response(null, { status: url === urlOpenRouter ? 503 : 402 });
+  verzoeken.length = 0;
+  for (let batch = 0; batch < 8; batch++) {
+    await assert.rejects(summarizeMetVerificatie(undefined as unknown as Ai, "cf", invoer, runGebruik), /AI-keten uitgeput/);
+    batchTijd += 61_000; // Het minuutvenster mag het runplafond niet maskeren.
+  }
+  assert.equal(verzoeken.length, 20);
+  assert.deepEqual(verzoeken.slice(0, 7), [...modellen.flatMap((model) => [model, model]), urlMistral]);
+  assert.equal(verzoeken.filter((model) => model === urlMistral).length, 2);
+  assert.equal(runWacht.verzoekenOver, 0);
+
   for (const uitkomst of ["goedgekeurd", "afgekeurd", "uitval"]) {
     let controles = 0, samenvattingen = 0;
     antwoord = (_url, _model, prompt) => {
@@ -190,7 +210,6 @@ try {
         return nieuw;
       },
     };
-    const urlMistral = "https://api.mistral.ai/v1/chat/completions";
     antwoord = (url) => url === urlOpenRouter ? new Response(null, { status }) : ok("mistral");
     verzoeken.length = 0;
     assert.equal(await vraag(), "mistral");

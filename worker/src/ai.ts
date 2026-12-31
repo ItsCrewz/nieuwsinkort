@@ -49,7 +49,8 @@ const STIJL =
   "Je schrijft voor de Nederlandse nieuwssite 'Nieuws in het kort'. Schrijf voor volwassenen in eenvoudig Nederlands (B1): korte zinnen (liefst hooguit 15 woorden, nooit meer dan 20), gewone woorden; leg jargon en moeilijke woorden kort uit. Schrijf afkortingen bij eerste gebruik voluit. " +
   "Gebruik ALLEEN feiten uit de aangeleverde tekst; verzin niets, geen eigen mening. Is de bron Engels, schrijf dan toch in het Nederlands. Namen en getallen precies overnemen.";
 
-const externe = (u: Usage) => [groq(u.llm?.sleutel), openrouter(u.llm?.openrouterSleutel, u.llm?.openrouterOpslag), mistral(u.llm?.mistralSleutel, u.llm?.mistralMaandTokens, u.llm?.mistralTussenpoos)].filter((a): a is NonNullable<typeof a> => !!a);
+const externe = (u: Usage) => u.llm?.wacht?.verzoekenOver === 0 ? [] :
+  [groq(u.llm?.sleutel), openrouter(u.llm?.openrouterSleutel, u.llm?.openrouterOpslag), mistral(u.llm?.mistralSleutel, u.llm?.mistralMaandTokens, u.llm?.mistralTussenpoos)].filter((a): a is NonNullable<typeof a> => !!a);
 
 export async function chat(ai: Ai, model: string, sys: string, user: string, maxTokens: number, u: Usage, json = false, alleenExtern = false): Promise<string> {
   const v = { sys, user, maxTokens, json };

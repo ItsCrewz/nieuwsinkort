@@ -12,6 +12,8 @@ export type Antwoord = { tekst: string; inTok: number; outTok: number; afgekapt?
 // tussenpoos: minimale ms tussen twee verzoeken naar dezelfde aanbieder (over alle modellen).
 export type Aanbieder = { naam: string; modellen: string[]; limieten: { rpm: number; rpd: number; tpm: number; tpd: number; maandTokens?: number; tussenpoos?: number }; call: (model: string, verzoek: Verzoek) => Promise<Antwoord>; opslag?: OpenRouterOpslag };
 export const MISTRAL_TUSSENPOOS = 1100, MAX_RETRY_AFTER = 5000;
+// Laat 30 van de 50 Free-subrequests over voor de rest van de uurrun.
+export const MAX_EXTERNE_VERZOEKEN_PER_RUN = 20;
 const OPENROUTER_GLM = "z-ai/glm-5.3:free";
 const OPENROUTER_MODELLEN = ["google/gemma-4-31b-it:free", OPENROUTER_GLM, "google/gemma-4-26b-a4b-it:free"];
 
@@ -220,10 +222,11 @@ export async function bewaarLlmVerschil(kv: { get(k: string, t: "json"): Promise
 export const groqTokens = (dag: string, ...standen: (LlmState | null | undefined)[]) =>
   standen.reduce((n, s) => n + Object.entries(s || {}).reduce((m, [k, t]) => m + (k.startsWith("groq:") && t?.dag === dag ? +t.tokens || 0 : 0), 0), 0);
 
-export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void>; timer?: Timer };
+export type Wacht = { totaal: number; nu?: () => number; slaap?: (ms: number) => Promise<void>; timer?: Timer; verzoekenOver?: number };
 
 export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, gebruik: (naam: string, model: string, antwoord: Antwoord) => void, wacht: Wacht = { totaal: 0 }, bijFout?: (naam: string, e: unknown) => void): Promise<string> {
   const klok = wacht.nu || Date.now;
+  const geenVerzoekenOver = () => wacht.verzoekenOver === 0;
   const slaap = async (ms: number) => { if (ms <= 0) return; wacht.totaal += ms; await (wacht.slaap || ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(ms); };
   // Eerstvolgende vrije tijd voor de aanbieder; het venster bevat ook nog lopende reserveringen.
   const slot = (a: Aanbieder, vanaf: number) => {
@@ -232,9 +235,10 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
     return Math.max(vanaf, laatste + (a.limieten.tussenpoos || 0));
   };
   let aangeroepen = false;
-  for (let poging = 0; poging < 2; poging++) {
+  pogingen: for (let poging = 0; poging < 2; poging++) {
   let alleenVenster = true, modellen = 0, eerste = Infinity;
   for (const a of aanbieders) for (const model of a.modellen) {
+    if (geenVerzoekenOver()) break pogingen;
     modellen++;
     const opslag = a.opslag;
     const schatting = schatVerzoek(a, model, v);
@@ -270,6 +274,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
     alleenVenster = false;
     try {
       const antwoord = await metRetry(async () => {
+        if (geenVerzoekenOver()) throw new Error("Budget voor externe AI-verzoeken uitgeput");
         if (opslag) {
           let gereserveerd: Teller | undefined;
           do {
@@ -287,6 +292,10 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
           const tijd = slot(a, klok());
           if (!reserveer(t, a.limieten, schatting, klok(), tijd)) throw new Error("AI-budget uitgeput");
           await slaap(tijd - klok());
+        }
+        if (wacht.verzoekenOver !== undefined) {
+          if (geenVerzoekenOver()) throw new Error("Budget voor externe AI-verzoeken uitgeput");
+          wacht.verzoekenOver--;
         }
         aangeroepen = true;
         try { return await a.call(model, v); }
