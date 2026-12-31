@@ -551,9 +551,10 @@ export async function budget(c: RunCtx) {
     c.modelsUsed = modelsUsed;
     // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
     // Na Jina-verrijking: kandidaten beoordelen op de verrijkte invoer (RSS + Jina/cache) (#2512)
+    const herzienMetRss = (k: Cluster) => c.herzienClusters?.has(k.key) && bruikbareInvoer(k.c.slice(0, 4));
     const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).map((b, idx) => {
       if (idx !== 0) return b;
-      if (c.herzienClusters?.has(k.key) && !c.artikelGewijzigd?.has(k.key) && !alleenTekst(b.href)) return b;
+      if (herzienMetRss(k) && !c.artikelGewijzigd?.has(k.key) && !alleenTekst(b.href)) return b;
       const l = normLink(b.href);
       const art = st.art?.[l];
       const vooraf = c.artVooraf.get(l);
@@ -642,10 +643,14 @@ export async function budget(c: RunCtx) {
         return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
       const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
-      // Bij een herziening kan de oude artikeltekst de RSS-correctie tegenspreken (#1683).
-      const jinaT = c.artVooraf.get(normLink(k.c[0].href)) || "";
-      let tekst = !c.herzienClusters?.has(k.key) && basis.trim().length < 150 && jinaT
-        ? (jinaT + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
+      // Bruikbare RSS blijft bij een herziening leidend; anders vult de artikelcache de invoer aan (#1683).
+      const link = normLink(cs[0].href);
+      const jinaT = c.artVooraf.get(link) || "";
+      const aanvulling = c.herzienClusters?.has(k.key)
+        ? !herzienMetRss(k) && (jinaT || artikelTekstCache(st, link))
+        : basis.trim().length < 150 && jinaT;
+      let tekst = aanvulling
+        ? (aanvulling + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
         : basis.slice(0, 900);
       const vorige = ruweCache(k);
       const oorspronkelijkeTekst = tekst;

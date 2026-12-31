@@ -240,3 +240,25 @@ console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang ov
   } finally { Date.now = echteKlok; }
 }
 console.log("✓ #1683: herziene kop, geverifieerde tekst en foto blijven samen van Worker tot detail");
+
+{
+  const bron: Cand = { ...heeswijk.bronnen[0], cat: heeswijk.cat, t: heeswijk.kop, s: "", d: heeswijk.t };
+  const link = normLink(bron.href);
+  const artikel = `${heeswijk.samenvatting} ${heeswijk.punten.join(" ")}`;
+  const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, art: { [link]: [artikel] }, aiGezien: {} };
+  const eerst = await draai([bron], t0, stand, 1);
+  assert.ok(eerst.sumOf(eerst.clusters[0])?.geverifieerd);
+
+  const kop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
+  const prompts: string[] = [];
+  const run = await draai([{ ...bron, t: kop }], t0 + MIN, stand, 1, "goed", prompts);
+  assert.ok(run.herzienClusters.has(link), "de nieuwe kop start een herziening");
+  assert.equal(run.artikelGewijzigd.has(link), false);
+  assert.equal(prompts.length, 2, "samenvatting en feitencontrole");
+  for (const prompt of prompts) assert.ok(prompt.includes(heeswijk.samenvatting), "de cache levert tekst voor beide prompts");
+  const som = run.sumOf(run.clusters[0]);
+  assert.equal(som?.kop, kop);
+  assert.ok(som?.geverifieerd);
+  assert.equal(stand.herzien, undefined, "geslaagde herziening is afgerond");
+}
+console.log("✓ #1683: na alleen een kopwijziging levert de artikelcache tekst bij lege RSS");

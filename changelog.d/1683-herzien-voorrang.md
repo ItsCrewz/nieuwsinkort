@@ -3,3 +3,4 @@
 - De lijst en de detailpagina gebruiken de nieuwe dagdata zodra die in de gedeelde cache staat. Bij een schrijffout gebruiken beide de vorige versie zolang die bruikbaar is. Voor herziene artikelen zonder feedfoto haalt de Worker de OG-foto opnieuw op (#1683).
 - Na het schrijven controleert de dagdatacache of Cloudflare de nieuwe versie daadwerkelijk heeft opgeslagen (#1683).
 - Korte RSS-correcties blijven leidend bij het samenvatten en controleren. Na een leesfout probeert de dagdatacache de schrijfcontrole één keer opnieuw (#1683).
+- Bij een herziening met te korte of lege RSS-tekst gebruikt de Worker de gecachete artikeltekst voor de samenvatting en feitencontrole (#1683).
