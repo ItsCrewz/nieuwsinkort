@@ -1,0 +1,1 @@
+- Verklein de hoofdbundel door de ongebruikte rubriekbalk met het menu Meer te verwijderen (#1746).

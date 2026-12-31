@@ -426,7 +426,7 @@ export default function App() {
   const geenRubriek = !!route.bewaard || !!verlaatBewaard;
   const rubriekenBalk = zoekt || route.rubrieken ? null : (
     <RubriekenBalk>
-      <Tabs data={data} view={view} onChange={setView} horizontaal geen={geenRubriek} />
+      <Tabs data={data} view={view} onChange={setView} geen={geenRubriek} />
       {!isVideo && filterBalk}
       {filterNote}
     </RubriekenBalk>

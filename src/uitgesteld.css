@@ -7,11 +7,9 @@
 .srcbtn{transition:transform var(--dur-2) var(--ease-standaard)}
 .sw::before{transition:opacity var(--bs) var(--e)}
 .sw-k{transition:transform 240ms cubic-bezier(.3,1.4,.5,1)}
-.tab,.tab-m{transition:transform var(--f) var(--e)}
-.more-btn .ic{transition:transform var(--bs) var(--e)}
+.tab{transition:transform var(--f) var(--e)}
 .ptr{transition:transform var(--dur-3) var(--ease-uit)}
 .ptr.trekt{transition:none}
-.menu{animation:mni 160ms var(--e) both}
 .chip{transition:transform var(--dur-2) var(--ease-standaard)}
 .lead::before,.row::before{transition:opacity var(--f) var(--e)}
 .lead,.row{transition:transform var(--f) var(--e)}
@@ -329,7 +327,6 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 @media (hover:hover){.iconbtn:hover{background:var(--h);color:var(--ink)}}
 @media (hover:hover){.focus:hover{color:var(--ink)}}
 @media (hover:hover){.srcbtn:hover{background:var(--h);color:var(--ink)}}
-@media (hover:hover){.menu-item:hover{background:var(--h)}}
 @media (hover:hover){.textbtn:hover{text-decoration:underline;text-underline-offset:3px}}
 @media (hover:hover){.btn:hover{opacity:.88}}
 @media (hover:hover){.back:hover{color:var(--ink)}}
@@ -346,9 +343,6 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 .zoek-nav{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .zoek-nav [aria-disabled="true"]{opacity:.55}
 .zoek-naar-resultaten{display:inline-flex;align-items:center;text-decoration:underline}
-/* "Meer"-menu: opent pas na een klik. */
-.menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:180px;max-width:calc(100vw - 32px);padding:6px;border-radius:14px;background:var(--pp);box-shadow:var(--ps);display:flex;flex-direction:column;transform-origin:100% 0}
-.menu-item{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:9px;font-size:0.9375rem;font-weight:500;color:var(--ink)}
 
 /* Rubrieken (#2612 fase 5): ontdekkingspagina; kleuraccent per rubriek via --rc (licht) en --rcd (donker). */
 .rub-pagina{max-width:720px;display:flex;flex-direction:column;gap:var(--sp4)}

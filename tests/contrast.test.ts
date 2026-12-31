@@ -25,7 +25,7 @@ function contrast(a: string, b: string): number {
   return (waarden[0] + 0.05) / (waarden[1] + 0.05);
 }
 
-assert.match(css, /\.tab,\.tab-m\{[^}]*color:var\(--muted\)/);
+assert.match(css, /\.tab\{[^}]*color:var\(--muted\)/);
 assert.match(css, /\.tab\[aria-selected="true"\]\{color:var\(--ink\)/);
 assert.match(css, /\.fpill-n\{color:var\(--muted\)/);
 for (const [thema, blok] of [["licht", licht], ["donker", donker]] as const) {

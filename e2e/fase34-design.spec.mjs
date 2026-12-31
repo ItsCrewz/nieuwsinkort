@@ -25,7 +25,7 @@ const open = async (page, b, h, thema = "light", hash = "#/") => {
   await page.emulateMedia({ colorScheme: thema, reducedMotion: "reduce" });
   await page.addInitScript((t) => { if (localStorage.getItem("nieuwsinkort-thema") === null) localStorage.setItem("nieuwsinkort-thema", t); }, thema); // #2812: opgeslagen keuze i.p.v. OS-voorkeur
   await page.goto(hash);
-  await expect(page.locator(".redactie .held")).toBeVisible();
+  await expect(page.locator(".redactie article.verhaal").first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
 };
 const scrollNaar = async (page, y) => { await page.evaluate((y) => window.scrollTo(0, y), y); await scrollRust(page); };
