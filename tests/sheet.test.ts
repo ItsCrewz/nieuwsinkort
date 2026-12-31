@@ -32,7 +32,7 @@ let refs: any[] = [];
 let refIndex = 0;
 intern.current = {
   useState: () => [closing, (v: boolean) => { closing = v; }],
-  useRef: (initial: unknown) => { const i = refIndex++; return refs[i] ?? (refs[i] = { current: initial === null ? (i === 0 ? paneel : { focus: () => focus.push("sluiten") }) : initial }); },
+  useRef: (initial: unknown) => { const i = refIndex++; return refs[i] ?? (refs[i] = { current: initial === null ? (i === 0 ? paneel : i === 1 ? { focus: () => focus.push("sluiten") } : null) : initial }); },
   useEffect: (fn: () => () => void) => { effect = fn; },
 };
 const groepen: SourceGroup[] = [{

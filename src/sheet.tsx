@@ -39,6 +39,7 @@ import { rustig } from "./beweging";
 import { GroupToggle, Switch } from "./ui";
 import { veiligeUrl } from "./url";
 import { vergrendelScroll } from "./scrollslot";
+import { useBladSlepen } from "./blad-slepen";
 
 /** Groepsregel: een onvolledige telling wordt nooit als volledig dagtotaal getoond. */
 function groupLine(g: SourceGroup): string {
@@ -70,6 +71,7 @@ export function SourcesSheet({
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const sluiting = useRef<{ bezig: boolean; klaar: boolean; timer?: number }>({ bezig: false, klaar: false });
+  const { sluitTrek, sleepgreep } = useBladSlepen(panel);
   const afronden = () => {
     if (sluiting.current.klaar) return;
     sluiting.current.klaar = true;
@@ -79,6 +81,7 @@ export function SourcesSheet({
   const close = () => {
     if (sluiting.current.bezig || sluiting.current.klaar) return;
     sluiting.current.bezig = true;
+    sluitTrek();
     if (rustig()) return afronden();
     setClosing(true);
     sluiting.current.timer = window.setTimeout(afronden, 360); // vangnet als animationend niet komt
@@ -120,7 +123,9 @@ export function SourcesSheet({
       window.removeEventListener("keydown", onKey);
       document.removeEventListener?.("focusin", onIn);
       ontgrendel();
-      prevFocus?.focus?.({ preventScroll: true });
+      const leesmenu = prevFocus?.closest?.(".leesinstellingen:not([open])");
+      const herstel = leesmenu?.querySelector("summary") ?? prevFocus;
+      herstel?.focus?.({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -137,7 +142,7 @@ export function SourcesSheet({
           }}
         >
           <div className="sh-head">
-            <span className="grab" aria-hidden="true" />
+            <span className="grab" aria-hidden="true" {...sleepgreep(close, () => sluiting.current.bezig)} />
             <div className="sh-row">
               <h2 id="bronnen-titel" className="sh-title">Bronnen</h2>
               <button ref={closeBtn} type="button" className="iconbtn" aria-label="Sluit bronnen" onClick={close}>

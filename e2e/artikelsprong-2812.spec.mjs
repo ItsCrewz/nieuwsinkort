@@ -49,7 +49,14 @@ for (const [naam, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
       const y0 = await page.evaluate(() => Math.round(scrollY));
       expect(y0).toBeGreaterThan(300);
       expect(await page.evaluate(() => history.scrollRestoration)).toBe("manual");
-      const link = await page.evaluate(() => { const l = [...document.querySelectorAll("article.verhaal a.verhaal-link")].find((e) => { const r = e.getBoundingClientRect(); return r.top > 80 && r.bottom < innerHeight - 10; }); const r = l.getBoundingClientRect(); return { x: r.x + 40, y: r.y + 20 }; });
+      const link = await page.evaluate(() => {
+        for (const el of document.querySelectorAll('article.verhaal a.verhaal-link[href^="/bericht/"]')) {
+          const r = el.getBoundingClientRect();
+          const x = r.x + 40, y = r.y + 20;
+          if (r.bottom < innerHeight - 10 && el.contains(document.elementFromPoint(x, y))) return { x, y };
+        }
+        throw new Error("Geen aanklikbare artikelkaart in beeld");
+      });
       await page.mouse.click(link.x, link.y);
       await expect(page.locator(".detail .d-title")).toBeVisible();
       await page.waitForTimeout(800);

@@ -67,7 +67,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 
 /* ---------- Header ---------- */
 /* Glas houdt de inhoud onder de navigatie herkenbaar. */
-.topbar{position:sticky;top:0;z-index:var(--z-balk);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:none}
+.topbar{position:sticky;top:0;z-index:var(--z-balk);background:var(--glass);backdrop-filter:blur(8px) saturate(1.6);border-bottom:1px solid var(--rl);padding-top:env(safe-area-inset-top);touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:none}
 .bar{max-width:var(--page-max);height:var(--hh);margin:0 auto;padding-inline:var(--page-pad);display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:visible}
 .brand{display:inline-flex;align-items:center;gap:0;min-height:44px;font-size:20px;font-weight:700;letter-spacing:-.045em;line-height:1;white-space:nowrap}
 .mark{display:inline-flex;flex-direction:column;justify-content:center;gap:2.5px;width:24px;height:24px;padding:0 5px;border-radius:7px;background:var(--a);flex:none}
@@ -110,8 +110,8 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 /* ---------- Rubrieken ---------- */
 .tabs{margin:44px -32px 0;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:10;background:var(--p);padding:10px 32px;border-bottom:1px solid var(--rl);touch-action:pan-x pan-y pinch-zoom}
 .tabs-in{position:relative;min-width:0}
-.seg{position:relative;display:inline-flex;align-items:center;gap:0;padding:3px;border-radius:12px;background:var(--seg);max-width:100%}
-.tab,.tab-m{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 13px;border-radius:9px;font-size:0.875rem;font-weight:500;color:var(--muted);white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.seg{position:relative;display:inline-flex;align-items:center;border-radius:12px;max-width:100%}
+.tab,.tab-m{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 13px;font-size:0.875rem;color:var(--muted);white-space:nowrap;-webkit-tap-highlight-color:transparent}
 @media (hover:hover){.tab:hover{color:var(--ink)}}
 .tab[aria-selected="true"]{color:var(--ink)}
 .more-btn.open{color:var(--ink)}
@@ -131,15 +131,14 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .linkbtn{text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-weight:500}
 
 /* ---------- Detail ---------- */
-.detail.veegt{position:relative}
 .detail.veegt::before{content:"";position:absolute;inset:0 100% 0 auto;width:24px;background:linear-gradient(to left,rgba(0,0,0,.18),transparent);pointer-events:none}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:0.875rem;color:var(--muted)}
 /* Deelknop (#541) en zoekknop (#576, links i.p.v. rechts): vast onderin, altijd zichtbaar, tapdoel 48px; drukbeweging in uitgesteld.css */
 .deel-knop,.zoek-knop{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:30;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:var(--s);color:var(--ink);border:1px solid var(--rl);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .deel-knop .ic,.zoek-knop .ic{width:22px;height:22px}
 .deel-melding{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 58px);z-index:30;background:var(--ink);color:var(--p);border-radius:8px;padding:8px 12px;font-size:.875rem}
-.deel-melding{opacity:0;visibility:hidden;transform:translateY(8px)}
-.deel-melding.toon{opacity:1;visibility:visible;transform:none}
+.deel-melding{opacity:0;pointer-events:none;transform:translateY(8px)}
+.deel-melding.toon{opacity:1;transform:none}
 .deel-knop .ic{position:absolute}.deel-knop .ic-ok{opacity:0;transform:scale(.6)}
 .deel-knop.ok .ic-ok{opacity:1;transform:none}
 .deel-knop.ok .ic-deel{opacity:0;transform:scale(.6)}
@@ -150,8 +149,7 @@ body { margin:0; background:var(--p); color:var(--ink); overflow-x:clip; overscr
 .iconbtn:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .deel-invoer{display:block;width:100%;margin-top:8px}
 .d-head{display:flex;flex-direction:column;gap:var(--sp3);margin-top:var(--sp3)}
-.d-lead{font-size:1.125rem;line-height:1.65;color:var(--i2)}
-.d-body{display:flex;flex-direction:column;gap:var(--sp4);margin-top:var(--sp5);font-size:1.0625rem;line-height:1.75}
+.d-body{display:flex;flex-direction:column;gap:var(--sp4);margin-top:var(--sp5)}
 .d-sec{margin-top:var(--sp6)}
 .d-meer-fout{margin-top:32px;font-size:.9375rem;color:var(--i2)}
 .d-meer-fout button{font:inherit;color:inherit;text-decoration:underline;background:none;border:0;padding:4px;cursor:pointer}
@@ -181,7 +179,7 @@ li:last-child > .srcrow,.srcrow:last-child{border-bottom:0}
 /* Video zonder opacity-overgang (iOS-videolaag); de poster ligt erboven tot er echt beeld is. */
 .f-media{background:transparent}
 .f-poster{pointer-events:none}
-.f-poster.weg{opacity:0;visibility:hidden}
+.f-poster.weg{opacity:0}
 iframe.f-media{opacity:1}
 /* gecentreerd zonder transform (transform op een spelende video/iframe kan op iOS het beeld laten bevriezen) */
 .f-yt{inset:auto 0;height:auto;aspect-ratio:16/9;top:calc(50% - min(100vw, 100vh * 9 / 16) * 9 / 32);top:calc(50% - min(100vw, 100dvh * 9 / 16) * 9 / 32);top:calc(50% - 28.125cqw)}
@@ -279,8 +277,6 @@ iframe.f-media{opacity:1}
   .row{padding:22px var(--g) 24px}
   .row-title{font-size:1.0625rem}
   .row-sum{font-size:0.9375rem}
-  .d-body{font-size:1.0625rem}
-  .d-lead{font-size:1.0625rem}
   .srcbtn-l{display:none}
   .srcbtn{padding:0 9px}
   .srcbtn .badge{position:absolute;top:4px;right:1px;min-width:15px;height:15px;font-size:0.59375rem;padding:0 4px}
@@ -300,7 +296,7 @@ iframe.f-media{opacity:1}
 .app-feed .topbar{flex:none}
 .nf-main{flex:1;min-height:0;display:flex;flex-direction:column}
 .nf-tabs{flex:none;width:100%;border-bottom:1px solid var(--rl)}
-.app-feed .tabs{position:relative;top:auto;margin:0 -32px;border-bottom:0}
+.app-feed .tabs{position:relative;top:auto;border-bottom:0}
 .app-feed .filternote{border-bottom:0}
 .nf-box{position:relative;flex:1;min-height:0}
 .nf{position:absolute;inset:0;overflow-anchor:auto;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:none}
@@ -320,11 +316,12 @@ iframe.f-media{opacity:1}
 .nc.in .nc-body > *{animation:kaart-in var(--dur-3) var(--ease-in) backwards;animation-delay:calc(var(--k) * var(--stap))}
 @keyframes kaart-in{from{opacity:0;transform:translate3d(0,var(--schuif),0)}}
 .nc-body{display:flex;flex-direction:column;gap:18px;min-height:0}
+.nc-meet{position:absolute;inset:0 0 auto;padding-inline:inherit;visibility:hidden}
 /* Nooit tekst half afsnijden: niets in de kaart mag krimpen (flex-shrink maakte de kop halve regels).
    Past het niet, dan verkleint fitCard() de foto, haalt punten weg en kort de samenvatting
    in op hele regels (met …). Daarna wordt de foto nog kleiner en kan hij weg en de kaart zelf scrollen. De kop wordt nooit ingekort. */
 .nc-in > *, .nc-body > *{flex:none}
-.nc-in.fit-nopts .nc-pts{display:none}
+.nc-in.fit-nopts .nc-body:not(.nc-meet) .nc-pts{display:none}
 .nc-in.fit-scroll{overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;scrollbar-width:thin}
 .nc-img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--seg);flex:none;max-height:38cqh}
 .nc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:0.84375rem;line-height:1.4;color:var(--muted)}
@@ -352,7 +349,7 @@ iframe.f-media{opacity:1}
 /* voortgang: dunne rail rechts + teller "3/24" */
 .nf-ui{position:absolute;inset:0;pointer-events:none}
 .nf-rail{position:absolute;right:8px;top:24px;bottom:24px;width:2px;border-radius:1px;background:var(--r2);overflow:hidden}
-.nf-rail > span{position:absolute;inset:0;background:var(--a);transform-origin:50% 0;transform:scaleY(0);will-change:transform}
+.nf-rail > span{position:absolute;inset:0;background:var(--a);transform-origin:50% 0;transform:scaleY(0)}
 .nf-pos{position:absolute;right:28px;bottom:26px;display:flex;align-items:center;gap:2px;height:36px;padding:0 4px;border-radius:18px;background:var(--pp);box-shadow:var(--ps);
   font-size:0.8125rem;font-weight:500;color:var(--ink);opacity:0;transform:translateY(8px)}
 .nf-pos.on{opacity:1;transform:none;pointer-events:auto}
@@ -366,7 +363,6 @@ iframe.f-media{opacity:1}
 .nf-start .ic{width:16px;height:16px}
 
 @container (max-width: 560px){
-  .app-feed .tabs{margin:0 -16px}
   .nc{padding:10px 12px}
   .nc-in{border-radius:18px;padding:22px 20px 24px;gap:14px;max-height:none}
   .nc-body{gap:14px}
@@ -397,17 +393,17 @@ iframe.f-media{opacity:1}
 .bl-nav.prev{left:8px}.bl-nav.next{right:8px}
 @media (hover:hover) and (pointer:fine){.bl.multi:hover .bl-nav{display:block}}
 .nc-img.bl{width:100%;aspect-ratio:16/9;max-height:38cqh}
-.nc-in.fit-imgsm .nc-img{max-height:24cqh}
-.nc-in.fit-imgxs .nc-img{max-height:16cqh}
-.nc-in.fit-noimg .nc-img{display:none}
+.nc-in.fit-imgsm .nc-body:not(.nc-meet) .nc-img{max-height:24cqh}
+.nc-in.fit-imgxs .nc-body:not(.nc-meet) .nc-img{max-height:16cqh}
+.nc-in.fit-noimg .nc-body:not(.nc-meet) .nc-img{display:none}
 .nc-rule{display:block;width:36px;height:3px;border-radius:2px;background:var(--a);opacity:.6}
 .lead-img.bl{width:100%;aspect-ratio:16/9;max-height:52vh;margin-bottom:16px}
 .d-img.bl{width:100%;aspect-ratio:16/9;margin:18px 0 6px}
 .f-ook{font-size:0.78125rem;line-height:1.4;color:rgba(255,255,255,.72);margin-top:-2px}
 
 /* ---------- Filters: één knop onder de rubrieken, onderblad met chips ---------- */
-.fbar{display:flex;align-items:center;gap:8px;padding:6px 0 8px;min-width:0}
-.fpill{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 7px;max-width:100%;min-height:32px;padding:5px 12px;border-radius:16px;border:1px solid var(--rl);background:var(--card);color:var(--ink);font-size:0.8125rem;line-height:1.3;text-align:left;cursor:pointer}
+.fbar{display:flex;align-items:center;gap:8px;padding:0 0 6px;min-width:0}
+.fpill{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 7px;max-width:100%;min-height:28px;padding:3px 9px;border-radius:16px;border:1px solid var(--rl);background:transparent;color:var(--ink);font-size:11px;line-height:1.3;text-align:left;cursor:pointer}
 .fpill .ic{width:14px;height:14px;flex:none;color:var(--muted)}
 .fpill.has{border-color:var(--a)}
 .fpill.has .ic{color:var(--a)}
@@ -438,8 +434,7 @@ iframe.f-media{opacity:1}
 
 
 .zoek-sluit,.zoek-wis{min-width:44px;min-height:44px;padding:0 8px;color:var(--i2);border-radius:8px}
-.zoek-knop{right:auto;left:max(16px,env(safe-area-inset-left))}
-.zoek-terug{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px);z-index:30;padding:10px 12px;border:1px solid var(--rl);border-radius:8px;background:var(--s);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.zoek-terug{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:92px;z-index:30;padding:10px 12px;border:1px solid var(--rl);border-radius:8px;background:var(--s);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .zoek-knop:focus-visible,.zoek-terug:focus-visible,.zoek-sluit:focus-visible,.zoek-wis:focus-visible{outline:2px solid var(--a);outline-offset:2px}.zoek-invoer:focus-visible{outline:2px solid var(--i2);border-radius:8px}
 /* Zoekformulier: kritiek, zodat het ook bij vroeg openen of een mislukte uitgestelde CSS gestileerd is. */
 .zoek-formulier{flex-wrap:wrap;position:absolute;top:100%;left:0;right:0;display:flex;gap:8px;padding:10px 16px;background:var(--p);border-bottom:1px solid var(--rl)}
@@ -470,14 +465,13 @@ iframe.f-media{opacity:1}
 .app-feed:has(.redactie){height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .shell{height:auto;min-height:100dvh;overflow:visible}
 .app-feed:has(.redactie) .nf-main,.app-feed:has(.redactie) .nf-panel{display:block}
-.app-feed:has(.redactie) .nf-tabs{position:sticky;top:calc(var(--hh) + env(safe-area-inset-top));z-index:var(--z-tabs);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6)}
-.nf-tabs{background:var(--glass);backdrop-filter:blur(20px) saturate(1.6)}
+.app-feed:has(.redactie) .nf-tabs{position:sticky;top:calc(var(--hh) + env(safe-area-inset-top));z-index:var(--z-tabs)}
+.nf-tabs{background:var(--glass);backdrop-filter:blur(8px) saturate(1.6)}
 .nf-tabs .wrap{max-width:var(--page-max);padding-inline:var(--page-pad)}
 .app-feed .tabs{margin:0;padding:4px 0 8px;background:transparent}
 .seg{background:none;box-shadow:none;padding:0;gap:8px;overflow:visible}
 .tab,.tab-m{height:36px;border-radius:22px;background:var(--card);font-weight:600}
 .tab[aria-selected="true"]{background:var(--on);color:var(--onink)}
-.seg-ind{display:none}
 .redactie{max-width:var(--page-max);width:100%;margin:auto;padding:20px var(--page-pad) calc(112px + env(safe-area-inset-bottom))}
 .redactie-laden{padding:32px;color:var(--soft)}
 .redactie .nc{height:auto;padding:0;container-type:normal;scroll-snap-align:none;display:block}
@@ -510,6 +504,9 @@ iframe.f-media{opacity:1}
 .bewaar[aria-pressed="true"]{color:var(--accent)}
 .bewaar[aria-pressed="true"] svg{fill:currentColor}
 .held .bewaar{color:#fff}
+/* De live-regio is al vóór de uitgestelde CSS bruikbaar. */
+.melding{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:var(--z-menu);max-width:calc(100% - 32px);padding:var(--sp3) var(--sp4);border-radius:var(--rad2);background:var(--on);color:var(--onink);font:500 .875rem/1.3 var(--sn);box-shadow:var(--float);transform:translateX(-50%);pointer-events:none;opacity:0}
+.melding.zichtbaar{opacity:1}
 .held-tekst{background:var(--held-bg);border:1px solid var(--held-border);border-radius:var(--rad4);color:var(--ink);box-shadow:var(--shadow)}
 .held-tekst.held-kort{align-self:start}
 .held-tekst .verhaal-link{display:flex;flex-direction:column;height:100%}
@@ -543,6 +540,7 @@ iframe.f-media{opacity:1}
 .redactie-raster > .rij{--c:3;margin:0 -12px;align-self:start}
 .rij.kaart{overflow:visible;background:none;border:0;border-bottom:1px solid var(--line);border-radius:var(--rad2);box-shadow:none}
 .rij .verhaal-link{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-start;gap:var(--sp4);padding:12px}
+.app .rij :focus-visible{outline-offset:-3px}
 .rij .verhaal-tekst{flex:1;min-width:0;padding:0;gap:6px}
 .rij .row-img{width:88px;height:72px;aspect-ratio:auto;border-radius:var(--rad1);flex:none}
 .rij .row-img + .verhaal-tekst{min-height:72px}
@@ -573,7 +571,7 @@ iframe.f-media{opacity:1}
 .redactie-meer{margin:24px auto;display:flex}
 .redactie-kop{font-size:var(--t-sectie);margin:var(--sp3) 0 var(--sp4)!important}
 .redactie-melding{padding:12px 0 20px;color:var(--soft)}
-.zweef{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:var(--z-nav);width:min(calc(100% - 32px),354px);height:64px;padding:0 var(--sp2);border-radius:32px;display:flex;justify-content:space-between;align-items:center;gap:var(--sp1);background:var(--bar);border:1px solid var(--line);border-top-color:var(--top);box-shadow:var(--float);backdrop-filter:blur(20px) saturate(1.6)}
+.zweef{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:var(--z-nav);width:min(calc(100% - 32px),354px);height:64px;padding:0 var(--sp2);border-radius:32px;display:flex;justify-content:space-between;align-items:center;gap:var(--sp1);background:var(--bar);border:1px solid var(--line);border-top-color:var(--top);box-shadow:var(--float);backdrop-filter:blur(8px) saturate(1.6)}
 .zweef button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;border-radius:26px;color:var(--soft);font-size:var(--t-meta);font-weight:600;-webkit-tap-highlight-color:transparent}
 .zweef .ic{width:22px;height:22px}
 .zweef [aria-current="page"]{color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,transparent)}
@@ -583,12 +581,9 @@ iframe.f-media{opacity:1}
 .redactie-terug h1{font-size:var(--t-sectie);outline:none}
 /* Zoekknop in de glazen kopbalk, ook buiten de React-container bereikbaar. */
 .zoek-knop{top:12px;bottom:auto;left:auto;right:64px;width:44px;height:44px;box-shadow:none;border:0;background:transparent;color:var(--ink)}
-.zoek-terug{bottom:92px}
 .ctrls{padding-right:0}
-.fbar{padding:0 0 6px}
-.fpill{min-height:28px;font-size:11px;padding:3px 9px;background:transparent}
 /* Leesweergave: dezelfde redactionele kop en zachte samenvattingskaart. */
-.detail{max-width:var(--read-max);margin:auto;padding:var(--sp1) 0 calc(112px + env(safe-area-inset-bottom))}
+.detail{position:relative;max-width:var(--read-max);margin:auto;padding:var(--sp1) 0 calc(112px + env(safe-area-inset-bottom))}
 .d-title{font-size:clamp(2.25rem,1.9rem + 1.4vw,3.25rem);line-height:1.1}
 .d-img.bl{border-radius:20px;max-height:420px}
 .d-lead{font-size:17px;line-height:1.62;color:var(--soft)}
@@ -603,12 +598,13 @@ iframe.f-media{opacity:1}
 .d-bronnen .srclist{background:transparent;border:0;gap:10px}
 .d-bronnen .srcrow{border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow);padding:18px}
 @media (min-width:1021px){
-  :root{--glass:rgba(248,249,251,.82);--shadow:0 1px 2px rgba(15,23,42,.04),0 14px 32px -18px rgba(15,23,42,.14);--float:0 1px 2px rgba(15,23,42,.06),0 24px 48px -20px rgba(15,23,42,.32)}
+  :root{--glass:rgba(248,249,251,.82);--shadow:0 1px 2px rgba(15,23,42,.04),0 14px 32px -18px rgba(15,23,42,.14);--float:0 1px 2px rgba(15,23,42,.06),0 24px 48px -20px rgba(15,23,42,.32);--hh:76px}
   :root[data-theme="dark"]{--glass:rgba(11,12,15,.8);--shadow:none;--float:0 24px 48px -12px rgba(0,0,0,.8)}
-  :root{--hh:76px}
   body:has(.zoek-knop) .ctrls{padding-right:52px}
   .zoek-knop{top:16px;right:max(36px,calc((100vw - 1240px)/2))}
-  .zweef{width:354px;opacity:.98}
+  .zweef{display:none;width:354px;opacity:.98}
+  .melding{bottom:var(--sp5)}
+  .redactie .besproken-herhaal{display:none}
 }
 @media (max-width:1020px){
   .bento{grid-template-columns:1fr}
@@ -633,11 +629,10 @@ iframe.f-media{opacity:1}
   .d-img.bl{height:208px;aspect-ratio:auto}
   .detail .back{margin-top:8px}
 }
-.tabs.horizontaal .seg{--l:#000;--r:#000}
+.tabs.horizontaal .seg{--l:#000;--r:#000;display:block}
 .tabs.horizontaal .seg[data-l]{--l:transparent}
 .tabs.horizontaal .seg[data-r]{--r:transparent}
 .tabs.horizontaal .seg-tabs{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:2px;position:relative;mask-image:linear-gradient(90deg,var(--l),#000 28px,#000 calc(100% - 28px),var(--r))}
-.tabs.horizontaal .seg{display:block}
 .tabs.horizontaal .seg-tabs::-webkit-scrollbar{display:none}
 .leesinstellingen{position:relative}
 .leesinstellingen summary{display:grid;place-items:center;cursor:pointer;list-style:none}
@@ -654,13 +649,9 @@ iframe.f-media{opacity:1}
   .tab[aria-selected="true"]{background:var(--on)}
   .redactie{padding-top:16px}
 }
-@media (min-width:1021px){.zweef{display:none}
-              }
 .kop-bewaard{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;border-radius:22px;color:var(--i2);text-decoration:none;font-size:.8125rem;font-weight:600}.kop-bewaard:hover{background:var(--top);color:var(--ink)}.kop-bewaard:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 @media(max-width:480px){.bar{gap:4px}.topbar :is(.iconbtn,.leesinstellingen summary){width:36px;height:40px}.kop-bewaard{position:relative;min-width:36px;min-height:40px;padding:0;flex:none}.kop-bewaard-aantal{position:absolute;top:1px;right:0;font-size:.625rem;line-height:1;background:var(--card,var(--glass));border-radius:6px}.bar .wx-knop{padding:0 2px;gap:3px}}
 .nf-tabs .fbar{display:none}
-.detail{position:relative}
-@media (min-width:1021px){.redactie .besproken-herhaal{display:none}}
 .d-cat{background:#E11D48;color:#fff;padding:4px 11px;border-radius:8px;font-size:13px;font-weight:600}
 .d-head .meta > :first-child::before{display:none}
 .nf-main:has(.redactie) > h1{display:none}

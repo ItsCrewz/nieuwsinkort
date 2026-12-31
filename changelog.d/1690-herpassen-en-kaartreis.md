@@ -1,0 +1,3 @@
+- Kaarten passen zich opnieuw aan zonder zichtbare tussenstap, en de kaartreis (ook het inklappen bij Terug) animeert alleen nog transform, opacity en clip-path; het inklappende blad heeft daardoor geen schaduw en rand meer.
+- ‘Eén voor één lezen’ toont de eerste kaartinhoud direct. Bij teruggaan vanuit een artikel sluit het blad ook aan op een bredere hoofdkaart.
+- Als een nieuwsupdate de foto verwijdert, past de leeskaart de tekst opnieuw zodat de bronknoppen bereikbaar blijven.

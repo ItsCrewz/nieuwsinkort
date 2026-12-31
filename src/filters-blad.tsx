@@ -5,6 +5,7 @@ import type { Item } from "./types";
 import { Icon } from "./icons";
 import { rustig } from "./beweging";
 import { vergrendelScroll } from "./scrollslot";
+import { useBladSlepen } from "./blad-slepen";
 import { CAT_OPT, REGIO_LABEL, STANDAARD, TIJD_LABEL, heeftVideo, regioVan, samengevoegd, type Filters, type Uitkomst } from "./filters";
 
 export function Chip({ on, onClick, children, n }: { on: boolean; onClick: () => void; children: React.ReactNode; n?: number }) {
@@ -52,6 +53,7 @@ export function FilterBlad({
   const timer = useRef<number | null>(null);
   const sluitGestart = useRef(false);
   const afgehandeld = useRef(false);
+  const { sluitTrek, sleepgreep } = useBladSlepen(panel);
   const rondAf = useCallback(() => {
     if (afgehandeld.current) return;
     afgehandeld.current = true;
@@ -62,10 +64,11 @@ export function FilterBlad({
   const close = useCallback(() => {
     if (sluitGestart.current) return;
     sluitGestart.current = true;
+    sluitTrek();
     if (rustig()) return rondAf();
     setClosing(true);
     timer.current = window.setTimeout(rondAf, 360);
-  }, [rondAf]);
+  }, [rondAf, sluitTrek]);
   useEffect(() => {
     // Opnieuw opgezet effect (bijv. StrictMode) midden in een sluitanimatie: begin schoon, anders blijft het blad half gesloten staan.
     afgehandeld.current = false;
@@ -127,7 +130,7 @@ export function FilterBlad({
         <button className="scrim" aria-label="Sluit filters" tabIndex={-1} onClick={close} />
         <div className="sheet fsheet" ref={panel} onAnimationEnd={(e) => closing && e.target === panel.current && rondAf()}>
           <div className="sh-head">
-            <span className="grab" aria-hidden="true" />
+            <span className="grab" aria-hidden="true" {...sleepgreep(close, () => sluitGestart.current)} />
             <div className="sh-row">
               <h2 id="filter-titel" className="sh-title">Filters</h2>
               <button ref={closeBtn} type="button" className="iconbtn" aria-label="Sluit filters" onClick={close}>

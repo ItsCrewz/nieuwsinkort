@@ -80,7 +80,6 @@ export default function App() {
   registreerBerichten(raw?.items, raw?.gegenereerd);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
   useEffect(() => {
-    registreerBerichten(raw?.items, raw?.gegenereerd);
     if (stuurOudeBerichtlinkDoor()) meldRoute();
   }, [raw]);
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
@@ -106,6 +105,8 @@ export default function App() {
   const focusZoekenNaRoute = useRef(false);
   const flt = useFilters();
   const [bewaardItems, setBewaardItems] = useState<Item[]>([]);
+  // Gezet zolang Redactie bewaarde berichten toont; aanroepen brengt de rubriek terug (#1667).
+  const [verlaatBewaard, setVerlaatBewaard] = useState<(() => void) | null>(null);
   const klok = useKlok(data, flt.f.tijd, flt.vorig);
   const videoKlok = useVideoKlok(route.video ? flt.f.tijd : "alles");
   const vids = useMemo(
@@ -118,46 +119,48 @@ export default function App() {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   useEffect(() => volgFocusKeuze(setBionic), []); // Focus-lezen uit een ander tabblad direct overnemen (#1029)
 
-  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute);
-
-  // Scroll na het wisselen van pagina: naar boven bij detail en bij een andere rubriek, bij "terug" naar de eerdere
-  // lijstpositie (#2612). De lijst scrolt met het venster, dus onthouden we scrollY zolang er geen artikel openstaat.
+  // Bewaar de lijstpositie vlak vóór openen, zodat scrollen zelf geen layoutmeting nodig heeft.
   const prevSel = useRef(route.selected);
   const lijstPlek = useRef({ view: route.view, y: 0 });
+  const bewaarLijstPlek = useCallback(() => { lijstPlek.current.y = window.scrollY; }, []);
+  const meetVoorScroll = useRef<(dy: number, doelkaart?: HTMLElement) => void>();
+  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
+
   const geopendeHerhaalrij = useRef<string | null>(null);
-  const selRef = useRef(route.selected);
-  selRef.current = route.selected;
-  useEffect(() => {
-    const volg = () => { if (!selRef.current) lijstPlek.current.y = window.scrollY; };
-    window.addEventListener("scroll", volg, { passive: true });
-    return () => window.removeEventListener("scroll", volg);
-  }, []);
   useLayoutEffect(() => {
     const was = prevSel.current;
     prevSel.current = route.selected;
     const plek = lijstPlek.current;
     if (!route.selected && !was && plek.view !== route.view) { plek.view = route.view; plek.y = 0; window.scrollTo(0, 0); return; }
     if (was === route.selected) return;
-    if (route.selected) window.scrollTo(0, 0);
+    const hoogte = window.innerHeight;
+    const maxY = Math.max(0, document.documentElement.scrollHeight - hoogte);
+    const scroll = (doel: number, doelkaart?: HTMLElement) => {
+      const y = Math.max(0, Math.min(doel, maxY));
+      meetVoorScroll.current?.(window.scrollY - y, doelkaart);
+      window.scrollTo(0, y);
+    };
+    if (route.selected) scroll(0);
     else if (was) {
       const kaarten = [...document.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(was)}"]`)].filter((el) => el.getClientRects().length > 0);
       const herhaalrij = was === geopendeHerhaalrij.current && kaarten.find((el) => el.classList.contains("besproken-herhaal"));
-      // De focus wijst ook de eindkaart van de inklapanimatie aan.
+      // Focus en inklapanimatie gebruiken dezelfde kaart.
       const n = herhaalrij || kaarten[0];
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
-      const y = plek.y; // zelfde rubriek: de oude positie, ook als de kaart zelf (nog) niet in de DOM staat
+      const y = Math.min(plek.y, maxY);
       if (n) {
         if (!n.closest(".nf")) {
-          window.scrollTo(0, plek.y); // ook 0: exact de oude plek (de browser herstelt niet zelf, scrollRestoration is manual)
-          const r = n.getBoundingClientRect(); // lijst korter geworden: kaart toch in beeld; anders niet verschuiven
-          if (r.bottom < 0 || r.top > window.innerHeight) n.scrollIntoView({ block: "center" });
-        }
+          const r = n.getBoundingClientRect();
+          const top = r.top + window.scrollY;
+          // Kies de scrollbestemming vóór de write, ook als de lijst intussen korter is.
+          scroll(top + r.height < y || top > y + hoogte ? top + (r.height - hoogte) / 2 : y, n);
+        } else meetVoorScroll.current?.(0, n);
         // Focus terug op de link/kaart (toetsenbord, schermlezer)
         const f = n instanceof HTMLAnchorElement ? n : n.querySelector<HTMLElement>("a[href]") ?? n;
         if (f === n && !n.hasAttribute("tabindex")) n.tabIndex = -1;
         f.focus({ preventScroll: true });
       } else {
-        window.scrollTo(0, y > 0 ? y : 0);
+        scroll(y);
         // Zoekknop alleen als er echt gezocht wordt, anders de hoofdinhoud
         (document.querySelector<HTMLElement>('.zoek-knop[aria-expanded="true"]') ?? document.querySelector<HTMLElement>("main#top"))?.focus({ preventScroll: true });
       }
@@ -195,7 +198,7 @@ export default function App() {
         return;
       }
     }
-    if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) return;
+    if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) { verlaatBewaard?.(); return; }
     if (!verlaatBerichtPadVoorHash(viewHash(v))) window.location.hash = viewHash(v);
   };
   const openFeed = useCallback((cat: "filmpjes", slug: string) => {
@@ -419,9 +422,11 @@ export default function App() {
   ) : null;
   const zoekLeeg = zoekt ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} onWisFilters={gekozen.length ? wisZoekFilters : undefined} /> : filterLeeg;
   const lijstItems = zoekt ? zoekUitkomst : uitkomst?.items ?? [];
+  // De route is al bekend voordat de lazy Redactie zich meldt (#1667).
+  const geenRubriek = !!route.bewaard || !!verlaatBewaard;
   const rubriekenBalk = zoekt || route.rubrieken ? null : (
     <RubriekenBalk>
-      <Tabs data={data} view={view} onChange={setView} horizontaal />
+      <Tabs data={data} view={view} onChange={setView} horizontaal geen={geenRubriek} />
       {!isVideo && filterBalk}
       {filterNote}
     </RubriekenBalk>
@@ -434,8 +439,8 @@ export default function App() {
           {!zoekt && <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>}
           {rubriekenBalk}
           {filterBlad}
-          <div id="rubriek-paneel" className="nf-panel" role={zoekt ? undefined : "tabpanel"} aria-labelledby={zoekt ? undefined : rubriekTabId(view)}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken}><NewsFeed footer={<Footer />}
+          <div id="rubriek-paneel" className="nf-panel" {...!(zoekt || geenRubriek) && { role: "tabpanel", "aria-labelledby": rubriekTabId(view) }}>
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}

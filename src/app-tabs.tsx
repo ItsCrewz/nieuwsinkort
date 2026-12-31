@@ -7,13 +7,11 @@ import type { Data, View } from "./types";
 export // ---------------------------------------------------------------- tabs
 // Gesegmenteerde rubriekkeuze. Past alles niet op één regel, dan gaan de laatste rubrieken in "Meer"
 // (er scrollt dus niets zijwaarts in de header). De actieve rubriek staat altijd zichtbaar.
-function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view: View; onChange: (v: View) => void; horizontaal?: boolean }) {
+function Tabs({ data, view, onChange, horizontaal = false, geen = false }: { data: Data; view: View; onChange: (v: View) => void; horizontaal?: boolean; geen?: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const indRef = useRef<HTMLSpanElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
-  const prev = useRef<{ x: number; w: number } | null>(null);
   const focusKeuze = useRef<View | null>(null);
   const [fit, setFit] = useState<{ short: boolean; count: number }>({ short: false, count: 99 });
   const [open, setOpen] = useState(false);
@@ -54,40 +52,16 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
   useLayoutEffect(() => compute(), [compute]);
   useEffect(() => {
     const wrap = wrapRef.current;
-    if (!wrap || !window.ResizeObserver) return;
+    if (!wrap || horizontaal || !window.ResizeObserver) return;
     const ro = new ResizeObserver(() => compute());
     ro.observe(wrap);
     document.fonts?.ready.then(() => compute()).catch(() => {});
     return () => ro.disconnect();
-  }, [compute]);
+  }, [compute, horizontaal]);
 
   const shown = horizontaal ? options : options.filter((_, i) => i < fit.count || i === activeIdx);
   const rest = options.filter((o) => !shown.includes(o));
 
-  // Pil-indicator: breedte staat stil op de eindmaat; de beweging is een FLIP met alleen transform.
-  const place = useCallback((sel: HTMLElement | null, animate: boolean) => {
-    const ind = indRef.current;
-    if (!ind || !sel) return;
-    const x = sel.offsetLeft;
-    const w = sel.offsetWidth;
-    const from = prev.current;
-    prev.current = { x, w };
-    if (from && from.x === x && from.w === w && ind.classList.contains("ready")) return;
-    ind.style.width = `${w}px`;
-    if (animate && from && !rustig()) {
-      ind.style.transition = "none";
-      ind.style.transform = `translate3d(${from.x}px,0,0) scaleX(${from.w / w})`;
-      void ind.offsetWidth;
-      ind.style.transition = "";
-    }
-    ind.style.transform = `translate3d(${x}px,0,0)`;
-    ind.classList.add("ready");
-  }, []);
-  const firstPlace = useRef(true);
-  useLayoutEffect(() => {
-    place(listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? null, !firstPlace.current);
-    firstPlace.current = false;
-  }, [view, fit, place]);
   useLayoutEffect(() => {
     if (open) moreRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [open]);
@@ -119,14 +93,16 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
   const fade = useCallback(() => {
     const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
     if (!r || !horizontaal) return;
-    r.parentElement?.toggleAttribute("data-l", r.scrollLeft > 4);
-    r.parentElement?.toggleAttribute("data-r", r.scrollLeft + r.clientWidth < r.scrollWidth - 4);
+    const links = r.scrollLeft, max = r.scrollWidth - r.clientWidth;
+    r.parentElement?.toggleAttribute("data-l", links > 4);
+    r.parentElement?.toggleAttribute("data-r", links < max - 4);
   }, [horizontaal]);
   const centreer = useCallback((gedrag: ScrollBehavior) => {
     const r = listRef.current?.querySelector<HTMLElement>(".seg-tabs");
     const sel = r?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (r && sel && horizontaal) r.scrollTo({ left: Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2), behavior: gedrag });
+    const doel = r && sel && horizontaal ? Math.max(0, sel.offsetLeft - (r.clientWidth - sel.offsetWidth) / 2) : null;
     fade();
+    if (doel !== null) r?.scrollTo({ left: doel, behavior: gedrag });
   }, [horizontaal, fade]);
   useLayoutEffect(() => centreer(rustig() ? "auto" : "smooth"), [view, centreer]);
   useEffect(() => {
@@ -135,22 +111,26 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
     const na = () => centreer("auto");
     window.addEventListener("resize", na);
     window.addEventListener("orientationchange", na);
+    let frame = 0;
+    const scrol = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; fade(); }); };
+    if (horizontaal) r?.addEventListener("scroll", scrol, { passive: true });
     const ro = r && window.ResizeObserver ? new ResizeObserver(na) : null;
     if (r) ro?.observe(r);
     return () => {
       window.removeEventListener("resize", na);
       window.removeEventListener("orientationchange", na);
       ro?.disconnect();
+      r?.removeEventListener("scroll", scrol);
+      cancelAnimationFrame(frame);
     };
-  }, [centreer]);
+  }, [centreer, fade, horizontaal]);
 
   const label = (o: TabOpt) => horizontaal ? o.label : (fit.short ? o.short : o.label);
   return (
     <nav className={`tabs${horizontaal ? " horizontaal" : ""}`} aria-label="Rubrieken">
       <div className="tabs-in" ref={wrapRef}>
         <div className="seg" ref={listRef}>
-          <span className="seg-ind" ref={indRef} aria-hidden="true" />
-          <div className="seg-tabs" role="tablist" aria-label="Rubrieken" onScroll={fade}>
+          <div className="seg-tabs" role="tablist" aria-label="Rubrieken">
           {shown.map((o) => (
             <button
               key={o.value}
@@ -160,13 +140,10 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
               id={rubriekTabId(o.value)}
               data-video-tab={o.value === "filmpjes" ? "" : undefined}
               aria-controls="rubriek-paneel"
-              aria-selected={view === o.value}
+              aria-selected={!geen && view === o.value}
               tabIndex={view === o.value ? 0 : -1}
               onKeyDown={tabToets}
-              onClick={(e) => {
-                place(e.currentTarget, true); // meteen bewegen, de inhoud volgt
-                onChange(o.value);
-              }}
+              onClick={() => onChange(o.value)}
             >
               {label(o)}
             </button>
@@ -211,7 +188,7 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
             </div>
           ) : null}
         </div>
-        <div className="seg-measure" ref={measureRef} aria-hidden="true">
+        {!horizontaal && <div className="seg-measure" ref={measureRef} aria-hidden="true">
           {[false, true].map((short) => (
             <div key={String(short)} className={`seg ${short ? "m-short" : "m-long"}`}>
               {options.map((o) => (
@@ -224,7 +201,7 @@ function Tabs({ data, view, onChange, horizontaal = false }: { data: Data; view:
               </span>
             </div>
           ))}
-        </div>
+        </div>}
       </div>
     </nav>
   );

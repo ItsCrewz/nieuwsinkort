@@ -41,7 +41,7 @@ assert.match(css, /--sn:"Inter",-apple-system/);
 assert.match(css, /\.kop,\.d-title,\.nc-title,\.lead-title,\.row-title\{font-family:var\(--sn\);font-weight:600/);
 assert.doesNotMatch(css, /jakarta|instrument[ -]?serif/i);
 for (const kleur of ["#F8F9FB", "#0F172A", "#E11D48", "#0B0C0F", "#15171C", "#FB7185", "#08090B"]) assert.ok(css.includes(kleur), kleur);
-assert.match(css, /backdrop-filter:blur\(20px\) saturate\(1\.6\)/);
+assert.match(css, /backdrop-filter:blur\(8px\) saturate\(1\.6\)/);
 assert.match(css, /\.kaart\{[^}]*border-radius:20px/);
 assert.match(css, /scrollbar-width:none/);
 console.log("✓ v3: lokale fonts, lichte en donkere tokens, glas en afgeronde kaarten");

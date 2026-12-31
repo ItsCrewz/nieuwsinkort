@@ -83,6 +83,7 @@ export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opt
 
 export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }) {
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, breedte0 = 0, punten: Punt[] = [], stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
+    let frame = 0, breed = 0, eindX = 0;
     let timer: ReturnType<typeof setTimeout> | undefined, overflowVoor: string | null = null;
     const el = () => ref.current;
     const zet = (x: number, anim: boolean, veer = false) => {
@@ -93,7 +94,9 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
     };
     const wis = () => { if (timer !== undefined) { clearTimeout(timer); timer = undefined; } };
     // Herstelt stijl en de body-overflow van vóór het gebaar (niet blind ""), en breekt lopende timers af.
+    const stopFrame = () => { if (frame) cancelAnimationFrame(frame); frame = 0; };
     const klaar = () => {
+      stopFrame();
       wis();
       const e = el();
       if (e) { e.style.transition = ""; e.style.transform = ""; e.classList.remove("veegt"); }
@@ -101,7 +104,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
     };
     const plan = (fn: () => void, ms: number) => { wis(); timer = setTimeout(() => { timer = undefined; fn(); }, ms); };
     // Onderbroken veeg: artikel blijft open en veert terug (direct bij reduced motion).
-    const veer = () => { if (rustig()) klaar(); else { zet(0, true, true); plan(klaar, 220); } };
+    const veer = () => { stopFrame(); if (rustig()) klaar(); else { zet(0, true, true); plan(klaar, 220); } };
     // Maatwijziging (draaien, andere viewport) tijdens een gebaar: afbreken, het artikel blijft open en veert terug.
     const maat = () => {
       if ((stand !== "wacht" && stand !== "veeg") || window.innerWidth === breedte0) return;
@@ -132,13 +135,21 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
         const b = besluit(dx, t.clientY - y0);
         if (b === "wacht") return;
         if (b === "nee") { stand = "uit"; return; }
+        const artikel = el();
+        breed = veegBreedte(artikel, breedte0);
+        eindX = eindAfstand(breed, breedte0, artikel?.getBoundingClientRect?.().left);
         stand = "veeg";
-        if (overflowVoor === null) overflowVoor = document.body.style.overflowX;
-        el()?.classList.add("veegt");
-        document.body.style.overflowX = "hidden";
       }
       if (ev.cancelable) ev.preventDefault();
-      zet(Math.max(0, dx), false);
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (overflowVoor === null) {
+          overflowVoor = document.body.style.overflowX;
+          el()?.classList.add("veegt");
+          document.body.style.overflowX = "hidden";
+        }
+        zet(Math.max(0, dx), false);
+      });
     };
     const eind = (ev: TouchEvent) => {
       const was = stand;
@@ -146,11 +157,11 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       stand = "uit";
       if (was !== "veeg") return;
       if (window.innerWidth !== breedte0) { veer(); return; } // vangnet: breedte veranderd zonder resize-event
-      const breed = veegBreedte(el(), window.innerWidth);
+      stopFrame();
       if (ev.type !== "touchcancel" && !selectie() && sluit(dx, breed, ev.timeStamp - t0, recenteSnelheid(punten, ev.timeStamp))) {
         if (rustig()) { klaar(); terug.current({ geveegd: true }); return; }
         stand = "sluit";
-        zet(eindAfstand(breed, window.innerWidth, el()?.getBoundingClientRect?.().left, dx), true);
+        zet(eindX, true);
         plan(() => { stand = "uit"; terug.current({ geveegd: true }); klaar(); }, 200);
       } else veer();
     };

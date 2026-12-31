@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { NEGEER, magStartenOp, luisterTerugvegen } from "../../src/terugvegen";
 
+// Voor deze gebarentest wordt elk frame direct verwerkt.
+globalThis.requestAnimationFrame = (f) => { f(0); return 0; };
+
 // Minimale selectormatcher voor de eenvoudige selectors in NEGEER (tag, [attr], [attr="w"], [tabindex]:not([tabindex="-1"])).
 type Spec = { tag: string; attrs?: Record<string, string> };
 function el(spec: Spec, ouder: Element | null): Element {

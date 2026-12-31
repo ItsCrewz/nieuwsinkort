@@ -146,16 +146,23 @@ export function useFilters() {
 // ------------------------------------------------------------- tijd
 // Terugval voor data met alleen "HH:MM" (Amsterdam); gegenereerd bepaalt de referentiedag.
 // Tot 20 minuten vooruit blijft op die dag, zodat de toekomstmarge van de Worker past.
+let laatsteGen: number;
+const kloktijden = new Map<number, number | null>();
 export function tijdstip(hhmm: string | undefined, gen: number): number | null {
   const m = /^(\d{1,2})[:.](\d{2})$/.exec(hhmm || "");
   if (!m || +m[1] > 23 || +m[2] > 59) return null; // onmogelijke kloktijd = onbekend
   const t = +m[1] * 60 + +m[2];
+  // Tabs en artikelterugkeer gebruiken dezelfde kloktijden. De exacte generatietijd telt op wisseldagen.
+  if (laatsteGen !== gen) { kloktijden.clear(); laatsteGen = gen; }
+  const bekend = kloktijden.get(t);
+  if (bekend !== undefined) return bekend;
   const g = ams(gen);
   // Kies bij een dubbele kloktijd de dichtstbijzijnde binnen de toekomstmarge.
-  const vandaag = amsTijdstip(gen, +m[1], +m[2], gen);
+  let vandaag = amsTijdstip(gen, +m[1], +m[2], gen);
   if (t > g.h * 60 + g.min + 20 && vandaag === null) {
-    return amsTijdstip(midnight(gen) - 1, +m[1], +m[2], gen);
+    vandaag = amsTijdstip(midnight(gen) - 1, +m[1], +m[2], gen);
   }
+  kloktijden.set(t, vandaag);
   return vandaag;
 }
 function vanafVoor(t: Exclude<Tijd, "auto">, vorig: number): number {
