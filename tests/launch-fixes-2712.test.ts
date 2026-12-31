@@ -8,7 +8,6 @@ import { onRequestGet as bericht } from "../functions/bericht/[[pad]]";
 import { voorafTekst } from "../src/dagdata";
 import { bearerGeldig } from "../src/bearer";
 import { dataVerouderd, isTerugval, laadData } from "../src/vroeg";
-import { dagcacheBinding } from "./budget-do";
 
 const t = async (naam: string, fn: () => void | Promise<void>) => { await fn(); console.log("✓", naam); };
 const dag = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
@@ -23,7 +22,7 @@ const S = { gegenereerd: nu, items: [], filmpjes: [] };
 const body = await berekenBody(S, S, null);
 const tag = await etag(body);
 let kvLezingen = 0;
-const env = { BUDGET_DO: dagcacheBinding(), ASSETS: { fetch: async () => Response.json(S) }, NIEUWS: { get: async (key: string) => { kvLezingen++; await new Promise((r) => setTimeout(r, 5)); if (key === "data-vooraf") return `${dag}\n${tag}\n${body}`; return null; } } };
+const env = { ASSETS: { fetch: async () => Response.json(S) }, NIEUWS: { get: async (key: string) => { kvLezingen++; await new Promise((r) => setTimeout(r, 5)); if (key === "data-vooraf") return `${dag}\n${tag}\n${body}`; return null; } } };
 const vraag = (pad = "/data.json", h: Record<string, string> = {}, e: any = env) => onRequestGet({ request: new Request(`https://nieuwsinkort.nl${pad}`, { headers: h }), env: e, waitUntil: () => {} });
 
 await t("C1: gelijktijdige missers delen één berekening; daarna uit de edgecache zonder KV", async () => {
@@ -143,7 +142,7 @@ await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of ou
     const e1 = { ASSETS: { fetch: async () => { throw new Error("niet nodig"); } }, NIEUWS: geen };
     const r = await vraag("/data.json?x=1", {}, e1);
     assert.equal(r.status, 200); assert.equal(r.headers.get("etag"), tag); assert.equal(await r.text(), body);
-    assert.equal(r.headers.get("cache-control"), "public, max-age=0, s-maxage=120, must-revalidate");
+    assert.match(r.headers.get("cache-control") || "", /^public, max-age=30, s-maxage=120, stale-while-revalidate=300$/);
     // voorafTekst schrijft de grens mee: zonder gisteren-video's maximaal een uur, nooit voorbij middernacht
     const tekst = voorafTekst(dag, tag, body, nuMs), kop = tekst.split("\n")[1];
     assert.match(kop, /^W\/"[0-9a-f]{40}" klaar=\d+ v=7 rubriek=3 selectie=2$/);
@@ -155,12 +154,12 @@ await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of ou
   } finally { Date.now = klok; }
 });
 
-await t("C1: verlopen edge-entry wordt ververst vóór het antwoord, ook binnen het terugvalvenster", async () => {
+await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond ververst (swr); na het venster opnieuw gebouwd", async () => {
   winkel.clear();
   let versie = 1, bouwen = 0;
   const wacht: Promise<unknown>[] = [];
   const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; return `${dag}\n${tag} klaar=${Date.now() + 1e6} v=7 rubriek=3 selectie=2\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
-  const e = { ...env, NIEUWS: kv };
+  const e = { ASSETS: env.ASSETS, NIEUWS: kv };
   const req = () => ({ request: new Request("https://nieuwsinkort.nl/data.json"), env: e, waitUntil: (p: Promise<unknown>) => { wacht.push(p); } });
   const echteNow = Date.now; let klok = echteNow();
   Date.now = () => klok;
@@ -168,11 +167,12 @@ await t("C1: verlopen edge-entry wordt ververst vóór het antwoord, ook binnen 
     const eerste = await (await onRequestGet(req())).json(); assert.equal(eerste.v, 1); await Promise.all(wacht);
     versie = 2; klok += 60e3;
     assert.equal((await (await onRequestGet(req())).json()).v, 1, "binnen s-maxage: cache");
-    klok += 90e3; // 150 s: verlopen, binnen het terugvalvenster
-    const ververst = await onRequestGet(req());
-    assert.equal((await ververst.json()).v, 2, "meteen het ververste antwoord");
-    assert.ok(!ververst.headers.has("x-edge-tot"), "interne headers lekken niet");
-    assert.equal((await (await onRequestGet(req())).json()).v, 2, "verversing staat in de cache");
+    klok += 90e3; // 150 s: verlopen, binnen het swr-venster
+    const stale = await onRequestGet(req());
+    assert.equal((await stale.json()).v, 1, "oud antwoord meteen"); assert.match(stale.headers.get("cache-control") || "", /max-age=0/);
+    assert.ok(!stale.headers.has("x-edge-tot"), "interne headers lekken niet");
+    await Promise.all(wacht);
+    assert.equal((await (await onRequestGet(req())).json()).v, 2, "daarna het ververste antwoord");
     versie = 3; klok += 1000e3; // ver voorbij het venster: wachten op een nieuwe bouw
     assert.equal((await (await onRequestGet(req())).json()).v, 3);
   } finally { Date.now = echteNow; }
