@@ -46,7 +46,7 @@ export const telAanroepFout = (u: Usage, e: unknown) => zetFout(u, "aanroep", e 
 export const telOutputFout = (u: Usage, bericht: string, bron?: string) => zetFout(u, "output", bericht, bron);
 
 const STIJL =
-  "Je schrijft voor de Nederlandse nieuwssite 'Nieuws in het kort'. Schrijf voor volwassenen in eenvoudig Nederlands (B1): korte zinnen (liefst hooguit 15 woorden, nooit meer dan 20), gewone woorden; leg jargon en moeilijke woorden kort uit. Schrijf afkortingen bij eerste gebruik voluit. " +
+  "Je schrijft voor de Nederlandse nieuwssite 'Nieuws in Kort'. Schrijf voor volwassenen in eenvoudig Nederlands (B1): korte zinnen (liefst hooguit 15 woorden, nooit meer dan 20), gewone woorden; leg jargon en moeilijke woorden kort uit. Schrijf afkortingen bij eerste gebruik voluit. " +
   "Gebruik ALLEEN feiten uit de aangeleverde tekst; verzin niets, geen eigen mening. Is de bron Engels, schrijf dan toch in het Nederlands. Namen en getallen precies overnemen.";
 
 const externe = (u: Usage) => [groq(u.llm?.sleutel), mistral(u.llm?.mistralSleutel, u.llm?.mistralMaandTokens, u.llm?.mistralTussenpoos)].filter((a): a is NonNullable<typeof a> => !!a);
@@ -400,7 +400,7 @@ const zin = (x: any, n: number) => kapOpZin(str(x, 100000), n);
 
 // Prompt-echo (#378): het model herhaalt soms de instructie i.p.v. het bericht te schrijven; zo'n tekst nooit tonen of bewaren.
 export function isPromptEcho(t: string): boolean {
-  return /^\W*herschrijf\b/i.test(t) || /nieuws in het kort'|eenvoudig nederlands \(b1\)|geef alleen de tekst zelf|alleen feiten uit de aangeleverde tekst/i.test(t);
+  return /^\W*herschrijf\b/i.test(t) || /nieuws in (het )?kort'|eenvoudig nederlands \(b1\)|geef alleen de tekst zelf|alleen feiten uit de aangeleverde tekst/i.test(t);
 }
 
 export async function simpelWeer(ai: Ai, model: string, knmi: string, u: Usage): Promise<string> {

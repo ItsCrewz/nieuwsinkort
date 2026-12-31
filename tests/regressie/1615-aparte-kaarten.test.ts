@@ -151,7 +151,7 @@ for (const href of [officieel.l, fracties[0].kaart!.bronnen[0].href, "https://au
   const i = { ...afmKaart, id: undefined, bronnen: [{ site: "Bron", href }] };
   const sjabloon = '<head></head><div id="root"></div>';
   assert.match(berichtHtml(sjabloon, i, dag), /name="robots" content="noindex"/);
-  assert.match(berichtHtml(sjabloon, i, dag), /De tekst is bewerkt door Nieuws in het kort/);
+  assert.match(berichtHtml(sjabloon, i, dag), /De tekst is bewerkt door Nieuws in Kort/);
   for (const xml of [nieuwsSitemap([i, nieuwskaart], dag), sitemap([i, nieuwskaart], dag, generatie)]) {
     assert.ok(!xml.includes(artikelPad(i, dag)));
     assert.ok(xml.includes(artikelPad(nieuwskaart, dag)));

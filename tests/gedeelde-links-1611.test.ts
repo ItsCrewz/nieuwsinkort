@@ -108,6 +108,6 @@ Date.now = echteNu;
 
 // kaart: titel, rubriek en merknaam
 const boom = JSON.stringify(kaartBoom("Titel", "Sport"));
-assert.ok(boom.includes("Titel") && boom.includes("Sport") && boom.includes("nieuwsinkort"));
+assert.ok(boom.includes("Titel") && boom.includes("Sport") && boom.includes("Nieuws in Kort"));
 assert.equal(wasmAanvragen, 0);
 

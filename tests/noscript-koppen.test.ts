@@ -6,7 +6,7 @@ import { metNoscript, noscriptHtml } from "../scripts/noscript-html.mjs";
 
 const stat = JSON.parse(readFileSync("public/data.json", "utf8"));
 const html = noscriptHtml(stat);
-assert.match(html, /<h1>Nieuws in het kort<\/h1>/);
+assert.match(html, /<h1>Nieuws in Kort<\/h1>/);
 assert.match(html, /href="\/vandaag"/);
 assert.match(html, /href="\/over"/);
 assert.doesNotMatch(html, /<li>|<ul>/);

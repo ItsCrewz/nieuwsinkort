@@ -231,11 +231,11 @@ await t("CBS-licentie en bronvermelding staan overal; geen foto's en geen samenv
   assert.equal(uit.beelden, undefined);
   assert.equal(uit.bronnen[0].licentie, "CC BY 4.0");
   assert.equal(uit.bronnen[0].licentieUrl, CC_BY);
-  assert.match(uit.bronnen[0].vermelding, /bewerkt door Nieuws in het kort/);
+  assert.match(uit.bronnen[0].vermelding, /bewerkt door Nieuws in Kort/);
   assert.equal(ontdubbelDag([cbs, ander] as any).length, 2);
   const html = berichtHtml('<div id="root"></div>', uit, "2026-12-28");
   assert.ok(html.includes(CC_BY));
-  assert.ok(html.includes("De tekst is bewerkt door Nieuws in het kort."));
+  assert.ok(html.includes("De tekst is bewerkt door Nieuws in Kort."));
   assert.ok(homeNoscript({ gegenereerd: new Date(now).toISOString(), items: [uit] }).includes("CC BY 4.0"));
   assert.equal(bronLabel(uit.bronnen), "CBS (CC BY 4.0, bewerkt)");
 });

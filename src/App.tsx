@@ -93,11 +93,11 @@ export default function App() {
   const selectedItem = geselecteerd && !geselecteerd.alleenLink ? geselecteerd : null;
   useLayoutEffect(() => {
     document.title = pagina
-      ? pagina === "contact" ? "Contact · Nieuws in het kort" : "Over Nieuws in het kort"
+      ? pagina === "contact" ? "Contact · Nieuws in Kort" : "Over Nieuws in Kort"
       : selectedItem
-        ? `${selectedItem.kop} – Nieuws in het kort`
+        ? `${selectedItem.kop} – Nieuws in Kort`
         : route.rubrieken
-          ? "Rubrieken · Nieuws in het kort"
+          ? "Rubrieken · Nieuws in Kort"
           : viewTitel(route.view);
   }, [pagina, route.view, route.rubrieken, selectedItem]);
   useRubriekAnimatie(route);

@@ -14,9 +14,9 @@ export default function ContactPagina() {
       {/* Cross-origin iframes melden geen laadfouten: de link staat er daarom altijd. */}
       <p>Zie je het formulier niet? <a href={veiligeUrl(FORMULIER)} target="_blank" rel="noopener noreferrer">Open het formulier</a></p>
       <style>{STIJL}</style>
-      <iframe className="contact-formulier" src={`${FORMULIER}?embedded=true`} title="Contactformulier van Nieuws in het kort" loading="lazy" />
+      <iframe className="contact-formulier" src={`${FORMULIER}?embedded=true`} title="Contactformulier van Nieuws in Kort" loading="lazy" />
       <OnderNavigatie />
-      <p className="over-terug"><a className="textbtn" href="/">Naar Nieuws in het kort</a></p>
+      <p className="over-terug"><a className="textbtn" href="/">Naar Nieuws in Kort</a></p>
     </article>
   );
 }

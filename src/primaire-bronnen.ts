@@ -49,8 +49,8 @@ export type LicentieBron = { site: string; href: string; licentie?: string; lice
 export function licentieBron<T extends LicentieBron>(b: T): T & LicentieBron {
   const p = primairVan(b?.href);
   if (p) {
-    if (p.id === "cbs") return { ...b, licentie: "CC BY 4.0", licentieUrl: CC_BY, vermelding: "Bron: CBS (Centraal Bureau voor de Statistiek), CC BY 4.0. De tekst is bewerkt door Nieuws in het kort." };
-    const extra = officieleUrl(b.href) ? " De tekst is bewerkt door Nieuws in het kort." + (p.partij ? " Standpunt van " + p.volgens + " uit een Kamerstuk." : p.id === "rechtspraak" ? " De Rechtspraak onderschrijft deze bewerking niet." : "") : "";
+    if (p.id === "cbs") return { ...b, licentie: "CC BY 4.0", licentieUrl: CC_BY, vermelding: "Bron: CBS (Centraal Bureau voor de Statistiek), CC BY 4.0. De tekst is bewerkt door Nieuws in Kort." };
+    const extra = officieleUrl(b.href) ? " De tekst is bewerkt door Nieuws in Kort." + (p.partij ? " Standpunt van " + p.volgens + " uit een Kamerstuk." : p.id === "rechtspraak" ? " De Rechtspraak onderschrijft deze bewerking niet." : "") : "";
     const site = officieleUrl(b.href) ? p.naam + (p.partij ? " · Standpunt van " + p.volgens : "") : b.site;
     return { ...b, site, licentie: p.licentie, vermelding: "Bron: " + p.naam + ", " + p.licentie + "." + extra };
   }

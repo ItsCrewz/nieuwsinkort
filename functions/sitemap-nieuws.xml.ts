@@ -30,7 +30,7 @@ function nieuwsRegels(items: Item[], dag: string, nu: number): string[] {
     const url = artikelPad(i, dag);
     if (urls.has(url)) continue;
     urls.add(url);
-    regels.push(`<url><loc>https://nieuwsinkort.nl${esc(url)}</loc><news:news><news:publication><news:name>Nieuws in het kort</news:name><news:language>nl</news:language></news:publication><news:publication_date>${datum}</news:publication_date><news:title>${esc(i.kop)}</news:title></news:news></url>`);
+    regels.push(`<url><loc>https://nieuwsinkort.nl${esc(url)}</loc><news:news><news:publication><news:name>Nieuws in Kort</news:name><news:language>nl</news:language></news:publication><news:publication_date>${datum}</news:publication_date><news:title>${esc(i.kop)}</news:title></news:news></url>`);
   }
   return regels;
 }

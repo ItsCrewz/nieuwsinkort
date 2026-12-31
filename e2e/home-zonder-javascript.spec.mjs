@@ -19,5 +19,5 @@ test("voorpagina toont briefing en koppen zonder JavaScript", async ({ page }) =
   await expect(page.locator('noscript main ul li a[href^="https://bron.example/"]')).toHaveCount(10);
   await expect(page.locator("noscript main a", { hasText: "Actuele kop 0" })).toBeVisible();
   await expect(page.locator("noscript main a", { hasText: "Nieuws van vandaag" })).toHaveAttribute("href", "/vandaag");
-  await expect(page.locator("noscript main a", { hasText: "Over Nieuws in het kort" })).toHaveAttribute("href", "/over");
+  await expect(page.locator("noscript main a", { hasText: "Over Nieuws in Kort" })).toHaveAttribute("href", "/over");
 });

@@ -75,7 +75,7 @@ export function TopBar({
         <a
           className="brand"
           href="#/"
-          aria-label="Nieuws in het kort, naar de voorpagina"
+          aria-label="Nieuws in Kort, naar de voorpagina"
           onClick={(e) => {
             e.preventDefault();
             onHome();

@@ -10,7 +10,7 @@ test("ongeldige hashes openen het overzicht bij laden en navigeren", async ({ pa
   await page.goto("#/tech");
   await expect(page).toHaveTitle(/Tech/);
   await page.evaluate(() => { window.location.hash = "#/bericht/%E0%A4"; });
-  await expect(page).toHaveTitle("Nieuwsinkort - Het nieuws van vandaag samengevat");
+  await expect(page).toHaveTitle("Nieuws in Kort - Het nieuws van vandaag samengevat");
   await expect(eersteArtikel(page)).toBeVisible();
   expect(fouten).toEqual([]);
 });

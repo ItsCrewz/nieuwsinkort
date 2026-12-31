@@ -1,0 +1,1 @@
+- De sitenaam is overal "Nieuws in Kort": paginatitels, deelkaarten, structured data, manifest, aria-labels, Over, Contact en 404.

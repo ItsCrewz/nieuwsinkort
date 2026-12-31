@@ -90,7 +90,7 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
       const terug = page.getByRole("button", { name: "Terug naar overzicht" });
       await expect(terug).toBeVisible();
       const home = page.getByRole("tablist", { name: "Rubrieken" }).getByRole("tab", { name: "Home", exact: true });
-      if (weg === "logo") await page.getByRole("link", { name: "Nieuws in het kort, naar de voorpagina" }).click();
+      if (weg === "logo") await page.getByRole("link", { name: "Nieuws in Kort, naar de voorpagina" }).click();
       else await home.click();
       await expect(terug).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Bewaard voor later" })).toHaveCount(0);
@@ -105,7 +105,7 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
     await page.getByRole("button", { name: "Eén voor één lezen" }).click();
     const terug = page.getByRole("button", { name: "Terug naar overzicht" });
     await expect(terug).toBeVisible();
-    await page.getByRole("link", { name: "Nieuws in het kort, naar de voorpagina" }).click();
+    await page.getByRole("link", { name: "Nieuws in Kort, naar de voorpagina" }).click();
     await expect(terug).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Rubrieken" }).getByRole("tab", { name: "Home", exact: true })).toHaveAttribute("aria-selected", "true");
   });

@@ -276,7 +276,7 @@ Bij dezelfde deploy moet de coördinator onder Pages → nieuwsinkort → Metric
 
 **Privacy:** geen cookies, geen localStorage, geen fingerprinting; volgens de Cloudflare-docs worden geen persoonsgegevens van bezoekers verzameld. Dit is niet juridisch getoetst.
 
-**Beperking: hash-routes.** De beacon wist hash en querystring uit de URL en telt een hashwissel niet als nieuwe paginaweergave. Nieuwsinkort navigeert via `location.hash` en `replaceState`. Gevolg: één paginaweergave per paginalaad, alle paden verschijnen als `/` en er zijn geen cijfers per rubriek. Cijfers per rubriek vragen een apart issue (bijvoorbeeld padrouting).
+**Beperking: hash-routes.** De beacon wist hash en querystring uit de URL en telt een hashwissel niet als nieuwe paginaweergave. Nieuws in Kort navigeert via `location.hash` en `replaceState`. Gevolg: één paginaweergave per paginalaad, alle paden verschijnen als `/` en er zijn geen cijfers per rubriek. Cijfers per rubriek vragen een apart issue (bijvoorbeeld padrouting).
 
 **CSP.** `public/_headers` staat de beacon al toe sinds #278 (PR #338): `script-src` bevat `https://static.cloudflareinsights.com` en `connect-src` bevat `'self' https: https://cloudflareinsights.com`. `tests/beveiligingsheaders.test.ts` legt dat vast. Voor deze functie verandert er niets aan de CSP.
 

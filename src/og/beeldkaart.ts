@@ -22,7 +22,7 @@ export function kaartBoom(titel: string, rubriek: string): Knoop {
   return el("div", { display: "flex", flexDirection: "column", boxSizing: "border-box", width: "1200px", height: "630px", background: "#ffffff", padding: "64px 80px 0", fontFamily: "Inter" }, [
     el("div", { display: "flex", alignItems: "center" }, [
       el("div", { display: "flex", flexDirection: "column", justifyContent: "center", gap: "9px", width: "84px", height: "84px", borderRadius: "22px", background: "#e8453c", padding: "0 18px" }, [streep(48), streep(48), streep(30)]),
-      el("div", { marginLeft: "24px", fontSize: "46px", fontWeight: 700, color: "#14161a", letterSpacing: "-1px" }, "nieuwsinkort"),
+      el("div", { marginLeft: "24px", fontSize: "46px", fontWeight: 700, color: "#14161a", letterSpacing: "-1px" }, "Nieuws in Kort"),
     ]),
     el("div", { display: "flex", flex: 1, alignItems: "center" }, [
       el("div", { fontSize: `${grootte}px`, fontWeight: 700, color: "#14161a", lineHeight: 1.15, letterSpacing: "-1.5px", lineClamp: 4 }, t),

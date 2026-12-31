@@ -15,7 +15,7 @@ assert.match(app, /<TopBar\s+weer=\{raw\?\.weer \? <WeerKaart W=\{raw\.weer\} ge
 assert.doesNotMatch(foot, /Weer|weer|Buienradar|Open-Meteo|KNMI/, "geen weer of weerbronnen in de footer");
 assert.match(foot, /Het nieuws van vandaag, samengevat met AI\. AI kan fouten maken\. Check bij twijfel de bron\./, "AI-vermelding blijft");
 assert.match(foot, /className="brand"[^>]*>Nieuws in Kort<span className="brand-punt"/, "zelfde logo als de header");
-assert.doesNotMatch(foot, /className="mark"|Nieuws in het kort|nieuwsinkort\.nl/, "oude footermerk is weg");
+assert.doesNotMatch(foot, /className="mark"|nieuwsinkort\.nl/, "oude footermerk is weg");
 assert.match(foot, /<a href="\/over">Over deze site<\/a>/, "link naar bestaande pagina");
 assert.match(foot, /<a href="\/contact">Contact<\/a>/, "link naar de contactpagina");
 assert.match(readFileSync("public/contact.html", "utf8"), /<h1>Contact<\/h1>/, "contactpagina bestaat");

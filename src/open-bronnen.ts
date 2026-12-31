@@ -34,7 +34,7 @@ export type OpenLink = { site: string; href: string; licentie?: string; licentie
 export function openLicentie<T extends OpenLink>(b: T): T & OpenLink {
   const p = openBron(b?.href);
   if (!p) return b;
-  const bewerkt = p.licentie.startsWith("CC BY") || p.id === "prorail" ? " De tekst is bewerkt door Nieuws in het kort." : "";
+  const bewerkt = p.licentie.startsWith("CC BY") || p.id === "prorail" ? " De tekst is bewerkt door Nieuws in Kort." : "";
   const vermelding = "Bron: " + (p.id === "cpb" ? "CPB (Centraal Planbureau)" : p.naam) + ", " + p.licentie + "." + bewerkt;
   if (b.licentie === p.licentie && b.licentieUrl === p.licentieUrl && b.vermelding === vermelding) return b;
   return { ...b, licentie: p.licentie, licentieUrl: p.licentieUrl, vermelding };
