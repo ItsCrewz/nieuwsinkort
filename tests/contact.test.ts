@@ -16,7 +16,7 @@ t("/contact: één h1, lazy iframe met title en een altijd aanwezige link", () =
   const iframe = h.match(/<iframe[^>]*>/)![0];
   assert.ok(iframe.includes(`src="${LINK}?embedded=true"`));
   assert.match(iframe, /loading="lazy"/);
-  assert.match(iframe, /title="Contactformulier van Nieuws in het kort"/);
+  assert.match(iframe, /title="Contactformulier van Nieuws in Kort"/);
   assert.ok(h.includes(`<a href="${LINK}" target="_blank" rel="noopener noreferrer">Open het formulier</a>`));
 });
 t("statische /contact: canonical, één h1, link zonder JavaScript en geen e-mailadres", () => {

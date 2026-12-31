@@ -29,12 +29,12 @@ export function vandaagHtml(items: Item[], dag: string): string {
     const rij = lijst.filter((i) => i.cat === cat);
     return rij.length ? `<h2>${naam}</h2><ul>${rij.map((i) => `<li><a href="${esc(artikelPad(i, dag))}">${esc(i.kop)}</a>${tekstKaart(i) ? bronVermelding(i) : ""}${openKaart(i) ? " – " + esc(openLicentie({ site: "", href: i.bronnen!.find((b) => openKaart({ bronnen: [b] }))!.href }).vermelding || "") : ""}</li>`).join("")}</ul>` : "";
   }).join("");
-  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nieuws van vandaag – Nieuws in het kort</title><meta name="description" content="Alle nieuwsberichten van vandaag in het kort, per rubriek."><link rel="canonical" href="https://nieuwsinkort.nl/vandaag">${ICOON_TAGS}<style>body{font:1.1rem system-ui;max-width:45rem;margin:3rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Nieuws van vandaag</h1>${delen || "<p>Er zijn nog geen berichten voor vandaag.</p>"}<p><a href="/">Naar Nieuws in het kort</a></p></main></body></html>`;
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nieuws van vandaag – Nieuws in Kort</title><meta name="description" content="Alle nieuwsberichten van vandaag in het kort, per rubriek."><link rel="canonical" href="https://nieuwsinkort.nl/vandaag">${ICOON_TAGS}<style>body{font:1.1rem system-ui;max-width:45rem;margin:3rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Nieuws van vandaag</h1>${delen || "<p>Er zijn nog geen berichten voor vandaag.</p>"}<p><a href="/">Naar Nieuws in Kort</a></p></main></body></html>`;
 }
 export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const u = new URL(ctx.request.url);
   const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
-  const sleutel = new Request(`${u.origin}${u.pathname}?v=2812`);
+  const sleutel = new Request(`${u.origin}${u.pathname}?v=1669`);
   const bestaand = await cache?.match(sleutel).catch(() => undefined); // cachefout mag de pagina niet breken
   const start = Date.now();
   if (bestaand && nogGeldig(bestaand, start)) return cacheHit(bestaand, start);

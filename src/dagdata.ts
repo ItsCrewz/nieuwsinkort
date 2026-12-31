@@ -7,7 +7,7 @@ import { aparteKaart, officieleKaart } from "./aparte-kaart";
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerRubriek } from "./rubriekcorrectie";
-import { corrigeerData, INGETROKKEN_BERICHTEN, pastBij } from "./correcties";
+import { corrigeerData, INGETROKKEN_BERICHTEN, OUDE_BRONVERMELDING, pastBij } from "./correcties";
 import { artikelId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
@@ -279,8 +279,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
-            // Hotfix #2812: de kant-en-klare body bevat mogelijk de foute tekst; alleen dan parsen, corrigeren en een nieuwe ETag maken.
-            if (ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw)) {
+            // Alleen een mogelijk verouderde body parsen en na correcties een nieuwe ETag maken.
+            if (ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw) || OUDE_BRONVERMELDING.test(ruw)) {
               const parsed = JSON.parse(ruw), fix = zonderOverzichten(corrigeerData(parsed));
               if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
             }
@@ -391,7 +391,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=r1683-verif7-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=r1669-verif7-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

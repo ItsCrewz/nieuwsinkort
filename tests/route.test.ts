@@ -41,7 +41,7 @@ console.log("✓ Route-randgevallen");
 
 // ---- samengevoegd uit tests/viewtitel.test.ts (eigen scope) ----
 {
-assert.equal(viewTitel("alles"), "Nieuwsinkort - Het nieuws van vandaag samengevat");
-for (const cat of CATS) assert.equal(viewTitel(cat.id), `${cat.label} · Nieuws in het kort`);
-assert.equal(viewTitel("filmpjes"), "Filmpjes · Nieuws in het kort");
+assert.equal(viewTitel("alles"), "Nieuws in Kort - Het nieuws van vandaag samengevat");
+for (const cat of CATS) assert.equal(viewTitel(cat.id), `${cat.label} · Nieuws in Kort`);
+assert.equal(viewTitel("filmpjes"), "Filmpjes · Nieuws in Kort");
 }

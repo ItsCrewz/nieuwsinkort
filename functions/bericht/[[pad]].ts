@@ -15,13 +15,13 @@ type CacheMetDefault = CacheStorage & { default?: Cache };
 const basis = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY", "Strict-Transport-Security": "max-age=604800" };
 const redirect = (status: number, locatie: string, cache: string) => new Response(null, { status, headers: { ...basis, Location: locatie, "Cache-Control": cache, ...(status === 302 ? { "X-Robots-Tag": "noindex" } : {}) } });
 // Nette 404 (M4, #2712): HTML met een weg terug naar de voorpagina i.p.v. kale tekst; nooit indexeren of cachen.
-const nietGevonden = () => new Response('<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Niet gevonden – Nieuws in het kort</title><style>body{font:1.1rem system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Niet gevonden</h1><p>Dit bericht bestaat niet (meer).</p><p><a href="/">Naar het nieuws van vandaag</a></p></main></body></html>', { status: 404, headers: { ...basis, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+const nietGevonden = () => new Response('<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Niet gevonden – Nieuws in Kort</title><style>body{font:1.1rem system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Niet gevonden</h1><p>Dit bericht bestaat niet (meer).</p><p><a href="/">Naar het nieuws van vandaag</a></p></main></body></html>', { status: 404, headers: { ...basis, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const echteDatum = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 // og:image per bericht (#1611): /bericht/<dag>/<id>-<slug>/og.png. Gegenereerde kaart, gecachet; bij een fout de algemene og-image.png.
 // Zelfde labels als CAT_LABEL in src/tabs.ts (die module gebruikt de DOM en past niet in de Functions-typecheck).
 const RUBRIEK: Record<string, string> = { nl: "Nederland", buitenland: "Buitenland", politiek: "Politiek", voetbal: "Voetbal", f1: "Formule 1", auto: "Auto", sport: "Sport", tech: "Tech & AI", haarlem: "Haarlem", showbizz: "Showbizz" };
 const OG_PAD = /^\/bericht\/(\d{4}-\d{2}-\d{2})\/([a-z0-9]{8})-([a-z0-9-]+)\/og\.png$/;
-const OG_VERSIE = "1611a";
+const OG_VERSIE = "1669a";
 type Bericht = Parameters<typeof berichtHtml>[1];
 const publiceerbaar = (i: Bericht | undefined): i is Bericht & { geverifieerd: true; alleenLink?: false } => i?.geverifieerd === true && !i.alleenLink && magPubliceren(i);
 const leesDag = (ctx: Ctx, origin: string) => dagdataEdge({ ...ctx, request: new Request(`${origin}/data.json`) });
@@ -99,7 +99,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const canoniek = artikelPad(item, pad.dag);
   if (u.pathname !== canoniek) return redirect(301, `${canoniek}${u.search}`, "no-store");
   // Hergebruik HTML alleen als de gedeelde dagdata nog dezelfde versie heeft.
-  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1738&dag=${encodeURIComponent(dagTag)}`) : null;
+  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1669-1738&dag=${encodeURIComponent(dagTag)}`) : null;
   const bestaand = sleutel && await cache?.match(sleutel).catch(() => undefined);
   const naarClient = (r: Response) => {
     const headers = new Headers(r.headers);

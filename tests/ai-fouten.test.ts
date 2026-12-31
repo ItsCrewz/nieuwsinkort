@@ -71,7 +71,7 @@ try {
   await t("laatste fout bevat geen prompt- of artikeltekst", async () => {
     const u = usage();
     await summarize(cf("nee") as any, "m", items, u);
-    assert.doesNotMatch(JSON.stringify(u.laatsteFout), /GEHEIME|Vat elk bericht|nieuws in het kort/i);
+    assert.doesNotMatch(JSON.stringify(u.laatsteFout), /GEHEIME|Vat elk bericht|nieuws in kort/i);
   });
   await t("terugval: onbruikbaar Cloudflare-antwoord gaat één keer naar Groq", async () => {
     groqAntwoord(goed);

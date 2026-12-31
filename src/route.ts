@@ -30,10 +30,10 @@ export function viewHash(v: View) {
 }
 
 // Zelfde tekst als <title> in index.html (SEO, #598)
-export const HOME_TITEL = "Nieuwsinkort - Het nieuws van vandaag samengevat";
+export const HOME_TITEL = "Nieuws in Kort - Het nieuws van vandaag samengevat";
 
 export function viewTitel(view: View): string {
   if (view === "alles") return HOME_TITEL;
   const label = CATS.find((cat) => cat.id === view)?.label ?? "Filmpjes";
-  return `${label} · Nieuws in het kort`;
+  return `${label} · Nieuws in Kort`;
 }

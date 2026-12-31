@@ -1,1 +1,1 @@
-- Nieuwskaarten openen eerst het artikel op Nieuws in het kort, ook als alleen de bron beschikbaar is. De bronlinks in het artikel openen in een nieuw tabblad.
+- Nieuwskaarten openen eerst het artikel op Nieuws in Kort, ook als alleen de bron beschikbaar is. De bronlinks in het artikel openen in een nieuw tabblad.

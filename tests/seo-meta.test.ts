@@ -28,9 +28,9 @@ t("JSON-LD is geldige JSON met verplichte velden", () => {
   assert.equal(ld["@context"], "https://schema.org");
   const per = (type: string) => ld["@graph"].find((n: any) => n["@type"] === type);
   const site = per("WebSite"), org = per("NewsMediaOrganization");
-  assert.equal(site.name, "Nieuws in het kort");
+  assert.equal(site.name, "Nieuws in Kort");
   assert.equal(site.url, "https://nieuwsinkort.nl/");
-  assert.equal(org.name, "Nieuws in het kort");
+  assert.equal(org.name, "Nieuws in Kort");
   assert.equal(org.url, "https://nieuwsinkort.nl/");
   assert.equal(org.logo["@type"], "ImageObject");
   assert.equal(org.logo.url, "https://nieuwsinkort.nl/icon-512.png");
@@ -61,14 +61,14 @@ t("/over: statische pagina met lang, canonical, title, description en één h1; 
   assert.match(sitemap([], "2026-11-04", "2026-11-04T10:00:00.000Z"), /<loc>https:\/\/nieuwsinkort\.nl\/over<\/loc>/);
 });
 
-const TITEL = "Nieuwsinkort - Het nieuws van vandaag samengevat";
+const TITEL = "Nieuws in Kort - Het nieuws van vandaag samengevat";
 const DESC = "Het belangrijkste nieuws in een paar zinnen, uit meerdere bronnen samengevat. Nederland, buitenland, sport, tech en AI.";
 const controleer = (h: string) => {
   const k = h.slice(h.indexOf("<head>"), h.indexOf("</head>"));
   const m = (a: string, n: string) => k.match(new RegExp(`<meta ${a}="${n}" content="([^"]*)"`))?.[1];
   assert.equal(k.match(/<title>([^<]*)<\/title>/)?.[1], TITEL);
   assert.equal(m("property", "og:title"), TITEL);
-  assert.equal(m("property", "og:site_name"), "Nieuws in het kort");
+  assert.equal(m("property", "og:site_name"), "Nieuws in Kort");
   assert.equal(m("name", "twitter:title"), TITEL);
   assert.equal(m("name", "description"), DESC);
   assert.equal(m("property", "og:description"), DESC);
@@ -79,7 +79,7 @@ t("homepage: exacte title en description in dist/index.html (indien gebouwd)", (
 t("een gerenderde /bericht-pagina houdt een eigen, afwijkende title", () => {
   const h = berichtHtml(html, { kop: "Kabinet presenteert nieuw plan", ai: "Het kabinet heeft een plan." }, "2026-11-05");
   const titel = h.match(/<title>([^<]*)<\/title>/)![1];
-  assert.equal(titel, "Kabinet presenteert nieuw plan – Nieuws in het kort");
+  assert.equal(titel, "Kabinet presenteert nieuw plan – Nieuws in Kort");
   assert.notEqual(titel, TITEL);
-  assert.match(h, /<meta property="og:site_name" content="Nieuws in het kort"\s*\/>/);
+  assert.match(h, /<meta property="og:site_name" content="Nieuws in Kort"\s*\/>/);
 });

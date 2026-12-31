@@ -57,7 +57,7 @@ await t("weer: simpelWeer-prompt is landelijk, invoer max 1500 tekens, één aan
   assert.ok(JSON.stringify(gezien[0].messages.at(-1).content).length < 1900);
 });
 await t("weer: prompt-echo als modeluitvoer wordt afgewezen (#378)", async () => {
-  const echo = "Herschrijf het boekje voor de Nederlandse nieuwssite 'Nieuws in het kort'. Schrijf voor volwassenen in eenvoudig Nederlands (B1): korte zinnen.";
+  const echo = "Herschrijf het boekje voor de Nederlandse nieuwssite 'Nieuws in Kort'. Schrijf voor volwassenen in eenvoudig Nederlands (B1): korte zinnen.";
   const ai: any = { run: async () => ({ response: echo, usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   assert.equal(await simpelWeer(ai, "m", "KNMI-tekst", { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0 }), "");
   assert.ok(isPromptEcho(echo) && isPromptEcho("Schrijf voor volwassenen in eenvoudig Nederlands (B1) en kort."));

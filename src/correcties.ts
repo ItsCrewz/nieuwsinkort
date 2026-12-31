@@ -1,7 +1,6 @@
 // Gerichte correctie (hotfix #2812): het brandweerbericht over 0900-0904 stelde dat dit nummer "in plaats van 112" is. Dat is onjuist:
 // 0900-0904 is alleen voor niet-spoedeisende meldingen. Bestaande data in KV/DO blijft zo staan; daarom wordt hier bij het uitgeven
 // (data.json, SSR, metadata, dag-/tabsamenvatting) en bij het lezen van lokale kopieën (offline, bewaard) gecorrigeerd.
-// Verwijder deze module als de verkeerde tekst overal is verlopen.
 const HREF = "wel-brandweer-maar-geen-spoed-bel-0900-0904";
 export const BRAND_AI = "0900-0904 is alleen voor niet-spoedeisende meldingen. Bij brand, gewonden of direct gevaar altijd 112 bellen.";
 export const BRAND_SAMENVATTING = "Rond de jaarwisseling is het druk bij de hulpdiensten. Het nummer 0900-0904 is alleen voor niet-spoedeisende meldingen, zoals een omgevallen boom. Bij brand, gewonden of direct gevaar bel je altijd 112, zodat de meldkamer bereikbaar blijft voor echte noodsituaties.";
@@ -11,6 +10,22 @@ const FOUT_ZIN = /(?:[^\s.!?\n][^.!?\n]*)?0900-0904[^.!?\n]*in plaats van 112[^.
 
 const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === "object" && !Array.isArray(x);
 const isBrand = (i: any) => isObj(i) && Array.isArray(i.bronnen) && i.bronnen.some((b: any) => typeof b?.href === "string" && b.href.includes(HREF));
+
+export const OUDE_BRONVERMELDING = /(De tekst is bewerkt door Nieuws in )het kort\b/;
+
+/** Werk de sitenaam ook bij in bronvermeldingen uit oudere kopieën. */
+export function herstelBronvermelding<T>(bron: T): T {
+  if (!isObj(bron) || typeof bron.vermelding !== "string") return bron;
+  const vermelding = bron.vermelding.replace(OUDE_BRONVERMELDING, "$1Kort");
+  return vermelding === bron.vermelding ? bron : { ...bron, vermelding };
+}
+
+function corrigeerDagItem<T>(item: T): T {
+  const i = corrigeerItem(item);
+  if (!isObj(i) || !Array.isArray(i.bronnen)) return i;
+  const bronnen = i.bronnen.map(herstelBronvermelding);
+  return bronnen.some((b, n) => b !== i.bronnen[n]) ? { ...i, bronnen } : i;
+}
 
 export function corrigeerItem<T>(i: T): T {
   if (isObj(i) && i.id === "47jfbzvx" && i.geverifieerd === true &&
@@ -31,7 +46,7 @@ export function corrigeerData<T>(d: T): T {
   const x: any = d;
   let uit = x;
   const zet = (k: string, w: unknown) => { if (w !== x[k]) uit = uit === x ? { ...x, [k]: w } : { ...uit, [k]: w }; };
-  const items = (l: any) => { if (!Array.isArray(l)) return l; const n = l.map(corrigeerItem); return n.some((v, k) => v !== l[k]) ? n : l; };
+  const items = (l: any) => { if (!Array.isArray(l)) return l; const n = l.map(corrigeerDagItem); return n.some((v, k) => v !== l[k]) ? n : l; };
   zet("items", items(x.items));
   if (isObj(x.hoofdselectie)) { const h = items(x.hoofdselectie.items); if (h !== x.hoofdselectie.items) zet("hoofdselectie", { ...x.hoofdselectie, items: h }); }
   if (typeof x.dag_samenvatting === "string") zet("dag_samenvatting", zin(x.dag_samenvatting));

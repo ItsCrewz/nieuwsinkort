@@ -1,6 +1,6 @@
 // Een statische build kan na middernacht niet meer garanderen dat nieuws actueel is.
 export function noscriptHtml() {
-  return `<main><h1>Nieuws in het kort</h1><p>Bekijk het actuele nieuws zonder JavaScript op de pagina van vandaag.</p><p><a href="/vandaag">Nieuws van vandaag</a> · <a href="/over">Over Nieuws in het kort</a></p></main>`;
+  return `<main><h1>Nieuws in Kort</h1><p>Bekijk het actuele nieuws zonder JavaScript op de pagina van vandaag.</p><p><a href="/vandaag">Nieuws van vandaag</a> · <a href="/over">Over Nieuws in Kort</a></p></main>`;
 }
 
 /** Vervangt de inhoud van de eerste <noscript>. */

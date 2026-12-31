@@ -85,7 +85,7 @@ test.describe("iPhone-emulatie", () => {
     const r = await functie.onRequestGet({ request: new Request(`https://nieuwsinkort.nl${pad}`), env, waitUntil() {} });
     const html = await r.text();
     expect(r.status).toBe(200);
-    expect(html).toContain(`<title>${item.kop} – Nieuws in het kort</title>`);
+    expect(html).toContain(`<title>${item.kop} – Nieuws in Kort</title>`);
     expect(html).toContain(`<link rel="canonical" href="https://nieuwsinkort.nl${pad}" />`);
     expect(html).toContain(`<meta property="og:title" content="${item.kop}" />`);
     expect(html).toContain('"@type":"NewsArticle"');
@@ -99,13 +99,13 @@ test.describe("iPhone-emulatie", () => {
     await expect(page.locator(".topbar")).toBeVisible();
     await page.evaluate((id) => { window.location.hash = `#/bericht/${id}`; }, artikelid.artikelId(item));
     await expect(page.locator("article.detail")).toBeVisible();
-    await expect(page).toHaveTitle(`${item.kop} – Nieuws in het kort`);
+    await expect(page).toHaveTitle(`${item.kop} – Nieuws in Kort`);
     await expect(page.locator("article.detail .d-lead")).toBeVisible();
     const inApp = await page.locator("article.detail").evaluate((el) => ({ klasse: el.className, tekst: el.innerText, stijl: getComputedStyle(el.querySelector(".d-title")).fontSize + getComputedStyle(el).maxWidth, koppen: [...el.querySelectorAll("h1,h2")].map((h) => h.textContent) }));
     // 2. gedeelde pagina
     await page.goto(pad);
     await expect(page.locator("article.detail")).toBeVisible();
-    await expect(page).toHaveTitle(`${item.kop} – Nieuws in het kort`);
+    await expect(page).toHaveTitle(`${item.kop} – Nieuws in Kort`);
     await expect(page.locator("article.detail .d-lead")).toBeVisible();
     const gedeeld = await page.locator("article.detail").evaluate((el) => ({ klasse: el.className, tekst: el.innerText, stijl: getComputedStyle(el.querySelector(".d-title")).fontSize + getComputedStyle(el).maxWidth, koppen: [...el.querySelectorAll("h1,h2")].map((h) => h.textContent) }));
     expect(gedeeld).toEqual(inApp);
@@ -118,11 +118,11 @@ test.describe("iPhone-emulatie", () => {
     await expect(page.locator("article.detail")).toHaveCount(0);
     await expect(page).toHaveURL(/\/#\/$/);
     await expect(page.locator("article.verhaal h2.kop").first()).toBeVisible(); // overzicht met nieuwsinhoud
-    await expect(page).toHaveTitle("Nieuwsinkort - Het nieuws van vandaag samengevat");
+    await expect(page).toHaveTitle("Nieuws in Kort - Het nieuws van vandaag samengevat");
     await page.evaluate(() => { window.location.hash = "#/tech"; });
-    await expect(page).toHaveTitle("Tech & AI · Nieuws in het kort");
+    await expect(page).toHaveTitle("Tech & AI · Nieuws in Kort");
     await page.evaluate(() => { window.location.hash = "#/bericht/onbekend"; });
-    await expect(page).toHaveTitle("Nieuwsinkort - Het nieuws van vandaag samengevat");
+    await expect(page).toHaveTitle("Nieuws in Kort - Het nieuws van vandaag samengevat");
     await expect(page.locator(".topbar")).toBeVisible();
   });
 

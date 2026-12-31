@@ -5,7 +5,7 @@ import { artikelId, artikelPad, linkId, oudeLinkId, parsePad } from "./artikelid
 import { valideer } from "./valideer";
 import { itemKey } from "./nieuws-hulp";
 import { herstelItemTekst } from "./schoon";
-import { BEWAARDE_CORRECTIES, INGETROKKEN_BERICHTEN, corrigeerItem, corrigeerMeer, pastBij } from "./correcties";
+import { BEWAARDE_CORRECTIES, INGETROKKEN_BERICHTEN, corrigeerItem, corrigeerMeer, herstelBronvermelding, pastBij } from "./correcties";
 import { maakControleTerugval } from "./controle-terugval";
 import { ams } from "./tijd";
 
@@ -89,7 +89,7 @@ export const herstelBewaard = (b: BewaardBericht): BewaardBericht => {
   item.bronnen = item.bronnen.map((b) => {
     const bron = { ...b };
     for (const k of ["licentie", "licentieUrl", "vermelding"] as const) if (typeof bron[k] !== "string") delete bron[k];
-    return bron;
+    return herstelBronvermelding(bron);
   });
   herstelItemTekst(item);
   const uit: BewaardBericht = { ...b, item };

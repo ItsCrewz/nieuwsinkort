@@ -39,7 +39,7 @@ try {
   const uitgever = (i: object) => ldVan(i).publisher;
   for (const i of [item, { ...item, bronnen: [] }, { ...item, bronnen: undefined }, { ...item, kop: 'A & B "c" </script>' }]) {
     const u = uitgever(i);
-    assert.equal(u["@type"], "NewsMediaOrganization"); assert.equal(u.name, "Nieuws in het kort"); assert.equal(u.url, "https://nieuwsinkort.nl/");
+    assert.equal(u["@type"], "NewsMediaOrganization"); assert.equal(u.name, "Nieuws in Kort"); assert.equal(u.url, "https://nieuwsinkort.nl/");
     assert.equal(u.logo.url, "https://nieuwsinkort.nl/icon-512.png"); assert.equal(new URL(u.logo.url).protocol, "https:");
   }
   assert.ok(berichtHtml(sjabloon, item, dag).includes('"logo":{"@type":"ImageObject","url":"https://nieuwsinkort.nl/icon-512.png"'));
@@ -67,7 +67,7 @@ try {
     assert.equal(waarde("og:description"), "Een eigen samenvatting.");
     assert.equal(waarde("og:url"), `https://nieuwsinkort.nl${pad}`);
     assert.equal(waarde("og:type"), "article");
-    assert.equal(waarde("og:site_name"), "Nieuws in het kort");
+    assert.equal(waarde("og:site_name"), "Nieuws in Kort");
     assert.equal(waarde("twitter:card"), "summary_large_image");
     assert.equal(waarde("og:image"), afbeelding); assert.equal(waarde("twitter:image"), afbeelding);
     for (const naam of ["og:url", "og:image", "twitter:image"]) assert.equal(new URL(waarde(naam)).protocol, "https:");

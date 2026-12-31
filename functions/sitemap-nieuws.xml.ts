@@ -30,7 +30,7 @@ function nieuwsRegels(items: Item[], dag: string, nu: number): string[] {
     const url = artikelPad(i, dag);
     if (urls.has(url)) continue;
     urls.add(url);
-    regels.push(`<url><loc>https://nieuwsinkort.nl${esc(url)}</loc><news:news><news:publication><news:name>Nieuws in het kort</news:name><news:language>nl</news:language></news:publication><news:publication_date>${datum}</news:publication_date><news:title>${esc(i.kop)}</news:title></news:news></url>`);
+    regels.push(`<url><loc>https://nieuwsinkort.nl${esc(url)}</loc><news:news><news:publication><news:name>Nieuws in Kort</news:name><news:language>nl</news:language></news:publication><news:publication_date>${datum}</news:publication_date><news:title>${esc(i.kop)}</news:title></news:news></url>`);
   }
   return regels;
 }
@@ -48,7 +48,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (deelTekst !== null && (!/^[1-9]\d*$/.test(deelTekst) || !Number.isSafeInteger(Number(deelTekst)))) return new Response("", { status: 404, headers: { "Cache-Control": "no-store" } });
   const deel = deelTekst === null ? undefined : Number(deelTekst);
   const cache = (globalThis.caches as CacheMetDefault | undefined)?.default;
-  const sleutel = new Request(`${u.origin}${u.pathname}${deel === undefined ? "" : `?deel=${deel}`}`);
+  const sleutel = new Request(`${u.origin}${u.pathname}?v=1669${deel === undefined ? "" : `&deel=${deel}`}`);
   const bestaand = await cache?.match(sleutel).catch(() => undefined); // cachefout mag de sitemap niet breken
   const start = Date.now();
   if (bestaand && nogGeldig(bestaand, start)) return cacheHit(bestaand, start);

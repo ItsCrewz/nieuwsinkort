@@ -10,7 +10,7 @@ export type VerifResultaat =
   | { status: "fout"; fout: string; ms: number };
 
 const VERIF_SYS =
-  "Je bent een strenge eindredacteur en feitencontroleur voor de Nederlandse nieuwssite 'Nieuws in het kort'. " +
+  "Je bent een strenge eindredacteur en feitencontroleur voor de Nederlandse nieuwssite 'Nieuws in Kort'. " +
   "Vergelijk elke samenvatting uitsluitend met de meegeleverde brontekst en titels. " +
   "Keur een samenvatting AF bij: (1) verzonnen of niet-onderbouwde feiten, (2) verkeerde of verwisselde nummers, telefoonnummers (zoals 0900-0904 vs 112), data, tijdstippen, adressen of bedragen, " +
   "(3) ongesourced commentaar, eigen conclusies, opvulling of dubbele/herhalende zinnen, " +

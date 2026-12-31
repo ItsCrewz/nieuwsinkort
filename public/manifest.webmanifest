@@ -1,6 +1,6 @@
 {
-  "name": "Nieuws in het kort",
-  "short_name": "Nieuws kort",
+  "name": "Nieuws in Kort",
+  "short_name": "Nieuws in Kort",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#ffffff",
