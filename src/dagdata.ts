@@ -384,10 +384,10 @@ const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r:
   try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
 };
 const antwoord = (status: number, body: string | null, h: Headers | [string, string][]) => new Response(status === 304 || status === 204 ? null : body, { status, headers: h });
-// Eigen verlooptijden in de cache-entry (C1): vers tot X-Edge-Tot, daarna tot X-Edge-Hard nog bruikbaar terwijl op de achtergrond wordt ververst.
+// Eigen verlooptijden in de cache-entry (C1): vers tot X-Edge-Tot, daarna tot X-Edge-Hard bruikbaar als verversen mislukt.
 const EDGE_TOT = "X-Edge-Tot", EDGE_HARD = "X-Edge-Hard", EDGE_CC = "X-Edge-Cc";
 
-export const dagdataEdge = async (ctx: Ctx, video = true, wachtOpVerversing = false): Promise<Response> => {
+export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => {
   const { request } = ctx;
   const cache = edgeCache();
   if (!cache) return dagdata(ctx, video);
@@ -401,7 +401,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true, wachtOpVerversing = fa
     if (tag && etagPast(inm, tag)) { const h = new Headers(r.headers); return antwoord(304, null, h); }
     return antwoord(r.status, body, new Headers(r.headers));
   };
-  // Gedeelde bouw per isolate: gelijktijdige missers (en de achtergrondverversing) delen één berekening; alleen geslaagde antwoorden worden bewaard.
+  // Gedeelde bouw per isolate: gelijktijdige missers en verversingen delen één berekening; alleen geslaagde antwoorden worden bewaard.
   const bouw = () => {
     const lopend = lopendeBouw.get(sleutelUrl);
     if (lopend) return lopend;
@@ -446,20 +446,14 @@ export const dagdataEdge = async (ctx: Ctx, video = true, wachtOpVerversing = fa
       const nu = Date.now(), tot = hit.headers.get(EDGE_TOT), hard = Number(hit.headers.get(EDGE_HARD));
       const body = await hit.text();
       if (!tot || nu < Number(tot)) return naarClient(hit, body, false);
-      if (nu < hard) {
-        if (!wachtOpVerversing) {
-          bouw();
-          return naarClient(hit, body, true);
-        }
-        terugval = { hit, body, hard };
-      }
+      if (nu < hard) terugval = { hit, body, hard };
     }
   } catch { console.error("data.json: edgecache lezen mislukt"); }
   const { p, opgeslagen } = bouw();
   const g = await p;
   const res = antwoord(g.status, g.body, g.headers);
-  if (wachtOpVerversing || !ctx.waitUntil) {
-    // Zolang de lijst de vorige versie kan uitgeven, gebruikt het detail die bij een mislukte verversing ook.
+  if (variant === "live" || !ctx.waitUntil) {
+    // Lijst en detail schakelen pas over zodra de verversing is opgeslagen.
     if (!await opgeslagen && terugval && Date.now() < terugval.hard) return naarClient(terugval.hit, terugval.body, true);
   }
   return uitCache(res, g.body);

@@ -154,7 +154,7 @@ await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of ou
   } finally { Date.now = klok; }
 });
 
-await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond ververst (swr); na het venster opnieuw gebouwd", async () => {
+await t("C1: verlopen edge-entry wordt ververst vóór het antwoord, ook binnen het terugvalvenster", async () => {
   winkel.clear();
   let versie = 1, bouwen = 0;
   const wacht: Promise<unknown>[] = [];
@@ -167,12 +167,11 @@ await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond verve
     const eerste = await (await onRequestGet(req())).json(); assert.equal(eerste.v, 1); await Promise.all(wacht);
     versie = 2; klok += 60e3;
     assert.equal((await (await onRequestGet(req())).json()).v, 1, "binnen s-maxage: cache");
-    klok += 90e3; // 150 s: verlopen, binnen het swr-venster
-    const stale = await onRequestGet(req());
-    assert.equal((await stale.json()).v, 1, "oud antwoord meteen"); assert.match(stale.headers.get("cache-control") || "", /max-age=0/);
-    assert.ok(!stale.headers.has("x-edge-tot"), "interne headers lekken niet");
-    await Promise.all(wacht);
-    assert.equal((await (await onRequestGet(req())).json()).v, 2, "daarna het ververste antwoord");
+    klok += 90e3; // 150 s: verlopen, binnen het terugvalvenster
+    const ververst = await onRequestGet(req());
+    assert.equal((await ververst.json()).v, 2, "meteen het ververste antwoord");
+    assert.ok(!ververst.headers.has("x-edge-tot"), "interne headers lekken niet");
+    assert.equal((await (await onRequestGet(req())).json()).v, 2, "verversing staat in de cache");
     versie = 3; klok += 1000e3; // ver voorbij het venster: wachten op een nieuwe bouw
     assert.equal((await (await onRequestGet(req())).json()).v, 3);
   } finally { Date.now = echteNow; }

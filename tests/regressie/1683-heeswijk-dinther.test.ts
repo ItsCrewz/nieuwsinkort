@@ -86,24 +86,15 @@ try {
   const schrijven = new Promise<void>((klaar) => { schrijfGestart = klaar; });
   const afronden = new Promise<void>((klaar) => { rondSchrijvenAf = klaar; });
   voorCacheWrite = () => { schrijfGestart(); return afronden; };
-  const bezig = detail(context(nieuwPad));
-  let lijstTijdensVerversing;
+  const lijstBezig = lijst(context("/data.json"));
   try {
     await schrijven;
-    lijstTijdensVerversing = await (await lijst(context("/data.json"))).json();
-    assert.equal(lijstTijdensVerversing.items[0].samenvatting, gepubliceerd.samenvatting);
   } finally {
     voorCacheWrite = undefined;
     rondSchrijvenAf();
   }
-  const detailTijdensVerversing = await bezig;
-  assert.equal(detailTijdensVerversing.status, 200);
-  const tijdensHtml = await detailTijdensVerversing.text();
-  assert.deepEqual(startdata(tijdensHtml), lijstTijdensVerversing);
-  assert.ok(tijdensHtml.includes(`<p>${gepubliceerd.samenvatting}</p>`));
   await wachtOpCache();
-
-  const lijstNaVerversing = await (await lijst(context("/data.json"))).json();
+  const lijstNaVerversing = await (await lijstBezig).json();
   const detailNaVerversing = await detail(context(nieuwPad));
   assert.equal(detailNaVerversing.status, 200);
   const naHtml = await detailNaVerversing.text();
