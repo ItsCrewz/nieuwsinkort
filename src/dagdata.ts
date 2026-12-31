@@ -433,7 +433,11 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
     await cache.put(sleutel, antwoord(200, g.body, h));
-    return true;
+    if (variant === "statisch") return true;
+    // Cloudflare kan put afronden zonder te schrijven. Controleer de versie en de nieuwe vervaltijd.
+    const hit = await cache.match(sleutel);
+    void hit?.body?.cancel().catch(() => { /* Alleen de headers zijn nodig. */ });
+    return !!hit && hit.headers.get("ETag") === h.get("ETag") && hit.headers.get(EDGE_TOT) === h.get(EDGE_TOT);
   };
   const naarClient = (hit: Response, body: string, verouderd: boolean) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);

@@ -17,11 +17,11 @@ const oudeCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
 let nu = Date.parse("2026-12-30T09:00:00Z");
 Date.now = () => nu;
 const cache = new Map<string, Response>();
-let voorCacheWrite: (() => Promise<void>) | undefined;
+let voorCacheWrite: (() => Promise<false | void>) | undefined;
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: {
   match: async (r: Request) => cache.get(r.url)?.clone(),
   put: async (r: Request, response: Response) => {
-    if (new URL(r.url).pathname === "/data.json") await voorCacheWrite?.();
+    if (new URL(r.url).pathname === "/data.json" && await voorCacheWrite?.() === false) return;
     cache.set(r.url, response);
   },
 } } });
@@ -75,12 +75,17 @@ try {
     assert.ok(momentopname);
     return JSON.parse(momentopname);
   };
-  voorCacheWrite = async () => { throw new Error("cache tijdelijk onbeschikbaar"); };
   try {
+    // Cloudflare kan de schrijfactie afronden zonder de oude cache-entry te vervangen.
+    voorCacheWrite = async () => false;
+    const lijstBijStilleSchrijffout = await (await lijst(context("/data.json"))).json();
+    assert.equal(lijstBijStilleSchrijffout.items[0].samenvatting, gepubliceerd.samenvatting);
+    voorCacheWrite = async () => { throw new Error("cache tijdelijk onbeschikbaar"); };
     const bijSchrijffout = await detail(context(nieuwPad));
     assert.equal(bijSchrijffout.status, 200);
     const oudeHtml = await bijSchrijffout.text();
     const lijstBijSchrijffout = await (await lijst(context("/data.json"))).json();
+    assert.deepEqual(startdata(oudeHtml), lijstBijStilleSchrijffout);
     assert.deepEqual(startdata(oudeHtml), lijstBijSchrijffout);
     assert.equal(lijstBijSchrijffout.items[0].samenvatting, gepubliceerd.samenvatting);
     assert.ok(oudeHtml.includes(gepubliceerd.samenvatting));
