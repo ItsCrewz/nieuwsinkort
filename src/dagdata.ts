@@ -397,9 +397,11 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {
-    const tag = r.headers.get("ETag");
-    if (tag && etagPast(inm, tag)) { const h = new Headers(r.headers); return antwoord(304, null, h); }
-    return antwoord(r.status, body, new Headers(r.headers));
+    const h = new Headers(r.headers), tag = h.get("ETag"), cc = h.get("Cache-Control");
+    // De browser hervalideert altijd (#1683): na een edgeverversing mag de lijst niet ouder zijn dan de detailpagina.
+    if (cc?.includes("max-age=")) h.set("Cache-Control", `${cc.replace(/max-age=\d+/, "max-age=0").replace(/, (stale-while-revalidate=\d+|must-revalidate)/g, "")}, must-revalidate`);
+    if (tag && etagPast(inm, tag)) return antwoord(304, null, h);
+    return antwoord(r.status, body, h);
   };
   // Gedeelde bouw per isolate: gelijktijdige missers en verversingen delen één berekening; alleen geslaagde antwoorden worden bewaard.
   const bouw = () => {

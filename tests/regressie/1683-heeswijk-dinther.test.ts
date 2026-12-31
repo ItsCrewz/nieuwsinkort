@@ -49,6 +49,11 @@ try {
   assert.equal(gepubliceerd.samenvatting, item.samenvatting);
   assert.deepEqual(gepubliceerd.beelden, item.beelden);
   await wachtOpCache();
+  // Ook een vlak voor de edgeverversing opgehaalde lijst moet de browser hervalideren.
+  for (const r of [respons, await lijst(context("/data.json"))]) {
+    assert.equal(r.headers.get("Cache-Control"), "public, max-age=0, s-maxage=120, must-revalidate");
+    assert.ok(r.headers.get("ETag"));
+  }
 
   const oud = await detail(context(oudPad));
   assert.equal(oud.status, 301);

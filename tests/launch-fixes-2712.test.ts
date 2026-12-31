@@ -142,7 +142,7 @@ await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of ou
     const e1 = { ASSETS: { fetch: async () => { throw new Error("niet nodig"); } }, NIEUWS: geen };
     const r = await vraag("/data.json?x=1", {}, e1);
     assert.equal(r.status, 200); assert.equal(r.headers.get("etag"), tag); assert.equal(await r.text(), body);
-    assert.match(r.headers.get("cache-control") || "", /^public, max-age=30, s-maxage=120, stale-while-revalidate=300$/);
+    assert.equal(r.headers.get("cache-control"), "public, max-age=0, s-maxage=120, must-revalidate");
     // voorafTekst schrijft de grens mee: zonder gisteren-video's maximaal een uur, nooit voorbij middernacht
     const tekst = voorafTekst(dag, tag, body, nuMs), kop = tekst.split("\n")[1];
     assert.match(kop, /^W\/"[0-9a-f]{40}" klaar=\d+ v=7 rubriek=3 selectie=2$/);
