@@ -21,7 +21,8 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
     } }));
   });
 
-  for (const [breedte, thema, beweging] of [[375, "light", "reduce"], [375, "dark", "no-preference"], [768, "light", "no-preference"], [768, "dark", "reduce"], [1280, "light", "reduce"], [1280, "dark", "no-preference"]]) {
+  const varianten = [375, 768, 1280].flatMap((b) => ["light", "dark"].flatMap((t) => ["reduce", "no-preference"].map((r) => [b, t, r])));
+  for (const [breedte, thema, beweging] of varianten) {
     test(`${breedte}px ${thema} ${beweging}`, async ({ page, isMobile }) => {
       test.skip(isMobile, "Breedtes worden hier zelf gezet.");
       await page.setViewportSize({ width: breedte, height: 900 });
@@ -43,7 +44,7 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
       await page.goto("/#/bewaard");
       await geenRubriek();
       await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
-      if (MAP) await page.screenshot({ path: `${MAP}/${breedte}-${thema}.png` });
+      if (MAP) await page.screenshot({ path: `${MAP}/${breedte}-${thema}-${beweging}.png` });
       // Toetsenbord: Home blijft bereikbaar en Enter gaat naar Home.
       await tabNaar(page, home);
       await page.keyboard.press("Enter");
@@ -96,6 +97,18 @@ test.describe("regressie #1667: geen rubriek op Bewaard", () => {
       await expect(home).toHaveAttribute("aria-selected", "true");
     });
   }
+
+  test("logo sluit de leesstand van Bewaard na de ondernavigatie", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto("/#/");
+    await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("button", { name: "Bewaard", exact: true }).click();
+    await page.getByRole("button", { name: "Eén voor één lezen" }).click();
+    const terug = page.getByRole("button", { name: "Terug naar overzicht" });
+    await expect(terug).toBeVisible();
+    await page.getByRole("link", { name: "Nieuws in het kort, naar de voorpagina" }).click();
+    await expect(terug).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Rubrieken" }).getByRole("tab", { name: "Home", exact: true })).toHaveAttribute("aria-selected", "true");
+  });
 
   test("directe link naar een bewaard bericht dat niet meer in het nieuws staat", async ({ page }) => {
     await page.goto("/#/");

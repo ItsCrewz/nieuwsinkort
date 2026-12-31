@@ -439,7 +439,7 @@ export default function App() {
           {!zoekt && <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>}
           {rubriekenBalk}
           {filterBlad}
-          <div id="rubriek-paneel" className="nf-panel" role={zoekt || geenRubriek ? undefined : "tabpanel"} aria-labelledby={zoekt || geenRubriek ? undefined : rubriekTabId(view)}>
+          <div id="rubriek-paneel" className="nf-panel" {...!(zoekt || geenRubriek) && { role: "tabpanel", "aria-labelledby": rubriekTabId(view) }}>
           <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}

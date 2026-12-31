@@ -153,9 +153,12 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const zonderRubriek = modus === "bewaard" || (modus === "feed" && feedVanuit.current === "bewaard") || !!(direct && bewaard);
   useLayoutEffect(() => {
     if (!zonderRubriek) return;
+    const verlaat = () => { setDirect(null); setModus("vandaag"); setOpenBewaard(null); window.scrollTo(0, 0); };
+    // Het logo op /#/ wijzigt de URL niet en meldt zich alleen via nf-top.
+    window.addEventListener("nf-top", verlaat);
     // Een state-setter voert een functie uit, dus verpakt doorgeven.
-    opZonderRubriek?.(() => () => { setDirect(null); setModus("vandaag"); setOpenBewaard(null); window.scrollTo(0, 0); });
-    return () => opZonderRubriek?.(null);
+    opZonderRubriek?.(() => verlaat);
+    return () => { window.removeEventListener("nf-top", verlaat); opZonderRubriek?.(null); };
   }, [zonderRubriek, opZonderRubriek]);
   const [lead, ...rest] = sorted;
   const besproken = [...rest].sort((a, b) => b.bronnen.length - a.bronnen.length).slice(0, 4);
