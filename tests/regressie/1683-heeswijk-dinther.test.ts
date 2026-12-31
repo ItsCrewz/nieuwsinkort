@@ -86,24 +86,31 @@ try {
   const schrijven = new Promise<void>((klaar) => { schrijfGestart = klaar; });
   const afronden = new Promise<void>((klaar) => { rondSchrijvenAf = klaar; });
   voorCacheWrite = () => { schrijfGestart(); return afronden; };
-  let detailKlaar = false;
-  const bezig = detail(context(nieuwPad)).then((r) => { detailKlaar = true; return r; });
+  const bezig = detail(context(nieuwPad));
+  let lijstTijdensVerversing;
   try {
-    await Promise.race([schrijven, bezig]);
-    await new Promise<void>((klaar) => setImmediate(klaar));
-    assert.equal(detailKlaar, false, "detail wacht tot de nieuwe dagdata ook voor de lijst beschikbaar is");
+    await schrijven;
+    lijstTijdensVerversing = await (await lijst(context("/data.json"))).json();
+    assert.equal(lijstTijdensVerversing.items[0].samenvatting, gepubliceerd.samenvatting);
   } finally {
     voorCacheWrite = undefined;
     rondSchrijvenAf();
   }
-  const ververst = await bezig;
-  assert.equal(ververst.status, 200);
-  const lijstNaDetail = await (await lijst(context("/data.json"))).json();
-  const tijdensHtml = await ververst.text();
-  assert.deepEqual(startdata(tijdensHtml), lijstNaDetail);
-  assert.ok(tijdensHtml.includes(`<p>${tekst}</p>`));
-  assert.equal(lijstNaDetail.items[0].samenvatting, tekst);
-  assert.deepEqual(lijstNaDetail.items[0].beelden, item.beelden);
+  const detailTijdensVerversing = await bezig;
+  assert.equal(detailTijdensVerversing.status, 200);
+  const tijdensHtml = await detailTijdensVerversing.text();
+  assert.deepEqual(startdata(tijdensHtml), lijstTijdensVerversing);
+  assert.ok(tijdensHtml.includes(`<p>${gepubliceerd.samenvatting}</p>`));
+  await wachtOpCache();
+
+  const lijstNaVerversing = await (await lijst(context("/data.json"))).json();
+  const detailNaVerversing = await detail(context(nieuwPad));
+  assert.equal(detailNaVerversing.status, 200);
+  const naHtml = await detailNaVerversing.text();
+  assert.deepEqual(startdata(naHtml), lijstNaVerversing);
+  assert.ok(naHtml.includes(`<p>${tekst}</p>`));
+  assert.equal(lijstNaVerversing.items[0].samenvatting, tekst);
+  assert.deepEqual(lijstNaVerversing.items[0].beelden, item.beelden);
   await wachtOpCache();
 
   nu += 421_000;
