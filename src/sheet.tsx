@@ -104,7 +104,7 @@ export function SourcesSheet({
         (eerste ?? closeBtn.current)?.focus({ preventScroll: true });
       } else if (e.shiftKey && nu === eerste) {
         e.preventDefault();
-        laatste.focus({ preventScroll: true });
+        laatste.focus();
       } else if (!e.shiftKey && nu === laatste) {
         e.preventDefault();
         eerste.focus({ preventScroll: true });

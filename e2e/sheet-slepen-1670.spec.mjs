@@ -68,7 +68,7 @@ for (const width of [375, 768, 1280]) {
             expect(await boven(paneel)).toBe(hoog);
             expect(await dimming(scherm)).toBe(1);
           } else {
-            const halfBoven = 812 - Math.min((812 - hoog) * 0.75, 406);
+            const halfBoven = 406;
             const afstand = halfBoven - hoog;
             expect(afstand).toBeGreaterThan(30);
             await sleep(page, kop, afstand);
@@ -83,7 +83,20 @@ for (const width of [375, 768, 1280]) {
             await page.mouse.up();
             await expect.poll(() => boven(paneel)).toBeCloseTo(halfBoven, 0);
             await expect(paneel).toHaveClass(/\bhalf\b/);
-            expect(await dimming(scherm)).toBeLessThan(1);
+            await expect.poll(() => dimming(scherm)).toBeLessThan(1);
+
+            await paneel.locator(".sh-body").evaluate((el) => { el.scrollTop = 0; });
+            await sluit.focus();
+            await page.keyboard.press("Shift+Tab");
+            const laatste = paneel.locator(".sh-body").locator(":focus");
+            await expect(laatste).toBeInViewport({ ratio: 0.95 });
+            await expect.poll(() => laatste.evaluate((el) => {
+              const knop = el.getBoundingClientRect();
+              const lijst = el.closest(".sh-body").getBoundingClientRect();
+              return knop.top >= lijst.top && knop.bottom <= lijst.bottom + 1;
+            })).toBe(true);
+            await page.keyboard.press("Tab");
+            await expect(sluit).toBeFocused();
 
             await sleep(page, kop, -afstand);
             await page.mouse.up();
@@ -99,36 +112,99 @@ for (const width of [375, 768, 1280]) {
   }
 }
 
+test("het korte filterblad bij Filmpjes klikt vast op een half scherm", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("#/filmpjes");
+  await page.locator("button.fpill").first().click();
+  const blad = page.getByRole("dialog", { name: "Filters" });
+  const paneel = blad.locator(".sheet");
+  await expect(blad.getByRole("heading", { name: "Tijd", exact: true })).toBeVisible();
+  await expect(blad.getByRole("heading", { name: "Regio", exact: true })).toHaveCount(0);
+  await animatiesKlaar(page);
+  const hoog = await boven(paneel);
+  expect(hoog).toBeLessThan(406);
+  await sleep(page, paneel.locator(".sh-title"), 406 - hoog);
+  await naVenster(page, 110);
+  await page.mouse.up();
+  await expect(paneel).toHaveClass(/\bhalf\b/);
+  await expect.poll(() => boven(paneel)).toBeCloseTo(406, 0);
+});
+
 test.describe("aanraking op het mobiele blad", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
 
-  test("lijst scrollt, een snelle veeg en een langzame diepe trek sluiten", async ({ page }) => {
+  test("een tik tijdens het openen laat het blad open", async ({ page }) => {
+    await page.goto("#/");
+    await instellingen(page).tap();
+    await page.evaluate(() => document.addEventListener("animationstart", (e) => {
+      if (e.animationName !== "shu") return;
+      const open = e.target.getAnimations()[0];
+      open.pause();
+      for (let tijd = 0; tijd <= 240; tijd += 4) {
+        open.currentTime = tijd;
+        if (e.target.getBoundingClientRect().top < 700) break;
+      }
+    }));
+    await page.getByRole("button", { name: "Bronnen", exact: true }).tap();
+    const paneel = page.getByRole("dialog", { name: "Bronnen" }).locator(".sheet");
+    await expect.poll(() => paneel.evaluate((el) => el.getAnimations().some((a) => a.playState === "paused"))).toBe(true);
+    expect(await boven(paneel)).toBeGreaterThan(600);
+    const { x, y, width, height } = await paneel.locator(".grab").boundingBox();
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    expect(await paneel.evaluate((el) => el.getAnimations().map((a) => a.animationName))).toEqual(["shu"]);
+    await paneel.evaluate((el) => el.getAnimations()[0].play());
+    await expect.poll(() => boven(paneel)).toBeLessThan(406);
+    await expect(paneel).not.toHaveClass(/\bhalf\b/);
+  });
+
+  for (const naam of ["Bronnen", "Filters"]) {
+    test(`${naam}: aanraking scrolt de lijst en kan het blad dichtvegen`, async ({ page }) => {
+      await page.goto("#/");
+      const blad = await open(page, naam);
+      const paneel = blad.locator(".sheet");
+      const kop = paneel.locator(".sh-title");
+      const body = blad.locator(".sh-body");
+      const cdp = await page.context().newCDPSession(page);
+      const raak = (type, x, y) => cdp.send("Input.dispatchTouchEvent", {
+        type, touchPoints: x === undefined ? [] : [{ x, y }],
+      });
+      await sleep(page, kop, 406 - await boven(paneel));
+      await naVenster(page, 110);
+      await page.mouse.up();
+      await expect(paneel).toHaveClass(/\bhalf\b/);
+
+      const lijst = await body.boundingBox();
+      const y = Math.round(lijst.y + lijst.height / 2);
+      await raak("touchStart", 100, y);
+      await raak("touchMove", 100, y - 80);
+      await raak("touchMove", 100, y - 120);
+      await raak("touchEnd");
+      await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(await boven(paneel)).toBe(406);
+
+      const onder = await body.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      const kopY = Math.round(await boven(kop)) + 8;
+      await raak("touchStart", 60, kopY);
+      expect(await body.evaluate((el) => el.scrollTop)).toBe(onder);
+      await raak("touchEnd");
+      await expect(paneel).toHaveClass(/\bhalf\b/);
+      expect(await body.evaluate((el) => el.scrollTop)).toBe(onder);
+
+      // De veeg blijft ruim boven de sluitdrempel voor een langzame trek.
+      await raak("touchStart", 60, kopY);
+      await raak("touchMove", 60, kopY + 64);
+      await raak("touchEnd");
+      await expect(blad).toHaveCount(0);
+    });
+  }
+
+  test("een langzame diepe trek sluit zonder sprong", async ({ page }) => {
     await page.goto("#/");
     const blad = await open(page, "Bronnen");
     const paneel = blad.locator(".sheet");
-    const body = blad.locator(".sh-body");
-    const cdp = await page.context().newCDPSession(page);
-    const raak = (type, x, y) => cdp.send("Input.dispatchTouchEvent", {
-      type, touchPoints: x === undefined ? [] : [{ x, y }],
-    });
-    const hoog = await boven(paneel);
-    const lijst = await body.boundingBox();
-    const y = Math.round(lijst.y + lijst.height / 2);
-    await raak("touchStart", 100, y);
-    await raak("touchMove", 100, y - 80);
-    await raak("touchMove", 100, y - 120);
-    await raak("touchEnd");
-    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    expect(await boven(paneel)).toBe(hoog);
-
-    // Korte, snelle veeg sluit al voor het dichtstbijzijnde anker kan veranderen.
-    const kop = Math.round(await boven(blad.getByRole("heading", { name: "Bronnen" }))) + 8;
-    await raak("touchStart", 60, kop);
-    await raak("touchMove", 60, kop + 64);
-    await raak("touchEnd");
-    await expect(blad).toHaveCount(0);
-
-    await open(page, "Bronnen");
     const start = await boven(paneel);
     await sleep(page, paneel.locator(".sh-title"), 620 - start);
     await expect.poll(() => boven(paneel)).toBeCloseTo(620, 0);

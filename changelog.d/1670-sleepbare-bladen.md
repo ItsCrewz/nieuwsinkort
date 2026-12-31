@@ -1,1 +1,1 @@
-- Sleep Bronnen en Filters op mobiel naar halve hoogte, terug omhoog of dicht (#1670).
+- Sleep Bronnen en Filters op mobiel naar halve schermhoogte, terug omhoog of dicht. Een tik op de kop behoudt de stand en scrollpositie, en bij terugtabben blijft de focus zichtbaar (#1670).
