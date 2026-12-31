@@ -250,6 +250,28 @@ console.log("✓ #1683: herziene kop, geverifieerde tekst en foto blijven samen 
   assert.ok(eerst.sumOf(eerst.clusters[0])?.geverifieerd);
 
   const kop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
+  const correctie = "Correctie: het bleek vuurwerk. De wijk is nu vrijgegeven.";
+  const langeCache = structuredClone(stand);
+  langeCache.sums = {};
+  langeCache.links = {};
+  langeCache.hashes = {};
+  langeCache.art[link] = [artikel + " " + "Achtergrond bij het onderzoek van de politie ".repeat(40)];
+  const basisMetCache = await draai([{ ...bron, s: heeswijk.samenvatting }], t0, langeCache, 1);
+  assert.ok(basisMetCache.sumOf(basisMetCache.clusters[0])?.geverifieerd);
+  const correctiePrompts: string[] = [];
+  await draai([{ ...bron, t: kop, s: correctie }], t0 + MIN, langeCache, 1, "goed", correctiePrompts);
+  assert.equal(correctiePrompts.length, 2, "samenvatting en feitencontrole");
+  const [samenvatPrompt, controlePrompt] = correctiePrompts;
+  const invoer = JSON.parse(samenvatPrompt.split("Berichten:\n")[1].split("\nVolg per bericht")[0])[0].tekst;
+  assert.ok(invoer.includes(correctie), "de korte RSS-correctie staat volledig in de samenvattingsinvoer");
+  assert.ok(controlePrompt.includes("Te controleren:\n"), "de tweede aanroep voert de feitencontrole uit");
+  const brontekst = JSON.parse(controlePrompt.split("Te controleren:\n")[1])[0].brontekst;
+  for (const tekst of [invoer, brontekst]) {
+    assert.ok(tekst.includes(correctie), "de korte RSS-correctie staat volledig in de brontekst");
+    assert.ok(tekst.includes(heeswijk.samenvatting), "de lange artikelcache levert context");
+    assert.ok(tekst.length <= 1500, "de brontekst blijft binnen de invoerlimiet");
+  }
+
   const prompts: string[] = [];
   const run = await draai([{ ...bron, t: kop }], t0 + MIN, stand, 1, "goed", prompts);
   assert.ok(run.herzienClusters.has(link), "de nieuwe kop start een herziening");

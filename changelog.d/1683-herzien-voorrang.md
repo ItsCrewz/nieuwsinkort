@@ -4,3 +4,4 @@
 - Na het schrijven controleert de dagdatacache of Cloudflare de nieuwe versie daadwerkelijk heeft opgeslagen (#1683).
 - Korte RSS-correcties blijven leidend bij het samenvatten en controleren. Na een leesfout probeert de dagdatacache de schrijfcontrole één keer opnieuw (#1683).
 - Bij een herziening met te korte of lege RSS-tekst gebruikt de Worker de gecachete artikeltekst voor de samenvatting en feitencontrole (#1683).
+- Lijst en detail schakelen ook bij gelijktijdige edgecache-schrijfacties over op dezelfde verse versie. Korte RSS-correcties krijgen voorrang binnen de invoerlimiet voor samenvatting en feitencontrole (#1683).

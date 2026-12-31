@@ -646,11 +646,13 @@ export async function budget(c: RunCtx) {
       // Bruikbare RSS blijft bij een herziening leidend; anders vult de artikelcache de invoer aan (#1683).
       const link = normLink(cs[0].href);
       const jinaT = c.artVooraf.get(link) || "";
-      const aanvulling = c.herzienClusters?.has(k.key)
+      const herzien = c.herzienClusters?.has(k.key);
+      const aanvulling = herzien
         ? !herzienMetRss(k) && (jinaT || artikelTekstCache(st, link))
         : basis.trim().length < 150 && jinaT;
+      // Zet de RSS-correctie vooraan zodat de tekenlimiet eerst de achtergrondtekst afkapt.
       let tekst = aanvulling
-        ? (aanvulling + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
+        ? (herzien ? [basis.trim(), aanvulling] : [aanvulling, basis.trim()]).filter(Boolean).join(" // ").slice(0, 1500)
         : basis.slice(0, 900);
       const vorige = ruweCache(k);
       const oorspronkelijkeTekst = tekst;

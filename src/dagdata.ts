@@ -434,7 +434,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
     await cache.put(sleutel, antwoord(200, g.body, h));
     if (variant === "statisch") return true;
-    // Cloudflare kan put afronden zonder te schrijven. Controleer de versie en de nieuwe vervaltijd.
+    // Cloudflare kan put afronden zonder te schrijven. Dezelfde versie kan ook via een andere isolate vers zijn.
     let hit: Response | undefined;
     try {
       hit = await cache.match(sleutel);
@@ -444,7 +444,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       catch { console.error("data.json: edgecache schrijfcontrole mislukt"); return null; }
     }
     void hit?.body?.cancel().catch(() => { /* Alleen de headers zijn nodig. */ });
-    return !!hit && hit.headers.get("ETag") === h.get("ETag") && hit.headers.get(EDGE_TOT) === h.get(EDGE_TOT);
+    return !!hit && hit.headers.get("ETag") === h.get("ETag") && Number(hit.headers.get(EDGE_TOT)) > nu;
   };
   const naarClient = (hit: Response, body: string, verouderd: boolean) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
