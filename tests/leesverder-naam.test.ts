@@ -1,4 +1,4 @@
-// #1278: elke "Lees verder"-link heeft een toegankelijke naam met de kop; tekst, href en andere links blijven gelijk.
+// #1278: elke "Lees verder"-link heeft een toegankelijke naam met de kop en opent het eigen artikel.
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server.browser";
@@ -24,7 +24,7 @@ t("naam bevat actie en kop, zichtbare tekst en href blijven", () => {
   assert.ok(link);
   assert.match(link, /aria-label="Lees verder: Gemeenteraad besluit over de brug"/);
   assert.ok(link.includes(`href="#/bericht/${artikelId(a) || itemKey(a)}"`));
-  assert.match(html, /<a [^>]*href="https:\/\/nos\.nl\/artikel\/1"[^>]*target="_blank"/);
+  assert.doesNotMatch(html, /href="https:\/\/nos\.nl\/artikel\/1"/);
   assert.match(html, /<h2 class="nc-title"><a href="#\/bericht\//);
 });
 t("meerdere kaarten krijgen hun eigen naam, ook bij dubbele kop", () => {
