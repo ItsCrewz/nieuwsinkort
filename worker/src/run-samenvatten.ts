@@ -152,6 +152,8 @@ export async function routine(c: RunCtx) {
     c.clusters = c.clusters.filter((k) => !covered(k));
 }
 
+const rssKern = (b: Cand) => bronTekstKern(b.t + "\n" + (b.s || ""));
+
 /** Jina-artikeltekst vooraf ophalen voor todo-clusters zonder RSS-tekst (#2512).
  *  Resultaat in c.artVooraf (href → tekst) en gedeeld via st.art met de leesVerder-fase.
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
@@ -160,7 +162,7 @@ function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
   const rss: Record<string, string> = {}, art: Record<string, string> = {};
   k.c.slice(0, 4).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
-    rss[id] = bronTekstKern(b.t + "\n" + (b.s || ""));
+    rss[id] = rssKern(b);
     if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
@@ -642,7 +644,14 @@ export async function budget(c: RunCtx) {
         const max = r && (r.id === "nvwa" || r.id === "igj") ? 8000 : 3500;
         return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
-      const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
+      const vorigeRss = st.herzien?.[k.key]?.bronVersie.rss;
+      const rss = cs.map((b) => {
+        const oud = vorigeRss?.[tekstHash(normLink(b.href))];
+        return { tekst: invoerBijKop(b.s, b.href), gewijzigd: oud !== undefined && oud !== rssKern(b) };
+      });
+      // Zet gewijzigde RSS vooraan zodat de tekenlimiet eerst de achtergrondtekst afkapt.
+      if (vorigeRss) rss.sort((a, b) => Number(b.gewijzigd) - Number(a.gewijzigd));
+      const basis = rss.map((b) => b.tekst).join(" // ");
       // Bruikbare RSS blijft bij een herziening leidend; anders vult de artikelcache de invoer aan (#1683).
       const link = normLink(cs[0].href);
       const jinaT = c.artVooraf.get(link) || "";
@@ -650,7 +659,6 @@ export async function budget(c: RunCtx) {
       const aanvulling = herzien
         ? !herzienMetRss(k) && (jinaT || artikelTekstCache(st, link))
         : basis.trim().length < 150 && jinaT;
-      // Zet de RSS-correctie vooraan zodat de tekenlimiet eerst de achtergrondtekst afkapt.
       let tekst = aanvulling
         ? (herzien ? [basis.trim(), aanvulling] : [aanvulling, basis.trim()]).filter(Boolean).join(" // ").slice(0, 1500)
         : basis.slice(0, 900);

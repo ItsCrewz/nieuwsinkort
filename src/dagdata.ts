@@ -379,7 +379,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
 // de duur van s-maxage. De lijst en de berichtpagina delen de cache. Willekeurige queryparameters delen dezelfde sleutel.
 // Gelijktijdige missers delen één berekening per isolate.
 type Dagantwoord = { status: number; body: string; headers: [string, string][] };
-const lopendeBouw = new Map<string, { p: Promise<Dagantwoord>; opgeslagen: Promise<boolean | null> }>();
+type Schrijfresultaat = boolean | null | { hit: Response; body: string };
+const lopendeBouw = new Map<string, { p: Promise<Dagantwoord>; opgeslagen: Promise<Schrijfresultaat> }>();
 const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } | undefined => {
   try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
 };
@@ -425,7 +426,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     ctx.waitUntil?.(opgeslagen);
     return nieuw;
   };
-  const bewaar = async (g: Dagantwoord) => {
+  const bewaar = async (g: Dagantwoord): Promise<Schrijfresultaat> => {
     const cc = new Headers(g.headers).get("Cache-Control") || "";
     if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return false; // een 503 (no-store) blijft ongecachet
     const smax = Number(/s-maxage=(\d+)/i.exec(cc)?.[1] || 0), swr = Number(/stale-while-revalidate=(\d+)/i.exec(cc)?.[1] || 0), nu = Date.now();
@@ -434,7 +435,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
     await cache.put(sleutel, antwoord(200, g.body, h));
     if (variant === "statisch") return true;
-    // Cloudflare kan put afronden zonder te schrijven. Dezelfde versie kan ook via een andere isolate vers zijn.
+    // Cloudflare kan put afronden zonder te schrijven. Een andere isolate kan intussen een verse versie hebben opgeslagen.
     let hit: Response | undefined;
     try {
       hit = await cache.match(sleutel);
@@ -443,8 +444,14 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       try { hit = await cache.match(sleutel); }
       catch { console.error("data.json: edgecache schrijfcontrole mislukt"); return null; }
     }
-    void hit?.body?.cancel().catch(() => { /* Alleen de headers zijn nodig. */ });
-    return !!hit && hit.headers.get("ETag") === h.get("ETag") && Number(hit.headers.get(EDGE_TOT)) > nu;
+    if (!hit) return false;
+    const vers = Number(hit.headers.get(EDGE_TOT)) > Date.now();
+    if (vers && hit.headers.get("ETag") !== h.get("ETag")) {
+      try { return { hit, body: await hit.text() }; }
+      catch { console.error("data.json: verse edgecacheversie lezen mislukt"); return null; }
+    }
+    void hit.body?.cancel().catch(() => { /* Alleen de headers zijn nodig. */ });
+    return vers;
   };
   const naarClient = (hit: Response, body: string, verouderd: boolean) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
@@ -469,6 +476,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     // Lijst en detail schakelen pas over zodra de verversing is opgeslagen.
     const bewaard = await opgeslagen;
     if (bewaard === null) return onbeschikbaar();
+    if (typeof bewaard === "object") return naarClient(bewaard.hit, bewaard.body, false);
     if (!bewaard && terugval && Date.now() < terugval.hard) return naarClient(terugval.hit, terugval.body, true);
   }
   return uitCache(res, g.body);

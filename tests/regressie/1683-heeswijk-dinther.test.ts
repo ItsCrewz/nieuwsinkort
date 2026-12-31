@@ -19,7 +19,7 @@ Date.now = () => nu;
 const cache = new Map<string, Response>();
 let voorCacheWrite: (() => Promise<false | void>) | undefined;
 let leesfoutNaSchrijven = false;
-let gelijktijdigeSchrijfbeurt = false;
+let gelijktijdigeSchrijfbeurt: { body: string; tag: string } | undefined;
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: {
   match: async (r: Request) => {
     if (new URL(r.url).pathname === "/data.json" && leesfoutNaSchrijven) {
@@ -32,10 +32,12 @@ Object.defineProperty(globalThis, "caches", { configurable: true, value: { defau
     if (new URL(r.url).pathname === "/data.json" && await voorCacheWrite?.() === false) return;
     cache.set(r.url, response);
     if (new URL(r.url).pathname === "/data.json" && gelijktijdigeSchrijfbeurt) {
-      gelijktijdigeSchrijfbeurt = false;
-      const tweede = response.clone();
-      for (const kop of ["X-Edge-Tot", "X-Edge-Hard"]) tweede.headers.set(kop, String(Number(tweede.headers.get(kop)) + 1000));
-      cache.set(r.url, tweede);
+      const { body, tag } = gelijktijdigeSchrijfbeurt;
+      gelijktijdigeSchrijfbeurt = undefined;
+      const headers = new Headers(response.headers);
+      headers.set("ETag", tag);
+      for (const kop of ["X-Edge-Tot", "X-Edge-Hard"]) headers.set(kop, String(Number(headers.get(kop)) + 1000));
+      cache.set(r.url, new Response(body, { headers }));
     }
   },
 } } });
@@ -106,6 +108,9 @@ try {
     await wachtOpCache();
   } finally { voorCacheWrite = undefined; }
 
+  const tweedeTekst = "De Explosieven Opruimingsdienst vond geen bom. De omwonenden konden rond 08.30 uur terug.";
+  const tweedeBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: tweedeTekst }] });
+  const tweedeTag = await etag(tweedeBody);
   let schrijfGestart!: () => void, rondSchrijvenAf!: () => void;
   const schrijven = new Promise<void>((klaar) => { schrijfGestart = klaar; });
   const afronden = new Promise<void>((klaar) => { rondSchrijvenAf = klaar; });
@@ -116,19 +121,21 @@ try {
   } finally {
     voorCacheWrite = undefined;
     leesfoutNaSchrijven = true;
-    gelijktijdigeSchrijfbeurt = true;
+    gelijktijdigeSchrijfbeurt = { body: tweedeBody, tag: tweedeTag };
     rondSchrijvenAf();
   }
   await wachtOpCache();
-  const lijstNaVerversing = await (await lijstBezig).json();
+  const verseLijst = await lijstBezig;
+  assert.equal(verseLijst.headers.get("ETag"), tweedeTag);
+  const lijstNaVerversing = await verseLijst.json();
   assert.equal(leesfoutNaSchrijven, false);
-  assert.equal(gelijktijdigeSchrijfbeurt, false);
+  assert.equal(gelijktijdigeSchrijfbeurt, undefined);
   const detailNaVerversing = await detail(context(nieuwPad));
   assert.equal(detailNaVerversing.status, 200);
   const naHtml = await detailNaVerversing.text();
   assert.deepEqual(startdata(naHtml), lijstNaVerversing);
-  assert.ok(naHtml.includes(`<p>${tekst}</p>`));
-  assert.equal(lijstNaVerversing.items[0].samenvatting, tekst);
+  assert.ok(naHtml.includes(`<p>${tweedeTekst}</p>`));
+  assert.equal(lijstNaVerversing.items[0].samenvatting, tweedeTekst);
   assert.deepEqual(lijstNaVerversing.items[0].beelden, item.beelden);
   await wachtOpCache();
 

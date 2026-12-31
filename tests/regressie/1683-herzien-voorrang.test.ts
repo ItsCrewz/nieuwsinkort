@@ -284,3 +284,31 @@ console.log("✓ #1683: herziene kop, geverifieerde tekst en foto blijven samen 
   assert.equal(stand.herzien, undefined, "geslaagde herziening is afgerond");
 }
 console.log("✓ #1683: na alleen een kopwijziging levert de artikelcache tekst bij lege RSS");
+
+{
+  const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, art: {}, aiGezien: {} };
+  const oud = "In Heeswijk-Dinther werden negen woningen ontruimd rond 04.30 uur. De politie onderzoekt het voorwerp dat in de schuur is gevonden.";
+  const achtergrond = " De hulpdiensten hebben de straat afgezet en een deel van de buurt is tijdelijk afgesloten voor verkeer. Bewoners kregen het verzoek om hun huis te verlaten en zich te melden bij de agenten aan het begin van de straat. De gemeente heeft een plek ingericht waar mensen kunnen wachten. Verkeer wordt omgeleid via de doorgaande weg. Agenten zijn bij de afzetting aanwezig om vragen te beantwoorden. De politie deelt informatie over het verloop van het onderzoek zodra die beschikbaar is.";
+  const lang = (oud + achtergrond).slice(0, 599).trimEnd() + ".";
+  const bronnen: Cand[] = heeswijk.bronnen.map((b, i) => ({
+    ...b, cat: heeswijk.cat, t: heeswijk.kop, s: i < 2 ? lang : oud, d: heeswijk.t + i,
+  }));
+  const eerst = await draai(bronnen, t0, stand, 1);
+  assert.ok(eerst.sumOf(eerst.clusters[0])?.geverifieerd);
+
+  const correctie = "De Explosieven Opruimingsdienst stelde vast dat het voorwerp ongevaarlijk was. De bewoners mochten die ochtend weer naar huis.";
+  const prompts: string[] = [];
+  const run = await draai([bronnen[0], bronnen[1], { ...bronnen[2], s: correctie }], t0 + MIN, stand, 1, "goed", prompts);
+  assert.equal(run.clusters.length, 1);
+  const k: ReturnType<typeof cluster>[number] = run.clusters[0];
+  assert.deepEqual(k.c.map((b) => b.href), bronnen.map((b) => b.href));
+  assert.ok(run.herzienClusters.has(k.key));
+  assert.equal(prompts.length, 2, "samenvatting en feitencontrole");
+  const invoer = JSON.parse(prompts[0].split("Berichten:\n")[1])[0].tekst;
+  const brontekst = JSON.parse(prompts[1].split("Te controleren:\n")[1])[0].brontekst;
+  for (const tekst of [invoer, brontekst]) {
+    assert.ok(tekst.startsWith(correctie), "de gewijzigde derde bron staat volledig vooraan");
+    assert.ok(tekst.length <= 900, "de brontekst blijft binnen de invoerlimiet");
+  }
+}
+console.log("✓ #1683: de correctie van de derde bron bereikt samenvatter en feitencontrole");
