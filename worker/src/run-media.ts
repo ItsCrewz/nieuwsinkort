@@ -84,13 +84,27 @@ export async function filmpjes(c: RunCtx) {
 export async function fotos(c: RunCtx) {
     const { buitenL, env, now, opslag, shown, since, st, sumOf, verwerkYt, voegYtToe } = c;
     // ---- foto's: uit de feeds; ontbreekt die bij een bron, dan og:image van het artikel (gecachet 3 dagen in DO-opslag, niet in KV)
-    const ogLinks = begrensOg(shown.flatMap((k) => k.c.filter((c) => !heeftBruikbaarBeeld(c.img) && !openBron(c.href) && !alleenTekst(c.href) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(c.href)).slice(0, 3).map((c) => c.href).filter((h) => externeUrl(h) !== null)));
-    c.ogLinks = ogLinks;
     const ogSl = (u: string) => normLink(u).slice(0, 500);
+    const sommen = new Map(shown.map((k) => [k, sumOf(k)]));
+    const herzienSinds = new Map<string, number>();
+    const ogLinks = begrensOg(shown.flatMap((k) => {
+      const links = k.c.filter((b) => !heeftBruikbaarBeeld(b.img) && !openBron(b.href) && !alleenTekst(b.href) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(b.href)).slice(0, 3).map((b) => b.href).filter((h) => externeUrl(h) !== null);
+      const bijgewerkt = sommen.get(k)?.bijgewerkt;
+      if (bijgewerkt) for (const link of links) {
+        const sleutel = ogSl(link);
+        herzienSinds.set(sleutel, Math.max(herzienSinds.get(sleutel) ?? 0, bijgewerkt));
+      }
+      return links;
+    }));
+    c.ogLinks = ogLinks;
     let ogCache: OgCache = {};
     try { ogCache = (await opslag.get<OgCache>("ogcache")) || {}; } catch { console.error("ogcache lezen mislukt"); }
-    // alleen onbekende (of verlopen) links naar de Fetchers; per genormaliseerde link één keer
-    const ogOnbekend = [...new Map(ogLinks.filter((u) => !ogVers(ogCache, ogSl(u), now)).map((u) => [ogSl(u), u])).values()];
+    const actueleOg = (sleutel: string) => {
+      const r = ogVers(ogCache, sleutel, now);
+      return r && r[1] >= (herzienSinds.get(sleutel) ?? 0) ? r : undefined;
+    };
+    // Een foto van vóór de herziening vervalt, ook als het opnieuw ophalen mislukt.
+    const ogOnbekend = [...new Map(ogLinks.map((u) => [ogSl(u), u] as const).filter(([sleutel]) => !actueleOg(sleutel))).values()];
     c.ogOnbekend = ogOnbekend;
     const og = new Map<string, string>();
     const ogB: Job[][] = [];
@@ -105,11 +119,11 @@ export async function fotos(c: RunCtx) {
       for (const r of rs) if (ogSet.has(r?.url) && typeof r.text === "string" && (r.ok || r.status === 404 || r.status === 403)) { ogCache[ogSl(r.url)] = [r.text, now]; nieuwOg = true; }
       if (nieuwOg) { ogCache = ruimOg(ogCache, now); await opslag.put("ogcache", ogCache).catch(() => console.error("ogcache schrijven mislukt")); }
     } catch { /* zonder og-foto's verder */ }
-    for (const u of ogLinks) { const c = ogVers(ogCache, ogSl(u), now); if (c?.[0]) og.set(u, c[0]); }
+    for (const u of ogLinks) { const foto = actueleOg(ogSl(u))?.[0]; if (foto) og.set(u, foto); }
     const items: any[] = [];
     c.items = items;
     for (const k of shown) {
-      const s = sumOf(k);
+      const s = sommen.get(k);
       const id = linkId(k.c.map((c) => st.links[normLink(c.href)]).find((x) => x && st.sums[x]) || k.key);
       const buitenland = k.cat === "nl" && isBuitenland({ kop: k.c.map((c) => c.t).join(" "), ai: s?.ai, omschrijving: k.c.map((c) => (c.s || "").slice(0, 300)).join(" "), samenvatting: s?.samenvatting, bronnen: k.c.map((c) => ({ href: c.href, buitenFeed: buitenL.has(normLink(c.href)) })) });
       const laatst = nieuwsteTijd(k.c);

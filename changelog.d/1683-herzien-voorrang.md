@@ -1,0 +1,6 @@
+- Kaarten waarvan de bron is aangepast krijgen voorrang bij het opnieuw samenvatten. Ze behouden die voorrang als een controle uitvalt of als de bron na afkeuring opnieuw wijzigt (#1683).
+- Een oudere tweede bron wist de wachttijd van een herziening niet. Ook bij één samenvattingsplek kan de Worker een gewijzigd artikel opnieuw controleren (#1683).
+- Voor herziene artikelen zonder feedfoto haalt de Worker de OG-foto opnieuw op (#1683).
+- Korte RSS-correcties krijgen voorrang binnen de invoerlimiet voor samenvatting en feitencontrole (#1683).
+- Een RSS-correctie sluit ongewijzigde artikeltekst uit als bewijs. Bij onvoldoende actuele tekst blijft het artikel buiten publicatie (#1683).
+- De Worker volgt RSS-wijzigingen voor alle zes zichtbare kaartbronnen en geeft hun gewijzigde koppen en teksten mee aan de samenvatter en feitencontrole (#1683).

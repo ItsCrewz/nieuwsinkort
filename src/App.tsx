@@ -55,6 +55,10 @@ const ContactPagina = lazyHerstel(() => import("./contact"));
 // feed geopend vanuit het overzicht (dan is sluiten = history.back())
 const feedNav = maakFeedNavigatie({ get location() { return window.location; }, get history() { return window.history; } });
 
+function navigeerHash(hash: string) {
+  if (!verlaatBerichtPadVoorHash(hash)) window.location.hash = hash;
+}
+
 // Alleen de klok als het van vandaag is, anders met datum: een terugval van weken oud mag nooit als "net" overkomen.
 const tijdLabel = (ms: number) => new Date(ms).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" }) === new Date().toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" })
   ? new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })
@@ -194,17 +198,17 @@ export default function App() {
       if (list.length) {
         feedNav.geopend(false);
         gekozenVideo.current = videoSlug(list[0]);
-        if (!verlaatBerichtPadVoorHash(`#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`)) window.location.hash = `#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`;
+        navigeerHash(`#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`);
         return;
       }
     }
     if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) { verlaatBewaard?.(); return; }
-    if (!verlaatBerichtPadVoorHash(viewHash(v))) window.location.hash = viewHash(v);
+    navigeerHash(viewHash(v));
   };
   const openFeed = useCallback((cat: "filmpjes", slug: string) => {
     gekozenVideo.current = slug;
     feedNav.geopend(true);
-    if (!verlaatBerichtPadVoorHash(`#/${cat}/${encodeURIComponent(slug)}`)) window.location.hash = `#/${cat}/${encodeURIComponent(slug)}`;
+    navigeerHash(`#/${cat}/${encodeURIComponent(slug)}`);
   }, []);
   const closeFeed = useCallback((cat: "filmpjes") => {
     gekozenVideo.current = null;
