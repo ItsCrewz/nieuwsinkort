@@ -259,18 +259,11 @@ console.log("✓ #1683: herziene kop, geverifieerde tekst en foto blijven samen 
   const basisMetCache = await draai([{ ...bron, s: heeswijk.samenvatting }], t0, langeCache, 1);
   assert.ok(basisMetCache.sumOf(basisMetCache.clusters[0])?.geverifieerd);
   const correctiePrompts: string[] = [];
-  await draai([{ ...bron, t: kop, s: correctie }], t0 + MIN, langeCache, 1, "goed", correctiePrompts);
-  assert.equal(correctiePrompts.length, 2, "samenvatting en feitencontrole");
-  const [samenvatPrompt, controlePrompt] = correctiePrompts;
-  const invoer = JSON.parse(samenvatPrompt.split("Berichten:\n")[1].split("\nVolg per bericht")[0])[0].tekst;
-  assert.ok(invoer.includes(correctie), "de korte RSS-correctie staat volledig in de samenvattingsinvoer");
-  assert.ok(controlePrompt.includes("Te controleren:\n"), "de tweede aanroep voert de feitencontrole uit");
-  const brontekst = JSON.parse(controlePrompt.split("Te controleren:\n")[1])[0].brontekst;
-  for (const tekst of [invoer, brontekst]) {
-    assert.ok(tekst.includes(correctie), "de korte RSS-correctie staat volledig in de brontekst");
-    assert.ok(tekst.includes(heeswijk.samenvatting), "de lange artikelcache levert context");
-    assert.ok(tekst.length <= 1500, "de brontekst blijft binnen de invoerlimiet");
-  }
+  const kort = await draai([{ ...bron, t: kop, s: correctie }], t0 + MIN, langeCache, 1, "goed", correctiePrompts);
+  assert.ok(kort.herzienClusters.has(link));
+  assert.equal(kort.artikelGewijzigd.has(link), false);
+  assert.equal(correctiePrompts.length, 0, "ongewijzigde artikeltekst is geen bewijs voor een te korte correctie");
+  assert.equal(kort.sumOf(kort.clusters[0]), null, "ook de vorige samenvatting blijft verborgen");
 
   const prompts: string[] = [];
   const run = await draai([{ ...bron, t: kop }], t0 + MIN, stand, 1, "goed", prompts);
@@ -313,23 +306,31 @@ console.log("✓ #1683: na alleen een kopwijziging levert de artikelcache tekst 
 }
 console.log("✓ #1683: de correctie van de derde bron bereikt samenvatter en feitencontrole");
 
-{
+for (const positie of [3, 4, 6]) {
   const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, art: {}, aiGezien: {} };
   const basis = "Explosief gevonden in schuur in Heeswijk-Dinther";
   const omschrijving = "In Heeswijk-Dinther werden negen woningen ontruimd. De politie onderzoekt het voorwerp dat in de schuur is gevonden.";
-  const bronnen: Cand[] = ["NOS", "NU.nl", "AD", "Omroep Brabant"].map((site, i) => ({
-    cat: "nl", site, href: `https://voorbeeld-${i}.nl/heeswijk`, t: [basis, `${basis}, woningen ontruimd`, `${basis}, politie ter plaatse`, `${basis}, straat afgezet`][i],
+  const uitgevers = ["NOS", "NU.nl", "AD", "Omroep Brabant", "RTL Nieuws", "AD Sport", "Hart van Nederland"];
+  const titels = [basis, `${basis}, woningen ontruimd`, `${basis}, politie ter plaatse`, `${basis}, straat afgezet`];
+  const bronnen: Cand[] = uitgevers.slice(0, positie + 1).map((site, i) => ({
+    cat: "nl", site, href: `https://voorbeeld-${i}.nl/heeswijk`, t: titels[i % titels.length],
     s: omschrijving, d: t0 - 120 * MIN + i,
   }));
   const eerst = await draai(bronnen, t0, stand, 1);
   assert.ok(eerst.sumOf(eerst.clusters[0])?.geverifieerd);
 
   const kop = `${basis}, toch vuurwerk`;
+  const correctie = "De Explosieven Opruimingsdienst stelde vast dat het voorwerp ongevaarlijk was. Bewoners mochten die ochtend weer naar huis.";
   const prompts: string[] = [];
-  const run = await draai([...bronnen.slice(0, 3), { ...bronnen[3], t: kop }], t0 + MIN, stand, 1, "goed", prompts);
+  const wijziging = { ...bronnen[positie], t: kop, ...(positie > 3 ? { s: correctie } : {}) };
+  const run = await draai([...bronnen.slice(0, positie), wijziging], t0 + MIN, stand, 1, "goed", prompts);
   assert.equal(run.clusters.length, 1);
-  assert.ok(run.herzienClusters.has(run.clusters[0].key), "de kop van de vierde bron start een herziening");
+  assert.ok(run.herzienClusters.has(run.clusters[0].key), "een correctie in de kaartbronnen start een herziening");
   assert.equal(prompts.length, 2, "samenvatting en feitencontrole");
-  for (const prompt of prompts) assert.ok(prompt.includes(kop), "de gewijzigde vierde kop bereikt beide aanroepen");
+  for (const prompt of prompts) {
+    assert.ok(prompt.includes(kop), "de gewijzigde kop bereikt beide aanroepen");
+    if (positie > 3) assert.ok(prompt.includes(correctie), "de gewijzigde tekst bereikt beide aanroepen");
+  }
+  if (positie > 3) assert.equal(run.sumOf(run.clusters[0])?.samenvatting, correctie);
 }
-console.log("✓ #1683: een gewijzigde vierde kop bereikt samenvatter en feitencontrole");
+console.log("✓ #1683: correcties van de vierde, vijfde en zesde kaartbron bereiken beide aanroepen");

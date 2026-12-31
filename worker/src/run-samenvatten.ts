@@ -21,7 +21,7 @@ import { bronTekstKern, isGeverifieerd, tekstHash, verificatieMerk, type BronVer
 import { artikelTekstCache, verversArtikels } from "./artikel-verversen";
 import { aiFout, quotaSleutel } from "./budget";
 import { BATCH, bijwerkGezien, bundelBeslis } from "./bundel";
-import { cluster, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
+import { cluster, eenPerUitgever, normLink, sim, toks, type Cand, type Cluster } from "./cluster";
 import { clusterHash, vindClusterSum } from "./clusterhash";
 import { kortBronTekstAf } from "./artikel";
 import { uitgebreideInvoer } from "./samenvat-invoer";
@@ -153,6 +153,13 @@ export async function routine(c: RunCtx) {
 }
 
 const rssKern = (b: Cand) => bronTekstKern(b.t + "\n" + (b.s || ""));
+// Volg zowel de bestaande AI-bronnen als de zes bronnen die op de kaart kunnen staan.
+const rssBronnen = (k: Cluster) => [...new Set([...k.c.slice(0, 4), ...eenPerUitgever(k.c).slice(0, 6)])];
+
+function rssGewijzigd(b: Cand, vorige?: BronVersie["rss"]): boolean {
+  const oud = vorige?.[tekstHash(normLink(b.href))];
+  return oud !== undefined && oud !== rssKern(b);
+}
 
 /** Jina-artikeltekst vooraf ophalen voor todo-clusters zonder RSS-tekst (#2512).
  *  Resultaat in c.artVooraf (href → tekst) en gedeeld via st.art met de leesVerder-fase.
@@ -160,7 +167,7 @@ const rssKern = (b: Cand) => bronTekstKern(b.t + "\n" + (b.s || ""));
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
   const rss: Record<string, string> = {}, art: Record<string, string> = {};
-  k.c.slice(0, 4).forEach((b, idx) => {
+  rssBronnen(k).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
     rss[id] = rssKern(b);
     if (idx < 3 && !verzamelUrl(b.href)) {
@@ -553,15 +560,23 @@ export async function budget(c: RunCtx) {
     c.modelsUsed = modelsUsed;
     // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
     // Na Jina-verrijking: kandidaten beoordelen op de verrijkte invoer (RSS + Jina/cache) (#2512)
-    const herzienMetRss = (k: Cluster) => c.herzienClusters?.has(k.key) && bruikbareInvoer(k.c.slice(0, 4));
-    const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).map((b, idx) => {
-      if (idx !== 0) return b;
-      if (herzienMetRss(k) && !c.artikelGewijzigd?.has(k.key) && !alleenTekst(b.href)) return b;
+    const rssInvoer = (k: Cluster) => {
+      const vorige = st.herzien?.[k.key]?.bronVersie.rss;
+      return vorige ? rssBronnen(k).filter((b, idx) => idx < 4 || rssGewijzigd(b, vorige)) : k.c.slice(0, 4);
+    };
+    const rssLeidend = (k: Cluster, bronnen: Cand[]) => c.herzienClusters?.has(k.key) && (
+      bruikbareInvoer(bronnen) || bronnen.some((b) =>
+        b.s?.trim() && rssGewijzigd(b, st.herzien?.[k.key]?.bronVersie.rss))
+    );
+    const invoerMetArt = (k: Cluster) => {
+      const bronnen = rssInvoer(k);
+      const [b, ...rest] = bronnen;
+      if (rssLeidend(k, bronnen) && !c.artikelGewijzigd?.has(k.key) && !alleenTekst(b.href)) return bronnen;
       const l = normLink(b.href);
       const art = st.art?.[l];
       const vooraf = c.artVooraf.get(l);
-      return art?.length ? { ...b, artikel: art } : vooraf ? { ...b, artikel: [vooraf] } : b;
-    });
+      return art?.length ? [{ ...b, artikel: art }, ...rest] : vooraf ? [{ ...b, artikel: [vooraf] }, ...rest] : bronnen;
+    };
     const todoAI = openBinnenDagmaximum(c, todo.filter((k) => {
       if (openBron(k.c[0]?.href)) {
         const art = st.art?.[normLink(k.c[0].href)] || [];
@@ -632,7 +647,7 @@ export async function budget(c: RunCtx) {
         const tekst = [...new Set([...(b.s && !artikel.includes(b.s) ? [b.s] : []), ...artikel])].join("\n");
         return { id, cat: k.cat, bronnen: [open.naam], titels: [b.t], tekst: tekst.slice(0, open.id === "cbg" ? 8000 : 3500), url: b.href, artikel };
       }
-      const cs = k.c.slice(0, 4);
+      const cs = rssInvoer(k);
       if (alleenTekst(cs[0].href)) {
         const b = cs[0];
         const artikel = st.art?.[normLink(b.href)] || [];
@@ -645,22 +660,21 @@ export async function budget(c: RunCtx) {
         return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
       const vorigeRss = st.herzien?.[k.key]?.bronVersie.rss;
-      const rss = cs.map((b) => {
-        const oud = vorigeRss?.[tekstHash(normLink(b.href))];
-        return { kop: b.t, tekst: invoerBijKop(b.s, b.href), gewijzigd: oud !== undefined && oud !== rssKern(b) };
-      });
+      const rss = cs.map((b) => ({
+        kop: b.t, tekst: invoerBijKop(b.s, b.href), gewijzigd: rssGewijzigd(b, vorigeRss),
+      }));
       // Zet gewijzigde RSS vooraan zodat de tekenlimiet eerst de achtergrondtekst afkapt.
       if (vorigeRss) rss.sort((a, b) => Number(b.gewijzigd) - Number(a.gewijzigd));
       const basis = rss.map((b) => b.tekst).join(" // ");
-      // Elke gewijzigde bron moet naar samenvatter en controle, ook de vierde kop of tekst voorbij de gewone limiet (#1683).
+      // Behoud gewijzigde koppen en teksten ook voorbij de gewone invoerlimiet (#1683).
       const gewijzigdeKoppen = rss.filter((b) => b.gewijzigd).map((b) => b.kop);
       const rssMax = Math.max(900, rss.filter((b) => b.gewijzigd).map((b) => b.tekst).join(" // ").length);
-      // Bruikbare RSS blijft bij een herziening leidend; anders vult de artikelcache de invoer aan (#1683).
+      // Ook een korte RSS-correctie kan de ongewijzigde artikelcache tegenspreken (#1683).
       const link = normLink(cs[0].href);
       const jinaT = c.artVooraf.get(link) || "";
       const herzien = c.herzienClusters?.has(k.key);
       const aanvulling = herzien
-        ? !herzienMetRss(k) && (jinaT || artikelTekstCache(st, link))
+        ? !rssLeidend(k, cs) && (jinaT || artikelTekstCache(st, link))
         : basis.trim().length < 150 && jinaT;
       let tekst = aanvulling
         ? (herzien ? [basis.trim(), aanvulling] : [aanvulling, basis.trim()]).filter(Boolean).join(" // ").slice(0, 1500)

@@ -2,5 +2,5 @@
 - Een oudere tweede bron wist de wachttijd van een herziening niet. Ook bij één samenvattingsplek kan de Worker een gewijzigd artikel opnieuw controleren (#1683).
 - Voor herziene artikelen zonder feedfoto haalt de Worker de OG-foto opnieuw op (#1683).
 - Korte RSS-correcties krijgen voorrang binnen de invoerlimiet voor samenvatting en feitencontrole (#1683).
-- Bij een herziening met te korte of lege RSS-tekst gebruikt de Worker de gecachete artikeltekst voor de samenvatting en feitencontrole (#1683).
-- Bij een herziening bereiken alle gewijzigde koppen en RSS-teksten de samenvatter en de feitencontrole, ongeacht de positie van de bron (#1683).
+- Een RSS-correctie sluit ongewijzigde artikeltekst uit als bewijs. Bij onvoldoende actuele tekst blijft het artikel buiten publicatie (#1683).
+- De Worker volgt RSS-wijzigingen voor alle zes zichtbare kaartbronnen en geeft hun gewijzigde koppen en teksten mee aan de samenvatter en feitencontrole (#1683).
