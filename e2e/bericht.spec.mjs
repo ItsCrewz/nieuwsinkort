@@ -65,7 +65,8 @@ for (const breedte of [390, 1440]) {
   }
 }
 
-test("verlopen datum geeft 301 naar de voorpagina", async ({ page }) => {
+test("verlopen datum geeft 301 naar de voorpagina", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright kan in WebKit geen 301 teruggeven met route.fulfill");
   await serveer(page);
   const statussen = [];
   page.on("response", (r) => { if (r.url().includes("/bericht/")) statussen.push(r.status()); });
