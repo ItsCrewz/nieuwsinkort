@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { leesBewaard, toonBewaard, type BewaardBericht } from "../../src/bewaard";
 import { artikelPad } from "../../src/artikelid";
+import { etag } from "../../src/dagdata";
 import { GELDIG_TOT } from "../../src/overzichtcache";
 import { onRequestGet as bericht } from "../../functions/bericht/[[pad]]";
+import { onRequestGet as dagdata } from "../../functions/data.json";
 import { onRequestGet as sitemap } from "../../functions/sitemap-nieuws.xml";
 import { onRequestGet as vandaag } from "../../functions/vandaag";
 
@@ -20,13 +22,13 @@ assert.equal(manifest.name, "Nieuws in Kort");
 assert.equal(manifest.short_name, "Nieuws in Kort");
 
 const oud = JSON.parse(readFileSync("tests/fixtures/1669-bewaard-cbs.json", "utf8")) as BewaardBericht;
+const vermelding = "Bron: CBS (Centraal Bureau voor de Statistiek), CC BY 4.0. De tekst is bewerkt door Nieuws in Kort.";
 const localStorage = { getItem: (sleutel: string) => sleutel === "nieuwsinkort-bewaard-v3" ? JSON.stringify([oud]) : null };
 const [geladen] = leesBewaard(localStorage);
 assert.equal(geladen.item.id, oud.item.id);
 assert.equal(geladen.dag, oud.dag);
 assert.equal(geladen.status, undefined);
-assert.equal(toonBewaard(geladen).item.bronnen[0].vermelding,
-  "Bron: CBS (Centraal Bureau voor de Statistiek), CC BY 4.0. De tekst is bewerkt door Nieuws in Kort.");
+assert.equal(toonBewaard(geladen).item.bronnen[0].vermelding, vermelding);
 
 // Een nog geldige cache van vóór de hernoeming mag de oude naam niet teruggeven.
 const echteNu = Date.now;
@@ -41,17 +43,32 @@ Object.defineProperty(globalThis, "caches", { configurable: true, value: { defau
   put: async (r: Request, response: Response) => { opslag.set(r.url, response); },
 } } });
 try {
-  const dagTag = `W/"${"a".repeat(40)}"`;
-  const data = { datum: oud.dag, gegenereerd: new Date(Date.now()).toISOString(), items: [geladen.item], filmpjes: [] };
-  const vooraf = `${oud.dag}\n${dagTag} klaar=${Date.now() + 60_000} v=7 rubriek=3 selectie=2\n${JSON.stringify(data)}`;
-  const ctx = (pad: string) => ({
-    request: new Request(basis + pad),
+  const data = { datum: oud.dag, gegenereerd: new Date(Date.now()).toISOString(), items: [oud.item], hoofdselectie: { items: [oud.item] }, filmpjes: [] };
+  const oudeBody = JSON.stringify(data);
+  const oudeTag = await etag(oudeBody);
+  const vooraf = `${oud.dag}\n${oudeTag} klaar=${Date.now() + 60_000} v=7 rubriek=3 selectie=2\n${oudeBody}`;
+  const ctx = (pad: string, tag?: string) => ({
+    request: new Request(basis + pad, { headers: tag ? { "If-None-Match": tag } : {} }),
     env: {
       NIEUWS: { get: async (sleutel: string) => sleutel === "data-vooraf" ? vooraf : null },
       ASSETS: { fetch: async () => new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
     },
     waitUntil: (taak: Promise<unknown>) => { taken.push(taak); },
   });
+  opslag.set(`${basis}/data.json?_ec=r1683-verif7-rubriek3-selectie2-live-${oud.dag}`, new Response(oudeBody, {
+    headers: { ETag: oudeTag, "X-Edge-Tot": String(Date.now() + 60_000) },
+  }));
+  const dagResponse = await dagdata(ctx("/data.json", oudeTag));
+  assert.equal(dagResponse.status, 200);
+  const dagBody = await dagResponse.text();
+  const dagJson = JSON.parse(dagBody);
+  assert.equal(dagJson.items[0].bronnen[0].vermelding, vermelding);
+  assert.equal(dagJson.hoofdselectie.items[0].bronnen[0].vermelding, vermelding);
+  const dagTag = await etag(dagBody);
+  assert.equal(dagResponse.headers.get("ETag"), dagTag);
+  await Promise.all(taken);
+  assert.equal((await dagdata(ctx("/data.json", dagTag))).status, 304);
+
   const pad = artikelPad(oud.item, oud.dag);
   for (const [vraag, url, oudeSleutel] of [
     [vandaag, "/vandaag", "/vandaag?v=2812"],
