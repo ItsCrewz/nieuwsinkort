@@ -23,9 +23,10 @@ const nieuw: Cand[] = onderwerpen.flatMap((o, i) => ["NOS", "NU.nl"].map((site) 
   s: `${o}, meldt de organisatie woensdag. Bezoekers en omwonenden krijgen daarover deze week een brief met uitleg.`, d: t0 - i * MIN,
 })));
 
-function maakAi(controle: "goed" | "uitval" | "afgekeurd" = "goed") {
+function maakAi(controle: "goed" | "uitval" | "afgekeurd" = "goed", prompts?: string[]) {
   return { run: async (_m: string, o: any) => {
     const user = String(o.messages[1].content);
+    prompts?.push(user);
     if (user.includes("Te controleren:\n")) {
       const paren = JSON.parse(user.split("Te controleren:\n")[1]);
       if (controle === "uitval") return { response: "geen json" };
@@ -37,11 +38,11 @@ function maakAi(controle: "goed" | "uitval" | "afgekeurd" = "goed") {
 }
 
 const st: any = { datum: "2026-12-30", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} };
-async function draai(cands: Cand[], now: number, stand: any = st, cap = CAP, controle?: Parameters<typeof maakAi>[0]) {
+async function draai(cands: Cand[], now: number, stand: any = st, cap = CAP, controle?: Parameters<typeof maakAi>[0], prompts?: string[]) {
   const c: any = {
     U: "2026-12-30", A: { iso: "2026-12-30" }, BUDGET: 9000, CAP: cap, force: true, interval: 60, model: "m", now, since: now - 24 * 3600e3, st: stand,
     env: {
-      NIEUWS: { get: async () => null, put: async () => {} }, AI: maakAi(controle),
+      NIEUWS: { get: async () => null, put: async () => {} }, AI: maakAi(controle, prompts),
       FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => Response.json([]) }) },
     },
     tel: { opslag: {}, kv: {} }, runner: { bewaarLlmDo: async () => {} },
@@ -152,7 +153,7 @@ console.log("✓ #1683: voorrang blijft behouden na technische uitval en afkeuri
 console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang over");
 
 {
-  const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, aiGezien: {} };
+  const stand = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, art: {}, aiGezien: {} };
   const oudeBron: Cand = {
     ...heeswijk.bronnen[0], cat: heeswijk.cat, t: heeswijk.kop, d: heeswijk.t,
     s: "In Heeswijk-Dinther werden negen woningen ontruimd rond 04.30 uur. De politie onderzoekt het voorwerp dat in de schuur is gevonden.",
@@ -163,8 +164,8 @@ console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang ov
   const oudeFoto = "https://images.cdn.nos.nl/oud.jpg";
   const nieuweFoto = heeswijk.beelden[0];
   let ogCache: OgCache = {}, aangebodenFoto = oudeFoto, ogVragen = 0;
-  async function publiceer(bron: Cand, nu: number) {
-    const run = await draai([bron], nu, stand, 1);
+  async function publiceer(bron: Cand, nu: number, prompts?: string[]) {
+    const run = await draai([bron], nu, stand, 1, "goed", prompts);
     run.opslag = {
       get: async () => structuredClone(ogCache),
       put: async (_key: string, cache: OgCache) => { ogCache = structuredClone(cache); },
@@ -183,8 +184,19 @@ console.log("✓ #1683: een oudere tweede bron neemt de wachttijd en voorrang ov
   }
   const eerst = await publiceer(oudeBron, t0);
   assert.deepEqual(eerst.beelden, [oudeFoto]);
+  // De artikelpagina loopt achter op de korte RSS-correctie.
+  const oudFeit = "De bewoners mogen nog niet terug naar hun woningen.";
+  stand.art = { [normLink(oudeBron.href)]: [(oudFeit + " " + oudeBron.s + " ").repeat(12)] };
+  await draai([oudeBron], t0, stand, 1);
   aangebodenFoto = "";
-  const zonderFoto = await publiceer(gewijzigdeBron, t0 + MIN);
+  const prompts: string[] = [];
+  assert.ok(nieuweTekst.length < 150);
+  const zonderFoto = await publiceer(gewijzigdeBron, t0 + MIN, prompts);
+  assert.equal(prompts.length, 2, "samenvatting en feitencontrole");
+  for (const prompt of prompts) {
+    assert.ok(prompt.includes(nieuweTekst), "de korte RSS-correctie blijft in beide prompts staan");
+    assert.ok(!prompt.includes(oudFeit), "de ongewijzigde artikeltekst spreekt de correctie niet tegen");
+  }
   assert.equal(zonderFoto.kop, nieuweKop);
   assert.equal(zonderFoto.beelden, undefined, "bij een mislukte OG-fetch blijft de oude foto weg");
   aangebodenFoto = nieuweFoto;

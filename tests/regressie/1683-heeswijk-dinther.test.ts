@@ -18,8 +18,15 @@ let nu = Date.parse("2026-12-30T09:00:00Z");
 Date.now = () => nu;
 const cache = new Map<string, Response>();
 let voorCacheWrite: (() => Promise<false | void>) | undefined;
+let leesfoutNaSchrijven = false;
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: {
-  match: async (r: Request) => cache.get(r.url)?.clone(),
+  match: async (r: Request) => {
+    if (new URL(r.url).pathname === "/data.json" && leesfoutNaSchrijven) {
+      leesfoutNaSchrijven = false;
+      throw new Error("eenmalige leesfout na schrijven");
+    }
+    return cache.get(r.url)?.clone();
+  },
   put: async (r: Request, response: Response) => {
     if (new URL(r.url).pathname === "/data.json" && await voorCacheWrite?.() === false) return;
     cache.set(r.url, response);
@@ -101,10 +108,12 @@ try {
     await schrijven;
   } finally {
     voorCacheWrite = undefined;
+    leesfoutNaSchrijven = true;
     rondSchrijvenAf();
   }
   await wachtOpCache();
   const lijstNaVerversing = await (await lijstBezig).json();
+  assert.equal(leesfoutNaSchrijven, false);
   const detailNaVerversing = await detail(context(nieuwPad));
   assert.equal(detailNaVerversing.status, 200);
   const naHtml = await detailNaVerversing.text();

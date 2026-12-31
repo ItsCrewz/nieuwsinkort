@@ -553,6 +553,7 @@ export async function budget(c: RunCtx) {
     // Na Jina-verrijking: kandidaten beoordelen op de verrijkte invoer (RSS + Jina/cache) (#2512)
     const invoerMetArt = (k: Cluster) => k.c.slice(0, 4).map((b, idx) => {
       if (idx !== 0) return b;
+      if (c.herzienClusters?.has(k.key) && !c.artikelGewijzigd?.has(k.key) && !alleenTekst(b.href)) return b;
       const l = normLink(b.href);
       const art = st.art?.[l];
       const vooraf = c.artVooraf.get(l);
@@ -641,9 +642,9 @@ export async function budget(c: RunCtx) {
         return { id, cat: k.cat, bronnen: [b.site], titels: [fix(b.t)], tekst: fix(volledig.slice(0, max)), url: b.href, artikel, origineel: bronVanCluster(c, k) };
       }
       const basis = cs.map((c) => invoerBijKop(c.s, c.href)).join(" // ");
-      // Verrijking met artikeltekst (Jina) als de RSS-beschrijving te kort is (#2512)
+      // Bij een herziening kan de oude artikeltekst de RSS-correctie tegenspreken (#1683).
       const jinaT = c.artVooraf.get(normLink(k.c[0].href)) || "";
-      let tekst = basis.trim().length < 150 && jinaT
+      let tekst = !c.herzienClusters?.has(k.key) && basis.trim().length < 150 && jinaT
         ? (jinaT + (basis.trim() ? " // " + basis.trim() : "")).slice(0, 1500)
         : basis.slice(0, 900);
       const vorige = ruweCache(k);
@@ -663,7 +664,7 @@ export async function budget(c: RunCtx) {
       const extraGebruikt = tekst !== oorspronkelijkeTekst;
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
         // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
-        const bronVersie = vorige?.bronVersie || st.herzien?.[k.key]?.bronVersie;
+        const bronVersie = st.herzien?.[k.key]?.bronVersie || vorige?.bronVersie;
         const gewijzigd = bronVersie ? new Set(vergelijkBron(bronVersie, bronVersieVan(c, k)).art) : null;
         const artikelen = cs.slice(0, 3).filter((b, idx) => !verzamelUrl(b.href) && (gewijzigd ? gewijzigd.has(tekstHash(normLink(b.href))) : idx === 0))
           .map((b) => artikelTekstCache(st, normLink(b.href)) || c.artVooraf.get(normLink(b.href)) || "").filter(Boolean);
