@@ -89,6 +89,37 @@ try {
     assert.equal(gebruik.laatsteBron, "openrouter");
   }
 
+  for (const limiet of ["daglimiet", "dagblokkade", "minuutlimiet", "leesfout"]) {
+    const tijd = Date.UTC(2026, 11, 31, 12);
+    const bewaard: Teller = {
+      dag: "2026-12-31", calls: limiet === "daglimiet" ? 50 : 20, tokens: 100,
+      dagOp: limiet === "dagblokkade",
+      venster: limiet === "minuutlimiet" ? Array.from({ length: 20 }, () => ({ tijd, tokens: 5 })) : [],
+    };
+    let controles = 0, samenvattingen = 0;
+    const ai = { run: async (_model: string, o: { messages: { content: string }[] }) => {
+      if (o.messages[1].content.includes("Te controleren:\n")) {
+        return { response: { items: [{ id: 1, ok: ++controles === 2, reden: "toeschrijving ontbreekt" }] } };
+      }
+      samenvattingen++;
+      return { response: { items: [som] } };
+    } } as unknown as Ai;
+    const gebruik: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llm: {
+      openrouterSleutel: sleutel, state: {}, wacht: { totaal: 0, nu: () => tijd },
+      openrouterOpslag: async (wijzig) => {
+        assert.equal(wijzig, undefined);
+        if (limiet === "leesfout") throw new Error("Opslagfout");
+        return structuredClone(bewaard);
+      },
+    } };
+    verzoeken.length = 0;
+    const publiceerbaar = await summarizeMetVerificatie(ai, "cf", invoer, gebruik);
+    assert.deepEqual([...publiceerbaar.keys()], [1], limiet);
+    assert.equal(samenvattingen, 2);
+    assert.equal(controles, 2);
+    assert.deepEqual(verzoeken, []);
+  }
+
   let nu = Date.UTC(2026, 11, 31, 23, 58, 30);
   const wacht = { totaal: 0, nu: () => nu, slaap: async (ms: number) => { nu += ms; } };
   const state: LlmState = {};

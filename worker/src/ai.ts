@@ -11,7 +11,7 @@ import { llmTimeoutMs, metRetry } from "../../src/llm-aanroep";
 import { RATES, MODELLEN_TERUGVAL, isKleinModel, isModelWeg } from "../../src/modellen";
 
 import { llmCode, logLlmFout } from "./llmfout";
-import { groq, openrouter, mistral, keten, ruimteVoor, type LlmState, type OpenRouterOpslag, type Verzoek, type Wacht } from "./llm";
+import { groq, openrouter, mistral, keten, ruimteVoor, ruimteVoorHerpoging, type LlmState, type OpenRouterOpslag, type Verzoek, type Wacht } from "./llm";
 // Workers AI: samenvattingen in eenvoudig Nederlands. Houdt neuronen bij (echte usage, anders geschat uit tokens); externe aanbieders tellen tokens, geen neuronen.
 export { RATES };
 // Laatste AI-fout van een run (#431): alleen een korte, opgeschoonde melding; nooit prompt, artikeltekst, sleutels of headers.
@@ -349,7 +349,7 @@ export async function summarizeMetVerificatie(
   const opnieuw = items.filter((i) => herpogingRedenen.has(i.id));
   const retryPrompt = basisPrompt(opnieuw, herpogingRedenen);
   const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
-  const magExtern = !!(u.llm && ruimteVoor(externe(u), u.llm.state, v));
+  const magExtern = !u.officieleRuimte && !!u.llm && await ruimteVoorHerpoging(externe(u), u.llm.state, v, u.llm.wacht?.nu);
   const magCf = !!(ai && u.llm?.cloudflare !== false);
   // Alleen een beoordeelde herpoging is een afkeuring; technische uitval mag geen blokkade van 24 uur geven (#1683).
   const beoordeeld = new Set<number>();

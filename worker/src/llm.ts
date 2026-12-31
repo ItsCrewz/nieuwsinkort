@@ -146,6 +146,28 @@ export function ruimteVoor(aanbieders: Aanbieder[], state: LlmState, v: Verzoek,
   }));
 }
 
+// Kies de herkansing op basis van de gedeelde teller, zonder alvast een verzoek te reserveren.
+export async function ruimteVoorHerpoging(aanbieders: Aanbieder[], state: LlmState, v: Verzoek, klok = Date.now): Promise<boolean> {
+  for (const a of aanbieders) {
+    if (!a.opslag) {
+      if (ruimteVoor([a], state, v, klok())) return true;
+      continue;
+    }
+    let bewaard: Teller | undefined;
+    try { bewaard = await a.opslag(); }
+    catch { console.error("OpenRouter-teller lezen mislukt"); continue; }
+    const nu = klok(), dag = utcDag(nu);
+    if (lokaleOpenRouterBlokkade.get(state) === dag) continue;
+    const stand = tellerVoor(bewaard ? { [OPENROUTER_TELLER]: bewaard } : {}, OPENROUTER_TELLER, dag);
+    const venster = stand.venster.filter((x) => x.tijd > nu - 60000);
+    if (a.modellen.some((model) => {
+      const schatting = schatVerzoek(a, model, v);
+      return !dagVol(stand, a.limieten, schatting) && !minuutVol(venster, a.limieten, schatting);
+    })) return true;
+  }
+  return false;
+}
+
 // ---- dagstanden samenvoegen (#431): Worker (`state.llm`) en Pages Function (`groq-chat:<dag>`) houden elk een stand bij.
 // Een keten krijgt de som als beginstand, daarna wordt alleen het verschil bij een verse stand opgeteld; zo verliest geen van beide de ander.
 export const kopieStand = (s: LlmState): LlmState => JSON.parse(JSON.stringify(s || {}));
