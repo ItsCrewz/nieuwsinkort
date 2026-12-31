@@ -9,7 +9,16 @@ export function filmreis(
 ) {
   if (!laag || !speler || !miniatuur?.naturalWidth || !miniatuur.naturalHeight || rustig() || document.hidden) return;
   const kaart = miniatuur.parentElement?.getBoundingClientRect();
-  const doel = speler.getBoundingClientRect();
+  let doel = speler.getBoundingClientRect();
+  if (speler instanceof HTMLVideoElement && getComputedStyle(speler).objectFit === "contain") {
+    // Vóór de metadata staat de poster in hetzelfde gecentreerde vlak.
+    const b = speler.videoWidth || miniatuur.naturalWidth;
+    const h = speler.videoHeight || miniatuur.naturalHeight;
+    const schaal = Math.min(doel.width / b, doel.height / h);
+    const breedte = b * schaal;
+    const hoogte = h * schaal;
+    doel = new DOMRect(doel.x + (doel.width - breedte) / 2, doel.y + (doel.height - hoogte) / 2, breedte, hoogte);
+  }
   const balk = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
   if (!kaart?.width || !kaart.height || !doel.width || !doel.height ||
       kaart.bottom <= Math.max(0, balk) || kaart.right <= 0 ||

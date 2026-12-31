@@ -10,7 +10,7 @@ import type { Video } from "./types";
 import { Icon } from "./icons";
 import { vergrendelScroll } from "./scrollslot";
 import { rustig, scrollGedrag } from "./beweging";
-import { maakSluiter } from "./feedsluiten";
+import { maakSluiter, type SluitFeedBijTerug } from "./feedsluiten";
 import { playerFor } from "./videosoort";
 import { tabToets } from "./tabs";
 import { negeerFeedToets } from "./scrub";
@@ -46,6 +46,7 @@ export function Feed({
   vanafKaart,
   miniatuur,
   onClose,
+  sluitFeedBijTerug,
   groups,
   onGroup,
 }: {
@@ -56,6 +57,7 @@ export function Feed({
   vanafKaart?: boolean;
   miniatuur?: (slug: string) => HTMLImageElement | null | undefined;
   onClose: () => void;
+  sluitFeedBijTerug?: { current: SluitFeedBijTerug | undefined };
   groups?: FeedGroup[];
   onGroup?: (id: string) => void;
   // Melding over een actieve nieuwszoekopdracht (#1317): de feed bedekt het overzicht, dus hij hoort er zelf in.
@@ -123,7 +125,7 @@ export function Feed({
 
   const reis = useRef<ReturnType<typeof filmreis>>();
   const spelerOp = useCallback((i: number) =>
-    scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(.f-yt, .f-slot)`), []);
+    scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(iframe.f-yt, .f-slot video)`), []);
   const sluitAnimatie = useRef<() => void>();
   sluitAnimatie.current = () => {
     reis.current?.opruimen();
@@ -139,7 +141,19 @@ export function Feed({
   const [sluiter] = useState(() => maakSluiter({ rustig, start: () => sluitAnimatie.current?.(), onClose: () => onCloseRef.current() }));
   useEffect(() => sluiter.opruimen, [sluiter]);
   const rondAf = sluiter.rondAf;
-  const close = sluiter.sluit;
+  const close = useCallback(() => sluiter.sluit(), [sluiter]);
+  useLayoutEffect(() => {
+    if (!sluitFeedBijTerug) return;
+    sluitFeedBijTerug.current = (klaar) => {
+      sluiter.sluit(klaar);
+      return () => {
+        sluiter.opruimen();
+        reis.current?.opruimen();
+        setClosing(false);
+      };
+    };
+    return () => { sluitFeedBijTerug.current = undefined; };
+  }, [sluiter, sluitFeedBijTerug]);
 
   const metingen = useRef<SwipeMeting[]>([]);
   const lopendeMeting = useRef<SwipeMeting | null>(null);
@@ -299,7 +313,7 @@ export function Feed({
         aria-modal="true"
         aria-label={`${label}: video ${active + 1} van ${items.length}`}
         onAnimationEnd={(e) => {
-          if (e.target === root.current && closing && root.current.dataset.filmReis !== "terug") rondAf();
+          if (e.target === root.current && e.animationName === "fadeout" && closing && root.current.dataset.filmReis !== "terug") rondAf();
         }}
       >
         <div className={`feed-scroll ${gi ? "g1" : "g0"}`} id="feed-paneel" role={gs ? "tabpanel" : undefined} key={gi} ref={scroller} tabIndex={-1}>

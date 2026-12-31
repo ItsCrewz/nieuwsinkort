@@ -1,6 +1,7 @@
 // Sluiten van de videofeed (#648): onClose precies één keer, ook bij dubbel tikken, herhaald Escape, timer + animationend.
 // Pure logica (zonder React/DOM) zodat tests de timers en de twee sluitroutes (intern geopend of directe link) kunnen aansturen.
-export type Sluiter = { sluit: () => void; rondAf: () => void; opruimen: () => void };
+export type Sluiter = { sluit: (naNavigatie?: () => void) => void; rondAf: () => void; opruimen: () => void };
+export type SluitFeedBijTerug = (klaar: () => void) => () => void;
 type Opties = {
   rustig: () => boolean;
   onClose: () => void;
@@ -15,15 +16,23 @@ export function maakSluiter(o: Opties): Sluiter {
   const wis = o.wis ?? ((id) => window.clearTimeout(id));
   let timer: number | null = null;
   let klaar = false;
-  const opruimen = () => { if (timer !== null) { wis(timer); timer = null; } };
+  let naTerug: (() => void) | undefined;
+  const opruimen = () => {
+    if (timer !== null) { wis(timer); timer = null; }
+    naTerug = undefined;
+  };
   const rondAf = () => {
     if (klaar) return;
     klaar = true;
+    const vervolg = naTerug ?? o.onClose;
     opruimen();
-    o.onClose();
+    vervolg();
   };
-  const sluit = () => {
-    if (klaar || timer !== null) return;
+  const sluit = (naNavigatie?: () => void) => {
+    if (klaar) { naNavigatie?.(); return; }
+    // Browserterug heeft de geschiedenis al gewijzigd, ook tijdens een lopende sluitanimatie.
+    if (naNavigatie) naTerug = naNavigatie;
+    if (timer !== null) return;
     if (o.rustig()) return rondAf();
     o.start();
     timer = zet(rondAf, o.ms ?? 220);

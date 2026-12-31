@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 
 const film = JSON.parse(readFileSync(new URL("../tests/regressie/fixtures/video-miniatuur-790.json", import.meta.url), "utf8"));
+const media = readFileSync(new URL("../tests/fixtures/stil.webm", import.meta.url));
+const direct = { ...film, bron: "Voorbeeld", titel: "Filmpje 1", soort: "short",
+  href: "https://media.test/bericht", embed: "https://media.test/liggend.mp4", thumb: "https://i.ytimg.com/vi/liggend/hqdefault.jpg" };
 const youtube = "https://www.youtube-nocookie.com";
 const beeld = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#923"/></svg>';
 const films = Array.from({ length: 5 }, (_, i) => {
@@ -11,19 +14,27 @@ const films = Array.from({ length: 5 }, (_, i) => {
     embed: `${youtube}/embed/${id}`, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
   };
 });
+const lijst = test.extend({ metDirecteVideo: [false, { option: true }] });
 
-test.beforeEach(async ({ page }) => {
+lijst.beforeEach(async ({ page, metDirecteVideo }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await page.route("https://i.ytimg.com/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: beeld }));
   await page.route(`${youtube}/embed/**`, (r) => r.fulfill({ contentType: "text/html", body: "<button>Afspelen</button>" }));
+  await page.route(direct.embed, (r) => r.fulfill({ contentType: "video/webm", body: media }));
   await page.route("**/data.json*", async (r) => {
     const data = await (await r.fetch()).json();
     data.gegenereerd = new Date().toISOString();
-    data.filmpjes = films.map((v, i) => ({ ...v, t: Date.now() - i * 1000 }));
+    data.filmpjes = (metDirecteVideo ? [direct] : films).map((v, i) => ({ ...v, t: Date.now() - i * 1000 }));
     await r.fulfill({ json: data });
   });
   await page.addInitScript(() => {
     window.filmreizen = [];
+    window.feedFades = [];
+    document.addEventListener("animationstart", (e) => {
+      if (e.animationName !== "fadeout" || !e.target.matches(".feed.out")) return;
+      const fade = e.target.getAnimations().find((a) => a.animationName === "fadeout");
+      window.feedFades.push(fade?.effect.getKeyframes().map((frame) => frame.opacity));
+    });
     window.viewTransitions = 0;
     if (document.startViewTransition) {
       const start = document.startViewTransition.bind(document);
@@ -50,9 +61,9 @@ for (const breedte of [375, 768, 1280]) {
     for (const reducedMotion of ["no-preference", "reduce"]) {
       const touch = breedte !== 1280;
       const beweegt = reducedMotion === "no-preference";
-      test.describe(`${breedte} px, ${thema}, ${reducedMotion}`, () => {
-        test.use({ viewport: { width: breedte, height: 900 }, hasTouch: touch, reducedMotion });
-        test("opent en sluit met toetsenbord", async ({ page }) => {
+      lijst.describe(`${breedte} px, ${thema}, ${reducedMotion}`, () => {
+        lijst.use({ viewport: { width: breedte, height: 900 }, hasTouch: touch, reducedMotion });
+        lijst("opent en sluit met toetsenbord", async ({ page }) => {
           await page.addInitScript((stand) => localStorage.setItem("nieuwsinkort-thema", stand), thema);
           await page.goto("/#/filmpjes");
           await expect(page.locator("html")).toHaveAttribute("data-theme", thema);
@@ -98,7 +109,7 @@ for (const breedte of [375, 768, 1280]) {
   }
 }
 
-test("browserterug sluit de speler en ruimt de miniatuur op", async ({ page }) => {
+lijst("browserterug sluit de speler en ruimt de miniatuur op", async ({ page }) => {
   await page.goto("/#/filmpjes");
   await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   const knop = kaartknop(page);
@@ -111,10 +122,46 @@ test("browserterug sluit de speler en ruimt de miniatuur op", async ({ page }) =
   await expect(knop).toBeFocused();
 });
 
+lijst.describe("Mobiele browsergeschiedenis", () => {
+  lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
+
+  lijst("vooruit tijdens browserterug onderbreekt het sluiten", async ({ page }) => {
+    await page.goto("/#/filmpjes");
+    await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await kaartknop(page).tap();
+    await expect.poll(() => reizen(page)).toHaveLength(1);
+    await page.evaluate(() => new Promise((klaar) => {
+      addEventListener("popstate", () => {
+        addEventListener("popstate", klaar, { once: true });
+        history.forward();
+      }, { once: true });
+      history.back();
+    }));
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page).toHaveURL(/\/yt-Q43HA26tzlY$/);
+    await expect(page.locator(".feed.out, .film-reis")).toHaveCount(0);
+    await page.getByRole("button", { name: "Sluit de filmpjes" }).tap();
+    await expect(page).toHaveURL(/#\/filmpjes$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  lijst("browserterug sluit direct bij verminderde beweging", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/filmpjes");
+    await kaartknop(page).tap();
+    await expect(page.locator(".feed")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/filmpjes$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await reizen(page)).toEqual([]);
+    expect(await page.evaluate(() => window.feedFades)).toEqual([]);
+  });
+});
+
 for (const breedte of [375, 768]) {
-  test.describe(`Terug naar de actieve kaart op ${breedte} px`, () => {
-    test.use({ viewport: { width: breedte, height: 900 }, hasTouch: true });
-    test("volgt de geschoven feed en gebruikt een fade buiten beeld", async ({ page }) => {
+  lijst.describe(`Terug naar de actieve kaart op ${breedte} px`, () => {
+    lijst.use({ viewport: { width: breedte, height: 900 }, hasTouch: true });
+    for (const browserTerug of [false, true]) lijst(`volgt de geschoven feed via ${browserTerug ? "browserterug" : "de sluitknop"}`, async ({ page }) => {
       await page.goto("/#/filmpjes");
       await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
       const doel = breedte === 768 ? 1 : 4;
@@ -127,11 +174,39 @@ for (const breedte of [375, 768]) {
       await scroller.evaluate((el, i) => { el.scrollTop = i * el.clientHeight; }, doel);
       await expect(page.locator(".fslide[aria-current=true]")).toHaveAttribute("data-i", String(doel));
       await expect(page).toHaveURL(new RegExp(`/yt-testfilm${doel}$`));
-      await page.getByRole("button", { name: "Sluit de filmpjes" }).tap();
+      if (browserTerug) await page.goBack();
+      else await page.getByRole("button", { name: "Sluit de filmpjes" }).tap();
       await expect(page).toHaveURL(/#\/filmpjes$/);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       const log = await reizen(page);
       expect(log).toHaveLength(breedte === 768 ? 2 : 1);
       if (breedte === 768) expect(log[1].src).toBe(films[doel].thumb);
+      else expect(await page.evaluate(() => window.feedFades)).toEqual([["1", "0"]]);
+      await expect(kaartknop(page)).toBeFocused();
     });
   });
 }
+
+lijst.describe("Liggende video op mobiel", () => {
+  lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true, metDirecteVideo: true });
+  lijst("animeert naar en vanuit het gecentreerde videobeeld", async ({ page }) => {
+    await page.goto("/#/filmpjes");
+    const duim = page.locator(".vthumb img").first();
+    await expect.poll(() => duim.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await kaartknop(page).tap();
+    await expect.poll(() => reizen(page)).toHaveLength(1);
+    const video = page.locator(".f-slot video").first();
+    await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBe(160);
+    const verwacht = await video.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return {
+        transform: `translate(${x}px, ${y + (height - width * el.videoHeight / el.videoWidth) / 2}px) scale(1)`,
+        clipPath: "inset(0px 0px)",
+      };
+    });
+    expect((await reizen(page))[0].frames[1]).toEqual(verwacht);
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect((await reizen(page))[1].frames[0]).toEqual(verwacht);
+  });
+});
