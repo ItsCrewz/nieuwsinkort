@@ -10,9 +10,7 @@ import { relevantePunten, verzamelUrl } from "./puntenrelevantie";
 import { Beelden } from "./beelden";
 import { BionicText } from "./ui";
 import { CAT_LABEL } from "./tabs";
-import { Icon } from "./icons";
 import { fotos, heeftLeesVerder, leesVerderNaam } from "./leesverder";
-import { veiligeBronlink, veiligeUrl } from "./url";
 import { voorlaadMeer, prefetchMeer } from "./meer";
 import { markeerDelen, zoekFragment } from "./zoek";
 import { laadDetail } from "./app-detail";
@@ -20,7 +18,7 @@ import { laadDetail } from "./app-detail";
 export type OpenFn = (k: string, herhaal?: boolean) => void;
 export function useOpen(key: string, onOpen: OpenFn, herhaal?: boolean) {
   return (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     onOpen(key, herhaal);
   };
@@ -82,13 +80,12 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
   const beelden = useMemo(() => fotos(item), [item]);
   const refit = useCallback(() => herpas.current?.(), []);
   const bronnen = item.bronnen ?? [];
-  const first = bronnen[0];
   const tekst = toonBekendmaking(item);
   const sum = tekst.ai || tekst.samenvatting;
   const punten = (item.bronnen?.some((b) => verzamelUrl(b.href)) ? relevantePunten(item.punten ?? [], item.kop, item.ai, item.samenvatting) : item.punten ?? []).slice(0, 3);
   const meer = heeftLeesVerder(item);
   // Hover en toetsenbordfocus zijn dezelfde (begrensde) intentie; focus opent of verplaatst niets.
-  const intentie = () => { laadDetail().catch(() => {}); voorlaadMeer(item); };
+  const intentie = () => { laadDetail().catch(() => {}); if (meer) voorlaadMeer(item); };
   const fragment = zoekterm.trim() ? zoekFragment(item, zoekterm, [item.kop, sum, ...punten], undefined, heleWoorden) : null;
   return (
     <article ref={cardRef} className={`nc-in ${beelden.length ? "has-img" : "no-img"}`}>
@@ -104,7 +101,7 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
         </span>
       </div>
       <h2 className="nc-title">
-        <a href={item.alleenLink ? veiligeBronlink(bronnen) : berichtHref(pad)} onClick={item.alleenLink ? undefined : click} onPointerDown={item.alleenLink ? undefined : laadDetail} onMouseEnter={item.alleenLink ? undefined : laadDetail}>
+        <a href={berichtHref(pad)} onClick={click} onPointerDown={laadDetail} onMouseEnter={laadDetail} onFocus={laadDetail}>
           <ZoekTekst tekst={item.kop} query={zoekterm} heleWoorden={heleWoorden} />
         </a>
       </h2>
@@ -130,15 +127,9 @@ export function KaartInhoud({ item, i, bionic, onOpen, zoekterm, heleWoorden = f
       ) : null}
       <div className="nc-act">
         <div className="nc-act-row">
-        {meer ? (
-          <a className="btn" href={berichtHref(pad)} aria-label={leesVerderNaam(item.kop)} onClick={click} onPointerDown={() => { void laadDetail(); void prefetchMeer(item); }} onMouseEnter={intentie} onFocus={intentie}>
+        {item.alleenLink || meer ? (
+          <a className="btn" href={berichtHref(pad)} aria-label={leesVerderNaam(item.kop)} onClick={click} onPointerDown={() => { void laadDetail(); if (meer) void prefetchMeer(item); }} onMouseEnter={intentie} onFocus={intentie}>
             Lees verder
-          </a>
-        ) : null}
-        {first ? (
-          <a className={`btn${meer ? " ghost" : ""}`} href={veiligeUrl(first.href)} target="_blank" rel="noopener noreferrer">
-            <span>Origineel bij {first.site}</span>
-            <Icon name="ext" />
           </a>
         ) : null}
         </div>

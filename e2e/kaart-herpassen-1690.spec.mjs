@@ -39,7 +39,7 @@ for (const viewport of [{ width: 390, height: 600 }, { width: 1440, height: 900 
       await expect(kaart).toHaveClass(/no-img/);
       await frames(page, 8);
       await expect(kaart.locator(".nc-img")).toHaveCount(0);
-      await expect(kaart.locator(".nc-body:not(.nc-meet)").getByRole("link", { name: /Origineel bij/ })).toBeInViewport({ ratio: 1 });
+      await expect(kaart.locator(".nc-body:not(.nc-meet)").getByRole("link", { name: /Lees verder/ })).toBeInViewport({ ratio: 1 });
     });
   }
 }

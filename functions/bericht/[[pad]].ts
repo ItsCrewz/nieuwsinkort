@@ -8,7 +8,6 @@ import { etagMatch } from "../../src/etagmatch";
 import { ams } from "../../src/tijd";
 import { GELDIG_TOT, nogGeldig, overzichtBeleid, datasetVerlopen } from "../../src/overzichtcache";
 import { magPubliceren } from "../../src/publicatie";
-import { veiligeBronlink } from "../../src/url";
 
 interface Env { NIEUWS?: { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }; ASSETS: { fetch(req: Request | string): Promise<Response> } }
 interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
@@ -96,14 +95,11 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const exact = items.filter((i) => artikelId(i) === pad.id);
   const matches = exact.length ? exact : items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === pad.id || oudeLinkId(b.href) === pad.id));
   const item = matches.length === 1 ? matches[0] : undefined;
-  if (!publiceerbaar(item)) {
-    const bron = item?.alleenLink ? veiligeBronlink(item.bronnen) : undefined;
-    return redirect(302, bron || "/", "no-store");
-  }
+  if (!item || !(publiceerbaar(item) || (item.alleenLink && magPubliceren(item)))) return redirect(302, "/", "no-store");
   const canoniek = artikelPad(item, pad.dag);
   if (u.pathname !== canoniek) return redirect(301, `${canoniek}${u.search}`, "no-store");
   // Hergebruik HTML alleen als de gedeelde dagdata nog dezelfde versie heeft.
-  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1683&dag=${encodeURIComponent(dagTag)}`) : null;
+  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1738&dag=${encodeURIComponent(dagTag)}`) : null;
   const bestaand = sleutel && await cache?.match(sleutel).catch(() => undefined);
   const naarClient = (r: Response) => {
     const headers = new Headers(r.headers);

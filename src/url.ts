@@ -12,10 +12,3 @@ export const veiligeUrl = (u?: string): string | undefined => {
     return undefined;
   }
 };
-
-export function veiligeBronlink(bronnen?: { href?: string }[]): string | undefined {
-  for (const bron of bronnen ?? []) {
-    const url = typeof bron?.href === "string" ? veiligeUrl(bron.href) : undefined;
-    if (url) return url;
-  }
-}
