@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { chat, type Usage } from "../worker/src/ai";
+import { chat, summarizeMetVerificatie, type In, type Usage } from "../worker/src/ai";
 import { keten, kopieStand, openrouter, ruimteVoor, telOp, verschilStand, type LlmState } from "../worker/src/llm";
+import kaart from "./regressie/fixtures/1683-uitval-nibc.json";
 
 const origineel = globalThis.fetch;
 const foutlog = console.error;
@@ -18,7 +19,7 @@ const modellen = ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free", "google/gem
 assert.deepEqual(aanbieder.modellen, modellen);
 
 const verzoeken: string[] = [];
-let antwoord: (url: string, model: string) => Response;
+let antwoord: (url: string, model: string, prompt: string) => Response;
 console.error = () => {};
 try {
   globalThis.fetch = async (input, init) => {
@@ -34,7 +35,7 @@ try {
       assert.deepEqual(body.response_format, { type: "json_object" });
       assert.deepEqual(body.reasoning, body.model === modellen[1] ? { effort: "low" } : undefined);
     }
-    return antwoord(url, body.model);
+    return antwoord(url, body.model, body.messages[1].content);
   };
   await assert.rejects(aanbieder.call("betaald/model", verzoek), /niet toegestaan/);
   assert.deepEqual(verzoeken, []);
@@ -55,6 +56,38 @@ try {
   assert.equal(usage.neurons, 0);
   assert.deepEqual(verzoeken.slice(0, 3), Array(3).fill("https://api.groq.com/openai/v1/chat/completions"));
   assert.deepEqual(verzoeken.slice(3), modellen);
+
+  verzoeken.length = 0;
+  antwoord = (_url, model) => model === modellen[0]
+    ? Response.json({ choices: [{ message: { content: "gedeeltelijk antwoord" }, finish_reason: "error" }] })
+    : ok();
+  assert.equal(await keten([aanbieder], {}, verzoek, () => {}), "antwoord");
+  assert.deepEqual(verzoeken, modellen.slice(0, 2));
+
+  const invoer: In[] = [{ id: 1, cat: kaart.cat, bronnen: [kaart.bronnen[0].site], titels: [kaart.kop], tekst: `${kaart.ai} ${kaart.samenvatting}` }];
+  const som = { id: 1, kop: kaart.kop, ai: kaart.ai, samenvatting: kaart.samenvatting, punten: [] };
+  for (const uitkomst of ["goedgekeurd", "afgekeurd", "uitval"]) {
+    let controles = 0, samenvattingen = 0;
+    antwoord = (_url, _model, prompt) => {
+      if (prompt.includes("Te controleren:\n")) {
+        controles++;
+        return ok(uitkomst === "uitval" ? "geen JSON" : JSON.stringify({ items: [{ id: 1, ok: uitkomst === "goedgekeurd" }] }));
+      }
+      samenvattingen++;
+      return ok(JSON.stringify({ items: [som] }));
+    };
+    const gebruik: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llm: {
+      openrouterSleutel: sleutel, cloudflare: false, state: {},
+    } };
+    const afgekeurd = new Set<number>(), controleUitval = new Set<number>();
+    const publiceerbaar = await summarizeMetVerificatie(undefined as unknown as Ai, "cf", invoer, gebruik, { afgekeurd, controleUitval });
+    assert.deepEqual([...publiceerbaar.keys()], uitkomst === "goedgekeurd" ? [1] : []);
+    assert.deepEqual([...afgekeurd], uitkomst === "afgekeurd" ? [1] : []);
+    assert.deepEqual([...controleUitval], uitkomst === "uitval" ? [1] : []);
+    assert.equal(controles, uitkomst === "afgekeurd" ? 2 : 1);
+    assert.equal(samenvattingen, controles);
+    assert.equal(gebruik.laatsteBron, "openrouter");
+  }
 
   let nu = Date.UTC(2026, 11, 31, 23, 58, 30);
   const wacht = { totaal: 0, nu: () => nu, slaap: async (ms: number) => { nu += ms; } };
@@ -89,10 +122,15 @@ try {
   assert.equal(ruimteVoor([aanbieder], state, verzoek, nu), true);
   await draai(state);
 
-  for (const status of [429, 402]) {
+  for (const fout of [
+    () => new Response(null, { status: 429 }),
+    () => new Response(null, { status: 402 }),
+    () => Response.json({ error: { code: 429 } }),
+    () => Response.json({ choices: [{ error: { code: 402 }, finish_reason: "error", message: { content: "gedeeltelijk antwoord" } }] }),
+  ]) {
     const stand: LlmState = {};
     usage.llm = { openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: stand, wacht };
-    antwoord = (url) => url === urlOpenRouter ? new Response(null, { status }) : ok("mistral");
+    antwoord = (url) => url === urlOpenRouter ? fout() : ok("mistral");
     verzoeken.length = 0;
     assert.equal(await vraag(), "mistral");
     assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), false);

@@ -75,9 +75,15 @@ export function openrouter(sleutel?: string): Aanbieder | undefined {
       if (r.status === 429 || r.status === 402) throw new HttpFout(r.status, {});
       if (!r.ok) throw await httpFout(r, sleutel);
       const data: any = await r.json();
-      const tekst = data?.choices?.[0]?.message?.content;
+      const keuze = data?.choices?.[0];
+      // OpenRouter kan fouten ook in de body van een HTTP 200 melden.
+      for (const code of [data?.error?.code, keuze?.error?.code]) {
+        if (code === 429 || code === "429" || code === 402 || code === "402") throw new HttpFout(Number(code), {});
+      }
+      if (data?.error || keuze?.error || keuze?.finish_reason === "error") throw new Error("OpenRouter-antwoord mislukt");
+      const tekst = keuze?.message?.content;
       if (typeof tekst !== "string" || !tekst.trim()) throw new Error("Leeg AI-antwoord");
-      return { tekst, afgekapt: data?.choices?.[0]?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
+      return { tekst, afgekapt: keuze?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
     } };
 }
 

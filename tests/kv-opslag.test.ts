@@ -347,6 +347,49 @@ try {
     assert.equal(await (leeg.r as any).bewaarLlmDo({ opslag: leeg.opslag, kv: leeg.kv }, {}, {}), false, "zonder state niets schrijven");
   });
 
+  await t("Afgebroken eerste run bewaart OpenRouter-verbruik en de dagblokkade voor de volgende Runner", async () => {
+    const h = harnas();
+    klok = T0;
+    h.env.OPENROUTER_API_KEY = "voorbeeld-openrouter";
+    h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];
+    let verzoeken = 0, afbreken = true;
+    const fetch = globalThis.fetch, get = h.opslag.get;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== "https://openrouter.ai/api/v1/chat/completions") return fetch(input, init);
+      verzoeken++;
+      return Response.json({ error: { code: 429 } });
+    };
+    h.opslag.get = async (sleutel) => {
+      if (sleutel === "kvstand" && verzoeken > 0 && afbreken) {
+        afbreken = false;
+        throw new Error("Run afgebroken vóór opslag");
+      }
+      return get(sleutel);
+    };
+    const foutlog = console.error;
+    console.error = () => {};
+    try {
+      assert.equal(await leesState(h.opslag), null);
+      assert.equal(await h.kv.get("state", "json"), null);
+      await assert.rejects(h.r.run(true), /Run afgebroken vóór opslag/);
+      assert.equal(verzoeken, 1);
+      const stand = (await leesState(h.opslag))?.st.llm["openrouter:account"];
+      assert.equal(stand?.calls, 1);
+      assert.ok(stand?.tokens > 0);
+      assert.equal(stand?.dagOp, true);
+      assert.equal(stand?.dag, "2026-11-02");
+      assert.equal(h.kv.puts.filter((k) => k === "state").length, 1);
+      klok += 10 * MIN;
+      const volgende = await new Runner(h.ctx, h.env).run(true);
+      assert.equal(volgende.kandidaten, 1);
+      assert.equal(verzoeken, 1);
+      assert.equal(h.kv.puts.filter((k) => k === "state").length, 1);
+    } finally {
+      globalThis.fetch = fetch;
+      console.error = foutlog;
+    }
+  });
+
   await t("bewaarLlmDo na halve DO-write: de KV-kopie is de basis, niet de halve DO-state (review-blokker 1)", async () => {
     const h = harnas();
     h.feed.entries = [e("een", "Kabinet praat over de begroting van volgend jaar", -20)];

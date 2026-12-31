@@ -1,1 +1,2 @@
 - OpenRouter biedt een extra reserve voor AI-samenvattingen met gratis modellen en gedeelde aanvraaglimieten (#1763).
+- OpenRouter blokkeert ook voor de rest van de UTC-dag bij een 429 of 402 in een HTTP 200-antwoord. De Worker bewaart deze blokkade en het verbruik ook als de eerste run afbreekt (#1763).

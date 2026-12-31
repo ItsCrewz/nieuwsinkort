@@ -25,6 +25,7 @@ import { filmpjes, fotos } from "./run-media";
 import { leesVerder, weer } from "./run-uitleg";
 import { wegschrijven, kvOpslaan } from "./run-opslaan";
 import type { RunCtx } from "./run-ctx";
+import type { State } from "./state";
 
 export type { Env } from "./basis";
 export { haalArtikelBatches } from "./ophalen";
@@ -169,7 +170,7 @@ export class Runner extends DurableObject<Env> {
     await voegTellerToe(this.ctx.storage, { at: new Date().toISOString(), soort: "alarm", kv: tel.kvN(), doWrites: tel.doN() }).catch(() => console.error("tellers opslaan mislukt"));
   }
 
-  // Groq-verbruik van deze run (#431): wordt bij een mislukte run apart in `state.llm` bijgeschreven, anders gaat het verloren met `st`.
+  // Verbruik van externe aanbieders wordt bij een mislukte run apart in `state.llm` bijgeschreven.
   llmBewaar: (() => Promise<void>) | null = null;
   async run(force: boolean, interval = 60, tel: Tel = maakTel(this.env.NIEUWS, this.ctx.storage), geplandTijd?: number, meldBronfouten: (fouten: Bronfout[]) => void = () => {}) {
     this.llmBewaar = null;
@@ -187,16 +188,20 @@ export class Runner extends DurableObject<Env> {
       const kv = g ? await tel.kv.get("state", "json").catch(() => { console.error("run: KV state lezen mislukt"); return null; }) : null;
       const kvWint = !!g && kvStateWint(g.st, kv, g.at);
       if (g?.onvolledig && !kvWint) console.error(onvolledigMelding(kv));
-      const st = !g ? await tel.kv.get("state", "json") : kvWint ? (g.onvolledig ? herstelBasis(g.st, kv) : kv) : g.st;
-      if (!st) return false;
+      const basis: State | null = !g ? await tel.kv.get("state", "json") : kvWint ? (g.onvolledig ? herstelBasis(g.st, kv) : kv) : g.st;
       const vorige = kvWint ? Object.fromEntries(Object.keys(g!.json).map((k) => [k, ""])) : g?.json || {};
       // het verschil van deze run staat er al in (st:llm lukte, daarna faalde st:at/KV): niet nog een keer bijtellen
-      if (klaar && st.stAt === klaar.stAt && JSON.stringify(st.llm || {}) === klaar.llm) return true;
-      telOp(st.llm ||= {}, verschilStand(voor, na));
+      if (klaar && basis?.stAt === klaar.stAt && JSON.stringify(basis.llm || {}) === klaar.llm) return true;
+      const llm = telOp(basis?.llm || {}, verschilStand(voor, na));
+      if (!basis && !Object.keys(llm).length) return false;
+      // Ook na een afgebroken eerste run moet de volgende run de externe limieten kennen.
+      const nu = Date.now();
+      const st: State = basis ?? { datum: ams(nu).iso, neuronDag: utcDag(nu), stAt: nu, neurons: 0, calls: 0, runs: 0, sums: {}, links: {} };
+      st.llm = llm;
       await schrijfState(tel.opslag, st, vorige, status);
       // ingekorte DO-state: de commit-markering meteen wissen, vóór de KV-put; faalt die, dan blijft de oude KV-kopie winnen
       if (!status.volledig) await tel.opslag.delete("st:at");
-      const ks: KvStand = (await tel.opslag.get("kvstand")) || {}, nu = Date.now();
+      const ks: KvStand = (await tel.opslag.get("kvstand")) || {};
       // ingekorte DO-state (te groot deel): KV direct volledig bijschrijven en de commit-markering wissen, zodat de volgende run de KV-kopie kiest
       if (!status.volledig || moetSchrijven(ks.state, undefined, nu)) { await tel.kv.put("state", JSON.stringify(st)); await bewaarKvStand(tel.opslag, { state: { at: nu } }); }
       return true;
