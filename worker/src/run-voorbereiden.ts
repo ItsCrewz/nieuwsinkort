@@ -10,7 +10,7 @@ import { batchesOphalen, foutcode } from "./bronfouten";
 import { neuronFactor, utcDag, zetDagTeller } from "./budget";
 import { normLink } from "./cluster";
 import { Job, Res } from "./ophalen";
-import { herstelBasis, kvStateWint, leesState, onvolledigMelding } from "./opslag";
+import { OPENROUTER_TELLER, herstelBasis, herstelOpenRouter, kvStateWint, leesState, onvolledigMelding } from "./opslag";
 import { State } from "./state";
 import { jobGroep, tierVan, type TierCache, verdeelJobs } from "./tier";
 import { YT_NIEUWS, igUser, ruimYtCache, ytUrl } from "./videos";
@@ -64,6 +64,10 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.officieleNeuronen = stateRaw?.neuronDag === U ? stateRaw.officieleNeuronen : undefined;
     zetDagTeller(st, U);
     st.llm ||= stateRaw?.llm || {};
+    if (env.OPENROUTER_API_KEY) {
+      const oud = herstelOpenRouter(kvState?.llm?.[OPENROUTER_TELLER], geladen?.st.llm?.[OPENROUTER_TELLER]);
+      if (oud) st.llm[OPENROUTER_TELLER] = oud;
+    }
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;

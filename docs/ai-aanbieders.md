@@ -14,7 +14,7 @@ Bij een Cloudflare-quotafout gaat de rest van de run direct naar de externe kete
 
 ## OpenRouter
 
-Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen uit de [OpenRouter-catalogus](https://openrouter.ai/api/v1/models). Eerst komt `google/gemma-4-31b-it:free`, daarna `z-ai/glm-5.3:free` en ten slotte `google/gemma-4-26b-a4b-it:free`. De Runner telt verzoeken samen over de drie modellen, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. HTTP 429 of 402 blokkeert OpenRouter tot 00:00 UTC. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
+Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen uit de [OpenRouter-catalogus](https://openrouter.ai/api/v1/models). Eerst komt `google/gemma-4-31b-it:free`, daarna `z-ai/glm-5.3:free` en ten slotte `google/gemma-4-26b-a4b-it:free`. De Runner reserveert elk verzoek in één gedeelde DO-teller voor alle modellen en runs, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. HTTP 429 of 402 blokkeert OpenRouter tot 00:00 UTC. De teller en de blokkade worden apart van de artikelstate bewaard. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
 
 ## Mistral
 

@@ -28,6 +28,7 @@ import { uitgebreideInvoer } from "./samenvat-invoer";
 import { schoneFeedTekst } from "./parse";
 import { kiesVoorAI } from "./index";
 import { kopieStand, somStand, type LlmState } from "./llm";
+import { OPENROUTER_TELLER, openRouterOpslag } from "./opslag";
 import { budgetTier, kiesModel, logLlmFout } from "./llmfout";
 import { type Res } from "./ophalen";
 import { runPlafonds, runsOver } from "./runslot";
@@ -501,7 +502,8 @@ export async function samenvattingen(c: RunCtx) {
     const ketenStand = somStand(st.llm!, groqChat, U), ketenVoor = kopieStand(ketenStand);
     c.ketenStand = ketenStand;
     c.ketenVoor = ketenVoor;
-    const usage: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llmTimeoutMs: llmTimeoutMs(env.LLM_TIMEOUT_MS), llm: { sleutel: env.GROQ_API_KEY, openrouterSleutel: env.OPENROUTER_API_KEY, mistralSleutel: env.MISTRAL_API_KEY, mistralMaandTokens: env.MISTRAL_MAAND_TOKENS, mistralTussenpoos: env.MISTRAL_TUSSENPOOS_MS, state: ketenStand } };
+    const usage: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llmTimeoutMs: llmTimeoutMs(env.LLM_TIMEOUT_MS), llm: { sleutel: env.GROQ_API_KEY, openrouterSleutel: env.OPENROUTER_API_KEY, mistralSleutel: env.MISTRAL_API_KEY, mistralMaandTokens: env.MISTRAL_MAAND_TOKENS, mistralTussenpoos: env.MISTRAL_TUSSENPOOS_MS, state: ketenStand,
+      openrouterOpslag: env.OPENROUTER_API_KEY ? openRouterOpslag(c.opslag, st.llm![OPENROUTER_TELLER]) : undefined } };
     c.usage = usage;
     c.llmKlaar = null;
     c.runner.llmBewaar = async () => { await c.runner.bewaarLlmDo(tel, ketenVoor, ketenStand, c.llmKlaar); };
