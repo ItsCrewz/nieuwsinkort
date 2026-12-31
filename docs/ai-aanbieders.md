@@ -14,7 +14,7 @@ Bij een Cloudflare-quotafout gaat de rest van de run direct naar de externe kete
 
 ## OpenRouter
 
-Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen in deze volgorde: `z-ai/glm-5.3:free`, `google/gemma-4-31b-it:free` en `nvidia/nemotron-3-ultra-550b-a55b:free`. De Runner telt verzoeken samen over de drie modellen, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. HTTP 429 of 402 blokkeert OpenRouter tot 00:00 UTC. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
+Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen uit de [OpenRouter-catalogus](https://openrouter.ai/api/v1/models). Eerst komt `google/gemma-4-31b-it:free`, daarna `z-ai/glm-5.3:free` en ten slotte `google/gemma-4-26b-a4b-it:free`. De Runner telt verzoeken samen over de drie modellen, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. HTTP 429 of 402 blokkeert OpenRouter tot 00:00 UTC. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
 
 ## Mistral
 
@@ -22,7 +22,7 @@ Voorwaarde vóór het instellen van `MISTRAL_API_KEY`: zet training uit via Admi
 
 Mistral (free tier) begrenst ook per seconde. De keten houdt daarom per aanbieder een minimale tussenpoos tussen verzoeken aan, over alle modellen van die aanbieder; voor Mistral standaard 1100 ms, instelbaar met de optionele var `MISTRAL_TUSSENPOOS_MS` (geheel getal ≥ 0, `0` schakelt uit). Het slot wordt vooraf in het minuutvenster gereserveerd, zodat ook gelijktijdige aanroepen op elkaar wachten. Groq heeft geen tussenpoos.
 
-Bij timeout of HTTP 5xx volgt maximaal één herpoging na 1,5 seconde, mits de aanbiederlimieten ruimte laten. Bij HTTP 429 gaat Mistral door naar de volgende aanbieder als die er is. Iedere poging reserveert afzonderlijk verzoeken en tokens; de wachttijd telt mee per run.
+Bij timeout of HTTP 5xx volgt maximaal één herpoging na 1,5 seconde, mits de aanbiederlimieten ruimte laten. Bij HTTP 429 volgt direct het volgende model. Iedere poging reserveert afzonderlijk verzoeken en tokens; de wachttijd telt mee per run.
 
 ## Fallbackketen en foutcodes (#874)
 

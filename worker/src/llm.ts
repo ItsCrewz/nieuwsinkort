@@ -11,7 +11,8 @@ export type Antwoord = { tekst: string; inTok: number; outTok: number; afgekapt?
 // tussenpoos: minimale ms tussen twee verzoeken naar dezelfde aanbieder (over alle modellen).
 export type Aanbieder = { naam: string; modellen: string[]; limieten: { rpm: number; rpd: number; tpm: number; tpd: number; maandTokens?: number; tussenpoos?: number }; call: (model: string, verzoek: Verzoek) => Promise<Antwoord> };
 export const MISTRAL_TUSSENPOOS = 1100, MAX_RETRY_AFTER = 5000;
-const OPENROUTER_MODELLEN = ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"];
+const OPENROUTER_GLM = "z-ai/glm-5.3:free";
+const OPENROUTER_MODELLEN = ["google/gemma-4-31b-it:free", OPENROUTER_GLM, "google/gemma-4-26b-a4b-it:free"];
 const OPENROUTER_TELLER = "openrouter:account";
 
 // Retry-After in ms (seconden of HTTP-datum); undefined als hij ontbreekt of onleesbaar is.
@@ -62,7 +63,13 @@ export function openrouter(sleutel?: string): Aanbieder | undefined {
       const r = await llmFetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": UA, "HTTP-Referer": "https://nieuwsinkort.nl", "X-Title": "nieuwsinkort" },
-        body: JSON.stringify({ model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }], max_tokens: v.maxTokens, temperature: 0.3, ...(v.json ? { response_format: { type: "json_object" } } : {}) }),
+        body: JSON.stringify({
+          model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }],
+          max_tokens: v.maxTokens, temperature: 0.3,
+          // GLM redeneert verplicht. Met lage inspanning blijft meer ruimte voor de eindtekst.
+          ...(model === OPENROUTER_GLM ? { reasoning: { effort: "low" } } : {}),
+          ...(v.json ? { response_format: { type: "json_object" } } : {}),
+        }),
         signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS),
       });
       if (r.status === 429 || r.status === 402) throw new HttpFout(r.status, {});

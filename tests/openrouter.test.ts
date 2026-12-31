@@ -14,7 +14,7 @@ const ok = (content: string | null = "antwoord") => Response.json({
 assert.equal(openrouter(), undefined);
 assert.equal(openrouter(""), undefined);
 const aanbieder = openrouter(sleutel)!;
-const modellen = ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"];
+const modellen = ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free", "google/gemma-4-26b-a4b-it:free"];
 assert.deepEqual(aanbieder.modellen, modellen);
 
 const verzoeken: string[] = [];
@@ -32,6 +32,7 @@ try {
       assert.equal(headers.get("X-Title"), "nieuwsinkort");
       assert.ok(modellen.includes(body.model));
       assert.deepEqual(body.response_format, { type: "json_object" });
+      assert.deepEqual(body.reasoning, body.model === modellen[1] ? { effort: "low" } : undefined);
     }
     return antwoord(url, body.model);
   };
