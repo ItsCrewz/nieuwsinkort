@@ -26,13 +26,13 @@ export function sleepRubriek(
 ): () => void {
   const rijen = Array.from(lijst.children) as HTMLElement[];
   const rij = rijen[van];
-  const { pointerId } = event;
+  const { pointerId, clientX: startX, clientY: startY } = event;
   const luister = new AbortController();
   const opties = { signal: luister.signal };
   greep.setPointerCapture(pointerId);
   for (const element of rijen) for (const animatie of element.getAnimations()) animatie.cancel();
-  const greepOffset = event.clientY - rij.getBoundingClientRect().top;
-  let y = event.clientY, naar = van, frame = 0, laatsteTijd = 0;
+  const greepOffset = startY - rij.getBoundingClientRect().top;
+  let y = startY, naar = van, frame: number | undefined, laatsteTijd = 0;
   lijst.dataset.rubSleept = "";
   rij.dataset.rubVast = "";
 
@@ -66,18 +66,24 @@ export function sleepRubriek(
     if (luister.signal.aborted) return;
     const posities = bewaar && naar !== van ? meetRijen(lijst) : undefined;
     luister.abort();
-    cancelAnimationFrame(frame);
+    if (frame !== undefined) cancelAnimationFrame(frame);
     if (greep.hasPointerCapture(pointerId)) greep.releasePointerCapture(pointerId);
     delete lijst.dataset.rubSleept;
     delete rij.dataset.rubVast;
     for (const element of rijen) element.style.removeProperty("--rub-y");
     klaar(bewaar ? naar : undefined, posities);
   };
-  greep.addEventListener("pointermove", (e) => { if (e.pointerId === pointerId) y = e.clientY; }, opties);
-  greep.addEventListener("pointerup", (e) => {
+  greep.addEventListener("pointermove", (e) => {
     if (e.pointerId !== pointerId) return;
     y = e.clientY;
-    werkBij();
+    if (frame === undefined && (e.clientX !== startX || y !== startY)) frame = requestAnimationFrame(volg);
+  }, opties);
+  greep.addEventListener("pointerup", (e) => {
+    if (e.pointerId !== pointerId) return;
+    if (frame !== undefined) {
+      y = e.clientY;
+      werkBij();
+    }
     stop(true);
   }, opties);
   for (const type of ["pointercancel", "lostpointercapture"] as const) {
@@ -90,6 +96,5 @@ export function sleepRubriek(
     e.stopPropagation();
     stop(false);
   }, { ...opties, capture: true });
-  frame = requestAnimationFrame(volg);
   return () => stop(false);
 }

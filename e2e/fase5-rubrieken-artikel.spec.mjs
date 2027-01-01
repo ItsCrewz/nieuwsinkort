@@ -228,6 +228,28 @@ for (const breedte of [375, 768, 1280]) {
   }
 }
 
+test("een rubriekgreep stilhouden aan de onderrand scrolt niet en behoudt de volgorde", async ({ page }) => {
+  await rubrieken(page, 1280, 900);
+  await page.getByRole("button", { name: "Volgorde aanpassen" }).click();
+  const namen = page.locator(".rub-rij .rub-naam");
+  const eerst = await namen.allInnerTexts();
+  const greep = page.locator(".rub-greep").first();
+  const plek = await greep.boundingBox();
+  await page.setViewportSize({ width: 1280, height: Math.ceil(plek.y + plek.height / 2) + 32 });
+  const { x, y, width, height } = await greep.boundingBox();
+  const scroll = () => page.evaluate(() => scrollY);
+  const begin = await scroll();
+  await page.clock.install();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await expect(page.locator("[data-rub-sleept]")).toHaveCount(1);
+  await page.clock.runFor(480);
+  await page.mouse.up();
+  await expect(page.locator("[data-rub-sleept]")).toHaveCount(0);
+  expect(await scroll()).toBe(begin);
+  await expect(namen).toHaveText(eerst);
+});
+
 test("rubrieken slepen met aanraking, randscroll in beide richtingen en annuleren", async ({ page }) => {
   await rubrieken(page, 375, 550);
   const cdp = await page.context().newCDPSession(page);

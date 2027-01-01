@@ -1,1 +1,2 @@
 - Versleep rubrieken in ‘Volgorde aanpassen’ met muis of aanraking. Ook met de pijlknoppen schuiven de rijen vloeiend naar hun nieuwe plek.
+- Randscroll begint zodra je de sleepgreep beweegt. Bij stilhouden blijft de rubriek op dezelfde plek.
