@@ -48,12 +48,13 @@ export function FilterBlad({
   const [closing, setClosing] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const scrim = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const timer = useRef<number | null>(null);
   const sluitGestart = useRef(false);
   const afgehandeld = useRef(false);
-  const { sluitTrek, sleepgreep } = useBladSlepen(panel);
+  const { sluitTrek, sleepkop } = useBladSlepen(panel, scrim);
   const rondAf = useCallback(() => {
     if (afgehandeld.current) return;
     afgehandeld.current = true;
@@ -88,7 +89,7 @@ export function FilterBlad({
         (eerste ?? closeBtn.current)?.focus({ preventScroll: true });
       } else if (e.shiftKey && nu === eerste) {
         e.preventDefault();
-        laatste.focus({ preventScroll: true });
+        laatste.focus();
       } else if (!e.shiftKey && nu === laatste) {
         e.preventDefault();
         eerste.focus({ preventScroll: true });
@@ -109,7 +110,8 @@ export function FilterBlad({
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = null;
       afgehandeld.current = true;
-      prev?.focus?.({ preventScroll: true });
+      const herstel = prev?.closest?.(".leesinstellingen:not([open])")?.querySelector("summary") ?? prev;
+      herstel?.focus?.({ preventScroll: true });
     };
   }, [close]);
   const tel = useMemo(() => {
@@ -127,10 +129,10 @@ export function FilterBlad({
   return createPortal(
     <div className="app modal-root">
       <div className={`sheet-root ${closing ? "out" : ""}`} role="dialog" aria-modal="true" aria-labelledby="filter-titel">
-        <button className="scrim" aria-label="Sluit filters" tabIndex={-1} onClick={close} />
+        <button ref={scrim} className="scrim" aria-label="Sluit filters" tabIndex={-1} onClick={close} />
         <div className="sheet fsheet" ref={panel} onAnimationEnd={(e) => closing && e.target === panel.current && rondAf()}>
-          <div className="sh-head">
-            <span className="grab" aria-hidden="true" {...sleepgreep(close, () => sluitGestart.current)} />
+          <div className="sh-head" {...sleepkop(close, () => sluitGestart.current)}>
+            <span className="grab" aria-hidden="true" />
             <div className="sh-row">
               <h2 id="filter-titel" className="sh-title">Filters</h2>
               <button ref={closeBtn} type="button" className="iconbtn" aria-label="Sluit filters" onClick={close}>
