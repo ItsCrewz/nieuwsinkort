@@ -22,6 +22,8 @@ export interface RunCtx {
   tel: Tel;
   geplandTijd: number | undefined;
   nacht?: boolean;
+  nachtRss?: Map<Cluster, import("./verificatie").BronVersie["rss"]>;
+  linkkaartRss?: NonNullable<import("./samenvat-wachtrij").Uur["linkkaartRss"]>;
   linkkaarten?: import("./samenvat-wachtrij").Linkkaarten;
   meldBronfouten: (fouten: Bronfout[]) => void;
   env: Env;

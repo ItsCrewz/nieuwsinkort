@@ -1,2 +1,2 @@
-- OpenRouter probeert bij tijdelijke drukte het volgende gratis model. Z.AI is een extra reserve na Groq. Linkkaarten krijgen zo nodig één vervroegde herkansing met feitencontrole en kunnen na de UTC-budgetreset ook 's nachts een samenvatting krijgen. (#1683, #1769)
+- OpenRouter probeert bij tijdelijke drukte het volgende gratis model. Z.AI is een extra reserve na Groq. Linkkaarten krijgen zo nodig één vervroegde herkansing met feitencontrole en kunnen na de UTC-budgetreset ook 's nachts een samenvatting krijgen. De eerste dagrun behoudt die samenvatting zolang de bron ongewijzigd is. Technische uitval verbruikt de vervroegde herkansing niet. (#1683, #1769)
 - Linkkaarten openen een bronnenweergave met uitleg zolang een gecontroleerde samenvatting ontbreekt. (#1683)

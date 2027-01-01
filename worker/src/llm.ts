@@ -169,7 +169,6 @@ function reserveer(t: Teller, l: Aanbieder["limieten"], schatting: number, nu: n
 }
 
 const modelWacht = new WeakMap<LlmState, Map<string, number>>();
-const openRouter429 = new WeakMap<LlmState, { dag: string; modellen: Set<string> }>();
 const inAfkoeling = (a: Aanbieder, model: string, state: LlmState, nu: number) =>
   (modelWacht.get(state)?.get(`${a.naam}:${model}`) ?? 0) > nu;
 
@@ -179,16 +178,6 @@ function modelAfkoelen(a: Aanbieder, model: string, state: LlmState, nu: number)
   stand.set(`${a.naam}:${model}`, nu + MODEL_WACHT_MS);
 }
 
-function openRouterOp(state: LlmState, model: string, dag: string, fout?: unknown): boolean {
-  let stand = openRouter429.get(state);
-  if (stand?.dag !== dag) openRouter429.set(state, stand = { dag, modellen: new Set() });
-  if (!(fout instanceof HttpFout) || fout.status !== 429) {
-    stand.modellen.delete(model);
-    return false;
-  }
-  stand.modellen.add(model);
-  return fout.daglimiet || OPENROUTER_MODELLEN.every((m) => stand.modellen.has(m));
-}
 const lokaleOpenRouterBlokkade = new WeakMap<LlmState, string>();
 
 // Past er nog een verzoek binnen de dag-, maand- en minuutlimieten van minstens één model? Zonder iets te reserveren of te wachten (voor de ene terugval, #431).
@@ -357,14 +346,13 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
         const gestart = klok();
         try {
           const antwoord = await a.call(model, v);
-          if (gedeeld && utcDag(gestart) === utcDag(klok())) openRouterOp(state, model, utcDag(gestart));
           return antwoord;
         } catch (e) {
           if (e instanceof HttpFout && (gedeeld || a.naam === "zai") && (e.status === 429 || e.status === 402)) {
             modelAfkoelen(a, model, state, klok());
           }
           const blokdag = utcDag(klok());
-          dagOp = gedeeld && utcDag(gestart) === blokdag && openRouterOp(state, model, blokdag, e);
+          dagOp = gedeeld && utcDag(gestart) === blokdag && e instanceof HttpFout && e.daglimiet;
           if (dagOp) {
             // De keten stopt met OpenRouter zodra de daglimiet is gemeld, ook bij een opslagfout.
             if (opslag) {

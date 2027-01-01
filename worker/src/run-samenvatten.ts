@@ -158,6 +158,10 @@ const rssKern = (b: Cand) => bronTekstKern(b.t + "\n" + (b.s || ""));
 // Volg zowel de bestaande AI-bronnen als de zes bronnen die op de kaart kunnen staan.
 const rssBronnen = (k: Cluster) => [...new Set([...k.c.slice(0, 4), ...eenPerUitgever(k.c).slice(0, 6)])];
 
+export function rssVersieVan(k: Cluster): BronVersie["rss"] {
+  return Object.fromEntries(rssBronnen(k).map((b) => [tekstHash(normLink(b.href)), rssKern(b)]));
+}
+
 function rssGewijzigd(b: Cand, vorige?: BronVersie["rss"]): boolean {
   const oud = vorige?.[tekstHash(normLink(b.href))];
   return oud !== undefined && oud !== rssKern(b);
@@ -168,10 +172,11 @@ function rssGewijzigd(b: Cand, vorige?: BronVersie["rss"]): boolean {
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
-  const rss: Record<string, string> = {}, art: Record<string, string> = {};
+  const nachtRss = c.nachtRss?.get(k);
+  const rss: BronVersie["rss"] = { ...nachtRss }, art: Record<string, string> = {};
   rssBronnen(k).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
-    rss[id] = rssKern(b);
+    if (!nachtRss) rss[id] = rssKern(b);
     if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
@@ -744,11 +749,7 @@ export async function budget(c: RunCtx) {
         const bestaand = new Map<number, Sum>();
         g.forEach((k, i) => { const s = oudeCache(k); if (s) bestaand.set(i + 1, s); });
         const zonderHerpoging = new Set<number>();
-        g.forEach((k, i) => {
-          if (!c.magHerkansen?.(k)) return;
-          (st.somHerkansd ||= {})[k.key] = true;
-          zonderHerpoging.add(i + 1);
-        });
+        g.forEach((k, i) => { if (c.magHerkansen?.(k)) zonderHerpoging.add(i + 1); });
         const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval, zonderHerpoging, ...(bestaand.size ? { bestaand } : {}) });
         const verwijderOude = (k: Cluster) => {
           const oud = ruweCache(k);
@@ -763,6 +764,7 @@ export async function budget(c: RunCtx) {
             return;
           }
           if (afgekeurd.has(i + 1)) {
+            if (zonderHerpoging.has(i + 1)) (st.somHerkansd ||= {})[k.key] = true;
             st.somAfgekeurd![k.key] = now; // geen som bewaren; valt terug op oorspronkelijke kop ("Lees bij <uitgever>")
             if (!c.nacht || !st.somAfgekeurdBron?.[k.key]) (st.somAfgekeurdBron ||= {})[k.key] = bronVersieVan(c, k);
             if (c.herzienClusters?.has(k.key) || oudeCache(k)) verwijderOude(k);

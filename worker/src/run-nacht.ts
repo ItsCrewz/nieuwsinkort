@@ -26,6 +26,8 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   const { st, now, opslag, env, U } = c;
   const sleutels = new Map([...Object.keys(st.somAfgekeurd || {}), ...Object.keys(st.herzien || {})].map((k) => [linkId(k), k]));
   const clusters = new Map<Cluster, Uur["items"][number]>();
+  const nachtRss = new Map<Cluster, NonNullable<Uur["linkkaartRss"]>[string]>();
+  c.nachtRss = nachtRss;
   for (const i of wachtrij.kaarten) {
     if (!magPubliceren(i)) continue;
     const c = i.bronnen.filter((b) => externeUrl(b.href)).map((b, idx) => ({
@@ -33,7 +35,10 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
       cat: i.cat === "buitenland" ? "nl" : i.cat,
     }));
     if (!c.length || c[0].href !== i.bronnen[0].href) continue;
-    clusters.set({ key: sleutels.get(i.id || "") || normLink(c[0].href), cat: c[0].cat, c, tok: new Set(), tokS: new Set(), leden: [] }, i);
+    const cluster = { key: sleutels.get(i.id || "") || normLink(c[0].href), cat: c[0].cat, c, tok: new Set<string>(), tokS: new Set<string>(), leden: [] };
+    clusters.set(cluster, i);
+    const rss = i.id && uur.linkkaartRss?.[i.id];
+    if (rss) nachtRss.set(cluster, rss);
   }
   c.clusters = [...clusters.keys()];
   c.cands = c.clusters.flatMap((k) => k.c);

@@ -21,14 +21,22 @@ const t = nu - 3 * uurMs;
 const alleenLink = maakControleTerugval({ id, cat: "nl", tijd: "22:00", t, bronnen: [eersteBron] }, heeswijk.kop);
 const bestaandeKaart = { ...heeswijk, id: "ander", t, geverifieerd: true };
 const uur = { gegenereerd: new Date(t).toISOString(), items: [alleenLink, bestaandeKaart], weer: { versie: "bewaard" }, filmpjes: [{ id: "bewaard" }] };
+const feed = "https://nos.nl/voorbeeld.rss";
+const artikel = `${heeswijk.kop}. ${heeswijk.ai} ${heeswijk.samenvatting} ${heeswijk.punten.join(" ")}`;
+const rss = artikel.slice(0, 500);
 const stand = {
   datum: "2026-12-30", neuronDag: "2026-12-30", neurons: 9000, calls: 40, runs: 40, sums: {}, links: {}, hashes: {},
   somAfgekeurd: { [sleutel]: nu - 7 * uurMs },
-  art: { [sleutel]: [`${heeswijk.kop}. ${heeswijk.ai} ${heeswijk.samenvatting} ${heeswijk.punten.join(" ")}`] },
+  art: { [sleutel]: [artikel] },
   artAt: { [sleutel]: nu - 10 * 60e3 },
 };
 
-for (const goedgekeurd of [true, false]) {
+for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
+  const overdracht = oordeel === "overdracht";
+  const goedgekeurd = oordeel === "goedgekeurd" || overdracht;
+  let klok = nu;
+  let beschrijving = rss;
+  let verificatieBeschikbaar = oordeel !== "uitval";
   const waarden = new Map<string, unknown>();
   const kv = new Map<string, string>([["uur", JSON.stringify(uur)]]);
   const writes: string[] = [], prompts: string[] = [], geplandeRuns: string[] = [];
@@ -36,6 +44,8 @@ for (const goedgekeurd of [true, false]) {
     get: async <T>(k: string) => structuredClone(waarden.get(k)) as T | undefined,
     put: async (k: string, v: unknown) => { waarden.set(k, structuredClone(v)); },
     delete: async (k: string) => waarden.delete(k),
+    getAlarm: async () => null,
+    setAlarm: async () => {},
   };
   await schrijfState(opslag as any, structuredClone(stand), {});
   const env = {
@@ -46,15 +56,24 @@ for (const goedgekeurd of [true, false]) {
     },
     AI: { run: async (_model: string, o: { messages: { content: string }[] }) => {
       const prompt = o.messages[1].content;
+      if (prompt.includes("Te controleren:\n")) {
+        prompts.push(prompt);
+        const items = verificatieBeschikbaar ? [{ id: 1, ok: goedgekeurd, reden: "feit afgekeurd" }] : [];
+        return { response: JSON.stringify({ items }) };
+      }
+      if (!prompt.includes("Vat elk bericht samen")) return { response: "{}" };
       prompts.push(prompt);
-      if (prompt.includes("Te controleren:\n")) return { response: JSON.stringify({ items: [{ id: 1, ok: goedgekeurd, reden: "feit afgekeurd" }] }) };
       assert.ok(prompt.includes(heeswijk.kop));
       return { response: JSON.stringify({ items: [{ id: 1, kop: heeswijk.kop, ai: heeswijk.ai, samenvatting: heeswijk.samenvatting, punten: [] }] }) };
     } },
     FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_url: string, init: RequestInit) => {
-      const { jobs } = JSON.parse(String(init.body));
-      assert.deepEqual(jobs, [{ url: eersteBron.href, kind: "og" }]);
-      return Response.json([{ url: eersteBron.href, ok: true, status: 200, text: heeswijk.beelden[0] }]);
+      const { jobs } = JSON.parse(String(init.body)) as { jobs: { url: string; kind: string }[] };
+      return Response.json(jobs.map(({ url, kind }) => {
+        if (url === feed) return { url, ok: true, status: 200, total: 1, entries: [{ t: heeswijk.kop, s: beschrijving, l: eersteBron.href, d: klok - 10 * 60e3 }] };
+        if (url === eersteBron.href && kind === "og") return { url, ok: true, status: 200, text: heeswijk.beelden[0] };
+        if (url === eersteBron.href && ["art", "artj"].includes(kind)) return { url, ok: true, status: 200, json: [artikel] };
+        return { url, ok: true, status: 200, entries: [], videos: [] };
+      }));
     } }) },
     RUNNER: { idFromName: (x: string) => x, get: () => ({ fetch: (url: string) => {
       geplandeRuns.push(url);
@@ -65,18 +84,34 @@ for (const goedgekeurd of [true, false]) {
   const runner = new Runner(ctx as any, env as any);
   const echteKlok = Date.now, echteFetch = globalThis.fetch;
   try {
-    Date.now = () => nu;
+    Date.now = () => klok;
     globalThis.fetch = async (input) => {
-      assert.equal(new URL(String(input)).pathname, "/data.json");
-      return Response.json({ gegenereerd: uur.gegenereerd, items: [], filmpjes: [] });
+      const pad = new URL(String(input)).pathname;
+      if (pad === "/bronnen.json") {
+        const id = klok >= nu + 5 * uurMs ? "haarlem" : "nl";
+        return Response.json({ groepen: [{ id, bronnen: [{ id: "nos", naam: "NOS", feeds: [{ url: feed }] }] }] });
+      }
+      if (pad === "/data.json") return Response.json({ gegenereerd: uur.gegenereerd, items: [], filmpjes: [] });
+      return new Response(null, { status: 404 });
     };
+    if (overdracht) {
+      klok = t + 15 * 60e3;
+      const res = await runner.fetch(new Request("https://do/run?force=1"));
+      assert.equal(res.status, 200);
+      const dag = JSON.parse(kv.get("uur")!);
+      assert.equal(dag.items[0].alleenLink, true);
+      assert.ok(dag.linkkaartRss[id], "de dagrun bewaart de volledige RSS-versie bij de linkkaart");
+      assert.equal(JSON.parse(kv.get("data-vooraf")!.split("\n").at(-1)!).linkkaartRss, undefined);
+      assert.deepEqual(prompts, []);
+      klok = nu;
+    }
     await worker.scheduled({ scheduledTime: nu } as any, env as any, {} as any);
     assert.deepEqual(geplandeRuns, [`https://do/run?gepland=${nu}`]);
-    assert.equal(prompts.length, 2, "alleen de linkkaart gaat naar de samenvatter en feitencontrole");
+    if (oordeel !== "uitval") assert.equal(prompts.length, 2, "alleen de linkkaart gaat naar de samenvatter en feitencontrole");
     const opgeslagen = (await leesState(opslag as any))!.st;
     assert.equal(opgeslagen.neuronDag, "2026-12-31", "het budget reset bij 00:00 UTC");
     assert.ok(opgeslagen.neurons < 9000);
-    assert.equal(waarden.has("vooraf"), false, "de nachtrun plant geen video-alarm");
+    if (!overdracht) assert.equal(waarden.has("vooraf"), false, "de nachtrun plant geen video-alarm");
     const uit = JSON.parse(kv.get("uur")!);
     if (goedgekeurd) {
       assert.equal(uit.items[0].geverifieerd, true);
@@ -88,13 +123,36 @@ for (const goedgekeurd of [true, false]) {
     } else {
       assert.equal(writes.includes("uur"), false);
       assert.deepEqual(uit.items[0], alleenLink);
-      assert.equal(opgeslagen.somHerkansd[sleutel], true);
+      assert.equal(opgeslagen.somHerkansd?.[sleutel], oordeel === "afgekeurd" ? true : undefined);
+    }
+    if (overdracht) {
+      klok = nu + 5 * uurMs;
+      await worker.scheduled({ scheduledTime: klok } as any, env as any, {} as any);
+      const ochtend = JSON.parse(kv.get("uur")!);
+      assert.equal((await leesState(opslag as any))!.st.datum, "2026-12-31");
+      assert.equal(ochtend.items[0].cat, "haarlem");
+      assert.equal(ochtend.items[0].id, id);
+      assert.equal(ochtend.items[0].samenvatting, heeswijk.samenvatting);
+      assert.equal(ochtend.items[0].geverifieerd, true);
+      assert.equal(prompts.length, 2, "de ochtendrun gebruikt de nachtcache via de bronlink");
+      klok += 15 * 60e3;
+      beschrijving = rss.slice(0, 360) + " De gemeente trekt alle eerdere mededelingen over de ontruiming in.";
+      const res = await runner.fetch(new Request("https://do/run?force=1"));
+      assert.equal(res.status, 200);
+      assert.ok(prompts.slice(2).some((prompt) => prompt.includes("trekt alle eerdere mededelingen")), "een echte wijziging voorbij 300 tekens gaat opnieuw naar de AI");
+      continue;
     }
     assert.equal(uit.gegenereerd, uur.gegenereerd);
     assert.deepEqual(uit.items[1], bestaandeKaart);
     assert.deepEqual(uit.filmpjes, uur.filmpjes);
     assert.deepEqual(uit.weer, uur.weer);
     assert.equal(writes.includes("meer"), false);
+    if (oordeel === "uitval") {
+      klok += 15 * 60e3;
+      verificatieBeschikbaar = true;
+      await worker.scheduled({ scheduledTime: klok } as any, env as any, {} as any);
+      assert.equal((await leesState(opslag as any))!.st.somHerkansd?.[sleutel], true, "de kans telt zodra de feitencontrole een oordeel geeft");
+    }
   } finally { Date.now = echteKlok; globalThis.fetch = echteFetch; }
 }
 console.log("✓ #1683: de nachtrun verwerkt alleen de linkwachtrij met het nieuwe UTC-budget");

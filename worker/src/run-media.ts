@@ -22,6 +22,7 @@ import { externeUrl } from "./url";
 import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
 import { maakControleTerugval } from "../../src/controle-terugval";
+import { rssVersieVan } from "./run-samenvatten";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -141,7 +142,11 @@ export async function fotos(c: RunCtx) {
       const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) items.push(maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t));
+      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) {
+        const kaart = maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t);
+        items.push(kaart);
+        (c.linkkaartRss ||= {})[kaart.id] = rssVersieVan(k);
+      }
       const routineItems = c.routineOvergenomen?.get(k.key);
       const gemaakt = items[items.length - 1];
       if (routineItems?.length && gemaakt) {

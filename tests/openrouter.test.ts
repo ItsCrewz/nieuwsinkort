@@ -192,19 +192,36 @@ try {
   for (const fout of [
     () => new Response(null, { status: 429 }),
     () => Response.json({ error: { code: 429 } }),
-    () => Response.json({ error: { code: 429, message: "Limiet free-models-per-day" } }, { status: 429 }),
-    () => new Response(null, { status: 429, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String((Math.floor(nu / 86_400_000) + 1) * 86_400_000) } }),
-  ].map((fout, idx) => ({ fout, modellen: idx < 2 ? modellen : modellen.slice(0, 1) }))) {
+  ]) {
     const stand: LlmState = {};
     usage.llm = { openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: stand, wacht };
-    antwoord = (url) => url === urlOpenRouter ? fout.fout() : ok("mistral");
+    antwoord = (url) => url === urlOpenRouter ? fout() : ok("mistral");
+    verzoeken.length = 0;
+    assert.equal(await vraag(), "mistral");
+    assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), false);
+    assert.equal(await vraag(), "mistral");
+    assert.deepEqual(verzoeken, [...modellen, urlMistral, urlMistral]);
+    nu += 60_000;
+    antwoord = () => ok();
+    assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), true);
+    assert.equal(await vraag(), "antwoord");
+    assert.equal(verzoeken.at(-1), modellen[0]);
+  }
+
+  for (const fout of [
+    () => Response.json({ error: { code: 429, message: "Limiet free-models-per-day" } }, { status: 429 }),
+    () => new Response(null, { status: 429, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String((Math.floor(nu / 86_400_000) + 1) * 86_400_000) } }),
+  ]) {
+    const stand: LlmState = {};
+    usage.llm = { openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: stand, wacht };
+    antwoord = (url) => url === urlOpenRouter ? fout() : ok("mistral");
     verzoeken.length = 0;
     assert.equal(await vraag(), "mistral");
     assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), false);
     // De dagblokkade blijft behouden wanneer de Runner alleen het verschil van een afgebroken run opslaat.
     usage.llm.state = telOp({}, verschilStand({}, kopieStand(stand)));
     assert.equal(await vraag(), "mistral");
-    assert.deepEqual(verzoeken, [...fout.modellen, urlMistral, urlMistral]);
+    assert.deepEqual(verzoeken, [modellen[0], urlMistral, urlMistral]);
     nu = (Math.floor(nu / 86_400_000) + 1) * 86_400_000;
     antwoord = () => ok();
     assert.equal(await vraag(), "antwoord");
