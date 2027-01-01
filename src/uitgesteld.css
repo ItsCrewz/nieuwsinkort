@@ -413,25 +413,33 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 
 /* ---------- Fase 6/7 (#2612): zoeken, bewaard, leesinstellingen, meldingen en micro-interacties ---------- */
 /* Zoekweergave (#1629): de pagina zelf is het zoekscherm, met alleen de balk en de resultaten; niets schemert door of ligt onder het toetsenbord. */
-.zoek-formulier{width:100%;max-width:720px;margin:0 auto;padding:var(--sp3) 0;gap:var(--sp1) var(--sp3);align-items:center;position:static;animation:zoek-in var(--dur-3) ease}
+.zoek-formulier:not(.start){position:static;padding:var(--sp3) 0}
+.zoek-formulier.start{box-shadow:var(--float)}
+.start:has([open]){max-height:calc(100dvh - var(--hh));overflow-y:auto}
+/* Het lege startformulier ligt over de rubrieken: toetsenbordfocus in de pagina mag er niet achter verdwijnen. */
+:has(main :focus-visible) .start{visibility:hidden}
+.zoek-snelkeuzes{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:var(--sp1)}
+.zoek-snelkeuzes>:is(:hover,[aria-pressed="true"]){background:var(--h)}
 @keyframes zoek-in{from{opacity:0}}
-html:has(.zoek-formulier) :is(.nf-tabs,.fbar,.filternote,.redactie-melding,.foot),html:has(.zoek-formulier.leeg) main{display:none!important}
-html:has(.zoek-formulier) .redactie{max-width:calc(720px + 2*var(--page-pad));margin-inline:auto;padding-bottom:env(safe-area-inset-bottom);animation:zoek-in var(--dur-3) ease}
-html:has(.zoek-formulier) .redactie-raster>*{grid-column:1/-1}
-html .topbar:has(.zoek-formulier){background:var(--p);backdrop-filter:none;transform:none}
-.topbar:has(.zoek-filters[open]){position:static}
+html:has(.zoek-formulier:not(.start)) :is(.nf-tabs,.fbar,.filternote,.redactie-melding,.foot),html:has(.zoek-formulier.leeg:not(.start)) main{display:none!important}
+html:has(.zoek-formulier:not(.start)) .redactie{max-width:calc(720px + 2*var(--page-pad));margin-inline:auto;padding-bottom:env(safe-area-inset-bottom)}
+html:has(.zoek-formulier:not(.start)) .redactie-raster>*{grid-column:1/-1}
+html .topbar:has(.zoek-formulier:not(.start)){background:var(--p);backdrop-filter:none;transform:none}
+.topbar:has(.zoek-formulier:not(.start) [open]){position:static}
 /* In een lage viewport moet de zoekbalk kunnen wegscrollen om ruimte te maken voor het resultaat. */
-@media (max-height:480px){.topbar:has(.zoek-formulier){position:static}}
+@media (max-height:480px){.topbar:has(.zoek-formulier:not(.start)){position:static}}
 :is(#zoek-resultaten,#zoek-resultaten .verhaal-link){scroll-margin-top:calc(var(--zoek-balk-hoogte,0px) + var(--sp2))}
-@media (max-width:1020px){html:has(.zoek-formulier) :is(.zweef,.ctrls>:not(.zoek-container,.kop-bewaard-plek)){display:none}}
-.bar:has(.zoek-formulier){justify-content:flex-end;padding-top:var(--sp4)}.bar:has(.zoek-formulier) .brand{margin-right:auto}
-@media (min-width:1021px){.bar:has(.zoek-formulier) .kop-bewaard{margin-right:52px}}
+@media (max-width:1020px){
+  html:has(.zoek-formulier) :is(.zweef,.ctrls>:not(.zoek-container,.kop-bewaard-plek)){display:none}
+  .zoek-formulier,html:has(.zoek-formulier) .redactie{animation:zoek-in var(--dur-3) ease}
+}
+.bar:has(.zoek-formulier:not(.start)){justify-content:flex-end;padding-top:var(--sp4);flex-wrap:wrap;height:auto;min-height:var(--hh)}.bar:has(.zoek-formulier:not(.start)) .brand{margin-right:auto}
+@media (min-width:1021px){.bar:has(.zoek-formulier:not(.start)) .kop-bewaard{margin-right:52px}}
 .zoek-scope.zoek-telling{flex:0 0 auto}
 .zoek-filters{flex:1 0 100%}.zoek-filters-knop{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp2);font-size:.875rem;font-weight:500;cursor:pointer}
-.ctrls:has(.zoek-formulier){display:contents}.bar:has(.zoek-formulier){flex-wrap:wrap;height:auto;min-height:var(--hh)}.zoek-container:has(.zoek-formulier){flex:1 0 100%;order:9}
-.zoek-invoer{min-height:48px;padding:0 var(--sp4);border:1px solid var(--top);border-radius:var(--rad2);background:var(--card)}
+.ctrls:has(.zoek-formulier:not(.start)){display:contents}.zoek-container:has(.zoek-formulier:not(.start)){flex:1 0 100%;order:9}
+.zoek-invoer{background:var(--card)}
 .zoek-filters:not([open]){flex:0 0 auto;margin-left:auto}
-.zoek-sluit{font-size:.9375rem;font-weight:500;color:var(--ink)}
 .zoek-scope{line-height:1.45}
 .zoek-scope input[type="checkbox"]{width:20px;height:20px;margin:0;accent-color:var(--a);flex:none}
 .zoek-scope:has(> input[type="checkbox"]){flex:0 0 auto;min-height:44px;gap:var(--sp2);color:var(--ink);font-size:.875rem;cursor:pointer}

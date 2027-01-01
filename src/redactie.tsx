@@ -84,14 +84,18 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
 const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()]).then(([m]) => m));
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
-const lijstGeheugen = { sleutel: "", limiet: LIMIET };
+const lijstGeheugen = { view: "" as View | "", limiet: LIMIET };
 export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken, filterBronnen, opZonderRubriek }: { opZonderRubriek?: (verlaat: (() => (() => void)) | null) => void; zoeken?: boolean; terugZoeken?: () => void; filterBronnen?: (item: Item) => Item | null; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [pagina, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
   const modus = zoeken ? "vandaag" : pagina;
   const feedVanuit = useRef<"vandaag" | "bewaard">("vandaag");
   useEffect(() => { feedModus.terug = null; }, []);
-  useEffect(() => { feedModus.aan = modus === "feed"; return () => { feedModus.aan = false; }; }, [modus]);
+  useEffect(() => {
+    // Een zoekresultaat kan het artikel openen terwijl de nieuwsleesstand tijdelijk verborgen is.
+    feedModus.aan = pagina === "feed" && (!zoeken || feedVanuit.current === "vandaag");
+    return () => { feedModus.aan = false; };
+  }, [pagina, zoeken]);
   // Een directe hashlink (bijvoorbeeld in een nieuw tabblad) opent ook de lokale kopie als het bericht niet meer in de feed staat.
   const directeLink = () => {
     if (typeof window === "undefined") return null;
@@ -99,11 +103,13 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   };
   const [direct, setDirect] = useState<string | null>(directeLink);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
-  // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
-  const sleutel = `${view}|${zoekterm}|${zoeken}`;
-  const [limiet, zetLimiet] = useState(() => (lijstGeheugen.sleutel === sleutel ? lijstGeheugen.limiet : LIMIET));
-  const setLimiet = (n: number) => { lijstGeheugen.sleutel = sleutel; lijstGeheugen.limiet = n; zetLimiet(n); };
-  const vorige = useRef(sleutel);
+  // De lijstlimiet hoort bij de rubriek. Zoeken en terugkeer uit een artikel behouden de extra kaarten.
+  const [limiet, zetLimiet] = useState(() => (lijstGeheugen.view === view ? lijstGeheugen.limiet : LIMIET));
+  const setLimiet = (n: number) => { lijstGeheugen.view = view; lijstGeheugen.limiet = n; zetLimiet(n); };
+  useEffect(() => {
+    if (lijstGeheugen.view !== view) Object.assign(lijstGeheugen, { view, limiet: LIMIET });
+  }, [view]);
+  const vorigeRubriek = useRef(view);
   const bewaardPlek = useRef(0); // scrollY van de bewaardlijst vóór het openen van een bewaard bericht
   const { lijst: opgeslagen } = useBewaard();
   const lijst = useMemo(() => opgeslagen.map(toonBewaard).filter((b) => !officieleKaart(b.item) || !filterBronnen || filterBronnen(b.item)), [opgeslagen, filterBronnen]);
@@ -130,11 +136,12 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     };
   }, [rubrieken]);
   useEffect(() => {
-    if (vorige.current === sleutel) return;
-    vorige.current = sleutel;
+    // Zoekresultaten vervangen de leesstand tijdelijk. Alleen een rubriekwissel reset de pagina.
+    if (vorigeRubriek.current === view) return;
+    vorigeRubriek.current = view;
     setModus(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : "vandaag");
-    setLimiet(LIMIET); setOpenBewaard(null);
-  }, [sleutel]); // niet bij het (her)monteren
+    setOpenBewaard(null);
+  }, [view]); // niet bij het (her)monteren
   // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
   const kies = (m: typeof modus) => {
