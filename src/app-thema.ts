@@ -25,16 +25,14 @@ export function useTheme() {
     window.addEventListener("storage", op);
     return () => window.removeEventListener("storage", op);
   }, []);
-  // Direct wisselen: geen kleurovergang op elk element (dat hapert), één repaint en klaar.
-  const toggle = () => {
+  const toggle = (knop?: HTMLButtonElement) => {
     const next: Theme = theme === "dark" ? "light" : "dark";
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch {
       /* negeer */
     }
-    // Zachte crossfade (alleen opacity) waar de browser het kent; anders direct. theme-color wisselt in dezelfde update.
-    void metOvergang(() => flushSync(() => { applyTheme(next); setTheme(next); }), "thema");
+    void metOvergang(() => flushSync(() => { applyTheme(next); setTheme(next); }), "thema", knop);
   };
   return { theme, toggle };
 }

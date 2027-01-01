@@ -58,7 +58,7 @@ export function TopBar({
   zoeken?: ReactNode;
   weer?: ReactNode;
   theme: Theme;
-  onTheme: () => void;
+  onTheme: (knop: HTMLButtonElement) => void;
   bionic: boolean;
   onBionic: (v: boolean) => void;
   onHome: () => void;
@@ -86,7 +86,7 @@ export function TopBar({
         <div className="ctrls">
             {weer}
           {/* Directe knoppen (één klik, geen menu): thema en Bionic reader. Stabiel label + aria-pressed; de staat zit in het icoon en de achtergrond. */}
-          <button type="button" className="iconbtn tema" data-actief={theme} aria-pressed={theme === "dark"} aria-label="Donkere modus" title={theme === "dark" ? "Donkere modus aan: klik voor licht" : "Schakel naar donkere modus"} onClick={onTheme}>
+          <button type="button" className="iconbtn tema" data-actief={theme} aria-pressed={theme === "dark"} aria-label="Donkere modus" title={theme === "dark" ? "Donkere modus aan: klik voor licht" : "Schakel naar donkere modus"} onClick={(e) => onTheme(e.currentTarget)}>
             <span className="tm"><Icon name="sun" className="tm-zon" /><Icon name="moon" className="tm-maan" /></span>
           </button>
           <button type="button" className="iconbtn bionic-knop" aria-pressed={bionic} aria-label="Bionic reader (focuslezen)" title={bionic ? "Bionic reader aan: klik om uit te zetten" : "Bionic reader: het begin van elk woord vet, zodat je sneller leest"} onClick={() => onBionic(!bionic)}>

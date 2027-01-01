@@ -43,11 +43,18 @@ export function kanOvergang(van?: Route | null, naar?: Route, veeg = false): boo
 }
 
 /** Voert update uit, met een View Transition als de browser die kent en reduced motion uit staat (anders direct). `soort` komt als data-overgang op <html> voor de ::view-transition-regels. */
-export async function metOvergang(update: () => void | Promise<void>, soort: Overgang = "wissel"): Promise<void> {
+export async function metOvergang(update: () => void | Promise<void>, soort: Overgang = "wissel", themaknop?: HTMLButtonElement): Promise<void> {
   const d = typeof document !== "undefined" ? (document as unknown as VT & Document) : null;
   if (!d) { await update(); return; }
   const root = d.documentElement;
-  if (!kanOvergang() || !d.startViewTransition) {
+  const wisThema = () => {
+    if (root.dataset.overgang !== "thema") return;
+    root.style.removeProperty("--thema-midden");
+    root.style.removeProperty("--thema-straal");
+  };
+  if (!kanOvergang() || !d.startViewTransition ||
+    (soort === "thema" && (!themaknop || !getComputedStyle(root).getPropertyValue("--thema-duur")))) {
+    wisThema();
     overgangen.delete(root);
     delete root.dataset.overgang;
     await update();
@@ -55,7 +62,16 @@ export async function metOvergang(update: () => void | Promise<void>, soort: Ove
   }
   const eigenaar = {};
   overgangen.set(root, eigenaar);
+  if (soort !== "thema") wisThema();
   root.dataset.overgang = soort;
+  if (themaknop) {
+    const { left, top, width, height } = themaknop.getBoundingClientRect();
+    const x = left + width / 2;
+    const y = top + height / 2;
+    const straal = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    root.style.setProperty("--thema-midden", `${x}px ${y}px`);
+    root.style.setProperty("--thema-straal", `${straal}px`);
+  }
   let uitgevoerd = false;
   const voerUit = () => {
     if (uitgevoerd) return;
@@ -76,6 +92,7 @@ export async function metOvergang(update: () => void | Promise<void>, soort: Ove
   finally {
     if (overgangen.get(root) === eigenaar) {
       overgangen.delete(root);
+      wisThema();
       delete root.dataset.overgang;
     }
   }

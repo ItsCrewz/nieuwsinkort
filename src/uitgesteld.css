@@ -87,13 +87,19 @@
 @keyframes voo{to{opacity:0;transform:scale(.98)}}
 @keyframes von{from{opacity:0}}
 @keyframes vtn{from{opacity:0;transform:scale(.98)}}
-html[data-overgang] .topbar{view-transition-name:topbalk}
-html[data-overgang="thema"] .topbar{view-transition-name:none}
+html[data-overgang]:not([data-overgang="thema"]) .topbar{view-transition-name:topbalk}
 html[data-overgang]::view-transition-old(topbalk),html[data-overgang]::view-transition-new(topbalk){animation:none;mix-blend-mode:normal}
 /* De standaardgroep interpoleert breedte en hoogte: uit, wat reist heeft een eigen animatie (kaartreis-stijl.ts). */
 html[data-overgang]::view-transition-group(*){animation:none}
 html[data-overgang]::view-transition-old(topbalk):not(:only-child){opacity:0}
-html[data-overgang="thema"]::view-transition-old(root),html[data-overgang="thema"]::view-transition-new(root){animation-duration:var(--dur-2);animation-timing-function:var(--ease-standaard);mix-blend-mode:normal}
+/* Het oude beeld blijft zichtbaar buiten de cirkel. De duur geeft aan dat de stijlen er zijn. */
+:root{--thema-duur:350ms}
+@keyframes thema-cirkel{
+  from{clip-path:circle(0 at var(--thema-midden))}
+  to{clip-path:circle(var(--thema-straal) at var(--thema-midden))}
+}
+html[data-overgang="thema"]::view-transition-old(root){animation:none;mix-blend-mode:normal}
+html[data-overgang="thema"]::view-transition-new(root){animation:thema-cirkel var(--thema-duur) var(--ease-standaard) both;mix-blend-mode:normal}
 html[data-overgang]::view-transition{background:var(--p)}
 html[data-overgang="open"]::view-transition-old(root){animation:voo var(--dur-2) var(--ease-standaard) both;mix-blend-mode:normal}
 html[data-overgang="open"]::view-transition-new(root){animation:von var(--dur-3) var(--ease-standaard) 100ms both;mix-blend-mode:normal}
