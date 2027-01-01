@@ -3,20 +3,8 @@ import { test, expect } from "@playwright/test";
 
 const oud = JSON.parse(readFileSync(new URL("../fixtures/1669-bewaard-cbs.json", import.meta.url), "utf8"));
 
-test("een oud bewaard artikel op zijn hashroute schuift weg bij loslaten (#1809)", async ({ page }) => {
-  const tegenwoordigeDag = "2026-12-30";
-  const gegenereerd = `${tegenwoordigeDag}T12:00:00Z`;
-  await page.clock.setFixedTime(new Date(gegenereerd));
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.addInitScript((bewaard) => localStorage.setItem("nieuwsinkort-bewaard-v3", JSON.stringify([bewaard])), oud);
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
-  await page.route("**/data.json", (r) => r.fulfill({ json: { datum: tegenwoordigeDag, gegenereerd, items: [], filmpjes: [] } }));
-  await page.goto(`/#/bericht/${oud.item.id}`);
-  const artikel = page.locator("article.detail");
-  await expect(artikel.getByRole("heading", { name: oud.item.kop, exact: true })).toBeVisible();
-  await expect(page).toHaveURL(`/#/bericht/${oud.item.id}`);
-  expect(await page.evaluate(() => typeof document.startViewTransition)).toBe("function");
-
+// Zonder kaart om naar terug te gaan: geen los blad, maar horizontaal wegschuiven.
+async function veegEnControleerWegschuiven(artikel) {
   const { tijdens, na } = await artikel.evaluate(async (el) => {
     const doel = el.querySelector(".d-lead");
     const links = el.getBoundingClientRect().left;
@@ -36,6 +24,41 @@ test("een oud bewaard artikel op zijn hashroute schuift weg bij loslaten (#1809)
   expect(na).toMatchObject({ blad: false, overgang: /transform/ });
   const afstand = Number(na.x.match(/^translateX\(([\d.]+)px\)$/)?.[1]);
   expect(afstand).toBeGreaterThanOrEqual(na.afstandTotRand - 0.5);
+}
+
+test("een oud bewaard artikel op zijn hashroute schuift weg bij loslaten (#1809)", async ({ page }) => {
+  const tegenwoordigeDag = "2026-12-30";
+  const gegenereerd = `${tegenwoordigeDag}T12:00:00Z`;
+  await page.clock.setFixedTime(new Date(gegenereerd));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript((bewaard) => localStorage.setItem("nieuwsinkort-bewaard-v3", JSON.stringify([bewaard])), oud);
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
+  await page.route("**/data.json", (r) => r.fulfill({ json: { datum: tegenwoordigeDag, gegenereerd, items: [], filmpjes: [] } }));
+  await page.goto(`/#/bericht/${oud.item.id}`);
+  const artikel = page.locator("article.detail");
+  await expect(artikel.getByRole("heading", { name: oud.item.kop, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`/#/bericht/${oud.item.id}`);
+  expect(await page.evaluate(() => typeof document.startViewTransition)).toBe("function");
+
+  await veegEnControleerWegschuiven(artikel);
   await expect(artikel).toHaveCount(0);
   await expect(page).toHaveURL(/#\/bewaard$/);
+});
+
+test("een gedeelde link buiten het filter ‘1 uur’ schuift weg bij loslaten (#1809)", async ({ page }) => {
+  const dag = "2026-12-30";
+  const gegenereerd = `${dag}T12:00:00Z`;
+  const item = { ...oud.item, tijd: "11:00", t: Date.parse(`${dag}T10:00:00Z`) };
+  await page.clock.setFixedTime(new Date(gegenereerd));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => localStorage.setItem("nieuwsinkort-filters", JSON.stringify({ tijd: "1u" })));
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
+  await page.route("**/data.json", (r) => r.fulfill({ json: { datum: dag, gegenereerd, items: [item], filmpjes: [] } }));
+  await page.goto(`/bericht/${dag}/${item.id}-cava`);
+  const artikel = page.locator("article.detail");
+  await expect(artikel.getByRole("heading", { name: item.kop, exact: true })).toBeVisible();
+  await veegEnControleerWegschuiven(artikel);
+  await expect(artikel).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.locator(`[data-id="${item.id}"]`)).toHaveCount(0);
 });

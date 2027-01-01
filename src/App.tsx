@@ -258,7 +258,7 @@ export default function App() {
     geopendeHerhaalrij.current = herhaal ? key : null;
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
     markeerFeed(key);
-    openBericht(key, { binnen: true, zoekfilters });
+    openBericht(key, { binnen: true, zoekfilters, kaart: huidigeRoute().view });
   }, [bewaarZoekopdracht, zoekt]);
   const naarZoekresultaten = () => {
     const zoekfilters = bewaarZoekopdracht();
@@ -376,6 +376,10 @@ export default function App() {
   }
 
   if (selectedItem) {
+    // Alleen een blad als er een kaart is om in te klappen: vanaf een kaart geopend (niet bij een gedeelde link) en nog in die lijst (#1809).
+    const { kaart, zoekfilters } = window.history.state ?? {};
+    const kaartoverdracht = !!kaart && (zoekfilters !== undefined
+      || filterNieuws(kaart === "alles" ? data.items : data.items.filter((i) => i.cat === kaart), flt.f, flt.vorig, raw.gegenereerd, kaart === "alles").items.includes(selectedItem));
     return (
       <Frame top={top}>
         <PaginaIn key={`d-${route.selected}`}>
@@ -383,7 +387,7 @@ export default function App() {
           <Suspense fallback={null}>
             <ArtikelDetail
               item={selectedItem}
-              kaartoverdracht={window.history.state?.binnen === true}
+              kaartoverdracht={kaartoverdracht}
               meerBronnen={off.size ? actieveBronnen(selectedItem, index, off) : undefined}
               filmpjes={data?.artikelVideos}
               dag={ams(Date.parse(raw.gegenereerd!)).iso}
