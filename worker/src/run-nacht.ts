@@ -38,6 +38,12 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   if (!uur || dataVerouderd(uur, nu) || !Array.isArray(uur.items)) return { ok: true, kandidaten: 0, overgeslagen: "geen actuele uurdata" };
   const wachtrij = linkkaarten(uur, nu);
   const ks = (await c.tel.opslag.get("kvstand") as KvStand | undefined) || {};
+  const nachtUur = ks["uur-nacht"];
+  // Bevestig de publicatie pas als KV de aangekondigde uurversie teruggeeft.
+  if (nachtUur && (!ks.uur || nachtUur.at > ks.uur.at) && nachtUur.h === await uurHash(uur)) {
+    ks.uur = nachtUur;
+    await bewaarKvStand(c.tel.opslag, { uur: nachtUur });
+  }
   const overgeslagen = { ok: true, kandidaten: 0, overgeslagen: "geen linkkaarten met RSS-invoer" };
   // Oudere linkkaarten missen de oorspronkelijke RSS-tekst. De eerstvolgende dagrun leest hun feeds opnieuw.
   const kaarten = wachtrij.kaarten.filter((i) => i.id && uur.linkkaartBronnen?.[i.id]?.length);
@@ -109,8 +115,10 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
     const max = publiceerInterval(await leesKvDag(opslag, U));
     const h = await uurHash(uit);
     if (moetPubliceren(ks.uur, h, now, max)) {
+      const stand = { h, at: now };
+      await bewaarKvStand(opslag, { "uur-nacht": stand });
       await env.NIEUWS.put("uur", JSON.stringify(uit));
-      ks.uur = { h, at: now };
+      ks.uur = stand;
       await bewaarKvStand(opslag, { uur: ks.uur });
       await herstelDataVooraf(c, uit, ks);
       return { ok: true, kandidaten: clusters.size, gewijzigd, aiCalls: c.usage.calls };

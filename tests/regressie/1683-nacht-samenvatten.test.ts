@@ -62,13 +62,15 @@ const stand = {
   artAt: { [sleutel]: nu - 10 * 60e3 },
 };
 
-for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
-  const overdracht = oordeel === "overdracht";
+for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht", "kvstandfout"]) {
+  const kvstandfout = oordeel === "kvstandfout";
+  const overdracht = oordeel === "overdracht" || kvstandfout;
   const metRoutine = oordeel === "goedgekeurd";
   const goedgekeurd = metRoutine || overdracht;
   let klok = nu;
   let beschrijving = rss;
   let voorafFout = false;
+  let kvstandFoutGemeld = false;
   let verificatieBeschikbaar = oordeel !== "uitval";
   const waarden = new Map<string, unknown>();
   // De dagrun koppelde twee routinekaarten via bronlinks buiten de RSS-invoer.
@@ -77,7 +79,13 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
   const writes: string[] = [], prompts: string[] = [], geplandeRuns: string[] = [];
   const opslag = {
     get: async <T>(k: string) => structuredClone(waarden.get(k)) as T | undefined,
-    put: async (k: string, v: unknown) => { waarden.set(k, structuredClone(v)); },
+    put: async (k: string, v: unknown) => {
+      if (kvstandfout && !kvstandFoutGemeld && k === "kvstand" && klok === nu && JSON.parse(kv.get("uur")!).items[0].geverifieerd) {
+        kvstandFoutGemeld = true;
+        throw new Error("test: kvstand schrijven na uur mislukt");
+      }
+      waarden.set(k, structuredClone(v));
+    },
     delete: async (k: string) => waarden.delete(k),
     getAlarm: async () => null,
     setAlarm: async () => {},
@@ -120,7 +128,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
     } }) },
   };
   const ctx = { storage: opslag, blockConcurrencyWhile: (fn: () => unknown) => fn() };
-  const runner = new Runner(ctx as any, env as any);
+  let runner = new Runner(ctx as any, env as any);
   const echteKlok = Date.now, echteFetch = globalThis.fetch;
   try {
     Date.now = () => klok;
@@ -146,7 +154,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       assert.deepEqual(dag.items[0].bronnen, [eersteBron]);
       oudeVooraf = kv.get("data-vooraf");
       assert.equal(JSON.parse(oudeVooraf!.split("\n").at(-1)!).linkkaartBronnen, undefined);
-      voorafFout = true;
+      voorafFout = !kvstandfout;
       assert.deepEqual(prompts, []);
       klok = nu;
     }
@@ -172,10 +180,12 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       assert.equal(opgeslagen.somHerkansd?.[sleutel], oordeel === "afgekeurd" ? true : undefined);
     }
     if (overdracht) {
-      assert.equal(kv.get("data-vooraf"), oudeVooraf, "de eerste schrijfpoging van data-vooraf is mislukt");
+      assert.equal(kvstandFoutGemeld, kvstandfout);
+      assert.equal(kv.get("data-vooraf"), oudeVooraf, "de mislukte run laat de oude dagcache staan");
       assert.equal(uit.items.some((i: { alleenLink?: boolean }) => i.alleenLink), false);
       const aantalUur = writes.filter((k) => k === "uur").length;
       voorafFout = false;
+      runner = new Runner(ctx as any, env as any);
       klok += 15 * 60e3;
       await worker.scheduled({ scheduledTime: klok } as any, env as any, {} as any);
       assert.equal(writes.filter((k) => k === "uur").length, aantalUur, "herstel schrijft alleen data-vooraf opnieuw");
@@ -191,9 +201,13 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       });
       const gepubliceerd = (await (await lijst(context("/data.json"))).json()).items[0];
       assert.equal(gepubliceerd.samenvatting, heeswijk.samenvatting);
+      assert.deepEqual(gepubliceerd.beelden, [heeswijk.beelden[0]]);
       const pagina = await detail(context(artikelPad(gepubliceerd, "2026-12-30")));
       assert.equal(pagina.status, 200);
-      assert.ok((await pagina.text()).includes(heeswijk.samenvatting));
+      const html = await pagina.text();
+      assert.ok(html.includes(heeswijk.samenvatting));
+      assert.ok(html.includes(heeswijk.beelden[0]));
+      if (kvstandfout) continue;
       klok = nu + 5 * uurMs;
       await worker.scheduled({ scheduledTime: klok } as any, env as any, {} as any);
       const ochtend = JSON.parse(kv.get("uur")!);
