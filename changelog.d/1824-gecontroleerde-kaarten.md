@@ -1,3 +1,4 @@
 - Wachtende artikelen krijgen voorrang binnen hun rubriek en kunnen in een volgende dagrun ook buiten de RSS-feed worden ingehaald. De dagfeed toont alleen artikelen met een gecontroleerde samenvatting (#1824).
 - Bewaard verbergt verouderde samenvattingen en uitleg tijdens hercontrole en toont de bijgewerkte samenvatting zodra die is goedgekeurd (#1824).
 - Ingehaalde artikelen blijven de rest van de dag beschikbaar. Wachtende artikelen blijven bewaard bij uitgestelde publicatie, worden met nieuwe bronberichten geclusterd en maken na herhaalde technische uitval ruimte voor nieuw nieuws.
+- De offline dagfeed en de gewone zoekresultaten laten oude linkkaarten weg.

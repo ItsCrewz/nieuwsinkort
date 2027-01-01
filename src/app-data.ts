@@ -58,6 +58,7 @@ export function useData() {
       afgewezenBerichten = gevalideerd.afgewezen;
       const d = schoon(gevalideerd.data as Data); // ook hier ontdubbelen: statische data zonder Pages Function
       d.items ??= [];
+      if (offline !== null) d.items = d.items.filter((i) => !i.alleenLink);
       d.filmpjes ??= [];
       zaaiSamenvattingen(d.samenvattingen);
       d.filmpjes = sorteerOpGroep(d.filmpjes.map((v) => ({ ...v, soort: soortVan(v) }))); // Shorts of Journaals; op onderwerpgroep (#459): Sport onderaan, ook voor de volgorde van doorlopend kijken
