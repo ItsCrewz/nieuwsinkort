@@ -125,12 +125,10 @@ export function Feed({
   useFeedZicht({ pool, root, verborgenRef, zichtGeneratie, swipeStart, setVerborgen });
 
   const reis = useRef<ReturnType<typeof filmreis>>();
-  const stopWachten = useRef<() => void>();
   const spelerOp = useCallback((i: number) =>
     scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(iframe.f-yt, .f-slot video)`), []);
   const sluitAnimatie = useRef<() => Promise<unknown> | undefined>();
   sluitAnimatie.current = () => {
-    stopWachten.current?.();
     reis.current?.opruimen();
     const i = activeRef.current;
     const film = items[i];
@@ -183,26 +181,13 @@ export function Feed({
     if (s) s.scrollTop = first * s.clientHeight;
   }, [first]);
   useLayoutEffect(() => {
-    if (vanafKaart && start) {
-      const speler = spelerOp(first);
-      const open = () => {
-        if (activeRef.current !== first || closingRef.current || spelerOp(first) !== speler) return;
-        reis.current = filmreis(root.current, speler, miniatuur?.(start));
-      };
-      if (speler instanceof HTMLVideoElement && !speler.videoWidth && !rustig()) {
-        speler.addEventListener("loadedmetadata", open, { once: true });
-        stopWachten.current = () => speler.removeEventListener("loadedmetadata", open);
-      } else open();
+    if (vanafKaart && start && activeRef.current === first && !closingRef.current) {
+      reis.current = filmreis(root.current, spelerOp(first), miniatuur?.(start));
     }
-    return () => {
-      stopWachten.current?.();
-      stopWachten.current = undefined;
-      reis.current?.opruimen();
-    };
+    return () => reis.current?.opruimen();
   }, [first, miniatuur, spelerOp, start, vanafKaart]);
   useLayoutEffect(() => {
     if (gi === eersteGroep.current && active === first) return;
-    stopWachten.current?.();
     if (root.current?.dataset.filmReis === "heen") reis.current?.opruimen();
   }, [active, first, gi]);
 

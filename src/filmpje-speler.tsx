@@ -14,7 +14,6 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener, sluitVideo
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const reis = useRef<ReturnType<typeof filmreis>>();
-  const stopWachten = useRef<() => void>();
   const startSluiten = useRef<() => Promise<unknown> | false>();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -27,16 +26,8 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener, sluitVideo
     if (!dialoog) return;
     dialoog.showModal();
     const doel = dialoog.querySelector<HTMLIFrameElement | HTMLVideoElement>("iframe, video");
-    const open = () => {
-      reis.current = filmreis(dialoog, doel, opener?.closest(".vcard")?.querySelector<HTMLImageElement>(".vthumb img"));
-    };
-    // De intrinsieke verhouding bepaalt ook de positie van de gecentreerde dialoog.
-    if (opener && !rustig() && doel && "videoWidth" in doel && !doel.videoWidth) {
-      doel.addEventListener("loadedmetadata", open, { once: true });
-      stopWachten.current = () => doel.removeEventListener("loadedmetadata", open);
-    } else open();
+    reis.current = filmreis(dialoog, doel, opener?.closest(".vcard")?.querySelector<HTMLImageElement>(".vthumb img"));
     return () => {
-      stopWachten.current?.();
       sluiter.ontkoppel();
       reis.current?.opruimen();
       dialoog.close();
@@ -58,7 +49,6 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener, sluitVideo
     ref.current?.querySelector<HTMLElement>("iframe, video, .filmpje-start")?.focus({ preventScroll: true });
   }, [gestart]);
   startSluiten.current = () => {
-    stopWachten.current?.();
     reis.current?.opruimen();
     const dialoog = ref.current;
     const doel = dialoog?.querySelector<HTMLIFrameElement | HTMLVideoElement>("iframe, video");

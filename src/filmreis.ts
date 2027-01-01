@@ -8,6 +8,8 @@ export function filmreis(
   terug = false,
 ) {
   if (!laag || !speler || !miniatuur?.naturalWidth || !miniatuur.naturalHeight || rustig() || document.hidden) return;
+  // Zonder metadata verschijnt de speler meteen, zodat een latere meting hem niet opnieuw kan bedekken.
+  if (!terug && speler instanceof HTMLVideoElement && !speler.videoWidth) return;
   const kaart = miniatuur.parentElement?.getBoundingClientRect();
   let doel = speler.getBoundingClientRect();
   if (speler instanceof HTMLVideoElement && getComputedStyle(speler).objectFit === "contain") {

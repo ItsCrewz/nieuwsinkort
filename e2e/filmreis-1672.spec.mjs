@@ -134,7 +134,7 @@ lijst.describe("Desktopdialoog", () => {
   lijst.describe("Directe video", () => {
     lijst.use({ metDirecteVideo: true });
 
-    lijst("meet het videovlak nadat de bron geladen is", async ({ page }) => {
+    lijst("houdt de speler zichtbaar bij vertraagde metadata", async ({ page }) => {
       let geefMediaVrij;
       const wachtOpMedia = new Promise((klaar) => { geefMediaVrij = klaar; });
       await page.route(direct.embed, async (r) => {
@@ -143,19 +143,17 @@ lijst.describe("Desktopdialoog", () => {
       });
       await page.goto("/#/filmpjes");
       await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+      await page.evaluate(() => { window.pauzeerFilmreis = true; });
       await kaartknop(page).click();
       const video = page.locator(".filmpje-dialoog video");
-      await expect(video).toBeAttached();
+      await expect(video).toBeVisible();
+      await expect(video).toHaveCSS("opacity", "1");
       expect(await video.evaluate((el) => el.videoWidth)).toBe(0);
       await expect(page.locator(".film-reis")).toHaveCount(0);
       geefMediaVrij();
       await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBe(160);
-      await expect.poll(() => reizen(page)).toHaveLength(1);
-      const doel = await video.evaluate((el) => {
-        const { x, y } = el.getBoundingClientRect();
-        return { transform: `translate(${x}px, ${y}px) scale(1)`, clipPath: "inset(0px 0px)" };
-      });
-      expect((await reizen(page))[0].frames[1]).toEqual(doel);
+      await expect(video).toHaveCSS("opacity", "1");
+      await expect(page.locator(".film-reis")).toHaveCount(0);
     });
   });
 });
@@ -304,12 +302,11 @@ for (const breedte of [375, 768]) {
 
 lijst.describe("Liggende video op mobiel", () => {
   lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true, metDirecteVideo: true });
-  lijst("animeert naar en vanuit het gecentreerde videobeeld", async ({ page }) => {
+  lijst("krimpt vanuit het gecentreerde videobeeld", async ({ page }) => {
     await page.goto("/#/filmpjes");
     const duim = page.locator(".vthumb img").first();
     await expect.poll(() => duim.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
     await kaartknop(page).tap();
-    await expect.poll(() => reizen(page)).toHaveLength(1);
     const video = page.locator(".f-slot video").first();
     await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBe(160);
     const verwacht = await video.evaluate((el) => {
@@ -319,17 +316,18 @@ lijst.describe("Liggende video op mobiel", () => {
         clipPath: "inset(0px 0px)",
       };
     });
-    expect((await reizen(page))[0].frames[1]).toEqual(verwacht);
     await page.goBack();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect((await reizen(page))[1].frames[0]).toEqual(verwacht);
+    const [terug] = await reizen(page);
+    expect(terug.duur).toBe(180);
+    expect(terug.frames[0]).toEqual(verwacht);
   });
 });
 
 lijst.describe("Staande video met liggende miniatuur op mobiel", () => {
   lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true, metDirecteVideo: true });
 
-  lijst("meet het staande eindvlak pas na vertraagde metadata", async ({ page }) => {
+  lijst("houdt de feed zichtbaar bij vertraagde metadata", async ({ page }) => {
     const media = readFileSync(new URL("../tests/fixtures/stil-staand.webm", import.meta.url));
     let geefMediaVrij;
     const wachtOpMedia = new Promise((klaar) => { geefMediaVrij = klaar; });
@@ -341,29 +339,18 @@ lijst.describe("Staande video met liggende miniatuur op mobiel", () => {
     await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBe(640);
     await page.evaluate(() => { window.pauzeerFilmreis = true; });
     await kaartknop(page).tap();
-    const video = page.locator(".f-slot video").first();
+    const feed = page.locator(".feed");
+    const speler = feed.locator(".feed-scroll");
+    const video = speler.locator(".f-slot video").first();
+    await expect(feed).toHaveCSS("opacity", "1");
+    await expect(speler.locator(".f-poster")).toBeVisible();
+    await expect(speler).toHaveCSS("opacity", "1");
     await expect(video).toBeAttached();
     expect(await video.evaluate((el) => el.videoWidth)).toBe(0);
-    const reis = page.locator(".film-reis");
-    await expect(reis).toHaveCount(0);
+    await expect(page.locator(".film-reis")).toHaveCount(0);
     geefMediaVrij();
-    await expect(reis).toBeAttached();
-    const eindvlak = await reis.evaluate((el) => {
-      const animatie = el.getAnimations()[0];
-      animatie.finish();
-      const { x, y, width, height } = el.getBoundingClientRect();
-      const [boven, links] = getComputedStyle(el).clipPath.match(/[-\d.]+(?=px)/g).map(Number);
-      const schaal = new DOMMatrix(getComputedStyle(el).transform).a;
-      return { x: x + links * schaal, y: y + boven * schaal, breedte: width - 2 * links * schaal, hoogte: height - 2 * boven * schaal };
-    });
-    const doel = await video.evaluate((el) => {
-      const { x, y, width, height } = el.getBoundingClientRect();
-      const schaal = Math.min(width / el.videoWidth, height / el.videoHeight);
-      const breedte = schaal * el.videoWidth;
-      const hoogte = schaal * el.videoHeight;
-      return { x: x + (width - breedte) / 2, y: y + (height - hoogte) / 2, breedte, hoogte };
-    });
-    expect(doel.hoogte).toBeGreaterThan(doel.breedte);
-    for (const maat of Object.keys(doel)) expect(Math.abs(eindvlak[maat] - doel[maat])).toBeLessThan(1);
+    await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBeGreaterThan(0);
+    await expect(speler).toHaveCSS("opacity", "1");
+    await expect(page.locator(".film-reis")).toHaveCount(0);
   });
 });
