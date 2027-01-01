@@ -37,7 +37,7 @@ export function FilmpjeSpeler({ v, gestart, onStart, onClose, opener, sluitVideo
     } else open();
     return () => {
       stopWachten.current?.();
-      sluiter.opruimen();
+      sluiter.ontkoppel();
       reis.current?.opruimen();
       dialoog.close();
       if (opener?.isConnected) opener.focus({ preventScroll: true });

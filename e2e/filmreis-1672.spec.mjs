@@ -44,6 +44,7 @@ lijst.beforeEach(async ({ page, metDirecteVideo }) => {
     Element.prototype.animate = function (frames, opties) {
       const animatie = animeer.call(this, frames, opties);
       if (this.classList.contains("film-reis")) {
+        if (window.pauzeerFilmreis) animatie.pause();
         void animatie.finished.then(() => {
           window.filmreizen.push({ src: this.src, frames, duur: opties.duration });
         }, () => {});
@@ -195,6 +196,43 @@ lijst.describe("Mobiele browsergeschiedenis", () => {
   });
 });
 
+for (const touch of [false, true]) {
+  lijst(`browserterug rondt af bij wissel van ${touch ? "touch naar muis" : "muis naar touch"}`, async ({ page }) => {
+    await page.addInitScript((touch) => {
+      const pointer = new EventTarget();
+      pointer.matches = touch;
+      const matchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (query) => query === "(pointer: coarse)" ? pointer : matchMedia(query);
+      window.wisselInvoer = () => {
+        pointer.matches = !pointer.matches;
+        pointer.dispatchEvent(new Event("change"));
+      };
+    }, touch);
+    await page.goto("/#/filmpjes");
+    const knop = kaartknop(page);
+    await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await knop.click();
+    await expect(page.locator(touch ? ".feed" : ".filmpje-dialoog")).toBeVisible();
+    // Laad beide spelers vooraf zodat de invoerwissel ze direct kan vervangen.
+    await page.evaluate(() => window.wisselInvoer());
+    await expect(page.locator(touch ? ".filmpje-dialoog" : ".feed")).toBeVisible();
+    await page.evaluate(() => window.wisselInvoer());
+    await expect(page.locator(touch ? ".feed" : ".filmpje-dialoog")).toBeVisible();
+    await expect(page.locator(".film-reis")).toHaveCount(0);
+    await page.evaluate(() => { window.pauzeerFilmreis = true; });
+    await page.goBack();
+    await expect(page.locator('[data-film-reis="terug"] .film-reis')).toBeAttached();
+    await page.evaluate(() => window.wisselInvoer());
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/#\/filmpjes$/);
+    await expect(knop).toBeFocused();
+    await page.evaluate(() => { window.pauzeerFilmreis = false; });
+    await page.goForward();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page).toHaveURL(/\/yt-Q43HA26tzlY$/);
+  });
+}
+
 lijst.describe("Sticky rubriekbalk", () => {
   lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
 
@@ -285,5 +323,47 @@ lijst.describe("Liggende video op mobiel", () => {
     await page.goBack();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect((await reizen(page))[1].frames[0]).toEqual(verwacht);
+  });
+});
+
+lijst.describe("Staande video met liggende miniatuur op mobiel", () => {
+  lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true, metDirecteVideo: true });
+
+  lijst("meet het staande eindvlak pas na vertraagde metadata", async ({ page }) => {
+    const media = readFileSync(new URL("../tests/fixtures/stil-staand.webm", import.meta.url));
+    let geefMediaVrij;
+    const wachtOpMedia = new Promise((klaar) => { geefMediaVrij = klaar; });
+    await page.route(direct.embed, async (r) => {
+      await wachtOpMedia;
+      await r.fulfill({ contentType: "video/webm", body: media });
+    });
+    await page.goto("/#/filmpjes");
+    await expect.poll(() => page.locator(".vthumb img").first().evaluate((img) => img.naturalWidth)).toBe(640);
+    await page.evaluate(() => { window.pauzeerFilmreis = true; });
+    await kaartknop(page).tap();
+    const video = page.locator(".f-slot video").first();
+    await expect(video).toBeAttached();
+    expect(await video.evaluate((el) => el.videoWidth)).toBe(0);
+    const reis = page.locator(".film-reis");
+    await expect(reis).toHaveCount(0);
+    geefMediaVrij();
+    await expect(reis).toBeAttached();
+    const eindvlak = await reis.evaluate((el) => {
+      const animatie = el.getAnimations()[0];
+      animatie.finish();
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const [boven, links] = getComputedStyle(el).clipPath.match(/[-\d.]+(?=px)/g).map(Number);
+      const schaal = new DOMMatrix(getComputedStyle(el).transform).a;
+      return { x: x + links * schaal, y: y + boven * schaal, breedte: width - 2 * links * schaal, hoogte: height - 2 * boven * schaal };
+    });
+    const doel = await video.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const schaal = Math.min(width / el.videoWidth, height / el.videoHeight);
+      const breedte = schaal * el.videoWidth;
+      const hoogte = schaal * el.videoHeight;
+      return { x: x + (width - breedte) / 2, y: y + (height - hoogte) / 2, breedte, hoogte };
+    });
+    expect(doel.hoogte).toBeGreaterThan(doel.breedte);
+    for (const maat of Object.keys(doel)) expect(Math.abs(eindvlak[maat] - doel[maat])).toBeLessThan(1);
   });
 });

@@ -11,9 +11,9 @@ export function filmreis(
   const kaart = miniatuur.parentElement?.getBoundingClientRect();
   let doel = speler.getBoundingClientRect();
   if (speler instanceof HTMLVideoElement && getComputedStyle(speler).objectFit === "contain") {
-    // Vóór de metadata staat de poster in hetzelfde gecentreerde vlak.
-    const b = speler.videoWidth || miniatuur.naturalWidth;
-    const h = speler.videoHeight || miniatuur.naturalHeight;
+    const b = speler.videoWidth;
+    const h = speler.videoHeight;
+    if (!b || !h) return;
     const schaal = Math.min(doel.width / b, doel.height / h);
     const breedte = b * schaal;
     const hoogte = h * schaal;

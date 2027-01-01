@@ -34,6 +34,7 @@ import { useUnmuteNow } from "./feed-geluid-vrij";
 import { Slide } from "./feed-slide";
 import { maakPool } from "./feed-pool";
 import { filmreis } from "./filmreis";
+import { parseHash } from "./route";
 export type { Bar, PlayerProps, SeekApi, SeekRef } from "./feed-bar";
 
 // ------------------------------------------------------------- de feed
@@ -124,10 +125,12 @@ export function Feed({
   useFeedZicht({ pool, root, verborgenRef, zichtGeneratie, swipeStart, setVerborgen });
 
   const reis = useRef<ReturnType<typeof filmreis>>();
+  const stopWachten = useRef<() => void>();
   const spelerOp = useCallback((i: number) =>
     scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(iframe.f-yt, .f-slot video)`), []);
   const sluitAnimatie = useRef<() => Promise<unknown> | undefined>();
   sluitAnimatie.current = () => {
+    stopWachten.current?.();
     reis.current?.opruimen();
     const i = activeRef.current;
     const film = items[i];
@@ -140,7 +143,7 @@ export function Feed({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [sluiter] = useState(() => maakSluiter({ rustig, start: () => sluitAnimatie.current?.(), onClose: () => onCloseRef.current() }));
-  useEffect(() => sluiter.opruimen, [sluiter]);
+  useLayoutEffect(() => sluiter.ontkoppel, [sluiter]);
   const rondAf = sluiter.rondAf;
   const close = useCallback(() => sluiter.sluit(), [sluiter]);
   useLayoutEffect(() => {
@@ -180,11 +183,27 @@ export function Feed({
     if (s) s.scrollTop = first * s.clientHeight;
   }, [first]);
   useLayoutEffect(() => {
-    if (vanafKaart && start) reis.current = filmreis(root.current, spelerOp(first), miniatuur?.(start));
-    return () => reis.current?.opruimen();
+    if (vanafKaart && start) {
+      const speler = spelerOp(first);
+      const open = () => {
+        if (activeRef.current !== first || closingRef.current || spelerOp(first) !== speler) return;
+        reis.current = filmreis(root.current, speler, miniatuur?.(start));
+      };
+      if (speler instanceof HTMLVideoElement && !speler.videoWidth && !rustig()) {
+        speler.addEventListener("loadedmetadata", open, { once: true });
+        stopWachten.current = () => speler.removeEventListener("loadedmetadata", open);
+      } else open();
+    }
+    return () => {
+      stopWachten.current?.();
+      stopWachten.current = undefined;
+      reis.current?.opruimen();
+    };
   }, [first, miniatuur, spelerOp, start, vanafKaart]);
   useLayoutEffect(() => {
-    if ((gi !== eersteGroep.current || active !== first) && root.current?.dataset.filmReis === "heen") reis.current?.opruimen();
+    if (gi === eersteGroep.current && active === first) return;
+    stopWachten.current?.();
+    if (root.current?.dataset.filmReis === "heen") reis.current?.opruimen();
   }, [active, first, gi]);
 
   // Welke video staat in beeld (≥60%)?
@@ -216,7 +235,8 @@ export function Feed({
   // Deep link per video, zonder nieuwe history-stap en zonder hashchange.
   useEffect(() => {
     const v = items[active];
-    if (!v || closing) return;
+    // Tijdens browserterug kan de speler nog in beeld staan terwijl de URL al op het overzicht staat.
+    if (!v || closing || !parseHash(window.location.hash).video) return;
     const h = `#/${cat}/${encodeURIComponent(videoSlug(v))}`;
     if (window.location.hash !== h) window.history.replaceState(window.history.state, "", h);
   }, [active, cat, items, closing]);

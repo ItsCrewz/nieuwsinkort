@@ -1,6 +1,6 @@
 // Sluiten van de videofeed (#648): onClose precies één keer, ook bij dubbel tikken, herhaald Escape, timer + animationend.
 // Pure logica (zonder React/DOM) zodat tests de timers en de twee sluitroutes (intern geopend of directe link) kunnen aansturen.
-export type Sluiter = { sluit: (naNavigatie?: () => void) => void; rondAf: () => void; opruimen: () => void };
+export type Sluiter = { sluit: (naNavigatie?: () => void) => void; rondAf: () => void; opruimen: () => void; ontkoppel: () => void };
 export type SluitVideoBijTerug = (klaar: () => void) => () => void;
 type Opties = {
   rustig: () => boolean;
@@ -44,7 +44,13 @@ export function maakSluiter(o: Opties): Sluiter {
       void gestart.then(einde, einde);
     } else timer = zet(rondAf, o.ms ?? 220);
   };
-  return { sluit, rondAf, opruimen };
+  const ontkoppel = () => {
+    const vervolg = naTerug;
+    opruimen();
+    // Een spelerwissel kapt de animatie af. Werk de route bij buiten de React-cleanup.
+    if (vervolg) queueMicrotask(vervolg);
+  };
+  return { sluit, rondAf, opruimen, ontkoppel };
 }
 
 type Venster = { location: { pathname: string; search: string; replace(u: string): void }; history: { back(): void } };

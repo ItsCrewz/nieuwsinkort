@@ -83,6 +83,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         let afgerond = false;
         const annuleer = sluitVideoBijTerug.current(() => {
           afgerond = true;
+          if (nummer !== volgnummer) return;
           annuleerVideoSluiten = undefined;
           flushSync(update);
         });
