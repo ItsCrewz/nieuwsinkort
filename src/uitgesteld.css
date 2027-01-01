@@ -416,6 +416,8 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 .zoek-formulier:not([data-zoek-start]){position:static;padding:12px 0}
 .zoek-formulier[data-zoek-start]{border-radius:var(--rad2);box-shadow:var(--float)}
 .zoek-formulier[data-zoek-start]:has(.zoek-filters[open]){max-height:calc(100dvh - var(--hh));overflow-y:auto}
+/* Het lege startformulier ligt over de rubrieken: toetsenbordfocus in de pagina mag er niet achter verdwijnen. */
+body:has(main :focus-visible) .zoek-formulier[data-zoek-start]{visibility:hidden}
 .zoek-snelkeuzes{display:flex;flex:0 0 100%;flex-wrap:wrap;gap:var(--sp1)}
 .zoek-snelkeuzes button:is(:hover,[aria-pressed="true"]){background:var(--h)}
 @keyframes zoek-in{from{opacity:0}}

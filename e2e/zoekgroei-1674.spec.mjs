@@ -133,6 +133,28 @@ for (const width of [375, 768, 1280]) {
   }
 }
 
+test("Leeg desktopzoeken bedekt de actieve rubriektab niet bij verder tabben", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.install({ time: Date.parse(basis.gegenereerd) });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
+  await page.route("**/data.json", (route) => route.fulfill({ json: { ...basis, filmpjes: [] } }));
+  await page.goto("/#/");
+  const tabs = page.getByRole("tablist").first();
+  await tabs.getByRole("tab", { name: "Tech & AI" }).click();
+  await page.getByRole("button", { name: "Zoeken", exact: true }).click();
+  const veld = page.getByRole("searchbox");
+  await expect(veld).toBeFocused();
+  const actief = tabs.getByRole("tab", { selected: true });
+  for (let i = 0; i < 30 && !(await actief.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(actief).toBeFocused();
+  await expect(actief).toHaveText(/Tech & AI/);
+  await expect(veld).toBeHidden();
+  expect(await actief.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  })).toBe(true);
+});
+
 test("Desktopzoeken bewaart extra berichten en de positie bij losse tekens en wissen", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
