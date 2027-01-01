@@ -68,6 +68,7 @@ function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top, los }: { vak: D
   for (const [v, w] of Object.entries(maten)) root.style.setProperty(v, w);
   if (los) { root.style.setProperty("--br", `${los.rond}px`); root.style.setProperty("--bk", "var(--card)"); }
   root.dataset.vouw = "";
+  delete root.dataset.weg;
 }
 
 const halfInBeeld = (a: ReturnType<typeof meetArtikel>) => {
@@ -89,6 +90,7 @@ export function kaartReis(id: string, openen: boolean) {
     delete root.dataset.reisFoto;
     VARS.forEach((v) => root.style.removeProperty(v));
     delete root.dataset.vouw;
+    delete root.dataset.weg;
   };
   wis(); // een ingehaalde reis laat zo nooit een dubbele view-transition-name achter
   let kaart = openen ? meetKaart(id) : null;
@@ -99,6 +101,8 @@ export function kaartReis(id: string, openen: boolean) {
   const soort = foto ? "foto" : kop ? "kop" : "";
   const begin = foto ? (kaart ?? artikel)?.foto?.getBoundingClientRect() : null;
   if (soort) (kaart ?? artikel)?.el.setAttribute("data-reis", soort);
+  // Een los blad schuift weg, tenzij `na` in de nieuwe DOM echt de kaart vindt (dan wist vouwNaar dit).
+  if (artikel?.los) root.dataset.weg = "";
   return {
     na(dy: number, doelkaart?: HTMLElement) {
       if (laatste !== eigen) return;

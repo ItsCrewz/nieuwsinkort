@@ -107,21 +107,74 @@ test("een zoekresultaat vanuit Filmpjes schuift weg bij loslaten (#1809)", async
   await expect(page).toHaveURL(/#\/filmpjes$/);
 });
 
+// Houdt vast hoe de overgang na loslaten werkelijk beweegt: naar de kaart (kr-blad) of weg (kr-weg).
+const volgBlad = (page) => page.evaluate(() => {
+  const start = document.startViewTransition.bind(document);
+  document.startViewTransition = (cb) => {
+    const t = start(cb);
+    t.ready.then(() => {
+      window.beweging = document.getAnimations().filter((a) => a.effect.pseudoElement === "::view-transition-group(artikelblad)").map((a) => a.animationName);
+    });
+    return t;
+  };
+});
+const beweging = async (page) => (await page.waitForFunction(() => window.beweging)).jsonValue();
+
 test("een zoekresultaat dat tijdens het vegen uit ‘1 uur’ valt schuift weg bij loslaten (#1809)", async ({ page }) => {
   const { artikel, item, dag } = await openZoekresultaat(page, "/#/");
   expect(await sleep(artikel)).toBe(true);
   await page.clock.setFixedTime(new Date(`${dag}T12:02:00Z`));
-  const na = await page.evaluate(() => window.laatLos());
-  expect(na).toMatchObject({ blad: false, overgang: expect.stringContaining("transform") });
-  expect(na.x).toMatch(/^translateX\([\d.]+px\)$/);
+  await volgBlad(page);
+  await page.evaluate(() => window.laatLos());
+  expect(await beweging(page)).toEqual(["kr-weg"]);
   await expect(artikel).toHaveCount(0);
   await expect(page.locator(`[data-id="${item.id}"]`)).toHaveCount(0);
 });
 
-test("een zoekresultaat binnen ‘1 uur’ houdt het blad bij loslaten (#1809)", async ({ page }) => {
+test("een zoekresultaat binnen ‘1 uur’ klapt in tot zijn kaart (#1809)", async ({ page }) => {
   const { artikel, item } = await openZoekresultaat(page, "/#/");
   expect(await sleep(artikel)).toBe(true);
-  expect(await page.evaluate(() => window.laatLos())).toMatchObject({ blad: true });
+  await volgBlad(page);
+  await page.evaluate(() => window.laatLos());
+  expect(await beweging(page)).toContain("kr-blad");
+  expect(await beweging(page)).not.toContain("kr-weg");
   await expect(artikel).toHaveCount(0);
   await expect(page.locator(`[data-id="${item.id}"]`).first()).toBeVisible();
+});
+
+test("valt het artikel na nieuw nieuws buiten de kaartlimiet, dan schuift het weg (#1809)", async ({ page }) => {
+  const dag = "2026-12-30";
+  const bericht = (n, uur, bronnen) => ({
+    ...oud.item, id: `limiet${String(n).padStart(2, "0")}`, kop: `Onderwerp${n} gemeld in plaats${n}`, ai: `Samenvatting${n}.`, samenvatting: `Tekst${n}.`,
+    tijd: `${uur + 1}:00`, t: Date.parse(`${dag}T${uur}:00:00Z`),
+    bronnen: Array.from({ length: bronnen }, (_, b) => ({ ...oud.item.bronnen[0], site: `Bron${b}`, href: `https://example.com/${n}/${b}`, titel: `Onderwerp${n}` })),
+  });
+  const doel = bericht(0, 10, 1);
+  let data = { datum: dag, gegenereerd: `${dag}T12:00:00Z`, items: [doel], filmpjes: [] };
+  await page.clock.setFixedTime(new Date(data.gegenereerd));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (r) => r.abort());
+  await page.route("**/data.json", (r) => r.fulfill({ json: data }));
+  await page.goto("/#/");
+  const kaart = page.locator(`[data-id="${doel.id}"]`);
+  await kaart.locator("a.verhaal-link").click();
+  const artikel = page.locator("article.detail");
+  await expect(artikel.locator(".d-lead")).toBeVisible();
+
+  // 40 grotere berichten: het geopende artikel staat nog in de lijst, maar voorbij "Meer berichten tonen".
+  data = { ...data, gegenereerd: `${dag}T12:10:00Z`, items: [...Array.from({ length: 40 }, (_, n) => bericht(n + 1, 11, 3)), doel] };
+  await page.clock.setFixedTime(new Date(data.gegenereerd));
+  const antwoord = page.waitForResponse("**/data.json");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await antwoord;
+  // De app bewaart de offlinekopie vlak vóór ze de nieuwe data toont; het frame in `sleep` volgt daarna.
+  await page.waitForFunction(() => Object.values(localStorage).some((v) => v.includes("limiet40")));
+
+  expect(await sleep(artikel)).toBe(true);
+  await volgBlad(page);
+  await page.evaluate(() => window.laatLos());
+  expect(await beweging(page)).toEqual(["kr-weg"]);
+  await expect(artikel).toHaveCount(0);
+  await expect(page.locator(".redactie-meer")).toBeVisible();
+  await expect(kaart).toHaveCount(0);
 });

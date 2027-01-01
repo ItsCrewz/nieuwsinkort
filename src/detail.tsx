@@ -173,7 +173,7 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 export { escapeSluit } from "./kopfocus";
 export { kaartReis } from "./kaartreis";
 
-export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, filterBronnen, zonderNavigatie, filmpjes, heeftTerugKaart }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; filterBronnen?: (item: Item) => Item | null; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[]; heeftTerugKaart?: () => boolean }) {
+export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, filterBronnen, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; filterBronnen?: (item: Item) => Item | null; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
   if (bewaard) {
     bewaard = toonBewaard(bewaard);
     item = bewaard.item;
@@ -188,7 +188,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, fi
   const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
   const artRef = useRef<HTMLElement>(null);
-  useTerugvegen(artRef, onBack, heeftTerugKaart);
+  useTerugvegen(artRef, onBack);
   // Focus naar de kop bij openen (scrollpositie blijft bovenaan); Escape = terug
   useKopFocus(kopRef, item.id ?? url, onBack);
   // documenttitel zet App (zelfde vorm als de serverpagina, #622)

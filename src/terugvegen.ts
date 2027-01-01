@@ -1,6 +1,6 @@
 // Terugvegen in een artikel (links → rechts, zoals op social media): pure gebaarlogica + hook die de pagina de vinger laat volgen.
 import { useLayoutEffect, useRef } from "react";
-import { kanOvergang, rustig } from "./beweging";
+import { kanOvergang, routeMetKaartovergang, rustig } from "./beweging";
 import { zetStijl } from "./kaartreis";
 
 export const RAND = 20; // px: linkerrand is van het iOS-terugvegen van Safari
@@ -95,16 +95,15 @@ function wisBlad(e: HTMLElement) {
 const selectie = () => { const s = window.getSelection?.(); return !!s && !s.isCollapsed && s.toString().length > 0; };
 
 // Pagina volgt de vinger; los te vroeg = terugveren, anders onBack (history.back via de bestaande sluitroute).
-export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opties?: { geveegd?: boolean }) => void, heeftTerugKaart: () => boolean = geenKaart) {
+export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opties?: { geveegd?: boolean }) => void) {
   const terug = useRef(onBack);
   terug.current = onBack;
-  const kaart = useRef(heeftTerugKaart);
-  kaart.current = heeftTerugKaart;
-  useLayoutEffect(() => luisterTerugvegen(ref, terug, () => kaart.current()), [ref]);
+  useLayoutEffect(() => luisterTerugvegen(ref, terug), [ref]);
 }
-const geenKaart = () => false;
+// Alleen geopend vanaf een overzicht met kaartovergang. Of de kaart er bij terugkeer echt staat, ziet kaartreis.ts pas in de nieuwe DOM.
+const vanKaart = () => { const k = window.history.state?.kaart; return !!k && routeMetKaartovergang(k); };
 
-export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }, heeftTerugKaart: () => boolean = geenKaart) {
+export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }) {
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, breedte0 = 0, punten: Punt[] = [], stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
     let frame = 0, breed = 0, eindX = 0, dy = 0, blad = false;
     let timer: ReturnType<typeof setTimeout> | undefined, overflowVoor: string | null = null;
@@ -141,7 +140,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       overflowVoor = document.body.style.overflowX;
       const e = el();
       e?.classList.add("veegt");
-      if (e && kanOvergang() && heeftTerugKaart()) { blad = true; maakBlad(e, x0, y0); }
+      if (e && kanOvergang() && vanKaart()) { blad = true; maakBlad(e, x0, y0); }
       document.body.style.overflowX = "hidden";
     };
     const start = (ev: TouchEvent) => {
@@ -191,14 +190,6 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
         if (rustig()) { klaar(); terug.current({ geveegd: true }); return; }
         stand = "sluit";
         beginVeeg(); // Bij snel loslaten kan het eerste animatieframe nog niet zijn uitgevoerd.
-        const e = el();
-        if (blad && e && !heeftTerugKaart()) {
-          // De kaart is tijdens het vegen verdwenen: het blad wordt weer de pagina en schuift gewoon weg.
-          blad = false;
-          wisBlad(e);
-          zet(dx, false);
-          e.getBoundingClientRect(); // beginstand vastleggen, anders slaat de overgang over
-        }
         if (blad) {
           // Het blad blijft onder de vinger staan; de kaartreis neemt het vanaf die plek over. Komt er geen navigatie, dan veert het terug.
           zet(dx, false);

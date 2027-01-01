@@ -3,7 +3,7 @@ import type { ZoekTijd } from "./zoek-tijdvenster";
 import { isBerichtPad } from "./berichtnavigatie";
 import { leesZoekterm, schrijfZoekterm, type Zoekmodus } from "./zoek";
 
-export type Zoekfilters = {
+type Zoekfilters = {
   zoekTijd: ZoekTijd;
   zoekBron: string;
   zoekmodus: Zoekmodus;
@@ -45,10 +45,8 @@ export function useAppZoeken() {
     window.history.replaceState({ ...window.history.state, zoekfilters }, "");
     return zoekfilters;
   }, [filters, schrijfZoekUrl, zoekterm]);
-  // De filters die bij terugkeer naar die geschiedenisregel terugkomen; na herladen zijn ze weg.
-  const opgeslagenZoek = useCallback((index: number): Zoekfilters | undefined => zoekgeschiedenis.current[index], []);
   const volgZoekroute = useCallback((vorigeHash: string, vorigeBerichtpad = false) => {
-    const terug = opgeslagenZoek(window.history.state?.zoekfilters);
+    const terug = zoekgeschiedenis.current[window.history.state?.zoekfilters];
     if (terug) setFilters(terug);
     else if ((onderbreektZoeken(vorigeHash) || vorigeBerichtpad) && !onderbreektZoeken(window.location.hash) && !isBerichtPad()) {
       wijzigZoekterm("");
@@ -56,7 +54,7 @@ export function useAppZoeken() {
       setZoekBronGewist("");
       setZoekbalkSleutel((sleutel) => sleutel + 1);
     }
-  }, [opgeslagenZoek, wijzigZoekterm]);
+  }, [wijzigZoekterm]);
   useEffect(() => {
     const herstel = () => { clearTimeout(zoekTimer.current); setZoekterm(leesZoekterm(window.location.search)); };
     window.addEventListener("popstate", herstel);
@@ -66,5 +64,5 @@ export function useAppZoeken() {
     };
   }, []);
   const zoekInvoer = useRef<HTMLInputElement>(null);
-  return { ...filters, wijzigFilter, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekterm, wijzigZoekterm, bewaarZoekopdracht, opgeslagenZoek, volgZoekroute, zoekInvoer, zoekbalkSleutel };
+  return { ...filters, wijzigFilter, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekterm, wijzigZoekterm, bewaarZoekopdracht, volgZoekroute, zoekInvoer, zoekbalkSleutel };
 }

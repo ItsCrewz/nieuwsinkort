@@ -20,6 +20,10 @@ html[data-vouw]::view-transition-group(artikelblad){width:max(var(--bb),var(--eb
 html[data-vouw]::view-transition-image-pair(artikelblad){width:var(--bb);transform-origin:0 0;animation:kr-bladschaal var(--reis) var(--ease-standaard) both}
 html[data-vouw]::view-transition-old(artikelblad){left:var(--bi);width:calc(100% - 2*var(--bi));height:auto;margin-top:var(--bo);animation:kr-leeg var(--reis) linear both}
 html[data-vouw]::view-transition-new(root){animation:vtn var(--reis) var(--ease-standaard) both}
+/* Los blad zonder kaart om in te landen: met foto en al horizontaal weg, vanaf de vinger. */
+@keyframes kr-weg{to{translate:100vw}}
+html[data-weg]::view-transition-group(artikelblad),html[data-weg]::view-transition-group(kaartfoto){animation:kr-weg var(--reis) var(--ease-uit) both}
+html[data-weg]::view-transition-old(artikelblad){animation:none}
 /* Terugvegen: onder de vinger komt het artikel als blad los van de pagina; bij loslaten klapt het vanaf die plek in. */
 .detail.blad{background:var(--card);box-shadow:0 0 0 var(--vs) var(--card);clip-path:inset(var(--vt) calc(-1*var(--vg)) var(--vb) calc(-1*var(--vg)) round 24px);will-change:transform}
 .detail.blad::before{display:none}
@@ -44,6 +48,7 @@ html[data-overgang="terug"]::view-transition-image-pair(kaartfoto){animation-dir
 ::view-transition-old(kaartfoto),::view-transition-new(kaartfoto){width:100%;height:100%;object-fit:cover;mix-blend-mode:normal;animation:none}
 html[data-overgang="open"]::view-transition-old(kaartfoto),html[data-overgang="terug"]::view-transition-new(kaartfoto){opacity:0}
 html[data-overgang]::view-transition-old(kaartfoto):only-child{opacity:1;animation:fadeout var(--dur-2) var(--ease-standaard) both}
+html[data-weg]::view-transition-old(kaartfoto):only-child{animation:none}
 /* Hoofdkaart: verloop, tekst en bladwijzer liggen boven de foto en vervagen op hun plek. */
 html[data-overgang] .held[data-reis]{background:none}
 html[data-overgang] .held[data-reis]::before{view-transition-name:kaartverloop}
