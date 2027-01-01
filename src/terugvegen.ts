@@ -136,6 +136,14 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       stand = "uit";
       if (was === "veeg") veer();
     };
+    const beginVeeg = () => {
+      if (overflowVoor !== null) return;
+      overflowVoor = document.body.style.overflowX;
+      const e = el();
+      e?.classList.add("veegt");
+      if (e && kanInklappen()) { blad = true; maakBlad(e, x0, y0); }
+      document.body.style.overflowX = "hidden";
+    };
     const start = (ev: TouchEvent) => {
       if (stand === "sluit") return; // bevestigde veeg: de sluiting loopt af, een nieuwe aanraking breekt die niet af
       if (stand === "veeg") klaar(); // tweede vinger tijdens een veeg
@@ -168,13 +176,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       if (ev.cancelable) ev.preventDefault();
       if (!frame) frame = requestAnimationFrame(() => {
         frame = 0;
-        if (overflowVoor === null) {
-          overflowVoor = document.body.style.overflowX;
-          const e = el();
-          e?.classList.add("veegt");
-          if (e && kanInklappen()) { blad = true; maakBlad(e, x0, y0); }
-          document.body.style.overflowX = "hidden";
-        }
+        beginVeeg();
         zet(Math.max(0, dx), false);
       });
     };
@@ -188,6 +190,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       if (ev.type !== "touchcancel" && !selectie() && sluit(dx, breed, ev.timeStamp - t0, recenteSnelheid(punten, ev.timeStamp))) {
         if (rustig()) { klaar(); terug.current({ geveegd: true }); return; }
         stand = "sluit";
+        beginVeeg(); // Bij snel loslaten kan het eerste animatieframe nog niet zijn uitgevoerd.
         if (blad) {
           // Het blad blijft onder de vinger staan; de kaartreis neemt het vanaf die plek over. Komt er geen navigatie, dan veert het terug.
           zet(dx, false);

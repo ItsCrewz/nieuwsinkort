@@ -72,7 +72,11 @@ function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top, los }: { vak: D
 
 const halfInBeeld = (a: ReturnType<typeof meetArtikel>) => {
   const r = a?.foto?.getBoundingClientRect();
-  return !!a && !!r && r.height > 0 && Math.min(r.bottom, window.innerHeight) - Math.max(r.top, a.top) >= r.height / 2;
+  if (!a || !r || r.width <= 0 || r.height <= 0) return false;
+  const onder = a.los ? Math.min(window.innerHeight, a.top + a.los.hoog) : window.innerHeight;
+  const breed = Math.max(0, Math.min(r.right, window.innerWidth) - Math.max(r.left, 0));
+  const hoog = Math.max(0, Math.min(r.bottom, onder) - Math.max(r.top, a.top, 0));
+  return breed * hoog >= r.width * r.height / 2;
 };
 
 /** Eerst het oude beeld meten; `na` meet de nieuwe DOM en telt de geplande scrollverschuiving erbij. */

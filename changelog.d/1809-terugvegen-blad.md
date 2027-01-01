@@ -1,2 +1,2 @@
 - Nieuwe animatie bij terugvegen op mobiel: het artikel komt als blad los onder je vinger, krimpt licht mee en klapt bij loslaten vanaf die plek in tot zijn kaart. Te kort geveegd: het blad veert terug. Bewaard, verminderde beweging en browsers zonder View Transitions houden het bestaande wegschuiven.
-- Artikel sluiten: de foto loopt weer gelijk op met het blad, en een foto die grotendeels uit beeld is komt niet meer aanvliegen.
+- Het blad klapt ook in als je al vóór het eerste animatieframe loslaat. Alleen een foto waarvan minstens de helft zichtbaar is, reist apart mee naar de kaart.
