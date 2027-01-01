@@ -18,8 +18,11 @@
 .playbtn{transition:transform var(--f) var(--e)}
 .vthumb{transition:transform var(--f) var(--e)}
 .back .ic{transition:transform var(--f) var(--e)}
-.feed{animation:fadein 240ms var(--e) backwards}
-.feed.out{animation:fadeout 180ms var(--eo) both}
+.feed:not([data-film-reis]){animation:fadein var(--dur-3) var(--ease-standaard) backwards}
+.feed.out:not([data-film-reis="terug"]){animation:fadeout var(--dur-2) var(--ease-uit) both}
+.feed:is([data-film-reis="heen"],[data-film-reis="terug"]) > .feed-scroll,
+.filmpje-dialoog:is([data-film-reis="heen"],[data-film-reis="terug"]) > :is(iframe,video){opacity:0}
+.film-reis{position:fixed;inset:0 auto auto 0;z-index:3;max-width:none;transform-origin:top left;pointer-events:none}
 .f-poster{transition:opacity 160ms ease}
 .fstate{animation:pop 160ms var(--e) both}
 .f-btn{transition:opacity var(--f) var(--e)}
@@ -507,7 +510,7 @@ fieldset.zoek-scope > span{grid-column:1/-1}
 .filmpje-dialoog .textbtn { flex: none; min-height: 44px; }
 .filmpje-dialoog p { margin-block: 12px; font-size: .875rem; }
 .filmpje-dialoog a { text-decoration: underline; }
-.filmpje-dialoog video { display: block; width: 100%; max-height: 65dvh; background: #000; }
+.filmpje-dialoog video { display: block; width: 100%; max-height: 65dvh; aspect-ratio: auto 16/9; background: #000; }
 
 .f-fail:has(.youtube-terugval) { background: rgb(0 0 0 / 88%); color: #fff; }
 .f-fail a.f-btn { color: #111; text-decoration: none; }

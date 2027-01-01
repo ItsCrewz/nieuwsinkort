@@ -51,6 +51,17 @@ function nep(rustig = false) {
   assert.equal(t.taken.length, 0);
   assert.equal(t.gesloten, 0);
 }
+// Browserterug tijdens het sluiten rondt dezelfde animatie af zonder nogmaals terug te gaan.
+{
+  const t = nep();
+  let terug = 0;
+  t.s.sluit();
+  t.s.sluit(() => { terug++; });
+  assert.equal(t.animatie, 1);
+  t.s.rondAf();
+  assert.equal(terug, 1);
+  assert.equal(t.gesloten, 0);
+}
 // Reduced motion: direct sluiten, geen animatie, geen timer, ook niet dubbel.
 {
   const t = nep(true);

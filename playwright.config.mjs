@@ -12,6 +12,7 @@ const chrome = process.env.PW_CHROME ? { launchOptions: { executablePath: proces
 // (pinch, trekken om te verversen) zijn hier alleen aan het Pixel-project gekoppeld, zodat ze niet overslaan.
 const ROOKSET = ["rookproef.spec.mjs", "home-zonder-javascript.spec.mjs", "ongeldige-hash.spec.mjs", "a11y-serverpaginas.spec.mjs", "zoeksuggesties-1285.spec.mjs"];
 const AANRAKING = ["pinch-zoom-1462.spec.mjs", "trekken-verversen.spec.mjs", "terugvegen.spec.mjs", "bericht.spec.mjs"];
+const WEBKIT = [...ROOKSET, "filmreis-1672.spec.mjs"];
 
 export default defineConfig({
   testDir: "./e2e",
@@ -25,9 +26,9 @@ export default defineConfig({
     { name: "chromium", testIgnore: ["pinch-zoom-1462.spec.mjs", "trekken-verversen.spec.mjs"], use: { ...devices["Desktop Chrome"], ...chrome } },
     { name: "firefox", testMatch: ROOKSET, use: { ...devices["Desktop Firefox"] } },
     ...(process.env.PW_WEBKIT === "1" ? [
-      { name: "webkit", testMatch: ROOKSET, use: { ...devices["Desktop Safari"] } },
+      { name: "webkit", testMatch: WEBKIT, use: { ...devices["Desktop Safari"] } },
       // iphone-15: geen CDP-tests (WebKit kent newCDPSession niet); alleen bericht.spec uit de aanrakingsset.
-      { name: "iphone-15", testMatch: [...ROOKSET, "bericht.spec.mjs"], use: { ...devices["iPhone 15"] } },
+      { name: "iphone-15", testMatch: [...WEBKIT, "bericht.spec.mjs"], use: { ...devices["iPhone 15"] } },
     ] : []),
     { name: "pixel", testMatch: [...ROOKSET, ...AANRAKING], use: { ...devices["Pixel 7"], ...chrome } },
   ],

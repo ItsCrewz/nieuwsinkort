@@ -1,5 +1,5 @@
 import { Foutgrens, lazyHerstel } from "./foutgrens";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import OnderNavigatie from "./ondernavigatie";
 import type { Soort, Video } from "./types";
 import { BionicText } from "./ui";
@@ -13,6 +13,7 @@ import { bewaarFeed, herstelFeed, leesFeed, wisFeed } from "./feedstatus";
 import { touchNu, volgTouch } from "./invoer";
 import { ytGereedLijst, ytOndertitelsBijBericht } from "./ytstart";
 import { parseHash } from "./route";
+import type { SluitVideoBijTerug } from "./feedsluiten";
 
 const FilmpjeSpeler = lazyHerstel(() => import("./filmpje-speler").then((m) => ({ default: m.FilmpjeSpeler })));
 
@@ -46,6 +47,7 @@ function VideoCard({ v, i, cat, bionic, enter, onPlay }: { v: Video; i: number; 
   return (
     <div
       className={`vcard cat-${cat} ${anim ? "enter" : ""}`}
+      data-film={videoSlug(v)}
       style={anim ? ({ "--i": i } as React.CSSProperties) : undefined}
     >
       <button type="button" className="vcard-open" aria-label={playable ? `Speel af: ${v.titel}` : `${v.titel} (speelt alleen bij ${v.bron})`} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onPlay(v, e.currentTarget); }} />
@@ -138,6 +140,7 @@ export function VideoGrid({
   gedeeldeFilm,
   onOpen,
   onCloseFeed,
+  sluitVideoBijTerug,
 }: {
   list: Video[];
   cat: "filmpjes";
@@ -149,9 +152,13 @@ export function VideoGrid({
   gedeeldeFilm?: Video | null;
   onOpen: (slug: string) => void;
   onCloseFeed: () => void;
+  sluitVideoBijTerug?: { current: SluitVideoBijTerug | undefined };
 }) {
   const touch = useTouch();
   const opener = useRef<HTMLButtonElement | null>(null);
+  const paneel = useRef<HTMLDivElement>(null);
+  const miniatuur = useCallback((slug: string) =>
+    paneel.current?.querySelector<HTMLImageElement>(`[data-film="${CSS.escape(slug)}"] .vthumb img`), []);
   const [geladen, setGeladen] = useState<string | null>(null);
   useEffect(() => {
     if (video) return;
@@ -248,7 +255,7 @@ export function VideoGrid({
           ))}
         </div>
       ) : null}
-      <div id="video-paneel" {...(split ? { role: "tabpanel", "aria-labelledby": `video-tab-${soort}` } : {})}>
+      <div id="video-paneel" ref={paneel} {...(split ? { role: "tabpanel", "aria-labelledby": `video-tab-${soort}` } : {})}>
       {bronFilter && bronnen.length > 1 ? (
         <div className="chips" role="group" aria-label="Filter op bron">
           {["alle", ...bronnen].map((b) => (
@@ -297,7 +304,7 @@ export function VideoGrid({
       {film && !toonFeed ? (
         <Foutgrens code="CLIENT_FILMPJES" herstel={FilmpjeSpeler.herstel}><Suspense fallback={null}>
           <FilmpjeSpeler key={videoSlug(film)} v={film} gestart={gestart} opener={opener.current}
-            onStart={() => setGeladen(video)} onClose={onCloseFeed} />
+            onStart={() => setGeladen(video)} onClose={onCloseFeed} sluitVideoBijTerug={sluitVideoBijTerug} />
         </Suspense></Foutgrens>
       ) : null}
       {toonFeed ? (
@@ -308,7 +315,10 @@ export function VideoGrid({
             cat={cat}
             start={start}
             startGepauzeerd={startGepauzeerd}
+            vanafKaart={!!opener.current}
+            miniatuur={miniatuur}
             onClose={onCloseFeed}
+            sluitVideoBijTerug={sluitVideoBijTerug}
             groups={groups}
             onGroup={(g) => {
               setBron("alle");

@@ -127,7 +127,7 @@ export default function App() {
   const lijstPlek = useRef({ view: route.view, y: 0 });
   const bewaarLijstPlek = useCallback(() => { lijstPlek.current.y = window.scrollY; }, []);
   const meetVoorScroll = useRef<(dy: number, doelkaart?: HTMLElement) => void>();
-  const geveegd = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
+  const { geveegd, sluitVideoBijTerug } = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
 
   const geopendeHerhaalrij = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -487,6 +487,7 @@ export default function App() {
                 naKlik={!!route.video && route.video === gekozenVideo.current}
                 onOpen={(slug) => openFeed("filmpjes", slug)}
                 onCloseFeed={() => closeFeed("filmpjes")}
+                sluitVideoBijTerug={sluitVideoBijTerug}
               />
             </Suspense></Foutgrens>
             <Footer />

@@ -7,6 +7,7 @@ import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
 import { DUUR, animeer, kanOvergang, metOvergang } from "./beweging";
 import { wisselRichting } from "./tabs";
 import { kaartReis, laadDetail } from "./app-detail";
+import type { SluitVideoBijTerug } from "./feedsluiten";
 
 export type AppRoute = Route & { gedeeldeDag?: string };
 export function huidigeRoute(): AppRoute {
@@ -39,6 +40,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
   routeRef.current = route;
 
   const geveegd = useRef(false);
+  const sluitVideoBijTerug = useRef<SluitVideoBijTerug>();
   useEffect(() => {
     ruimOudeFocusKeuzeOp(browserStorage());
     stuurOudeBerichtlinkDoor();
@@ -46,12 +48,15 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     let vorigeHash = window.location.hash;
     let vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
     let actief = true;
-    const volgRoute = async (handmatig = false, alGeanimeerd = false) => {
+    let annuleerVideoSluiten: (() => void) | undefined;
+    const volgRoute = async (handmatig = false, alGeanimeerd = false, browserNavigatie = false) => {
       const urlNu = window.location.pathname + window.location.search + window.location.hash;
       if (!actief || (!handmatig && vorigeUrl === urlNu)) return;
       const vorigeBerichtpad = vorigeUrl.startsWith("/bericht/");
       vorigeUrl = urlNu;
       const nummer = ++volgnummer;
+      annuleerVideoSluiten?.();
+      annuleerVideoSluiten = undefined;
       if (stuurOudeBerichtlinkDoor()) vorigeUrl = window.location.pathname + window.location.search + window.location.hash;
       volgZoekroute(vorigeHash, vorigeBerichtpad);
       const next = huidigeRoute();
@@ -74,6 +79,17 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
         setFocusKey(back);
         setRoute(next);
       };
+      if (browserNavigatie && !alGeanimeerd && prev.video && next.view === "filmpjes" && !next.video && sluitVideoBijTerug.current) {
+        let afgerond = false;
+        const annuleer = sluitVideoBijTerug.current(() => {
+          afgerond = true;
+          if (nummer !== volgnummer) return;
+          annuleerVideoSluiten = undefined;
+          flushSync(update);
+        });
+        if (!afgerond) annuleerVideoSluiten = annuleer;
+        return;
+      }
       if (alGeanimeerd && (openen || sluiten)) flushSync(update);
       else if (kanOvergang(prev, next, veeg)) {
         const reis = kaartReis(next.selected ?? back, openen);
@@ -95,7 +111,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     const onHash = (e: Event) => { void volgRoute(!e.isTrusted); };
     // Terug naar een URL met een andere querystring geeft in Chromium alleen popstate.
     // Veegt het toestel zelf al terug (iOS, Android), dan animeren we niet nog een keer.
-    const onPop = (e: PopStateEvent) => queueMicrotask(() => { void volgRoute(false, !!e.hasUAVisualTransition); });
+    const onPop = (e: PopStateEvent) => queueMicrotask(() => { void volgRoute(false, !!e.hasUAVisualTransition, true); });
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
     return () => {
@@ -106,7 +122,7 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
     };
   }, [setFocusKey, setRoute, volgZoekroute, bewaarLijstPlek, meetVoorScroll]);
 
-  return geveegd;
+  return { geveegd, sluitVideoBijTerug };
 }
 
 export function useRubriekAnimatie(route: AppRoute) {
