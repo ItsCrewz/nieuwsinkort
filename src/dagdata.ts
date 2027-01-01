@@ -386,7 +386,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
   // C2 (#2712, rework 2): ontbreekt verse KV-data en is de statische data verouderd, dan geen stille 200: de header maakt dat herkenbaar (een 503 zou ook lokale/KV-loze setups breken);
   // de client controleert de ouderdom zelf (`dataVerouderd`) en toont de waarschuwing.
   const verouderd = dataVerouderd(out);
-  const tag = await etag(body), kop = { ...kopMet(eind), ...(verouderd ? { "X-Data-Verouderd": "1" } : {}) };
+  // Terugval (geen bruikbare uurdata of verouderd) mag een goede dagcache niet vervangen (dagdataEdge).
+  const tag = await etag(body), kop = { ...kopMet(eind), ...(verouderd ? { "X-Data-Verouderd": "1" } : {}), ...(!H || dataVerouderd(H) ? { "X-Data-Terugval": "1" } : {}) };
   if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });
   return new Response(body, { headers: { ...kop, ETag: tag } });
 };
@@ -402,6 +403,9 @@ const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r:
 const antwoord = (status: number, body: string | null, h: Headers | [string, string][]) => new Response(status === 304 || status === 204 ? null : body, { status, headers: h });
 // Eigen verlooptijden: na X-Edge-Tot kan tot X-Edge-Hard het vorige antwoord nog als terugval dienen.
 const EDGE_TOT = "X-Edge-Tot", EDGE_HARD = "X-Edge-Hard", EDGE_CC = "X-Edge-Cc";
+const isTerugval = (h: Headers) => h.has("X-Data-Terugval") || h.has("X-Data-Verouderd");
+// De browser krijgt geen swr: /data.json mag niet achterlopen op de detailpagina, die dezelfde edgecache leest.
+const browserCc = (cc: string, rest: number) => `public, max-age=${Math.min(Number(/(?:^|, *)max-age=(\d+)/i.exec(cc)?.[1] || 0), rest)}, s-maxage=${rest}, must-revalidate`;
 
 export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => {
   const { request } = ctx;
@@ -446,15 +450,16 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     const h = new Headers(g.headers);
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
-    try { await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
+    try {
+      if (isTerugval(h)) {
+        const oud = await cache.match(sleutel);
+        if (oud && !isTerugval(oud.headers) && nu < Number(oud.headers.get(EDGE_HARD))) return;
+      } await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
   };
   const naarClient = (hit: Response, body: string, rest: number) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
     for (const k of [EDGE_TOT, EDGE_HARD, EDGE_CC]) h.delete(k);
-    if (cc) {
-      const browser = Number(/(?:^|, *)max-age=(\d+)/i.exec(cc)?.[1] || 0);
-      h.set("Cache-Control", `public, max-age=${Math.min(browser, rest)}, s-maxage=${rest}, must-revalidate`);
-    }
+    if (cc) h.set("Cache-Control", browserCc(cc, rest));
     return uitCache(new Response(null, { status: hit.status, headers: h }), body);
   };
   let terugval: { hit: Response; body: string; hard: number } | undefined;
@@ -478,11 +483,14 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (oud) return oud;
     throw e;
   }
-  if (g.status >= 500) {
+  // Bij een fout of terugval gaat een nog bruikbaar vorig antwoord voor.
+  if (g.status >= 500 || (isTerugval(new Headers(g.headers)) && terugval && !isTerugval(terugval.hit.headers))) {
     const oud = verouderd();
     if (oud) return oud;
   }
   const res = antwoord(g.status, g.body, g.headers);
+  const cc = res.headers.get("Cache-Control");
+  if (variant === "live" && cc?.includes("s-maxage")) res.headers.set("Cache-Control", browserCc(cc, Number(/s-maxage=(\d+)/i.exec(cc)![1])));
   if (maker && variant === "statisch") {
     const opslaan = bewaar(g);
     if (ctx.waitUntil) ctx.waitUntil(opslaan); else await opslaan;

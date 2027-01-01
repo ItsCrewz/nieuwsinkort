@@ -1,0 +1,1 @@
+- Bij tijdelijke opslaguitval blijft de laatst goede dagpagina staan, en de nieuwslijst loopt in de browser niet meer achter op de artikelpagina (#1683).
