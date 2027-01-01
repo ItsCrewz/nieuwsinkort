@@ -30,6 +30,6 @@ await controleer("/bronnen.json", 200, /"/);
 await controleer("/samenvatting", 415, /JSON/, { method: "POST" });
 await controleer("/meer", 400, /geen sleutel/);
 for (const pad of ["/bestaatniet-xyz", "/404", "/feed", "/manifest.json", "/onbekend/diep"]) {
-  await controleer(pad, 404, /Deze pagina bestaat niet/);
+  await controleer(pad, 404, /<h1>Deze pagina is zoekgeraakt<\/h1>/);
 }
 process.exitCode = fouten ? 1 : 0;
