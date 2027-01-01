@@ -3,12 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2025-07-01"
 workers_dev = false  # geen workers.dev-subdomein op dit account; handmatig starten gaat via de site (/uur/run)
 
-# Elk kwartier (bronnen in tiers, zie worker/src/tier.ts). Cron is UTC: 04–22 UTC dekt 06:00–23:00 Amsterdam in zomer- én wintertijd;
-# de code slaat de uren buiten 06–23 Amsterdam-tijd over.
+# Elk kwartier. Vanaf 00:00 UTC verwerkt de Worker alleen wachtende linkkaarten tot 06:00 Amsterdam.
+# De gewone nieuwsrun blijft vanaf 06:00 Amsterdam draaien.
 [triggers]
-crons = ["*/15 4-22 * * *"]
+crons = ["*/15 0-22 * * *"]
 
-# Optioneel Worker-secret: OPENROUTER_API_KEY (gratis reserve voor samenvattingen).
+# Optionele Worker-secrets: ZAI_API_KEY en OPENROUTER_API_KEY (gratis reserve voor samenvattingen).
 [vars]
 SITE = "https://nieuwsinkort.pages.dev"
 MODEL = "@cf/google/gemma-4-26b-a4b-it"

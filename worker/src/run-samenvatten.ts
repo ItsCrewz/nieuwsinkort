@@ -36,6 +36,7 @@ import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
 import { zuiverSom } from "./somcheck";
 import { herindeelSport, sportCatItem } from "./sportcat";
 import { BEKENDMAKING_HINTS, NEWS_CATS, NIET_ALS_NIEUWS } from "./state";
+import { AFKEUR_WACHT_MS, magHerkansen } from "./samenvat-wachtrij";
 import { bruikbareInvoer, isWeigering } from "./weigering";
 
 export async function kandidaten(c: RunCtx) {
@@ -416,14 +417,23 @@ export async function samenvattingen(c: RunCtx) {
           if (afgekeurdeVersie) st.somAfgekeurdBron[k.key] = afgekeurdeVersie;
           else delete st.somAfgekeurdBron[k.key];
         }
+        if (st.somHerkansd?.[oud]) st.somHerkansd[k.key] = true;
+        delete st.somHerkansd?.[oud];
         delete st.somAfgekeurd[oud];
         delete st.somAfgekeurdBron[oud];
       }
     }
     const opgegeven = (k: Cluster) => {
-      if (!st.somAfgekeurd![k.key]) return false;
+      const at = st.somAfgekeurd![k.key];
+      if (!at) return false;
+      if (now - at >= AFKEUR_WACHT_MS) {
+        delete st.somAfgekeurd![k.key];
+        delete st.somAfgekeurdBron![k.key];
+        delete st.somHerkansd?.[k.key];
+        return false;
+      }
       const vorige = st.somAfgekeurdBron![k.key];
-      if (vorige) {
+      if (vorige && !c.nacht) {
         const v = vergelijkBron(vorige, bronVersieVan(c, k));
         if (v.rss || v.art.length) {
           delete st.somAfgekeurd![k.key];
@@ -434,6 +444,7 @@ export async function samenvattingen(c: RunCtx) {
       return true;
     };
     c.opgegeven = opgegeven;
+    c.magHerkansen = (k) => magHerkansen(st, k.key, c.linkkaarten?.heeft(k), now);
     const ruweSumOf = (k: Cluster) => {
       const eerste = k.c[0];
       if (eerste && alleenTekst(eerste.href)) {
@@ -502,9 +513,9 @@ export async function samenvattingen(c: RunCtx) {
     const ketenStand = somStand(st.llm!, groqChat, U), ketenVoor = kopieStand(ketenStand);
     c.ketenStand = ketenStand;
     c.ketenVoor = ketenVoor;
-    const usage: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llmTimeoutMs: llmTimeoutMs(env.LLM_TIMEOUT_MS), llm: { sleutel: env.GROQ_API_KEY, openrouterSleutel: env.OPENROUTER_API_KEY, mistralSleutel: env.MISTRAL_API_KEY, mistralMaandTokens: env.MISTRAL_MAAND_TOKENS, mistralTussenpoos: env.MISTRAL_TUSSENPOOS_MS, state: ketenStand,
+    const usage: Usage = { neurons: 0, calls: 0, fails: 0, inTok: 0, outTok: 0, llmTimeoutMs: llmTimeoutMs(env.LLM_TIMEOUT_MS), llm: { sleutel: env.GROQ_API_KEY, openrouterSleutel: env.OPENROUTER_API_KEY, zaiSleutel: env.ZAI_API_KEY, mistralSleutel: env.MISTRAL_API_KEY, mistralMaandTokens: env.MISTRAL_MAAND_TOKENS, mistralTussenpoos: env.MISTRAL_TUSSENPOOS_MS, state: ketenStand,
       openrouterOpslag: env.OPENROUTER_API_KEY ? openRouterOpslag(c.opslag, st.llm![OPENROUTER_TELLER]) : undefined,
-      wacht: env.OPENROUTER_API_KEY ? { totaal: 0, verzoekenOver: MAX_EXTERNE_VERZOEKEN_PER_RUN } : undefined } };
+      wacht: env.OPENROUTER_API_KEY || env.ZAI_API_KEY ? { totaal: 0, verzoekenOver: MAX_EXTERNE_VERZOEKEN_PER_RUN } : undefined } };
     c.usage = usage;
     c.llmKlaar = null;
     c.runner.llmBewaar = async () => { await c.runner.bewaarLlmDo(tel, ketenVoor, ketenStand, c.llmKlaar); };
@@ -518,10 +529,10 @@ export async function samenvattingen(c: RunCtx) {
     }).map((k) => k.key));
     c.geweigerd = geweigerd;
     // bruikbareInvoer-check verschoven naar budget() zodat lege-RSS-clusters eerst Jina-tekst kunnen ophalen (#2512)
-    const todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && !opgegeven(k));
+    const todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && (!opgegeven(k) || c.magHerkansen?.(k)));
     c.todo = todo;
     c.herberekenTodo = () => {
-      c.todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && !opgegeven(k));
+      c.todo = c.clusters.filter((k) => !sumOf(k) && !geweigerd.has(k.key) && k.cat !== "politiek" && (!opgegeven(k) || c.magHerkansen?.(k)));
     };
     if (c.routineClusters?.length) {
       neemGewijzigdeRoutineOver(c);
@@ -714,13 +725,13 @@ export async function budget(c: RunCtx) {
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};
     bijwerkGezien(st.aiGezien, todoAI.map((k) => k.key), now);
-    const bundel = bundelBeslis(st.aiGezien, pick.map((k) => k.key), now, interval, force);
+    const bundel = bundelBeslis(st.aiGezien, pick.map((k) => k.key), now, interval, force || !!c.nacht);
     c.bundel = bundel;
     const groups: Cluster[][] = [];
     if (!bundel.uitgesteld) for (const lijst of [pick.filter((k) => !!oudeCache(k)), pick.filter((k) => !oudeCache(k))]) {
       for (let i = 0; i < lijst.length; i += BATCH) groups.push(lijst.slice(i, i + BATCH));
     }
-    const reserve = !!(env.GROQ_API_KEY || env.OPENROUTER_API_KEY);
+    const reserve = !!(env.GROQ_API_KEY || env.ZAI_API_KEY || env.OPENROUTER_API_KEY || env.MISTRAL_API_KEY);
     const doGroup = async (g: Cluster[]) => {
       if (c.tijdelijk) return;
       // Cloudflare op of eigen budget bereikt: met Groq of OpenRouter gaat de externe keten door (kost geen neuronen).
@@ -732,7 +743,13 @@ export async function budget(c: RunCtx) {
         const invoer = g.map((k, i) => toIn(k, i + 1));
         const bestaand = new Map<number, Sum>();
         g.forEach((k, i) => { const s = oudeCache(k); if (s) bestaand.set(i + 1, s); });
-        const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval, ...(bestaand.size ? { bestaand } : {}) });
+        const zonderHerpoging = new Set<number>();
+        g.forEach((k, i) => {
+          if (!c.magHerkansen?.(k)) return;
+          (st.somHerkansd ||= {})[k.key] = true;
+          zonderHerpoging.add(i + 1);
+        });
+        const res = await summarizeMetVerificatie(env.AI, modelNu(), invoer, usage, { afgekeurd, controleUitval, zonderHerpoging, ...(bestaand.size ? { bestaand } : {}) });
         const verwijderOude = (k: Cluster) => {
           const oud = ruweCache(k);
           if (oud) for (const [id, s] of Object.entries(st.sums)) if (s === oud) delete st.sums[id];
@@ -747,12 +764,15 @@ export async function budget(c: RunCtx) {
           }
           if (afgekeurd.has(i + 1)) {
             st.somAfgekeurd![k.key] = now; // geen som bewaren; valt terug op oorspronkelijke kop ("Lees bij <uitgever>")
-            (st.somAfgekeurdBron ||= {})[k.key] = bronVersieVan(c, k);
+            if (!c.nacht || !st.somAfgekeurdBron?.[k.key]) (st.somAfgekeurdBron ||= {})[k.key] = bronVersieVan(c, k);
             if (c.herzienClusters?.has(k.key) || oudeCache(k)) verwijderOude(k);
             return;
           }
           const s = res.get(i + 1);
           if (!s) return;
+          delete st.somAfgekeurd?.[k.key];
+          delete st.somAfgekeurdBron?.[k.key];
+          delete st.somHerkansd?.[k.key];
           if (isWeigering(s) || s.geenNieuws) geweigerd.add(k.key); // bewaren als blokkade, zodat volgende runs geen nieuwe AI-aanroep doen
           const id = k.key;
           const bt = c.bronTekstVan ? c.bronTekstVan(k) : `${invoer[i].titels.join(" ")} ${invoer[i].tekst}`;
@@ -791,7 +811,7 @@ export async function budget(c: RunCtx) {
     };
     for (const groep of groups) await doGroup(groep);
     bijwerkGezien(st.aiGezien, todoAI.filter((k) => !sumOf(k)).map((k) => k.key), now);
-    if (st.herzien) {
+    if (st.herzien && !c.nacht) {
       const wachtend = new Set(c.clusters.filter((k) => st.herzien![k.key] && !sumOf(k)).map((k) => k.key));
       for (const sleutel of Object.keys(st.herzien)) if (!wachtend.has(sleutel)) delete st.herzien[sleutel];
       if (!wachtend.size) delete st.herzien;

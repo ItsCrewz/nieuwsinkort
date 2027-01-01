@@ -26,6 +26,8 @@ import { leesVerder, weer } from "./run-uitleg";
 import { wegschrijven, kvOpslaan } from "./run-opslaan";
 import type { RunCtx } from "./run-ctx";
 import type { State } from "./state";
+import { nachtSamenvatten } from "./run-nacht";
+import { cronSoort } from "./samenvat-wachtrij";
 
 export type { Env } from "./basis";
 export { haalArtikelBatches } from "./ophalen";
@@ -62,6 +64,7 @@ export class Runner extends DurableObject<Env> {
     if (u.pathname === "/info") return Response.json({ vooraf: (await this.ctx.storage.get<any>("vooraf"))?.laatst ?? null, tellers: (await this.ctx.storage.get<unknown[]>("tellers")) || [] });
     if (u.pathname !== "/run") return new Response("onbekend", { status: 404 });
     const force = u.searchParams.get("force") === "1", geplandP = u.searchParams.get("gepland"), geplandTijd = geplandP && /^\d{10,15}$/.test(geplandP) ? +geplandP : undefined;
+    const nacht = geplandTijd !== undefined && cronSoort(geplandTijd) === "nacht";
     // Reserveer vóór de run; gelijktijdige force-verzoeken mogen niet door de limiet glippen.
     const nu = Date.now();
     const tel = maakTel(this.env.NIEUWS, this.ctx.storage);
@@ -70,6 +73,7 @@ export class Runner extends DurableObject<Env> {
       const laatst = await opslag.get<number>("laatsteRun");
       if (force && laatst !== undefined && nu - laatst < 10 * 60e3) return "te-snel" as const;
       if (!await neemSlot(opslag, nu)) return "bezig" as const;
+      if (nacht) return 15;
       await opslag.put("laatsteRun", nu);
       // interval uit de werkelijke afstand tussen geplande runs; een handmatige (force)run hergebruikt het laatste interval en verschuift de meting niet
       let interval = (await opslag.get<number>("runInterval")) ?? 60;
@@ -214,6 +218,7 @@ export class Runner extends DurableObject<Env> {
   /** Een run: de fases delen één context (RunCtx) en lopen na elkaar; gedrag ongewijzigd (#303). */
   private async runBinnen(force: boolean, interval: number, tel: Tel, geplandTijd: number | undefined, meldBronfouten: (fouten: Bronfout[]) => void) {
     const c = { runner: this, force, interval, tel, geplandTijd, meldBronfouten } as unknown as RunCtx;
+    if (geplandTijd !== undefined && cronSoort(geplandTijd) === "nacht") return nachtSamenvatten(c, this.env);
     await voorbereiden(c, this.env);
     await jobs(c);
     await bronstats(c);
@@ -251,8 +256,7 @@ async function toegelaten(req: Request, sleutel?: string): Promise<boolean> {
 // ---------------------------------------------------------------- worker
 export default {
   async scheduled(ev: ScheduledController, env: Env, _ctx: ExecutionContext) {
-    const h = ams(ev.scheduledTime).h;
-    if (h < 6 || h > 23) { console.log(`skipped: buiten venster 06-23 Amsterdam (uur=${h})`); return; } // cron draait in UTC; dit houdt het op 06:00–23:00 Amsterdam (zomer- en wintertijd)
+    if (cronSoort(ev.scheduledTime) === "pauze") { console.log(`skipped: buiten cronvenster (uur=${ams(ev.scheduledTime).h})`); return; }
     const stub = env.RUNNER.get(env.RUNNER.idFromName("runner"));
     try {
       const r = await stub.fetch(`https://do/run?gepland=${ev.scheduledTime}`);

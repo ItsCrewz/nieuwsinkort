@@ -20,10 +20,10 @@ async function draai(tijd: number, antwoord: Response) {
   return { logs, warns, aanroepen };
 }
 
-await t("buiten het venster (05:xx wintertijd): skipped-log en geen DO-aanroep", async () => {
-  const r = await draai(winter(5, 15), Response.json({ ok: true }));
+await t("vóór de UTC-reset (00:xx wintertijd): skipped-log en geen DO-aanroep", async () => {
+  const r = await draai(winter(0, 15), Response.json({ ok: true }));
   assert.equal(r.aanroepen, 0);
-  assert.ok(r.logs.some((s) => s.startsWith("skipped: buiten venster 06-23 Amsterdam (uur=5)")));
+  assert.ok(r.logs.some((s) => s.startsWith("skipped: buiten cronvenster (uur=0)")));
 });
 
 await t("in het venster (06:00) roept de DO aan, zonder skipped-log", async () => {

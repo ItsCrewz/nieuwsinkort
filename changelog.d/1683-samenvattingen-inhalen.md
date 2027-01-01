@@ -1,0 +1,1 @@
+- OpenRouter probeert bij tijdelijke drukte het volgende gratis model. Z.AI is een extra reserve na Groq. Linkkaarten krijgen zo nodig één vervroegde herkansing met feitencontrole en kunnen na de UTC-budgetreset ook 's nachts een samenvatting krijgen. (#1683, #1769)

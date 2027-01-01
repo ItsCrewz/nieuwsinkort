@@ -173,32 +173,55 @@ try {
   assert.equal(ruimteVoor([aanbieder], state, verzoek, nu), true);
   await draai(state);
 
+  // Een losse 429 koelt alleen dat model af, ook bij een uitgeput minuutvenster van de aanbieder.
+  {
+    const stand: LlmState = {};
+    let keren = 0;
+    antwoord = (_url, model) => model === modellen[0] && keren++ === 0
+      ? new Response(null, { status: 429, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String((nu + 30_000) / 1000) } })
+      : ok();
+    verzoeken.length = 0;
+    await draai(stand);
+    await draai(stand);
+    assert.deepEqual(verzoeken, [modellen[0], modellen[1], modellen[1]]);
+    nu += 60_000;
+    await draai(stand);
+    assert.equal(verzoeken.at(-1), modellen[0]);
+  }
+
   for (const fout of [
     () => new Response(null, { status: 429 }),
-    () => new Response(null, { status: 402 }),
     () => Response.json({ error: { code: 429 } }),
-    () => Response.json({ choices: [{ error: { code: 402 }, finish_reason: "error", message: { content: "gedeeltelijk antwoord" } }] }),
-  ]) {
+    () => Response.json({ error: { code: 429, message: "Limiet free-models-per-day" } }, { status: 429 }),
+    () => new Response(null, { status: 429, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String((Math.floor(nu / 86_400_000) + 1) * 86_400_000) } }),
+  ].map((fout, idx) => ({ fout, modellen: idx < 2 ? modellen : modellen.slice(0, 1) }))) {
     const stand: LlmState = {};
     usage.llm = { openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: stand, wacht };
-    antwoord = (url) => url === urlOpenRouter ? fout() : ok("mistral");
+    antwoord = (url) => url === urlOpenRouter ? fout.fout() : ok("mistral");
     verzoeken.length = 0;
     assert.equal(await vraag(), "mistral");
     assert.equal(ruimteVoor([aanbieder], stand, verzoek, nu), false);
-    // De blokkade blijft ook behouden wanneer de Runner alleen het verschil van een afgebroken run opslaat.
+    // De dagblokkade blijft behouden wanneer de Runner alleen het verschil van een afgebroken run opslaat.
     usage.llm.state = telOp({}, verschilStand({}, kopieStand(stand)));
     assert.equal(await vraag(), "mistral");
-    assert.deepEqual(verzoeken, [modellen[0], ...Array(2).fill("https://api.mistral.ai/v1/chat/completions")]);
-    nu += 86_400_000;
+    assert.deepEqual(verzoeken, [...fout.modellen, urlMistral, urlMistral]);
+    nu = (Math.floor(nu / 86_400_000) + 1) * 86_400_000;
     antwoord = () => ok();
     assert.equal(await vraag(), "antwoord");
     assert.equal(verzoeken.at(-1), modellen[0]);
   }
 
-  for (const { status, tijdelijkeFout } of [
-    { status: 429, tijdelijkeFout: true },
-    { status: 402, tijdelijkeFout: false },
-  ]) {
+  {
+    const stand: LlmState = {};
+    antwoord = (_url, model) => model === modellen[0]
+      ? Response.json({ choices: [{ error: { code: 402 }, finish_reason: "error", message: { content: "gedeeltelijk antwoord" } }] })
+      : ok();
+    verzoeken.length = 0;
+    assert.equal(await draai(stand), "antwoord");
+    assert.deepEqual(verzoeken, modellen.slice(0, 2));
+  }
+
+  for (const tijdelijkeFout of [true, false]) {
     let bewaard: Teller | undefined, schrijfpogingen = 0;
     usage.llm = {
       openrouterSleutel: sleutel, mistralSleutel: "voorbeeld-mistral", state: {}, wacht,
@@ -210,7 +233,8 @@ try {
         return nieuw;
       },
     };
-    antwoord = (url) => url === urlOpenRouter ? new Response(null, { status }) : ok("mistral");
+    antwoord = (url) => url === urlOpenRouter
+      ? Response.json({ error: { message: "free-models-per-day" } }, { status: 429 }) : ok("mistral");
     verzoeken.length = 0;
     assert.equal(await vraag(), "mistral");
     assert.deepEqual(verzoeken, [modellen[0], urlMistral]);

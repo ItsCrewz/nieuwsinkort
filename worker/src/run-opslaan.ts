@@ -9,20 +9,27 @@ import { MEER_MIN_MS, bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, p
 import { uurSleutel, voorafTeller } from "./runslot";
 import { hash } from "./state";
 import { videomoment, zonderGisteren } from "./videomoment";
+import { AFKEUR_WACHT_MS } from "./samenvat-wachtrij";
 import { isWeigering } from "./weigering";
 
+export function bewaarRunVerbruik(c: RunCtx) {
+  const { st, now, usage, ketenVoor, ketenStand } = c;
+  st.stAt = now;
+  telOp(st.llm!, verschilStand(ketenVoor, ketenStand)); // alleen het eigen verschil
+  c.llmKlaar = { stAt: now, llm: JSON.stringify(st.llm) };
+  st.neurons += usage.neurons; st.calls += usage.calls;
+  st.inTok = (st.inTok || 0) + usage.inTok; st.outTok = (st.outTok || 0) + usage.outTok;
+  st.geschat = (st.geschat || 0) + (usage.geschat || 0); st.foutN = (st.foutN || 0) + (usage.foutN || 0);
+}
+
 export async function wegschrijven(c: RunCtx) {
-    const { FACTOR, T0, T1, U, W, artErr, bronTier, bronstats, bundel, cands, dF, diepN, diepRun, env, fOut, fg, gehaaldYt, groqChatKey, interval, items, jLinks, ketenStand, ketenVoor, mc, meer, meerKeys, model, modelsUsed, nCovered, nodig, now, ogLinks, ogOnbekend, opslag, results, runBudget, runsLeft, st, stat, tier, usage, vd, xDiagnose, ytDiag, ytGeblokkeerd, ytToegestaan, ytWeggelaten } = c;
+    const { FACTOR, T0, T1, U, W, artErr, bronTier, bronstats, bundel, cands, dF, diepN, diepRun, env, fOut, fg, gehaaldYt, groqChatKey, interval, items, jLinks, mc, meer, meerKeys, model, modelsUsed, nCovered, nodig, now, ogLinks, ogOnbekend, opslag, results, runBudget, runsLeft, st, stat, tier, usage, vd, xDiagnose, ytDiag, ytGeblokkeerd, ytToegestaan, ytWeggelaten } = c;
     // ---- wegschrijven
-    st.stAt = now;
-    telOp(st.llm!, verschilStand(ketenVoor, ketenStand)); // alleen het eigen verschil, niet de meegenomen Function-stand
-    c.llmKlaar = { stAt: now, llm: JSON.stringify(st.llm) };
+    bewaarRunVerbruik(c);
     const groqVandaag = groqTokens(U, st.llm, (await env.NIEUWS.get(groqChatKey, "json").catch(() => { console.error("opslaan: KV Groq-teller lezen mislukt"); return null; })) as LlmState | null);
-    st.neurons += usage.neurons; st.calls += usage.calls;
-    st.inTok = (st.inTok || 0) + usage.inTok; st.outTok = (st.outTok || 0) + usage.outTok; st.geschat = (st.geschat || 0) + (usage.geschat || 0); st.foutN = (st.foutN || 0) + (usage.foutN || 0);
     const out = {
       datum: datumNL(now), gegenereerd: new Date(now).toISOString(), weer: W.weer, filmpjes: fOut, ...(env.YOUTUBE_API_KEY ? { artikelVideos: c.artikelVideos || [] } : {}), items, bronstats, meerKeys, ytGeblokkeerd,
-      meta: { tier: bronTier, xFouten: xDiagnose, ytStoring: c.ytStoring, ytFeeds: gehaaldYt.filter((r) => r.ytPad).map((r) => ({ url: r.url, pad: r.ytPad })), bronnenOvergeslagen: vd.overgeslagen, fetcherHoofd: c.fetcherHoofd, kvWrites: 0, kvWritesRun: 0, kvWritesDag: 0, publiceerInterval: 10 as number | string, kvSleutels: [] as string[], kvWritesOg: 0, ogTreffers: ogLinks.length - ogOnbekend.length, ogNieuw: ogOnbekend.length, ytWeggelaten, ytControles: c.ytControles, ytDiag, model, routine: stat?.gegenereerd || null, nieuweSamenvattingen: Object.values(st.sums).filter((s) => s.at === now).length, kandidaten: cands.length, clusters: c.clusters.length + nCovered, alInRoutine: nCovered, items: items.length, ruw: items.filter((i) => i.ruw).length, quotaOp: c.quotaOut, aiStand: ["", "normaal", "zuinig", "krap", "op"][c.quotaOut ? 4 : tier()], aiModellen: [...modelsUsed], runBudget: Math.round(runBudget), runInterval: interval, runsLeft: Math.round(runsLeft * 100) / 100, runVol: c.runCapped, aiWachtend: bundel.uitgesteld ? bundel.wachtend : 0, aiGebundeld: bundel.uitgesteld, dubbeleFilmpjes: dF.removed, filmGroepNieuw: fg.nieuw, filmGroepAi: fg.aiCall, filmGroepUitgesteld: fg.uitgesteld, dubbelVoorbeelden: dF.groups.slice(0, 8), metFoto: items.filter((i) => i.beelden?.length).length, ogOpgehaald: ogLinks.length, leesVerder: { berichten: mc.length, metMeer: meerKeys.length, metUitleg: meerKeys.filter((k) => meer[k].uitleg).length, nieuweUitleg: c.diepNieuw, uitlegStop: c.diepStop, uitlegRunBudget: Math.round(diepRun), neuronenUitleg: Math.round(diepN), artikelenOpgehaald: nodig.length, artikelenMetTekst: c.artOk, artikelenZonderTekst: c.artFout, viaJina: c.artJina, jinaGeprobeerd: jLinks.length, artikelFouten: artErr }, neuronenRun: Math.round(usage.neurons), tokensRun: { in: usage.inTok, uit: usage.outTok }, aiGeschat: usage.geschat || 0, neuronenFoutRun: Math.round(usage.foutN || 0), aiTijdelijk: c.tijdelijk, quotaReden: c.quotaReden || null, neuronFactor: FACTOR, budgetDag: U, dag: { neuronen: Math.round(st.neurons), calls: st.calls, tokensIn: st.inTok, tokensUit: st.outTok, geschat: st.geschat, neuronenFout: Math.round(st.foutN || 0) }, neuronenVandaag: Math.round(st.neurons), neuronenVideo: Math.round(c.vidN), aiTokens: usage.aanbieders || {}, aiCalls: usage.calls, aiFouten: usage.fails, aiFoutenAanroep: usage.fAanroep || 0, aiFoutenOutput: usage.fOutput || 0, aiLaatsteFout: usage.laatsteFout || null, aiTerugval: usage.terugval || 0, aiTerugvalGroq: usage.terugvalGroq || 0, somAfgekeurd: usage.somAfgekeurd || 0, somHerpoging: usage.somHerpoging || 0, somOpgegeven: usage.somOpgegeven || 0, somOpgegevenOpen: Object.keys(st.somAfgekeurd!).length, groqTokensVandaag: groqVandaag, feeds: results.length, feedsFout: results.filter((r) => !r.ok).map((r) => `${r.url} ${r.err}`), msOphalen: T1 - T0, msTotaal: Date.now() - T0 },
+      meta: { tier: bronTier, xFouten: xDiagnose, ytStoring: c.ytStoring, ytFeeds: gehaaldYt.filter((r) => r.ytPad).map((r) => ({ url: r.url, pad: r.ytPad })), bronnenOvergeslagen: vd.overgeslagen, fetcherHoofd: c.fetcherHoofd, kvWrites: 0, kvWritesRun: 0, kvWritesDag: 0, publiceerInterval: 10 as number | string, kvSleutels: [] as string[], kvWritesOg: 0, ogTreffers: ogLinks.length - ogOnbekend.length, ogNieuw: ogOnbekend.length, ytWeggelaten, ytControles: c.ytControles, ytDiag, model, routine: stat?.gegenereerd || null, nieuweSamenvattingen: Object.values(st.sums).filter((s) => s.at === now).length, kandidaten: cands.length, clusters: c.clusters.length + nCovered, alInRoutine: nCovered, items: items.length, ruw: items.filter((i) => i.ruw).length, quotaOp: c.quotaOut, aiStand: ["", "normaal", "zuinig", "krap", "op"][c.quotaOut ? 4 : tier()], aiModellen: [...modelsUsed], runBudget: Math.round(runBudget), runInterval: interval, runsLeft: Math.round(runsLeft * 100) / 100, runVol: c.runCapped, aiWachtend: bundel.uitgesteld ? bundel.wachtend : 0, aiGebundeld: bundel.uitgesteld, dubbeleFilmpjes: dF.removed, filmGroepNieuw: fg.nieuw, filmGroepAi: fg.aiCall, filmGroepUitgesteld: fg.uitgesteld, dubbelVoorbeelden: dF.groups.slice(0, 8), metFoto: items.filter((i) => i.beelden?.length).length, ogOpgehaald: ogLinks.length, leesVerder: { berichten: mc.length, metMeer: meerKeys.length, metUitleg: meerKeys.filter((k) => meer[k].uitleg).length, nieuweUitleg: c.diepNieuw, uitlegStop: c.diepStop, uitlegRunBudget: Math.round(diepRun), neuronenUitleg: Math.round(diepN), artikelenOpgehaald: nodig.length, artikelenMetTekst: c.artOk, artikelenZonderTekst: c.artFout, viaJina: c.artJina, jinaGeprobeerd: jLinks.length, artikelFouten: artErr }, neuronenRun: Math.round(usage.neurons), tokensRun: { in: usage.inTok, uit: usage.outTok }, aiGeschat: usage.geschat || 0, neuronenFoutRun: Math.round(usage.foutN || 0), aiTijdelijk: c.tijdelijk, quotaReden: c.quotaReden || null, neuronFactor: FACTOR, budgetDag: U, dag: { neuronen: Math.round(st.neurons), calls: st.calls, tokensIn: st.inTok || 0, tokensUit: st.outTok || 0, geschat: st.geschat || 0, neuronenFout: Math.round(st.foutN || 0) }, neuronenVandaag: Math.round(st.neurons), neuronenVideo: Math.round(c.vidN), aiTokens: usage.aanbieders || {}, aiCalls: usage.calls, aiFouten: usage.fails, aiFoutenAanroep: usage.fAanroep || 0, aiFoutenOutput: usage.fOutput || 0, aiLaatsteFout: usage.laatsteFout || null, aiTerugval: usage.terugval || 0, aiTerugvalGroq: usage.terugvalGroq || 0, somAfgekeurd: usage.somAfgekeurd || 0, somHerpoging: usage.somHerpoging || 0, somOpgegeven: usage.somOpgegeven || 0, somOpgegevenOpen: Object.keys(st.somAfgekeurd!).length, groqTokensVandaag: groqVandaag, feeds: results.length, feedsFout: results.filter((r) => !r.ok).map((r) => `${r.url} ${r.err}`), msOphalen: T1 - T0, msTotaal: Date.now() - T0 },
     };
     c.out = out;
     // De inhoudshash volgt uitsluitend de oorspronkelijke selectie van vandaag.
@@ -38,16 +45,26 @@ export async function wegschrijven(c: RunCtx) {
       } catch { console.error("videomoment lezen mislukt"); }
     }
     // oude samenvattingen (niet meer in de feeds) opruimen
-    for (const [k, t] of Object.entries(st.somAfgekeurd!)) if (now - t >= 24 * 3600e3) delete st.somAfgekeurd![k];
+    for (const [k, t] of Object.entries(st.somAfgekeurd!)) if (now - t >= AFKEUR_WACHT_MS) delete st.somAfgekeurd![k];
     if (st.somAfgekeurdBron) for (const k of Object.keys(st.somAfgekeurdBron)) if (!st.somAfgekeurd![k]) delete st.somAfgekeurdBron[k];
+    if (st.somHerkansd) for (const k of Object.keys(st.somHerkansd)) if (!st.somAfgekeurd![k]) delete st.somHerkansd[k];
     const live = new Set(c.clusters.map((k) => k.key));
     for (const id of Object.keys(st.sums)) if (!live.has(id) && now - st.sums[id].at >= 24 * 3600e3) { delete st.sums[id]; }
     for (const [l, id] of Object.entries(st.links)) if (!st.sums[id]) delete st.links[l];
     for (const [h, id] of Object.entries(st.hashes!)) if (!st.sums[id] || now - st.sums[id].at >= 24 * 3600e3) delete st.hashes![h];
 }
 
+export async function bewaarRunState(c: RunCtx, schrijfKv: () => Promise<void>, hartslag: boolean, gedaan: () => void): Promise<void> {
+  const { opslag, st, vorigeDelen } = c;
+  const status = { volledig: true };
+  try { await schrijfState(opslag, st, vorigeDelen, status); gedaan(); }
+  catch { console.error("opslagfout state (DO)"); status.volledig = false; }
+  // Een onvolledige DO-stand heeft een volledige KV-kopie nodig, ook vóór de volgende hartslag.
+  if (hartslag || !status.volledig) { await schrijfKv(); gedaan(); }
+}
+
 export async function kvOpslaan(c: RunCtx) {
-    const { A, U, env, meer, momenten, now, opslag, out, st, stat, tel, vorigeDelen } = c;
+    const { A, U, env, meer, momenten, now, opslag, out, st, stat, tel } = c;
     // ---- KV alleen bij wijziging (of hartslag van 50 minuten); state staat primair in DO-opslag (#452)
     verwijderDumpertState(st);
     const ks: KvStand = (await opslag.get("kvstand")) || {}, wijz: KvStand = {};
@@ -82,14 +99,7 @@ export async function kvOpslaan(c: RunCtx) {
     const uurGelukt = await schrijfRun({ put: async (k: string, v: string) => {
       if (k === "uur") { if (schrijfUur) await kvPut("uur", v, uurH); }
       else if (k === "meer") { if (schrijfMeer) await kvPut("meer", v, meerH); }
-      else {
-        const status = { volledig: true };
-        try { await schrijfState(opslag, st, vorigeDelen, status); stateOpgeslagen = true; }
-        catch (x) { console.error("opslagfout state (DO)", x); status.volledig = false; }
-        // KV-kopie voor /samenvatting en terugdraaien: hooguit ±50 minuten oud; mislukte DO-write = altijd schrijven (de volgende run en /samenvatting hebben de neuronenstand nodig)
-        // ook bij een overgeslagen deel (geen st:at): de KV-kopie wint dan bij de volgende run, zie kvStateWint
-        if (schrijfStateKv || !status.volledig) { await kvPut("state", v, undefined); if (!stateOpgeslagen) stateOpgeslagen = true; /* KV-kopie bevat de llm-stand van deze run al */ }
-      }
+      else await bewaarRunState(c, () => kvPut("state", v, undefined), schrijfStateKv, () => { stateOpgeslagen = true; });
     } }, out, st, { datum: A.iso, gegenereerd: out.gegenereerd, items: meer }, async () => {
       // Eigen CPU/subrequest-budget voor video-samenvattingen na het nieuws.
       // teller per Amsterdams uur: bij runs elke 5 minuten niet bij elke run resetten

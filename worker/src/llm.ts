@@ -14,6 +14,8 @@ export type Aanbieder = { naam: string; modellen: string[]; limieten: { rpm: num
 export const MISTRAL_TUSSENPOOS = 1100, MAX_RETRY_AFTER = 5000;
 // Laat 30 van de 50 Free-subrequests over voor de rest van de uurrun.
 export const MAX_EXTERNE_VERZOEKEN_PER_RUN = 20;
+const MODEL_WACHT_MS = 60_000;
+const ZAI_MODELLEN = ["glm-4.7-flash", "glm-4.5-flash"];
 const OPENROUTER_GLM = "z-ai/glm-5.3:free";
 const OPENROUTER_MODELLEN = ["google/gemma-4-31b-it:free", OPENROUTER_GLM, "google/gemma-4-26b-a4b-it:free"];
 
@@ -27,19 +29,29 @@ export function retryAfterMs(waarde: string | null | undefined, nu: number): num
 }
 
 class HttpFout extends Error {
-  constructor(readonly status: number, readonly details: { code?: string; type?: string }, readonly retryAfter: string | null = null) { super(`AI-aanbieder HTTP ${status}`); }
+  constructor(readonly status: number, readonly details: { code?: string; type?: string }, readonly retryAfter: string | null = null, readonly daglimiet = false) { super(`AI-aanbieder HTTP ${status}`); }
 }
 
-async function httpFout(r: Response, sleutel: string): Promise<HttpFout> {
+function openRouterDaglimiet(r: Response, fout: any): boolean {
+  const bron = fout?.metadata?.limit_source;
+  if (typeof fout?.message === "string" && /free-models-per-day/i.test(fout.message)) return true;
+  if (bron === "openrouter_free_tier_per_day") return true;
+  // Ook minuutlimieten sturen Remaining: 0. De reset moet om 00:00 UTC vallen.
+  const headers = fout?.metadata?.headers;
+  const reset = Number(r.headers?.get("x-ratelimit-reset") ?? headers?.["X-RateLimit-Reset"]);
+  const ms = reset < 1e12 ? reset * 1000 : reset;
+  return (r.headers?.get("x-ratelimit-remaining") ?? String(headers?.["X-RateLimit-Remaining"])) === "0" &&
+    Number.isFinite(ms) && ms > 0 && ms % 86_400_000 === 0;
+}
+
+async function httpFout(r: Response, sleutel: string, router = false): Promise<HttpFout> {
   const details: { code?: string; type?: string } = {};
-  try {
-    const data: any = await r.json();
-    for (const veld of ["code", "type"] as const) {
-      const waarde = data?.error?.[veld];
-      if (typeof waarde === "string" && /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(waarde) && !waarde.includes(sleutel)) details[veld] = waarde;
-    }
-  } catch { /* Ongeldige of ontbrekende body: alleen de status loggen. */ }
-  return new HttpFout(r.status, details, r.headers?.get("retry-after") ?? null);
+  const fout = (await r.json().catch(() => null) as any)?.error;
+  for (const veld of ["code", "type"] as const) {
+    const waarde = String(fout?.[veld] ?? "");
+    if ((/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(waarde) || waarde === "1305") && !waarde.includes(sleutel)) details[veld] = waarde;
+  }
+  return new HttpFout(r.status, details, r.headers?.get("retry-after") ?? null, router && r.status === 429 && openRouterDaglimiet(r, fout));
 }
 
 function groqJson(model: string, v: Verzoek): boolean { return v.json && (model === "openai/gpt-oss-120b" || model === "openai/gpt-oss-20b"); }
@@ -54,6 +66,27 @@ export function groq(sleutel?: string): Aanbieder | undefined {
       const tekst = data?.choices?.[0]?.message?.content;
       if (typeof tekst !== "string" || !tekst.trim()) throw new Error("Leeg AI-antwoord");
       return { tekst, afgekapt: data?.choices?.[0]?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
+    } };
+}
+
+// Eén lopend verzoek per Worker, ook als de aanroeper al een timeout heeft gekregen.
+let zaiBezig = false;
+
+export function zai(sleutel?: string): Aanbieder | undefined {
+  if (!sleutel) return undefined;
+  return { naam: "zai", modellen: [...ZAI_MODELLEN], limieten: { rpm: 20, rpd: Infinity, tpm: Infinity, tpd: Infinity, tussenpoos: 3000 },
+    async call(model, v) {
+      if (!ZAI_MODELLEN.includes(model)) throw new Error("Z.AI-model niet toegestaan");
+      if (zaiBezig) throw new Error("Z.AI bezig");
+      zaiBezig = true;
+      try {
+        const r = await llmFetch("https://api.z.ai/api/paas/v4/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sleutel}`, "User-Agent": UA }, body: JSON.stringify({ model, messages: [{ role: "system", content: v.sys }, { role: "user", content: v.user }], max_tokens: v.maxTokens, temperature: 0.3, thinking: { type: "disabled" }, ...(v.json ? { response_format: { type: "json_object" } } : {}) }), signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS) });
+        if (!r.ok) throw await httpFout(r, sleutel);
+        const data: any = await r.json();
+        const tekst = data?.choices?.[0]?.message?.content;
+        if (typeof tekst !== "string" || !tekst.trim()) throw new Error("Leeg AI-antwoord");
+        return { tekst, afgekapt: data?.choices?.[0]?.finish_reason === "length", inTok: data?.usage?.prompt_tokens ?? Math.ceil((v.sys.length + v.user.length) / 3.5), outTok: data?.usage?.completion_tokens ?? Math.ceil(tekst.length / 3.5) };
+      } finally { zaiBezig = false; }
     } };
 }
 
@@ -74,13 +107,13 @@ export function openrouter(sleutel?: string, opslag?: OpenRouterOpslag): Aanbied
         }),
         signal: AbortSignal.timeout(v.timeoutMs ?? LLM_TIMEOUT_MS),
       });
-      if (r.status === 429 || r.status === 402) throw new HttpFout(r.status, {});
-      if (!r.ok) throw await httpFout(r, sleutel);
+      if (!r.ok) throw await httpFout(r, sleutel, true);
       const data: any = await r.json();
       const keuze = data?.choices?.[0];
       // OpenRouter kan fouten ook in de body van een HTTP 200 melden.
-      for (const code of [data?.error?.code, keuze?.error?.code]) {
-        if (code === 429 || code === "429" || code === 402 || code === "402") throw new HttpFout(Number(code), {});
+      for (const fout of [data?.error, keuze?.error]) {
+        const status = Number(fout?.code);
+        if (status === 429 || status === 402) throw new HttpFout(status, {}, null, status === 429 && openRouterDaglimiet(r, fout));
       }
       if (data?.error || keuze?.error || keuze?.finish_reason === "error") throw new Error("OpenRouter-antwoord mislukt");
       const tekst = keuze?.message?.content;
@@ -135,7 +168,27 @@ function reserveer(t: Teller, l: Aanbieder["limieten"], schatting: number, nu: n
   return true;
 }
 
-const dagblokkade = (e: unknown) => e instanceof HttpFout && (e.status === 429 || e.status === 402);
+const modelWacht = new WeakMap<LlmState, Map<string, number>>();
+const openRouter429 = new WeakMap<LlmState, { dag: string; modellen: Set<string> }>();
+const inAfkoeling = (a: Aanbieder, model: string, state: LlmState, nu: number) =>
+  (modelWacht.get(state)?.get(`${a.naam}:${model}`) ?? 0) > nu;
+
+function modelAfkoelen(a: Aanbieder, model: string, state: LlmState, nu: number) {
+  let stand = modelWacht.get(state);
+  if (!stand) modelWacht.set(state, stand = new Map());
+  stand.set(`${a.naam}:${model}`, nu + MODEL_WACHT_MS);
+}
+
+function openRouterOp(state: LlmState, model: string, dag: string, fout?: unknown): boolean {
+  let stand = openRouter429.get(state);
+  if (stand?.dag !== dag) openRouter429.set(state, stand = { dag, modellen: new Set() });
+  if (!(fout instanceof HttpFout) || fout.status !== 429) {
+    stand.modellen.delete(model);
+    return false;
+  }
+  stand.modellen.add(model);
+  return fout.daglimiet || OPENROUTER_MODELLEN.every((m) => stand.modellen.has(m));
+}
 const lokaleOpenRouterBlokkade = new WeakMap<LlmState, string>();
 
 // Past er nog een verzoek binnen de dag-, maand- en minuutlimieten van minstens één model? Zonder iets te reserveren of te wachten (voor de ene terugval, #431).
@@ -144,7 +197,7 @@ export function ruimteVoor(aanbieders: Aanbieder[], state: LlmState, v: Verzoek,
   return aanbieders.some((a) => a.modellen.some((model) => {
     const s = schatVerzoek(a, model, v), t = state[tellerSleutel(a, model)], vandaag = !!t && t.dag === dag;
     const maand = t?.maand === maandSleutel(a, dag) ? t.maandTokens || 0 : 0;
-    return s <= a.limieten.tpm && (!vandaag || (!t.dagOp && t.calls < a.limieten.rpd && t.tokens + s <= a.limieten.tpd)) && (a.limieten.maandTokens === undefined || maand + s <= a.limieten.maandTokens);
+    return !inAfkoeling(a, model, state, nu) && s <= a.limieten.tpm && (!vandaag || (!t.dagOp && t.calls < a.limieten.rpd && t.tokens + s <= a.limieten.tpd)) && (a.limieten.maandTokens === undefined || maand + s <= a.limieten.maandTokens);
   }));
 }
 
@@ -164,7 +217,7 @@ export async function ruimteVoorHerpoging(aanbieders: Aanbieder[], state: LlmSta
     const venster = stand.venster.filter((x) => x.tijd > nu - 60000);
     if (a.modellen.some((model) => {
       const schatting = schatVerzoek(a, model, v);
-      return !dagVol(stand, a.limieten, schatting) && !minuutVol(venster, a.limieten, schatting);
+      return !inAfkoeling(a, model, state, nu) && !dagVol(stand, a.limieten, schatting) && !minuutVol(venster, a.limieten, schatting);
     })) return true;
   }
   return false;
@@ -240,6 +293,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
   for (const a of aanbieders) for (const model of a.modellen) {
     if (geenVerzoekenOver()) break pogingen;
     modellen++;
+    if (inAfkoeling(a, model, state, klok())) { alleenVenster = false; continue; }
     const opslag = a.opslag;
     const schatting = schatVerzoek(a, model, v);
     const sleutel = tellerSleutel(a, model);
@@ -272,6 +326,7 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
       continue;
     }
     alleenVenster = false;
+    let dagOp = false;
     try {
       const antwoord = await metRetry(async () => {
         if (geenVerzoekenOver()) throw new Error("Budget voor externe AI-verzoeken uitgeput");
@@ -293,15 +348,24 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
           if (!reserveer(t, a.limieten, schatting, klok(), tijd)) throw new Error("AI-budget uitgeput");
           await slaap(tijd - klok());
         }
+        if (inAfkoeling(a, model, state, klok())) throw new Error("AI-model koelt af");
         if (wacht.verzoekenOver !== undefined) {
           if (geenVerzoekenOver()) throw new Error("Budget voor externe AI-verzoeken uitgeput");
           wacht.verzoekenOver--;
         }
         aangeroepen = true;
-        try { return await a.call(model, v); }
-        catch (e) {
-          if (gedeeld && dagblokkade(e)) {
-            const blokdag = utcDag(klok());
+        const gestart = klok();
+        try {
+          const antwoord = await a.call(model, v);
+          if (gedeeld && utcDag(gestart) === utcDag(klok())) openRouterOp(state, model, utcDag(gestart));
+          return antwoord;
+        } catch (e) {
+          if (e instanceof HttpFout && (gedeeld || a.naam === "zai") && (e.status === 429 || e.status === 402)) {
+            modelAfkoelen(a, model, state, klok());
+          }
+          const blokdag = utcDag(klok());
+          dagOp = gedeeld && utcDag(gestart) === blokdag && openRouterOp(state, model, blokdag, e);
+          if (dagOp) {
             // De keten stopt met OpenRouter zodra de daglimiet is gemeld, ook bij een opslagfout.
             if (opslag) {
               lokaleOpenRouterBlokkade.set(state, blokdag);
@@ -317,9 +381,8 @@ export async function keten(aanbieders: Aanbieder[], state: LlmState, v: Verzoek
           }
           throw e;
         }
-      }, { model, timer: wacht.timer, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => true, slaap, nu: klok,
+      }, { model, timer: wacht.timer, timeoutMs: v.timeoutMs ?? LLM_TIMEOUT_MS, magRetry: () => a.naam !== "zai", slaap, nu: klok,
         log: () => {}, onFout: (e, soort, duur) => {
-          const dagOp = gedeeld && dagblokkade(e);
           bijFout?.(a.naam, e);
           const melding = e instanceof Error ? e.message : "";
           const http = /^AI-aanbieder HTTP (\d{3})$/.exec(melding);

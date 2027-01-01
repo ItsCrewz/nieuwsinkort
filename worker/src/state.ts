@@ -22,6 +22,8 @@ export type State ={ officieleNeuronen?: number; /** dagmaximum primaire bronnen
   kortBasis?: string[];
   /** bronversie per geverifieerd routineartikel; na een wijziging neemt de Worker het artikel over */
   routineBron?: Record<string, { dag: string; bronVersie: import("./verificatie").BronVersie; gewijzigd?: boolean; cluster?: string }>;
+  /** Een vervroegde herkansing is al gebruikt voor deze afkeuringsperiode. */
+  somHerkansd?: Record<string, true>;
   /** bronversie van afgekeurde samenvattingen; bij bronwijziging opnieuw proberen */ somAfgekeurdBron?: Record<string, import("./verificatie").BronVersie>;
   /** lopende herzieningen, ook als de oude samenvatting is verwijderd */ herzien?: Record<string, { sinds: number; bronVersie: import("./verificatie").BronVersie }>;
   /** uitgebreide uitleg per bericht (sleutel = normLink van de eerste bron) */ diep?: Record<string, Diep & { at: number }> };

@@ -38,7 +38,7 @@ function maakAi(controle: "goed" | "uitval" | "afgekeurd" = "goed", prompts?: st
 }
 
 const st: any = { datum: "2026-12-30", neurons: 0, calls: 0, runs: 1, okAt: {}, hashes: {}, links: {}, sums: {}, llm: {}, art: {}, artJ: {} };
-async function draai(cands: Cand[], now: number, stand: any = st, cap = CAP, controle?: Parameters<typeof maakAi>[0], prompts?: string[]) {
+async function draai(cands: Cand[], now: number, stand: any = st, cap = CAP, controle?: Parameters<typeof maakAi>[0], prompts?: string[], linkkaarten?: { heeft: (k: { key: string }) => boolean }) {
   const c: any = {
     U: "2026-12-30", A: { iso: "2026-12-30" }, BUDGET: 9000, CAP: cap, force: true, interval: 60, model: "m", now, since: now - 24 * 3600e3, st: stand,
     env: {
@@ -46,7 +46,7 @@ async function draai(cands: Cand[], now: number, stand: any = st, cap = CAP, con
       FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async () => Response.json([]) }) },
     },
     tel: { opslag: {}, kv: {} }, runner: { bewaarLlmDo: async () => {} },
-    clusters: cluster(cands.map((x) => ({ ...x }))), cands, statItems: [], buitenL: new Set(), opslag: { get: async () => ({}), put: async () => {} },
+    linkkaarten, clusters: cluster(cands.map((x) => ({ ...x }))), cands, statItems: [], buitenL: new Set(), opslag: { get: async () => ({}), put: async () => {} },
   };
   await samenvattingen(c); await voorafArtikels(c); await budget(c); await items(c);
   return c;
@@ -334,3 +334,30 @@ for (const positie of [3, 4, 6]) {
   if (positie > 3) assert.equal(run.sumOf(run.clusters[0])?.samenvatting, correctie);
 }
 console.log("✓ #1683: correcties van de vierde, vijfde en zesde kaartbron bereiken beide aanroepen");
+
+{
+  const stand: typeof st = { ...structuredClone(st), sums: {}, links: {}, hashes: {}, art: {}, aiGezien: {}, somAfgekeurd: { [sleutel]: t0 } };
+  const wachtrij = { heeft: (k: { key: string }) => k.key === sleutel };
+  const zesUur = t0 + 6 * 60 * MIN;
+  const teVroeg: string[] = [];
+  await draai([herzienCand], zesUur, stand, 1, "goed", teVroeg, wachtrij);
+  assert.equal(teVroeg.length, 0, "een inhoudelijke afkeuring is pas na meer dan zes uur herkansbaar");
+  await draai([herzienCand], zesUur + MIN, stand, 1, "goed", teVroeg);
+  assert.equal(teVroeg.length, 0, "de vroege herkansing is alleen voor gepubliceerde linkkaarten");
+
+  const goed = structuredClone(stand);
+  const herstel = await draai([herzienCand], zesUur + MIN, goed, 1, "goed", [], wachtrij);
+  assert.ok(herstel.sumOf(herstel.clusters[0])?.geverifieerd);
+  assert.equal(goed.somAfgekeurd[sleutel], undefined);
+  assert.equal(goed.somHerkansd?.[sleutel], undefined);
+
+  const prompts: string[] = [];
+  const afkeur = await draai([herzienCand], zesUur + MIN, stand, 1, "afgekeurd", prompts, wachtrij);
+  assert.equal(prompts.length, 2, "één samenvatting en de verplichte feitencontrole");
+  assert.equal(afkeur.sumOf(afkeur.clusters[0]), null);
+  assert.equal(stand.somHerkansd[sleutel], true);
+  const daarna = JSON.parse(JSON.stringify(stand));
+  await draai([herzienCand], zesUur + 2 * MIN, daarna, 1, "goed", prompts, wachtrij);
+  assert.equal(prompts.length, 2, "na opslag is de vervroegde herkansing verbruikt");
+}
+console.log("✓ #1683: één vervroegde herkansing met dezelfde feitencontrole");

@@ -11,6 +11,7 @@ import { neuronFactor, utcDag, zetDagTeller } from "./budget";
 import { normLink } from "./cluster";
 import { Job, Res } from "./ophalen";
 import { OPENROUTER_TELLER, herstelBasis, herstelOpenRouter, kvStateWint, leesState, onvolledigMelding } from "./opslag";
+import { linkkaarten, type Uur } from "./samenvat-wachtrij";
 import { State } from "./state";
 import { jobGroep, tierVan, type TierCache, verdeelJobs } from "./tier";
 import { YT_NIEUWS, igUser, ruimYtCache, ytUrl } from "./videos";
@@ -38,7 +39,7 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     c.BUDGET = BUDGET;
     const site = env.SITE.replace(/\/$/, "");
     const [bronnenR, staticR, geladen] = await Promise.all([
-      haal(`${site}/bronnen.json?t=${now}`, { ua: UA, timeout: 15000 }),
+      c.nacht ? null : haal(`${site}/bronnen.json?t=${now}`, { ua: UA, timeout: 15000 }),
       haal(`${site}/data.json?statisch=1&t=${now}`, { ua: UA, timeout: 15000 }).catch(() => { console.error("voorbereiden: statische data.json ophalen mislukt"); return new Response(null, { status: 503 }); }),
       leesState(opslag),
     ]);
@@ -50,13 +51,18 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     // KV-state gebruikt: alle delen opnieuw schrijven (lege vorige tekst = verschilt altijd) en DO-delen die KV niet kent wissen
     const vorigeDelen = kvWint ? Object.fromEntries(Object.keys(geladen?.json || {}).map((k) => [k, ""])) : geladen!.json;
     c.vorigeDelen = vorigeDelen;
-    const bronnen: any = await bronnenR.json();
+    const bronnen: any = await bronnenR?.json();
     c.bronnen = bronnen;
     const stat: any = staticR.ok ? await staticR.json().catch(() => { console.error("voorbereiden: statische data.json onleesbaar"); return null; }) : null;
     c.stat = stat;
     if (Array.isArray(stat?.items)) stat.items = stat.items.filter((i: any) => !isWeigering(i));
     // cache per Amsterdamse dag, neuronenteller per UTC-dag: de teller loopt door over de Amsterdamse datumgrens
-    const st: State = stateRaw && stateRaw.datum === A.iso ? stateRaw : { datum: A.iso, neurons: stateRaw?.neurons || 0, calls: stateRaw?.calls || 0, inTok: stateRaw?.inTok, outTok: stateRaw?.outTok, geschat: stateRaw?.geschat, foutN: stateRaw?.foutN, neuronDag: stateRaw?.neuronDag ?? stateRaw?.datum, sums: stateRaw?.sums || {}, links: {}, hashes: stateRaw?.hashes || {}, runs: 0, okAt: stateRaw?.okAt || {} };
+    const st: State = stateRaw && (c.nacht || stateRaw.datum === A.iso) ? stateRaw : { datum: A.iso, neurons: stateRaw?.neurons || 0, calls: stateRaw?.calls || 0, inTok: stateRaw?.inTok, outTok: stateRaw?.outTok, geschat: stateRaw?.geschat, foutN: stateRaw?.foutN, neuronDag: stateRaw?.neuronDag ?? stateRaw?.datum, sums: stateRaw?.sums || {}, links: {}, hashes: stateRaw?.hashes || {}, runs: 0, okAt: stateRaw?.okAt || {} };
+    if (st !== stateRaw && stateRaw?.somAfgekeurd) {
+      st.somAfgekeurd = stateRaw.somAfgekeurd;
+      st.somAfgekeurdBron = stateRaw.somAfgekeurdBron;
+      st.somHerkansd = stateRaw.somHerkansd;
+    }
     ruimOudeOfficieleCaches(st, stateRaw?.links);
     bewaarOpenWachttijden(stateRaw, st, now);
     c.st = st;
@@ -71,6 +77,10 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;
+    if (!c.nacht && Object.keys(st.somAfgekeurd || {}).length) {
+      const uur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Uur | null;
+      c.linkkaarten = linkkaarten(uur, now);
+    }
 }
 
 export async function jobs(c: RunCtx) {

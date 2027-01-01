@@ -312,7 +312,7 @@ export async function weer(c: RunCtx) {
     const uniek = dF.list;
     const fKeuze = selecteerFilmpjes(uniek);
     // Onderwerpgroep per filmpje (#459): alleen nieuwe filmpjes naar de AI, één call per run, bewaard in DO-opslag (geen KV); zonder budget geldt de kanaalregel (niet bewaard)
-    const fgRoute = tabAiRoute(tier(), c.quotaOut || c.runCapped || usage.neurons >= runBudget, !!c.tijdelijk, !!env.AI, !!(env.GROQ_API_KEY || env.OPENROUTER_API_KEY || env.MISTRAL_API_KEY));
+    const fgRoute = tabAiRoute(tier(), c.quotaOut || c.runCapped || usage.neurons >= runBudget, !!c.tijdelijk, !!env.AI, !!(env.GROQ_API_KEY || env.ZAI_API_KEY || env.OPENROUTER_API_KEY || env.MISTRAL_API_KEY));
     const fg = await groepeerFilmpjes(fKeuze as FilmIn[], leesOpslag(await opslag.get("filmgroep").catch(() => { console.error("filmgroep lezen mislukt"); return undefined; })), now, fgRoute !== "geen", async (nieuw) => {
       if (fgRoute === "extern") usage.llm!.cloudflare = false;
       try { return await deelIn(env.AI, modelNu(), nieuw, usage); } catch (e) { telAanroepFout(usage, e); await aiFoutAf(e); throw e; } finally { await cfStand(); }
