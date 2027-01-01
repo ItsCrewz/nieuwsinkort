@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { resultatenId } from "./zoekbalk";
 import { normaliseer } from "./zoek";
 import { filterZoekTijd, valideerZoekTijd, type ZoekTijd } from "./zoek-tijdvenster";
@@ -17,6 +17,19 @@ export function naarResultaat(doc: NavDoc, k: number, wacht: (f: () => void) => 
 // Tekst voor de aria-live-regel van de resultaatnavigatie (k is 0-gebaseerd).
 export function navTekst(k: number, aantal: number, poging?: "eerste" | "laatste") {
   return poging === "eerste" ? "Eerste resultaat" : poging === "laatste" ? "Laatste resultaat" : `Resultaat ${k + 1} van ${aantal}`;
+}
+
+// Pijltjestoetsen door de rubriekkeuzes van het lege desktopzoeken.
+export function pijlToets(e: KeyboardEvent<HTMLFormElement>, veld: HTMLInputElement | null) {
+  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+  const inVeld = e.target === veld;
+  const stap = e.key === "ArrowDown" || (!inVeld && e.key === "ArrowRight") ? 1 : e.key === "ArrowUp" || (!inVeld && e.key === "ArrowLeft") ? -1 : 0;
+  if (!stap) return;
+  const knoppen = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".zoek-snelkeuzes button"));
+  const huidig = knoppen.indexOf(e.target as HTMLButtonElement);
+  if (!inVeld && huidig < 0) return;
+  e.preventDefault();
+  knoppen[((inVeld && stap < 0 ? 0 : huidig) + stap + knoppen.length) % knoppen.length]?.focus();
 }
 
 const MELDING = { ongeldig: "Vul een geldige begin- en eindtijd in.", omgekeerd: "De begintijd moet vóór of gelijk aan de eindtijd zijn." };

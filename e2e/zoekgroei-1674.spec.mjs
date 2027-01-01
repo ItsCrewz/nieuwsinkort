@@ -225,3 +225,24 @@ test("Zoekgroei begint vóór de uitgestelde CSS en loopt door als die actief wo
   await expect(page.locator(".zoek-snelkeuzes")).toHaveCSS("display", "flex");
   expect(await page.evaluate(() => document.getAnimations().includes(window.zoekAnimatie))).toBe(true);
 });
+
+for (const doel of ["rubriektab", "artikellink"]) {
+  test(`Ctrl+K werkt met toetsenbordfocus op een ${doel}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await zoekFixture(page);
+    const element = doel === "rubriektab"
+      ? page.getByRole("tablist").first().getByRole("tab", { selected: true })
+      : page.locator("article.verhaal a[href]").first();
+    await expect(element).toBeVisible();
+    // Met Tab, zodat :focus-visible geldt zoals bij een echte toetsenbordgebruiker.
+    for (let i = 0; i < 60 && !(await element.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(element).toBeFocused();
+    expect(await element.evaluate((el) => !!el.closest("main") && el.matches(":focus-visible"))).toBe(true);
+    // De uitgestelde CSS met de verbergregel moet actief zijn.
+    await expect(page.locator('style[data-vite-dev-id$="/uitgesteld.css"]:not([media="not all"]), link[href*="/uitgesteld-"]:not([media="not all"])')).toBeAttached();
+    await page.keyboard.press("Control+k");
+    const veld = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
+    await expect(veld).toBeVisible();
+    await expect(veld).toBeFocused();
+  });
+}

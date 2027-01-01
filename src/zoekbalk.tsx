@@ -7,10 +7,11 @@ import type { ZoekTijd } from "./zoek-tijdvenster";
 import { touchNu } from "./invoer";
 
 // Resultaatnavigatie en tijdvenster staan in een eigen chunk (houdt de hoofdbundel klein, #1461); bij een mislukte laadpoging blijft het formulier zonder deze onderdelen werken.
+let pijlToets: typeof import("./zoek-extra").pijlToets | undefined;
 type ExtraProps = { query: string; aantal: number; reset: string; tijdvenster?: ZoekScope["tijdvenster"] };
 function ZoekExtra(props: ExtraProps) {
   const [C, setC] = useState<ComponentType<ExtraProps> | null>(null);
-  useEffect(() => { import("./zoek-extra").then((m) => setC(() => m.default), () => {}); }, []);
+  useEffect(() => { import("./zoek-extra").then((m) => { pijlToets = m.pijlToets; setC(() => m.default); }, () => {}); }, []);
   return C && <C {...props} />;
 }
 const zoekAanwijzing = "Voer letters of cijfers in om te zoeken.";
@@ -58,6 +59,8 @@ export function Zoekbalk({ desktop, snelkeuzes, openZoekroute, filtert, query, o
   const openen = useCallback(() => {
     plek.current = openZoekroute ? 0 : window.scrollY;
     focusBijOpenen.current = true;
+    // Focus in main verbergt het startformulier (CSS): eerst loslaten, anders kan het veld geen focus krijgen.
+    (document.activeElement as HTMLElement).blur();
     setOpen(true);
     openZoekroute?.();
   }, [openZoekroute]);
@@ -92,11 +95,11 @@ export function Zoekbalk({ desktop, snelkeuzes, openZoekroute, filtert, query, o
         const bron = knop.current.getBoundingClientRect();
         const x = bron.x + (bron.width - vak.width) / 2 - vak.x;
         const y = bron.y + (bron.height - vak.height) / 2 - vak.y;
-        veld.style.setProperty("--zoek-groei", `translate(${x}px,${y}px) scaleX(${bron.width / vak.width})`);
+        veld.style.cssText = `--zoek-groei:translate(${x}px,${y}px) scaleX(${bron.width / vak.width})`;
       }
       veld.focus({ preventScroll: desktop });
     } else if (veld && start !== vorigeStart.current) {
-      veld.style.removeProperty("--zoek-groei");
+      veld.style.cssText = ""; // alleen --zoek-groei staat hier
       if (desktop) window.scrollTo(0, start ? plek.current : 0);
     }
     vorigeStart.current = toon && start;
@@ -122,7 +125,7 @@ export function Zoekbalk({ desktop, snelkeuzes, openZoekroute, filtert, query, o
   return (
     <div className="zoek-container">
       {zoekBrowser ? createPortal(knopEl, document.body) : knopEl}
-      {toon && <ZoekFormulier snelkeuzes={snelkeuzes} start={start} bewaarPlek={start ? () => { plek.current = window.scrollY; } : undefined} filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
+      {toon && <ZoekFormulier snelkeuzes={snelkeuzes} start={start} bewaarPlek={() => { if (start) plek.current = window.scrollY; }} filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
       <span className="zoek-status" aria-live="polite">{toon && (heeftZoekinvoer(query) && !normaliseer(query) ? zoekAanwijzing : query.trim() && melding?.query === query && melding.aantal === aantal ? resultaatTekst(aantal) + (modus === "of" ? " · één van de zoektermen (OF)" : " · alle zoektermen") + (heleWoorden ? " · hele woorden" : "") + scopeMelding : "")}</span>
     </div>
   );
@@ -143,17 +146,7 @@ export function ZoekFormulier({ snelkeuzes, start, bewaarPlek, filtert, id, quer
     [(tijd?.begin || tijd?.einde) && "Tijdvenster", () => tijd!.wijzig({})],
   ] as [string | undefined | false, () => void][]).filter(([naam]) => naam);
   const keuze = (label: string, alle: string, k?: ZoekKeuze) => k && <label className="zoek-scope">{label} <select value={k.waarde} onChange={(e) => k.onKies(e.target.value)}><option value="">{alle}</option>{k.opties.map(([w, l]) => <option key={w} value={w}>{l}</option>)}</select></label>;
-  return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}`} data-zoek-start={start ? "" : undefined} role="search" onChangeCapture={bewaarPlek} onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }} onKeyDown={(e) => {
-    if (!rubriek || e.nativeEvent.isComposing || compositie.current || e.nativeEvent.keyCode === 229) return;
-    const inVeld = e.target === invoer.current;
-    const stap = e.key === "ArrowDown" || (!inVeld && e.key === "ArrowRight") ? 1 : e.key === "ArrowUp" || (!inVeld && e.key === "ArrowLeft") ? -1 : 0;
-    if (!stap) return;
-    const knoppen = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".zoek-snelkeuzes button"));
-    const huidig = knoppen.indexOf(e.target as HTMLButtonElement);
-    if (!inVeld && huidig < 0) return;
-    e.preventDefault();
-    knoppen[((inVeld && stap < 0 ? 0 : huidig) + stap + knoppen.length) % knoppen.length]?.focus();
-  }}>
+  return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}${start ? " start" : ""}`} role="search" onChangeCapture={bewaarPlek} onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }} onKeyDown={(e) => { if (rubriek && !compositie.current) pijlToets?.(e, invoer.current); }}>
         <input ref={invoer} className="zoek-invoer" type="search" enterKeyHint="search" aria-label="Zoek in het nieuws" aria-describedby={scope ? scopeId : hintId} value={query} onChange={(e) => wijzig(e.target.value)} onCompositionStart={() => { compositie.current = true; }} onCompositionEnd={() => { compositie.current = false; }} onBlur={() => { compositie.current = false; }} onKeyDown={(e) => {
           if (e.key === "Enter" && (compositie.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) { e.preventDefault(); return; }
           if (e.key === "Escape") {
