@@ -1,0 +1,1 @@
+- Geef de 404-pagina een bagageband met links naar nieuwsrubrieken (#1675).

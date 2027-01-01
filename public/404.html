@@ -4,9 +4,233 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
-<title>Niet gevonden – Nieuws in Kort</title>
+<title>Deze pagina is zoekgeraakt – Nieuws in Kort</title>
+<style>
+  @font-face {
+    font-family: Inter;
+    src: url("/fonts/inter-latin.woff2") format("woff2");
+    font-weight: 400 600;
+    font-display: swap;
+  }
+
+  :root {
+    color-scheme: light;
+    --p: #f8f9fb;
+    --s: #fff;
+    --ink: #0f172a;
+    --i2: #475569;
+    --r2: #f1f4f8;
+    --a: #e11d48;
+    --lijn: #cbd5e1;
+    --label: #9f1239;
+    --dur-3: 240ms;
+    --ease-standaard: cubic-bezier(.2, 0, 0, 1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --p: #0b0c0f;
+      --s: #15171c;
+      --ink: #f8fafc;
+      --i2: #94a3b8;
+      --r2: #1d2028;
+      --a: #fb7185;
+      --lijn: #3e4a5e;
+      --label: #fda4af;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    background: var(--p);
+    color: var(--ink);
+    font: 1rem/1.6 Inter, system-ui, sans-serif;
+  }
+
+  main {
+    width: min(100%, 48rem);
+    padding: 2rem clamp(1rem, 4vw, 2rem);
+    text-align: center;
+  }
+
+  .status {
+    margin: 0 0 .75rem;
+    color: var(--label);
+    font-size: .875rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 1.5rem + 2.5vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -.045em;
+    text-wrap: balance;
+  }
+
+  .uitleg { margin: 1rem 0 1.5rem; color: var(--i2); }
+
+  .naar-nieuws {
+    display: inline-flex;
+    align-items: center;
+    gap: .75rem;
+    min-height: 2.75rem;
+    padding: .5rem 1rem;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--p);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .naar-nieuws:hover, .koffers a:hover { text-decoration: underline; }
+
+  :focus-visible { outline: 2px solid var(--a); outline-offset: 3px; }
+
+  nav { margin-top: clamp(2rem, 6vw, 3.5rem); }
+
+  .pauze {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    color: var(--i2);
+    font-size: .875rem;
+    cursor: pointer;
+  }
+
+  .pauze input { margin: 0; accent-color: var(--a); }
+
+  .band {
+    display: grid;
+    border: 1px solid var(--lijn);
+    border-radius: 20px;
+    background: var(--s);
+    overflow: clip;
+  }
+
+  .band::after {
+    content: "";
+    height: 1.625rem;
+    border-block-start: 1px solid var(--lijn);
+    background: repeating-linear-gradient(110deg, var(--r2) 0 13px, var(--lijn) 13px 15px, var(--r2) 15px 26px);
+  }
+
+  .koffers {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+    margin: 0;
+    padding: 1.25rem .75rem .5rem;
+    list-style: none;
+  }
+
+  .koffers a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 3.75rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--lijn);
+    border-block-start: 3px solid var(--a);
+    border-radius: 12px;
+    background: var(--r2);
+    color: var(--ink);
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .koffers a::before {
+    content: "";
+    position: absolute;
+    top: -.65rem;
+    width: 1.75rem;
+    height: .55rem;
+    border: 2px solid var(--i2);
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    nav:not(:has(input:checked, .koffers a:focus-visible)) .koffers {
+      display: grid;
+      padding-inline: 0;
+    }
+
+    nav:not(:has(input:checked, .koffers a:focus-visible)) li {
+      --breedte: clamp(7rem, 28cqw, 9rem);
+      --pas: max(calc(var(--breedte) + 1rem), calc((100% + var(--breedte)) / 5));
+      --looptijd: calc(10 * var(--dur-3));
+      grid-area: 1 / 1;
+      width: 100cqw;
+      pointer-events: none;
+      animation: doorgeven calc(5 * var(--looptijd)) var(--ease-standaard) infinite;
+      animation-delay: calc(var(--volgorde, 0) * var(--looptijd) * -1);
+      animation-play-state: var(--band-stand, running);
+    }
+
+    li:nth-child(2) { --volgorde: 4; }
+    li:nth-child(3) { --volgorde: 3; }
+    li:nth-child(4) { --volgorde: 2; }
+    li:nth-child(5) { --volgorde: 1; }
+
+    nav:not(:has(input:checked, .koffers a:focus-visible)) .koffers a {
+      width: var(--breedte);
+      pointer-events: auto;
+    }
+
+    .band:focus-within { --band-stand: paused; }
+
+    @media (hover: hover) {
+      .band:hover { --band-stand: paused; }
+    }
+
+    /* Elke koffer schuift tegelijk één plek op en wisselt buiten beeld van kant. */
+    @keyframes doorgeven {
+      0% { transform: translateX(calc(-1 * var(--breedte))); }
+      20% { transform: translateX(calc(var(--pas) - var(--breedte))); }
+      40% { transform: translateX(calc(2 * var(--pas) - var(--breedte))); }
+      60% { transform: translateX(calc(3 * var(--pas) - var(--breedte))); }
+      80% { transform: translateX(calc(4 * var(--pas) - var(--breedte))); }
+      100% { transform: translateX(calc(5 * var(--pas) - var(--breedte))); }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pauze { display: none; }
+  }
+</style>
 </head>
 <body>
-<p>Deze pagina bestaat niet. <a href="/">Naar het nieuws</a></p>
+<main>
+  <p class="status">404</p>
+  <h1>Deze pagina is zoekgeraakt</h1>
+  <p class="uitleg">Misschien zit je nieuws in een van deze koffers.</p>
+  <a class="naar-nieuws" href="/">Naar het nieuws <span aria-hidden="true">→</span></a>
+  <nav aria-label="Rubrieken">
+    <div class="band">
+      <ul class="koffers">
+        <li><a href="/#/nederland">Nederland</a></li>
+        <li><a href="/#/buitenland">Buitenland</a></li>
+        <li><a href="/#/sport">Sport</a></li>
+        <li><a href="/#/tech">Tech &amp; AI</a></li>
+        <li><a href="/#/haarlem">Haarlem</a></li>
+      </ul>
+    </div>
+    <label class="pauze"><input type="checkbox" /> Band pauzeren</label>
+  </nav>
+</main>
 </body>
 </html>
