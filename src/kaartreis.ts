@@ -3,10 +3,10 @@
 // Dit bestand wijst alleen aan wat reist (data-reis) en meet begin en eind; de beweging zelf staat in kaartreis-stijl.ts.
 import { REIS_CSS } from "./kaartreis-stijl";
 
-const VARS = ["--kr", "--ka", "--kx", "--ky", "--ks", "--fx", "--fy", "--fw", "--fh", "--fvan", "--bt", "--bb", "--bh", "--bi", "--bo", "--bs", "--kb", "--ke", "--et", "--eb", "--eh"];
+const VARS = ["--kr", "--ka", "--kx", "--ky", "--ks", "--fx", "--fy", "--fw", "--fh", "--fvan", "--bt", "--bb", "--bh", "--bi", "--bo", "--bs", "--kb", "--ke", "--et", "--eb", "--eh", "--br", "--bk"];
 let laatste: object | null = null;
 let stijl: HTMLStyleElement | null = null;
-const zetStijl = () => {
+export const zetStijl = () => {
   if (stijl) return;
   stijl = document.createElement("style");
   stijl.textContent = REIS_CSS;
@@ -42,16 +42,20 @@ function meetArtikel() {
   const el = document.querySelector<HTMLElement>(".detail");
   const kop = el?.querySelector<HTMLElement>(".d-title") ?? null;
   const vak = el?.getBoundingClientRect();
+  // Tijdens terugvegen (terugvegen.ts) is het artikel al een verschoven, gekrompen blad: daar begint het inklappen.
+  const veeg = (v: string) => parseFloat(el?.style.getPropertyValue(v) ?? "") || 0;
+  const schaal = el?.classList.contains("blad") && vak ? vak.width / el.offsetWidth : 0;
+  const los = schaal && vak ? { rand: veeg("--vg") * schaal, hoog: vak.height - (veeg("--vt") + veeg("--vb")) * schaal, rond: 24 * schaal } : null;
   // Het zichtbare blad begint onder de bovenbalk (die blijft staan).
-  const top = Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, vak?.top ?? 0);
-  return el && vak ? { el, vak, top, foto: el.querySelector<HTMLElement>(".d-head .d-img"), kop: maat(kop) } : null;
+  const top = los && vak ? vak.top + veeg("--vt") * schaal : Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, vak?.top ?? 0);
+  return el && vak ? { el, vak, top, los, foto: el.querySelector<HTMLElement>(".d-head .d-img"), kop: maat(kop) } : null;
 }
 
 /** Terug: het zichtbare stuk artikel wordt een blad dat inklapt tot de kaart. Begin- en eindmaat van dat blad; de tekst erop schaalt mee in procenten van de bladbreedte. */
-function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top }: { vak: DOMRect; top: number }) {
-  const rand = Math.min(24, Math.max(0, vak.left));
+function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top, los }: { vak: DOMRect; top: number; los: { rand: number; hoog: number; rond: number } | null }) {
+  const rand = los?.rand ?? Math.min(24, Math.max(0, vak.left));
   const breed = vak.width + 2 * rand;
-  const hoog = window.innerHeight - top;
+  const hoog = los?.hoog ?? window.innerHeight - top;
   if (!(vak.width > 0 && hoog > 0)) return;
   // Het blad biedt ruimte voor artikel én kaart; clip-path bepaalt hoeveel ervan zichtbaar is.
   const vol = Math.max(hoog, kaart.height);
@@ -62,8 +66,19 @@ function vouwNaar(root: HTMLElement, kaart: DOMRect, { vak, top }: { vak: DOMRec
     "--et": `translate(${kaart.left}px,${kaart.top}px)`, "--eb": `${kaart.width}px`, "--eh": `${kaart.height}px`,
   };
   for (const [v, w] of Object.entries(maten)) root.style.setProperty(v, w);
+  if (los) { root.style.setProperty("--br", `${los.rond}px`); root.style.setProperty("--bk", "var(--card)"); }
   root.dataset.vouw = "";
+  delete root.dataset.weg;
 }
+
+const halfInBeeld = (a: ReturnType<typeof meetArtikel>) => {
+  const r = a?.foto?.getBoundingClientRect();
+  if (!a || !r || r.width <= 0 || r.height <= 0) return false;
+  const onder = a.los ? Math.min(window.innerHeight, a.top + a.los.hoog) : window.innerHeight;
+  const breed = Math.max(0, Math.min(r.right, window.innerWidth) - Math.max(r.left, 0));
+  const hoog = Math.max(0, Math.min(r.bottom, onder) - Math.max(r.top, a.top, 0));
+  return breed * hoog >= r.width * r.height / 2;
+};
 
 /** Eerst het oude beeld meten; `na` meet de nieuwe DOM en telt de geplande scrollverschuiving erbij. */
 export function kaartReis(id: string, openen: boolean) {
@@ -75,16 +90,19 @@ export function kaartReis(id: string, openen: boolean) {
     delete root.dataset.reisFoto;
     VARS.forEach((v) => root.style.removeProperty(v));
     delete root.dataset.vouw;
+    delete root.dataset.weg;
   };
   wis(); // een ingehaalde reis laat zo nooit een dubbele view-transition-name achter
   let kaart = openen ? meetKaart(id) : null;
   let artikel = openen ? null : meetArtikel();
-  // Terug: alleen laten reizen wat je ook ziet, en geen doorgeveegde carrousel (die toont een andere foto dan de kaart).
-  const foto = openen ? !!kaart?.foto : inBeeld(artikel?.foto) && !artikel?.foto?.querySelector(".bl-track")?.scrollLeft;
+  // Terug: alleen laten reizen wat je ook ziet (minstens de helft van de foto, anders komt hij van buiten beeld aanvliegen), en geen doorgeveegde carrousel (die toont een andere foto dan de kaart).
+  const foto = openen ? !!kaart?.foto : halfInBeeld(artikel) && !artikel?.foto?.querySelector(".bl-track")?.scrollLeft;
   const kop = openen && !!kaart?.kop && !kaart.foto;
   const soort = foto ? "foto" : kop ? "kop" : "";
   const begin = foto ? (kaart ?? artikel)?.foto?.getBoundingClientRect() : null;
   if (soort) (kaart ?? artikel)?.el.setAttribute("data-reis", soort);
+  // Een los blad schuift weg, tenzij `na` in de nieuwe DOM echt de kaart vindt (dan wist vouwNaar dit).
+  if (artikel?.los) root.dataset.weg = "";
   return {
     na(dy: number, doelkaart?: HTMLElement) {
       if (laatste !== eigen) return;

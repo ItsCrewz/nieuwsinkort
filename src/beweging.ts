@@ -36,8 +36,11 @@ import type { Route } from "./route";
 type VT = { startViewTransition?: (cb: () => void | Promise<void>) => { ready?: Promise<unknown>; finished: Promise<unknown> } };
 const overgangen = new WeakMap<Element, object>();
 
+/** Routes waarop de router geen kaartovergang doet (#1809: ook het terugveegblad hoort daar niet). */
+export const routeMetKaartovergang = (view: string) => view !== "filmpjes";
+
 export function kanOvergang(van?: Route | null, naar?: Route, veeg = false): boolean {
-  if (arguments.length && (!van || !naar || veeg || [van.view, naar.view].some((v) => v === "filmpjes") || !!van.selected === !!naar.selected)) return false;
+  if (arguments.length && (!van || !naar || veeg || ![van.view, naar.view].every(routeMetKaartovergang) || !!van.selected === !!naar.selected)) return false;
   const d = typeof document !== "undefined" ? (document as unknown as VT & Document) : null;
   return !!d && !d.hidden && !rustig() && typeof d.startViewTransition === "function" && !d.querySelector?.(".sheet-root,.menu,[role=dialog]");
 }

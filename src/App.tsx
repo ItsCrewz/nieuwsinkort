@@ -258,7 +258,7 @@ export default function App() {
     geopendeHerhaalrij.current = herhaal ? key : null;
     const zoekfilters = zoekt ? bewaarZoekopdracht() : undefined;
     markeerFeed(key);
-    openBericht(key, { binnen: true, zoekfilters });
+    openBericht(key, { binnen: true, zoekfilters, kaart: huidigeRoute().view });
   }, [bewaarZoekopdracht, zoekt]);
   const naarZoekresultaten = () => {
     const zoekfilters = bewaarZoekopdracht();
