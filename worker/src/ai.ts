@@ -11,14 +11,14 @@ import { llmTimeoutMs, metRetry } from "../../src/llm-aanroep";
 import { RATES, MODELLEN_TERUGVAL, isKleinModel, isModelWeg } from "../../src/modellen";
 
 import { llmCode, logLlmFout } from "./llmfout";
-import { groq, openrouter, mistral, keten, ruimteVoor, ruimteVoorHerpoging, type LlmState, type OpenRouterOpslag, type Verzoek, type Wacht } from "./llm";
+import { groq, zai, openrouter, mistral, keten, ruimteVoor, ruimteVoorHerpoging, type LlmState, type OpenRouterOpslag, type Verzoek, type Wacht } from "./llm";
 // Workers AI: samenvattingen in eenvoudig Nederlands. Houdt neuronen bij (echte usage, anders geschat uit tokens); externe aanbieders tellen tokens, geen neuronen.
 export { RATES };
 // Laatste AI-fout van een run (#431): alleen een korte, opgeschoonde melding; nooit prompt, artikeltekst, sleutels of headers.
-export type AiBron = "cloudflare" | "groq" | "openrouter" | "mistral";
+export type AiBron = "cloudflare" | "groq" | "zai" | "openrouter" | "mistral";
 export type AiLaatsteFout = { soort: "aanroep" | "output"; bericht: string; tijd: string; bron?: AiBron };
 // fails = fAanroep + fOutput (aiFouten in de run-meta); terugval = pogingen via de externe keten, terugvalGroq = daarvan geslaagd via Groq
-export type Usage = Meting & { officieleRuimte?: () => number; laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; openrouterSleutel?: string; openrouterOpslag?: OpenRouterOpslag; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
+export type Usage = Meting & { officieleRuimte?: () => number; laatsteModel?: string; kleinModel?: string; magKlein?: () => boolean; llmTimeoutMs?: number; magRetry?: () => boolean; fAanroep?: number; fOutput?: number; laatsteFout?: AiLaatsteFout; laatsteBron?: string; laatsteAfgekapt?: boolean; afgekapt?: number; terugval?: number; terugvalGroq?: number; somAfgekeurd?: number; somHerpoging?: number; somOpgegeven?: number; verifCalls?: number; verifAfgekeurd?: number; verifFouten?: number; verifMs?: number; aanbieders?: Record<string, { inTok: number; outTok: number }>; llm?: { sleutel?: string; openrouterSleutel?: string; zaiSleutel?: string; openrouterOpslag?: OpenRouterOpslag; mistralSleutel?: string; mistralMaandTokens?: string; mistralTussenpoos?: string; state: LlmState; groqEerst?: boolean; cloudflare?: boolean; cloudflareFout?: string; wacht?: Wacht } };
 
 // Alleen een echte Cloudflare-dagquota-fout (zelfde regel als #79) telt als "Cloudflare op"; geen brede regex.
 export const ketenQuota = (e: unknown) => e instanceof KetenFout && !!e.cloudflare && isDagQuota(e.cloudflare);
@@ -38,7 +38,7 @@ export function schoonBericht(m: unknown): string {
 const zetFout = (u: Usage, soort: AiLaatsteFout["soort"], bericht: unknown, bron?: string) => {
   u.fails++;
   if (soort === "aanroep") u.fAanroep = (u.fAanroep || 0) + 1; else u.fOutput = (u.fOutput || 0) + 1;
-  u.laatsteFout = { soort, bericht: schoonBericht(bericht), tijd: new Date().toISOString(), ...(bron === "cloudflare" || bron === "groq" || bron === "openrouter" || bron === "mistral" ? { bron } : {}) };
+  u.laatsteFout = { soort, bericht: schoonBericht(bericht), tijd: new Date().toISOString(), ...(bron === "cloudflare" || bron === "groq" || bron === "zai" || bron === "openrouter" || bron === "mistral" ? { bron } : {}) };
 };
 /** Aanroep of keten mislukt (exception, HTTP-fout, keten uitgeput). */
 export const telAanroepFout = (u: Usage, e: unknown) => zetFout(u, "aanroep", e instanceof KetenFout && e.laatste ? e.laatste.bericht : e, e instanceof KetenFout ? e.laatste?.bron : undefined);
@@ -50,7 +50,7 @@ const STIJL =
   "Gebruik ALLEEN feiten uit de aangeleverde tekst; verzin niets, geen eigen mening. Is de bron Engels, schrijf dan toch in het Nederlands. Namen en getallen precies overnemen.";
 
 const externe = (u: Usage) => u.llm?.wacht?.verzoekenOver === 0 ? [] :
-  [groq(u.llm?.sleutel), openrouter(u.llm?.openrouterSleutel, u.llm?.openrouterOpslag), mistral(u.llm?.mistralSleutel, u.llm?.mistralMaandTokens, u.llm?.mistralTussenpoos)].filter((a): a is NonNullable<typeof a> => !!a);
+  [groq(u.llm?.sleutel), zai(u.llm?.zaiSleutel), openrouter(u.llm?.openrouterSleutel, u.llm?.openrouterOpslag), mistral(u.llm?.mistralSleutel, u.llm?.mistralMaandTokens, u.llm?.mistralTussenpoos)].filter((a): a is NonNullable<typeof a> => !!a);
 
 export async function chat(ai: Ai, model: string, sys: string, user: string, maxTokens: number, u: Usage, json = false, alleenExtern = false): Promise<string> {
   const v = { sys, user, maxTokens, json };
@@ -278,7 +278,7 @@ export async function summarizeMetVerificatie(
   model: string,
   items: In[],
   u: Usage,
-  opties?: { afgekeurd?: Set<number>; controleUitval?: Set<number>; bestaand?: Map<number, Sum> }
+  opties?: { afgekeurd?: Set<number>; controleUitval?: Set<number>; bestaand?: Map<number, Sum>; zonderHerpoging?: Set<number> }
 ): Promise<Map<number, Sum>> {
   const afgekeurd = opties?.afgekeurd;
   const controleUitval = opties?.controleUitval;
@@ -347,14 +347,14 @@ export async function summarizeMetVerificatie(
 
   if (!herpogingRedenen.size) return goed;
   u.somAfgekeurd = (u.somAfgekeurd || 0) + herpogingRedenen.size;
-  const opnieuw = items.filter((i) => herpogingRedenen.has(i.id));
+  const opnieuw = items.filter((i) => herpogingRedenen.has(i.id) && !opties?.zonderHerpoging?.has(i.id));
   const retryPrompt = basisPrompt(opnieuw, herpogingRedenen);
   const v: Verzoek = { sys, user: retryPrompt, maxTokens: tokens(opnieuw.length), json: !small };
-  const magExtern = !u.officieleRuimte && !!u.llm && await ruimteVoorHerpoging(externe(u), u.llm.state, v, u.llm.wacht?.nu);
+  const magExtern = opnieuw.length > 0 && !u.officieleRuimte && !!u.llm && await ruimteVoorHerpoging(externe(u), u.llm.state, v, u.llm.wacht?.nu);
   const magCf = !!(ai && u.llm?.cloudflare !== false);
   // Alleen een beoordeelde herpoging is een afkeuring; technische uitval mag geen blokkade van 24 uur geven (#1683).
   const beoordeeld = new Set<number>();
-  if (!u.officieleRuimte && (magExtern || magCf)) {
+  if (opnieuw.length && !u.officieleRuimte && (magExtern || magCf)) {
     u.somHerpoging = (u.somHerpoging || 0) + opnieuw.length;
     try {
       const tweedeTxt = await chat(ai, model, sys, v.user, v.maxTokens, u, v.json, magExtern);
@@ -388,7 +388,7 @@ export async function summarizeMetVerificatie(
   for (const id of herpogingRedenen.keys()) {
     if (goed.has(id) || controleUitval?.has(id)) continue;
     // Officiële bronnen krijgen bewust geen herpoging: daar telt de eerste afkeuring.
-    if (!beoordeeld.has(id) && !u.officieleRuimte) { controleUitval?.add(id); continue; }
+    if (!beoordeeld.has(id) && !u.officieleRuimte && !opties?.zonderHerpoging?.has(id)) { controleUitval?.add(id); continue; }
     afgekeurd?.add(id);
     u.somOpgegeven = (u.somOpgegeven || 0) + 1;
   }

@@ -3,6 +3,8 @@ import { rechtVoorHost } from "./bronrechten";
 import { openKaart, openUrl } from "./open-kaart";
 import type { Item } from "./types";
 
+export const LINKKAART_MELDING = "Er is nog geen gecontroleerde samenvatting. Lees het nieuws bij de bronnen hieronder.";
+
 // Ook ruwe berichten kunnen op de kaart ingekort zijn en bronnen hebben.
 export function heeftLeesVerder(item: Item): boolean {
   return !item.alleenLink && !officieleKaart(item) && !!(item.meer || item.ai?.trim() || item.samenvatting?.trim() || item.punten?.length);

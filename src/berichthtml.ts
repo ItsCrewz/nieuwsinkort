@@ -6,6 +6,7 @@ import { openKaart } from "./open-kaart";
 // zodat de gedeelde link exact dezelfde weergave opent als in de app. Binnen #root staat tekst voor crawlers; React vervangt die bij het starten.
 import { artikelPad } from "./artikelid";
 import { indexeerbaar } from "./indexeerbaar";
+import { LINKKAART_MELDING } from "./leesverder";
 import { veiligeUrl } from "./url";
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -44,10 +45,10 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   const json = JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", headline: veiligKnippen(title, 110), datePublished: datum, ...(gewijzigd ? { dateModified: gewijzigd } : {}), inLanguage: "nl-NL", description: desc, mainEntityOfPage: url, author: { "@type": "Organization", name: "Nieuws in Kort", url: BASIS }, publisher: { "@type": "NewsMediaOrganization", name: "Nieuws in Kort", url: `${BASIS}/`, logo: { "@type": "ImageObject", url: `${BASIS}/icon-512.png`, width: 512, height: 512 } }, image: [beeld], isBasedOn: bronnen.map((b) => b.href), citation: bronnen.map((b) => b.href) }).replace(/</g, "\\u003c");
   let h = sjabloon.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)} – Nieuws in Kort</title>`)
     .replace(/<link rel="canonical"[^>]*>/, () => `<link rel="canonical" href="${esc(url)}" />`)
-    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => `<script type="application/ld+json">${json}</script>`);
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => item.alleenLink ? "" : `<script type="application/ld+json">${json}</script>`);
   h = zetMeta(h, "name", "description", desc);
   h = zetMeta(h, "name", "robots", indexeer ? "max-image-preview:large" : "noindex");
-  h = zetMeta(h, "property", "og:type", "article");
+  h = zetMeta(h, "property", "og:type", item.alleenLink ? "website" : "article");
   h = zetMeta(h, "property", "og:title", title);
   h = zetMeta(h, "property", "og:description", desc);
   h = zetMeta(h, "property", "og:url", url);
@@ -60,10 +61,12 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   h = zetMeta(h, "name", "twitter:card", "summary_large_image");
   h = zetMeta(h, "name", "twitter:image", beeld);
   h = h.replace(/<meta\b(?=[^>]*\bproperty\s*=\s*["']article:published_time["'])[^>]*>/gi, "");
-  if (Number.isFinite(tms)) h = zetMeta(h, "property", "article:published_time", new Date(tms).toISOString());
+  if (!item.alleenLink && Number.isFinite(tms)) h = zetMeta(h, "property", "article:published_time", new Date(tms).toISOString());
   h = zetMeta(h, "name", "twitter:title", title);
   h = zetMeta(h, "name", "twitter:description", desc);
   const bij = item.bijgewerkt ? `<p>Bijgewerkt om ${esc(item.bijgewerkt)}</p>` : "";
-  const body = `<article><h1>${esc(title)}</h1>${bij}${tekst ? `<p>${esc(tekst)}</p>` : ""}${toonTekst && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${toonTekst && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || tekstKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" target="_blank" rel="license noopener noreferrer">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in Kort</a></p></article>`;
+  const element = item.alleenLink ? "section" : "article";
+  const melding = item.alleenLink ? `<p>${LINKKAART_MELDING}</p>` : "";
+  const body = `<${element}><h1>${esc(title)}</h1>${bij}${melding}${tekst ? `<p>${esc(tekst)}</p>` : ""}${toonTekst && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${toonTekst && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || tekstKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" target="_blank" rel="license noopener noreferrer">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in Kort</a></p></${element}>`;
   return h.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
 }

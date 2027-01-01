@@ -24,12 +24,16 @@ Object.defineProperty(globalThis, "caches", { configurable: true, value: { defau
 const datum = "2026-12-30T08:55:00Z";
 const uur = { gegenereerd: datum, items: [item] };
 const oudeBody = JSON.stringify({ ...uur, items: [leeg] });
+let voorafLezingen = 0;
 let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=7 ", " v=4 ");
 const sjabloon = readFileSync("index.html", "utf8");
 const env = {
   ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
     ? Response.json({ gegenereerd: "2026-12-29T18:00:00Z", items: [] }) : new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
-  NIEUWS: { get: async (key: string) => key === "data-vooraf" ? vooraf : key === "uur" ? uur : null },
+  NIEUWS: { get: async (key: string) => {
+    if (key === "data-vooraf") { voorafLezingen++; return vooraf; }
+    return key === "uur" ? uur : null;
+  } },
 };
 const lopend: Promise<unknown>[] = [];
 const context = (pad: string) => ({ request: new Request(`https://nieuwsinkort.nl${pad}`), env, waitUntil: (p: Promise<unknown>) => { lopend.push(p); } });
@@ -56,19 +60,34 @@ try {
   assert.ok(html.includes(gepubliceerd.samenvatting));
   await wachtOpCache();
 
+  nu += 119_000;
+  const bijnaVerlopen = await lijst(context("/data.json"));
+  const cacheKop = "public, max-age=1, s-maxage=1, must-revalidate";
+  assert.equal(bijnaVerlopen.headers.get("Cache-Control"), cacheKop);
+  assert.equal((await bijnaVerlopen.json()).items[0].samenvatting, gepubliceerd.samenvatting);
+  const voorwaardelijk = context("/data.json");
+  voorwaardelijk.request.headers.set("If-None-Match", bijnaVerlopen.headers.get("ETag")!);
+  const ongewijzigd = await lijst(voorwaardelijk);
+  assert.equal(ongewijzigd.status, 304);
+  assert.equal(ongewijzigd.headers.get("Cache-Control"), cacheKop);
+
   // Ververs de dagdata terwijl de HTML van de vorige versie nog geldig is.
-  nu += 121_000;
+  nu += 2_000;
   const tekst = "Onderzoek wees uit dat er geen explosief lag. De bewoners mochten in de ochtend weer naar huis.";
   const nieuwBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: tekst }] });
   vooraf = voorafTekst(dag, await etag(nieuwBody), nieuwBody);
-  const tijdensVerversing = await detail(context(nieuwPad));
+  const lezingen = voorafLezingen;
+  const [tijdensVerversing, lijstTijdensVerversing] = await Promise.all([detail(context(nieuwPad)), lijst(context("/data.json"))]);
   assert.equal(tijdensVerversing.status, 200);
   await wachtOpCache();
   const tijdensHtml = await tijdensVerversing.text();
   const momentopname = /<script type="application\/json" id="dagdata-start">([\s\S]*?)<\/script>/.exec(tijdensHtml)?.[1];
   assert.ok(momentopname);
-  assert.deepEqual(JSON.parse(momentopname), data);
-  assert.ok(tijdensHtml.includes(`<p>${item.samenvatting}</p>`));
+  const lijstNaVerversing = await lijstTijdensVerversing.json();
+  assert.deepEqual(JSON.parse(momentopname), lijstNaVerversing);
+  assert.equal(lijstNaVerversing.items[0].samenvatting, tekst);
+  assert.ok(tijdensHtml.includes(`<p>${tekst}</p>`));
+  assert.equal(voorafLezingen - lezingen, 1, "lijst en detail delen één verversing");
   assert.equal((await (await lijst(context("/data.json"))).json()).items[0].samenvatting, tekst);
   pagina = await detail(context(nieuwPad));
   assert.ok((await pagina.text()).includes(tekst));
@@ -83,6 +102,10 @@ try {
   assert.equal(pagina.status, 200);
   assert.equal(pagina.headers.get("Location"), null);
   const bronHtml = await pagina.text();
+  assert.ok(bronHtml.includes(`<section><h1>${nieuweKop}</h1>`));
+  assert.ok(bronHtml.includes("Er is nog geen gecontroleerde samenvatting."));
+  assert.ok(!bronHtml.includes('"@type":"NewsArticle"'));
+  assert.match(bronHtml, /<meta property="og:type" content="website"/);
   assert.match(bronHtml, /<meta name="robots" content="noindex"/);
   assert.ok(bronHtml.includes(`href="${item.bronnen[0].href}" target="_blank"`));
   assert.ok(!bronHtml.includes(`<p>${item.samenvatting}</p>`));

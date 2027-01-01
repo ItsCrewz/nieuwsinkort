@@ -51,10 +51,15 @@ await t("C1: statisch is een aparte sleutel; een 503 wordt niet gecachet", async
   assert.equal(puts, 2);
 });
 await t("H4: HEAD geeft dezelfde status en headers zonder body", async () => {
-  const g = await vraag();
-  const h = await onRequestHead({ request: new Request("https://nieuwsinkort.nl/data.json", { method: "HEAD" }), env, waitUntil: () => {} });
-  assert.equal(h.status, g.status); assert.equal(h.headers.get("etag"), g.headers.get("etag")); assert.equal(h.headers.get("cache-control"), g.headers.get("cache-control"));
-  assert.equal(await h.text(), "");
+  // Vaste klok: de resterende s-maxage mag niet tussen GET en HEAD een seconde verspringen.
+  const klok = Date.now, vast = klok();
+  Date.now = () => vast;
+  try {
+    const g = await vraag();
+    const h = await onRequestHead({ request: new Request("https://nieuwsinkort.nl/data.json", { method: "HEAD" }), env, waitUntil: () => {} });
+    assert.equal(h.status, g.status); assert.equal(h.headers.get("etag"), g.headers.get("etag")); assert.equal(h.headers.get("cache-control"), g.headers.get("cache-control"));
+    assert.equal(await h.text(), "");
+  } finally { Date.now = klok; }
   const mh = await meerHead({ request: new Request("https://nieuwsinkort.nl/meer?k=x", { method: "HEAD" }), env: {} });
   assert.equal(mh.status, 400); assert.equal(await mh.text(), "");
   assert.equal(typeof sitemapHead, "function"); assert.equal(typeof sitemapGet, "function");
@@ -142,7 +147,7 @@ await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of ou
     const e1 = { ASSETS: { fetch: async () => { throw new Error("niet nodig"); } }, NIEUWS: geen };
     const r = await vraag("/data.json?x=1", {}, e1);
     assert.equal(r.status, 200); assert.equal(r.headers.get("etag"), tag); assert.equal(await r.text(), body);
-    assert.match(r.headers.get("cache-control") || "", /^public, max-age=30, s-maxage=120, stale-while-revalidate=300$/);
+    assert.match(r.headers.get("cache-control") || "", /^public, max-age=30, s-maxage=120, must-revalidate$/); // #1683: geen browser-SWR
     // voorafTekst schrijft de grens mee: zonder gisteren-video's maximaal een uur, nooit voorbij middernacht
     const tekst = voorafTekst(dag, tag, body, nuMs), kop = tekst.split("\n")[1];
     assert.match(kop, /^W\/"[0-9a-f]{40}" klaar=\d+ v=7 rubriek=3 selectie=2$/);
@@ -154,12 +159,12 @@ await t("C1: kant-en-klare data-vooraf wordt direct teruggegeven; verlopen of ou
   } finally { Date.now = klok; }
 });
 
-await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond ververst (swr); na het venster opnieuw gebouwd", async () => {
+await t("C1: verlopen live-cache ververst vóór het antwoord en dient alleen bij uitval als terugval", async () => {
   winkel.clear();
-  let versie = 1, bouwen = 0;
+  let versie = 1, bouwen = 0, storing = false;
   const wacht: Promise<unknown>[] = [];
-  const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; return `${dag}\n${tag} klaar=${Date.now() + 1e6} v=7 rubriek=3 selectie=2\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
-  const e = { ASSETS: env.ASSETS, NIEUWS: kv };
+  const kv = { get: async (k: string) => { if (k !== "data-vooraf") return null; bouwen++; if (storing) return null; return `${dag}\n${tag} klaar=${Date.now() + 1e6} v=7 rubriek=3 selectie=2\n${body.replace(/^\{/, `{"v":${versie},`)}`; } };
+  const e = { ASSETS: { fetch: async () => storing ? new Response(null, { status: 503 }) : env.ASSETS.fetch() }, NIEUWS: kv };
   const req = () => ({ request: new Request("https://nieuwsinkort.nl/data.json"), env: e, waitUntil: (p: Promise<unknown>) => { wacht.push(p); } });
   const echteNow = Date.now; let klok = echteNow();
   Date.now = () => klok;
@@ -168,11 +173,17 @@ await t("C1: verlopen edge-entry wordt direct bediend en op de achtergrond verve
     versie = 2; klok += 60e3;
     assert.equal((await (await onRequestGet(req())).json()).v, 1, "binnen s-maxage: cache");
     klok += 90e3; // 150 s: verlopen, binnen het swr-venster
-    const stale = await onRequestGet(req());
-    assert.equal((await stale.json()).v, 1, "oud antwoord meteen"); assert.match(stale.headers.get("cache-control") || "", /max-age=0/);
-    assert.ok(!stale.headers.has("x-edge-tot"), "interne headers lekken niet");
-    await Promise.all(wacht);
-    assert.equal((await (await onRequestGet(req())).json()).v, 2, "daarna het ververste antwoord");
+    const vers = await onRequestGet(req());
+    assert.equal((await vers.json()).v, 2, "het eerste verlopen verzoek krijgt de nieuwe versie");
+    assert.ok(!vers.headers.has("x-edge-tot"), "interne headers lekken niet");
+    assert.equal((await (await onRequestGet(req())).json()).v, 2);
+
+    klok += 121e3;
+    storing = true;
+    const terugval = await onRequestGet(req());
+    assert.equal((await terugval.json()).v, 2, "bij een 503 blijft de vorige versie tijdelijk bruikbaar");
+    assert.match(terugval.headers.get("cache-control") || "", /max-age=0/);
+    storing = false;
     versie = 3; klok += 1000e3; // ver voorbij het venster: wachten op een nieuwe bouw
     assert.equal((await (await onRequestGet(req())).json()).v, 3);
   } finally { Date.now = echteNow; }

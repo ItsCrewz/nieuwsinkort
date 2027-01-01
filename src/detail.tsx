@@ -15,7 +15,7 @@ import { toonBekendmaking } from "./bekendmaking";
 import { relevantePunten, verzamelUrl } from "./puntenrelevantie";
 import { Beelden } from "./beelden";
 import { veiligeUrl } from "./url";
-import { bronnenTekst, detailInhoud, fotos } from "./leesverder";
+import { bronnenTekst, detailInhoud, fotos, LINKKAART_MELDING } from "./leesverder";
 import { uitgebreidOntdubbeld, filterMeer } from "./uitgebreid";
 import { nieuwePunten, zelfdeRuweTekst } from "./dubbel";
 import { stripBronvermelding } from "./bronvermelding";
@@ -205,8 +205,9 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, fi
       return /^https?:$/.test(url.protocol) && /^\/video\/[^/]+/.test(url.pathname);
     } catch { return false; }
   });
+  const Weergave = item.alleenLink ? "section" : "article";
   return (
-    <article className={`detail cat-${item.cat}`} ref={artRef}>
+    <Weergave className={`detail cat-${item.cat}`} ref={artRef}>
       <div className="d-top">
         <button type="button" className="back" onClick={() => onBack()}>
           <Icon name="back" className="sm" />
@@ -229,7 +230,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, fi
       </header>
       <ArtikelVideo item={item} filmpjes={filmpjes} />
       <BewaarKnop item={item} dag={dag} />
-      {item.alleenLink ? null : <>
+      {item.alleenLink ? <p className="muted">{LINKKAART_MELDING}</p> : <>
       {intro || punten.length ? <section className="d-kort" aria-label={punten.length ? "Belangrijkste punten" : "In het kort"}>
         <h2 className="d-h">In het kort</h2>
         {intro ? <p className="d-lead bn"><BionicText text={intro} on={bionic} /></p> : null}
@@ -263,7 +264,7 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, fi
         ))}
       </section>
       {!zonderNavigatie && <OnderNavigatie />}
-    </article>
+    </Weergave>
   );
 }
 

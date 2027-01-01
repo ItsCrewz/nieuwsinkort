@@ -1,6 +1,6 @@
 # AI-aanbieders en secrets
 
-De uur-Worker probeert voor tekst eerst Workers AI en daarna de Groq-modellen `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` en `openai/gpt-oss-20b`. Daarna volgen OpenRouter en Mistral als extra reserves. Bij een fout of een bereikte limiet volgt het volgende model. Zonder beschikbare aanbieder blijft de bestaande fallback zonder AI actief. Voor Lees verder heeft Groq voorrang; zonder sleutel gebruikt de Worker Workers AI onder 65% van het neuronbudget.
+De uur-Worker probeert voor tekst eerst Workers AI en daarna de Groq-modellen `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` en `openai/gpt-oss-20b`. Daarna volgen Z.AI, OpenRouter en Mistral als extra reserves. Bij een fout of een bereikte limiet volgt het volgende model. Zonder beschikbare aanbieder blijft de bestaande fallback zonder AI actief. Voor Lees verder heeft Groq voorrang; zonder sleutel gebruikt de Worker Workers AI onder 65% van het neuronbudget.
 
 Voor JSON-verzoeken krijgen de twee Groq gpt-oss-modellen `reasoning_effort: low` en tweemaal de gevraagde uitvoerlimiet als `max_completion_tokens`, zodat redenering ruimte laat voor JSON. De reservering houdt rekening met deze hogere limiet. Dit is een hypothese voor de gemelde HTTP 400; het effect is zonder live verzoek niet bevestigd.
 
@@ -12,9 +12,13 @@ Joey kan het optionele secret later zelf instellen met `wrangler secret put GROQ
 
 Bij een Cloudflare-quotafout gaat de rest van de run direct naar de externe keten. Zijn alle modellen alleen door het minuutvenster geblokkeerd, dan wacht de keten eenmaal maximaal 20 seconden; per run is de totale wachttijd maximaal drie minuten. Bij uitputting blijft de Cloudflare-foutmelding behouden.
 
+## Z.AI
+
+Het optionele Worker-secret `ZAI_API_KEY` activeert GLM-4.7-Flash en daarna GLM-4.5-Flash. De Worker schakelt thinking uit, laat maximaal één verzoek tegelijk lopen en houdt minstens drie seconden tussen verzoeken. Overbelasting en lege antwoorden laten de keten doorzoeken.
+
 ## OpenRouter
 
-Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen uit de [OpenRouter-catalogus](https://openrouter.ai/api/v1/models). Eerst komt `google/gemma-4-31b-it:free`, daarna `z-ai/glm-5.3:free` en ten slotte `google/gemma-4-26b-a4b-it:free`. De Runner reserveert elk verzoek in één gedeelde DO-teller voor alle modellen en runs, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. HTTP 429 of 402 blokkeert OpenRouter tot 00:00 UTC. De teller en de blokkade worden apart van de artikelstate bewaard. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
+Het optionele Worker-secret `OPENROUTER_API_KEY` activeert drie vaste gratis modellen uit de [OpenRouter-catalogus](https://openrouter.ai/api/v1/models). Eerst komt `google/gemma-4-31b-it:free`, daarna `z-ai/glm-5.3:free` en ten slotte `google/gemma-4-26b-a4b-it:free`. De Runner reserveert elk verzoek in één gedeelde DO-teller voor alle modellen en runs, met maximaal 20 per voortschrijdende minuut en 50 per UTC-dag. Een tijdelijke HTTP 429 koelt het getroffen model 60 seconden af en laat de keten het volgende model proberen. Alleen een 429 met een daglimietsignaal blokkeert het account tot 00:00 UTC. De teller en de blokkade worden apart van de artikelstate bewaard. Een leeg antwoord laat de keten doorzoeken. De samenvattingen doorlopen de bestaande feitencontrole.
 
 ## Mistral
 
@@ -26,7 +30,7 @@ Bij timeout of HTTP 5xx volgt maximaal één herpoging na 1,5 seconde, mits de a
 
 ## Fallbackketen en foutcodes (#874)
 
-Volgorde per tekstverzoek: hoofdmodel → klein model → externe aanbieder (Groq, OpenRouter, Mistral; alleen met aanwezige sleutel) → extractief (feedtekst met `ruw: true`). De neurontiers in `worker/src/index.ts` bepalen het eerste model; `chat()` in `worker/src/ai.ts` probeert bij een fout binnen het budget het kleine model en daarna de externe keten (`keten()` in `worker/src/llm.ts`). Zonder sleutel is de keten leeg en volgt direct de extractieve route. Alle LLM-paden (`tabsam.ts`, `filmgroep.ts`, de JSON-stappen in `ai.ts`) gebruiken `chat()`; `functions/samenvatting.ts` heeft een eigen Cloudflare-aanroep en gebruikt voor Groq `keten()`. Whisper (audio) valt buiten de keten. `tests/llm-fallback.test.ts` bewaakt met een zoekopdracht dat er geen directe aanroepen bijkomen.
+Volgorde per tekstverzoek: hoofdmodel → klein model → externe aanbieder (Groq, Z.AI, OpenRouter, Mistral; alleen met aanwezige sleutel) → extractief (feedtekst met `ruw: true`). De neurontiers in `worker/src/index.ts` bepalen het eerste model; `chat()` in `worker/src/ai.ts` probeert bij een fout binnen het budget het kleine model en daarna de externe keten (`keten()` in `worker/src/llm.ts`). Zonder sleutel is de keten leeg en volgt direct de extractieve route. Alle LLM-paden (`tabsam.ts`, `filmgroep.ts`, de JSON-stappen in `ai.ts`) gebruiken `chat()`; `functions/samenvatting.ts` heeft een eigen Cloudflare-aanroep en gebruikt voor Groq `keten()`. Whisper (audio) valt buiten de keten. `tests/llm-fallback.test.ts` bewaakt met een zoekopdracht dat er geen directe aanroepen bijkomen.
 
 Foutcodes (`worker/src/llmfout.ts`), gelogd als `LLM-fout <code> <bron> <model> <duur>ms`; nooit prompts, antwoorden, headers of sleutels:
 

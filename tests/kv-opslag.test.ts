@@ -365,7 +365,7 @@ try {
     globalThis.fetch = async (input, init) => {
       if (String(input) !== "https://openrouter.ai/api/v1/chat/completions") return fetch(input, init);
       verzoeken++;
-      return Response.json({ error: { code: 429 } });
+      return Response.json({ error: { code: 429, message: "free-models-per-day" } });
     };
     h.opslag.get = async (sleutel) => {
       if (sleutel === "kvstand" && verzoeken > 0 && afbreken) {

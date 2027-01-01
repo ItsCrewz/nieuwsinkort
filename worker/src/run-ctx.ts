@@ -21,6 +21,9 @@ export interface RunCtx {
   interval: number;
   tel: Tel;
   geplandTijd: number | undefined;
+  nacht?: boolean;
+  linkkaartBronnen?: NonNullable<import("./samenvat-wachtrij").Uur["linkkaartBronnen"]>;
+  linkkaarten?: import("./samenvat-wachtrij").Linkkaarten;
   meldBronfouten: (fouten: Bronfout[]) => void;
   env: Env;
   opslag: DurableObjectStorage;
@@ -62,6 +65,7 @@ export interface RunCtx {
   kortGeverifieerd?: string;
   nCovered: number;
   opgegeven: (k: Cluster) => boolean;
+  magHerkansen?: (k: Cluster) => boolean;
   sumOf: (k: Cluster) => (Sum & { at: number; }) | null;
   slechtGecachet: (k: Cluster) => boolean;
   groqChatKey: string;
