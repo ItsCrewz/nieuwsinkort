@@ -3,14 +3,14 @@ import { WeerKaart } from "./weer-kaart";
 import { useAppBronnen } from "./app-bronnen";
 import { FilterNotitie, GedeeldVerlopen, LaadStatus } from "./app-status";
 import { huidigeRoute, useHashRoute, useRubriekAnimatie, type AppRoute } from "./app-route";
-import { useAppZoeken } from "./app-zoeken";
+import { useAppZoeken, type Zoekfilters } from "./app-zoeken";
 import { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
 import { openBericht, registreerBerichten, stuurOudeBerichtlinkDoor, verlaatBerichtPadVoorHash, isBerichtPad, meldRoute } from "./berichtnavigatie";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
-import { rustig, scrollGedrag } from "./beweging";
+import { routeMetKaartovergang, rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
 import { ams } from "./tijd";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -104,7 +104,7 @@ export default function App() {
   const [sheet, setSheet] = useState(false);
   const [fsheet, setFsheet] = useState(false);
   const sluitFilters = useCallback(() => setFsheet(false), []); // stabiel: FilterBlad herstelt anders focus bij elke filterwijziging (#623)
-  const { zoekTijd, zoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, zoekterm, alleenKoppen, heleWoorden, zoekRubriek, zoekPeriode, wijzigFilter, wijzigZoekterm, bewaarZoekopdracht, volgZoekroute, zoekInvoer, zoekbalkSleutel } = useAppZoeken();
+  const { zoekTijd, zoekBron, zoekBronNaam, zoekBronGewist, setZoekBronGewist, zoekmodus, zoekterm, alleenKoppen, heleWoorden, zoekRubriek, zoekPeriode, wijzigFilter, wijzigZoekterm, bewaarZoekopdracht, opgeslagenZoek, volgZoekroute, zoekInvoer, zoekbalkSleutel } = useAppZoeken();
   const focusZoekenNaRoute = useRef(false);
   const flt = useFilters();
   const [bewaardItems, setBewaardItems] = useState<Item[]>([]);
@@ -248,7 +248,6 @@ export default function App() {
   }, [zoekBron, data, bronLabelGekozen, wijzigFilter]);
   useEffect(() => { if (bronLabelGekozen) zoekBronNaam.current = bronLabelGekozen; }, [bronLabelGekozen]);
   const kiesZoekBron = (sleutel: string) => { setZoekBronGewist(""); wijzigFilter("zoekBron", sleutel); };
-  const metZoekTijd = (items: Item[]) => zoekTijd.pas?.(items, raw?.gegenereerd) ?? items;
   const rubriekLabel = CAT_LABEL[zoekRubriek as Cat];
   const periodeLabel = TIJD_LABEL[zoekPeriode as keyof typeof TIJD_LABEL];
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
@@ -270,9 +269,23 @@ export default function App() {
     if (route.bewaard && window.history.state?.zoekTerug) window.history.back();
     else naarZoekresultaten();
   };
-  let zoekBasis = zoekt ? filterOpBron(zoekRubriek ? corpus.filter((i) => i.cat === zoekRubriek) : corpus, zoekBron, bronSleutel) : [];
-  if (zoekt && zoekPeriode) zoekBasis = filterNieuws(zoekBasis, { ...STANDAARD, tijd: zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
-  if (zoekt) zoekBasis = metZoekTijd(zoekBasis);
+  // Eén definitie per lijst: voor wat je ziet én voor de vraag of er een kaart is om naar terug te vegen (#1809).
+  const zoekBasisVoor = (z: Omit<Zoekfilters, "zoekmodus" | "alleenKoppen" | "heleWoorden">) => {
+    let uit = filterOpBron(z.zoekRubriek ? corpus.filter((i) => i.cat === z.zoekRubriek) : corpus, z.zoekBron, bronSleutel);
+    if (z.zoekPeriode) uit = filterNieuws(uit, { ...STANDAARD, tijd: z.zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
+    return z.zoekTijd.pas?.(uit, raw?.gegenereerd) ?? uit;
+  };
+  const rubriekItems = (items: Item[], view: View) => view === "alles" ? items : items.filter((i) => i.cat === view);
+  const rubriekUitkomst = (view: View) => filterNieuws(rubriekItems(data?.items ?? [], view), flt.f, flt.vorig, raw?.gegenereerd, view === "alles");
+  // Pas bij het vegen en loslaten aangeroepen: tijdfilters zijn intussen doorgelopen.
+  const heeftTerugKaart = () => {
+    const { kaart, zoekfilters } = window.history.state ?? {};
+    if (!kaart || !selectedItem || !routeMetKaartovergang(kaart)) return false;
+    const z = zoekfilters === undefined ? undefined : opgeslagenZoek(zoekfilters);
+    const lijst = z ? zoekItems(zoekBasisVoor(z), zoekterm, z.zoekmodus, z.alleenKoppen, z.heleWoorden) : rubriekUitkomst(kaart).items;
+    return lijst.includes(selectedItem);
+  };
+  const zoekBasis = zoekt ? zoekBasisVoor({ zoekRubriek, zoekBron, zoekPeriode, zoekTijd }) : [];
   const zoekUitkomst = zoekt ? rangschikZoek(zoekItems(zoekBasis, zoekterm, zoekmodus, alleenKoppen, heleWoorden), zoekterm, zoekmodus, heleWoorden, raw?.gegenereerd) : [];
   const suggesties = zoekt && zoekterm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekBasis, zoekterm, alleenKoppen, zoekmodus, heleWoorden) : [];
   const wisZoekFilters = () => {
@@ -376,10 +389,6 @@ export default function App() {
   }
 
   if (selectedItem) {
-    // Alleen een blad als er een kaart is om in te klappen: vanaf een kaart geopend (niet bij een gedeelde link) en nog in die lijst (#1809).
-    const { kaart, zoekfilters } = window.history.state ?? {};
-    const kaartoverdracht = !!kaart && (zoekfilters !== undefined
-      || filterNieuws(kaart === "alles" ? data.items : data.items.filter((i) => i.cat === kaart), flt.f, flt.vorig, raw.gegenereerd, kaart === "alles").items.includes(selectedItem));
     return (
       <Frame top={top}>
         <PaginaIn key={`d-${route.selected}`}>
@@ -387,7 +396,7 @@ export default function App() {
           <Suspense fallback={null}>
             <ArtikelDetail
               item={selectedItem}
-              kaartoverdracht={kaartoverdracht}
+              heeftTerugKaart={heeftTerugKaart}
               meerBronnen={off.size ? actieveBronnen(selectedItem, index, off) : undefined}
               filmpjes={data?.artikelVideos}
               dag={ams(Date.parse(raw.gegenereerd!)).iso}
@@ -418,10 +427,9 @@ export default function App() {
   const hidden = filtered?.hidden ?? 0;
   const filterNote = <FilterNotitie aantal={off.size} hidden={hidden} onAanpassen={() => setSheet(true)} onReset={reset} />;
   const alles = view === "alles";
-  const rubriekItems = (items: typeof data.items) => alles ? items : items.filter((i) => i.cat === view);
-  const basisItems = rubriekItems(data.items);
-  const uitkomst = isVideo ? null : filterNieuws(basisItems, flt.f, flt.vorig, raw.gegenereerd, alles);
-  const filterLeeg = <LeegMelding aantal={basisItems.length} ruwAantal={rubriekItems(raw.items).length} onAanpassen={() => setFsheet(true)} onReset={flt.reset} onBronnen={() => setSheet(true)} onBronnenReset={reset} />;
+  const basisItems = rubriekItems(data.items, view);
+  const uitkomst = isVideo ? null : rubriekUitkomst(view);
+  const filterLeeg = <LeegMelding aantal={basisItems.length} ruwAantal={rubriekItems(raw.items, view).length} onAanpassen={() => setFsheet(true)} onReset={flt.reset} onBronnen={() => setSheet(true)} onBronnenReset={reset} />;
   const filterBalk = <FilterBalk u={uitkomst} f={flt.f} alles={alles} video={isVideo} onOpen={() => setFsheet(true)} />;
   const filterBlad = fsheet ? (
     <Foutgrens code="CLIENT_FILTER_SHEET" herstel={FilterBlad.herstel}><Suspense fallback={null}>
