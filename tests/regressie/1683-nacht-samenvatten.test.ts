@@ -23,6 +23,8 @@ const sleutel = normLink(eersteBron.href), id = linkId(sleutel);
 const t = nu - 3 * uurMs;
 const alleenLink = maakControleTerugval({ id, cat: "nl", tijd: "22:00", t, bronnen: [eersteBron] }, heeswijk.kop);
 const bestaandeKaart = { ...heeswijk, id: "ander", t, geverifieerd: true };
+const routineKaart = { ...heeswijk, id: "routine1", t: t - 60e3, bronnen: heeswijk.bronnen.slice(1) };
+const herzieneKop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
 const feed = "https://nos.nl/voorbeeld.rss";
 const artikel = `${heeswijk.kop}. ${heeswijk.ai} ${heeswijk.samenvatting} ${heeswijk.punten.join(" ")}`;
 const correctie = "De EOD bevestigt dat het voorwerp geen explosief was.";
@@ -43,13 +45,16 @@ const stand = {
 
 for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
   const overdracht = oordeel === "overdracht";
-  const goedgekeurd = oordeel === "goedgekeurd" || overdracht;
+  const metRoutine = oordeel === "goedgekeurd";
+  const goedgekeurd = metRoutine || overdracht;
   let klok = nu;
   let beschrijving = rss;
   let voorafFout = false;
   let verificatieBeschikbaar = oordeel !== "uitval";
   const waarden = new Map<string, unknown>();
-  const kv = new Map<string, string>([["uur", JSON.stringify(uur)]]);
+  // De dagrun koppelde de routinekaart met bronlinks die niet uit de RSS-invoer komen.
+  const beginUur = metRoutine ? { ...uur, items: [{ ...alleenLink, bronnen: heeswijk.bronnen }] } : uur;
+  const kv = new Map<string, string>([["uur", JSON.stringify(beginUur)]]);
   const writes: string[] = [], prompts: string[] = [], geplandeRuns: string[] = [];
   const opslag = {
     get: async <T>(k: string) => structuredClone(waarden.get(k)) as T | undefined,
@@ -79,7 +84,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       if (!prompt.includes("Vat elk bericht samen")) return { response: "{}" };
       prompts.push(prompt);
       assert.ok(prompt.includes(heeswijk.kop));
-      return { response: JSON.stringify({ items: [{ id: 1, kop: heeswijk.kop, ai: heeswijk.ai, samenvatting: heeswijk.samenvatting, punten: [] }] }) };
+      return { response: JSON.stringify({ items: [{ id: 1, kop: metRoutine ? herzieneKop : heeswijk.kop, ai: heeswijk.ai, samenvatting: heeswijk.samenvatting, punten: [] }] }) };
     } },
     FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_url: string, init: RequestInit) => {
       const { jobs } = JSON.parse(String(init.body)) as { jobs: { url: string; kind: string }[] };
@@ -106,7 +111,9 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
         const id = klok >= nu + 5 * uurMs ? "haarlem" : "nl";
         return Response.json({ groepen: [{ id, bronnen: [{ id: "nos", naam: "NOS", feeds: [{ url: feed }] }] }] });
       }
-      if (pad === "/data.json") return Response.json({ gegenereerd: uur.gegenereerd, items: [], filmpjes: [] });
+      if (pad === "/data.json") return metRoutine
+        ? Response.json({ gegenereerd: new Date(routineKaart.t).toISOString(), items: [routineKaart], filmpjes: [] })
+        : Response.json({ gegenereerd: uur.gegenereerd, items: [], filmpjes: [] });
       return new Response(null, { status: 404 });
     };
     let oudeVooraf: string | undefined;
@@ -184,8 +191,19 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       assert.ok(prompts.slice(2).some((prompt) => prompt.includes("trekt alle eerdere mededelingen")), "een echte wijziging voorbij 300 tekens gaat opnieuw naar de AI");
       continue;
     }
+    if (metRoutine) {
+      const { items } = JSON.parse(kv.get("data-vooraf")!.split("\n").at(-1)!);
+      assert.equal(items.length, 1, "de nachtrun vervangt de oude routinekaart via de behouden links");
+      assert.equal(items[0].kop, herzieneKop);
+      assert.equal(items[0].geverifieerd, true);
+      assert.deepEqual(uit.items[0].bronnen.map((b: { href: string }) => b.href), heeswijk.bronnen.map((b) => b.href));
+      klok += 60e3;
+      const res = await runner.fetch(new Request("https://do/run?force=1"));
+      assert.equal(res.status, 429, "ook na een nachtrun geldt de tienminutenrem");
+    } else {
+      assert.deepEqual(uit.items[1], bestaandeKaart);
+    }
     assert.equal(uit.gegenereerd, uur.gegenereerd);
-    assert.deepEqual(uit.items[1], bestaandeKaart);
     assert.deepEqual(uit.filmpjes, uur.filmpjes);
     assert.deepEqual(uit.weer, uur.weer);
     assert.equal(writes.includes("meer"), false);

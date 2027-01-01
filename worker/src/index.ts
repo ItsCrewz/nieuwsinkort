@@ -73,8 +73,8 @@ export class Runner extends DurableObject<Env> {
       const laatst = await opslag.get<number>("laatsteRun");
       if (force && laatst !== undefined && nu - laatst < 10 * 60e3) return "te-snel" as const;
       if (!await neemSlot(opslag, nu)) return "bezig" as const;
-      if (nacht) return 15;
       await opslag.put("laatsteRun", nu);
+      if (nacht) return 15;
       // interval uit de werkelijke afstand tussen geplande runs; een handmatige (force)run hergebruikt het laatste interval en verschuift de meting niet
       let interval = (await opslag.get<number>("runInterval")) ?? 60;
       if (!force) {

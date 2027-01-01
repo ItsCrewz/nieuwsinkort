@@ -94,7 +94,12 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
     const oud = clusters.get(k)!;
     const id = linkId(st.links[normLink(k.c[0].href)] || k.key);
     const kaart = nieuw.get(id);
-    return [oud, kaart?.geverifieerd === true && !kaart.alleenLink ? { ...kaart, id: oud.id || id } : oud];
+    if (kaart?.geverifieerd !== true || kaart.alleenLink) return [oud, oud];
+    // De dagrun kan bronlinks hebben toegevoegd om oudere routinekaarten te vervangen.
+    const nieuweBronnen: Uur["items"][number]["bronnen"] = kaart.bronnen;
+    const links = new Set(nieuweBronnen.map((b) => normLink(b.href)));
+    const bronnen = [...nieuweBronnen, ...oud.bronnen.filter((b) => !links.has(normLink(b.href)))];
+    return [oud, { ...kaart, id: oud.id || id, bronnen }];
   }));
   const items = uur.items.map((i) => vervang.get(i) || i);
   const gewijzigd = items.filter((i, idx) => i !== uur.items[idx]).length;
