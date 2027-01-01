@@ -167,13 +167,15 @@ export function merge(S: any, H: any, nu = Date.now()) {
     const id = typeof i.id === "string" && /^[a-z0-9]{8}$/.test(i.id) ? i.id : "";
     const matches = sLinks.map((set, n) => !vervangen.has(n) && ((id && id === ids[n]) || uurLinks.some((link: string) => set.has(link))) ? n : -1).filter((n) => n >= 0);
     if (!matches.length) return [i];
+    const isHerzien = (b: any) => i.kop !== b.kop || (i.bijgewerkt && i.bijgewerkt !== b.bijgewerkt);
     // De linkkaart verving deze routinekaarten al vóór de nachtelijke verificatie.
     const nachtPromotie = hNieuwer && i.nachtPromotie === true && i.geverifieerd === true && !i.alleenLink;
-    const promotie = matches.length > 1 && nachtPromotie;
+    // Ook een geverifieerde herziening overdag vervangt alle geraakte routinekaarten; anders valt de update zelf weg (#1683).
+    const promotie = matches.length > 1 && (nachtPromotie || (!!id && hNieuwer && i.geverifieerd === true && !i.alleenLink && matches.some((n) => isHerzien(routine[n]))));
     let gepromoveerd = i;
     for (const n of matches) {
       const bestaand = routine[n];
-      const herzien = i.kop !== bestaand.kop || (i.bijgewerkt && i.bijgewerkt !== bestaand.bijgewerkt);
+      const herzien = isHerzien(bestaand);
       const eenduidigeMatch = matches.length === 1 || (id && id === ids[n]);
       const kiesUur = (nachtPromotie || (hNieuwer && i.geverifieerd === true && herzien)) && eenduidigeMatch;
       const eerste = promotie ? gepromoveerd : kiesUur ? i : bestaand;

@@ -4,3 +4,4 @@
 - Korte RSS-correcties krijgen voorrang binnen de invoerlimiet voor samenvatting en feitencontrole (#1683).
 - Een RSS-correctie sluit ongewijzigde artikeltekst uit als bewijs. Bij onvoldoende actuele tekst blijft het artikel buiten publicatie (#1683).
 - De Worker volgt RSS-wijzigingen voor alle zes zichtbare kaartbronnen en geeft hun gewijzigde koppen en teksten mee aan de samenvatter en feitencontrole (#1683).
+- Een geverifieerde dagupdate die meerdere oude routinekaarten raakt, vervangt ze allemaal en verschijnt één keer (#1683).
