@@ -4,7 +4,7 @@ import { routine, samenvattingen, voorafArtikels, budget, items } from "../../wo
 import { leesVerder } from "../../worker/src/run-uitleg";
 import { fotos } from "../../worker/src/run-media";
 import { cluster, normLink, type Cand } from "../../worker/src/cluster";
-import { dagdata, merge, voorafTekst, etag, berekenBody } from "../../src/dagdata";
+import { dagdata, merge, metHoofdselectie, voorafTekst, etag, berekenBody } from "../../src/dagdata";
 
 const t0 = Date.parse("2026-12-28T10:00:00Z");
 const MIN = 60e3;
@@ -28,7 +28,7 @@ function kv() {
   const orig = Date.now;
   Date.now = () => t0;
   try {
-    const artikel = { id: "a", cat: "nl", kop: "Brandweer geeft advies", ai: "Lees bij Brandweer", alleenLink: true, punten: [], tijd: "11:00", t: t0, bronnen: [{ site: "Brandweer", href: "https://www.brandweer.nl/nieuws/storm" }] };
+    const artikel = { id: "a", cat: "nl", kop: "Brandweer geeft advies", ai: "De brandweer adviseert inwoners binnen te blijven tijdens de storm.", geverifieerd: true, punten: [], tijd: "11:00", t: t0, bronnen: [{ site: "Brandweer", href: "https://www.brandweer.nl/nieuws/storm" }] };
     for (const geverifieerd of [false, true]) {
       const oud = { datum: dag, gegenereerd: new Date(t0).toISOString(), items: [artikel], filmpjes: [], dag_samenvatting: "Oud dagoverzicht", dag_samenvatting_geverifieerd: geverifieerd, tab_samenvatting: { nl: { tekst: "Oud rubriekoverzicht", geverifieerd } } };
       const vraag = async (store: Record<string, any>, query = "") => {
@@ -184,6 +184,7 @@ for (const mode of ["wacht", "uitval", "afkeur"] as const) {
     assert.equal(d.items[0].alleenLink, true, mode);
     assert.equal(d.items[0].kop, w.cand.t, mode);
     assert.equal(d.items[0].ai, "Lees bij NH Nieuws", mode);
+    assert.deepEqual(metHoofdselectie(d, c.now).items, [], "de verouderde samenvatting blijft verborgen");
   }
 }
 console.log("✓ gewijzigd routineartikel toont nooit de verouderde samenvatting");

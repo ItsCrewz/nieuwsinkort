@@ -95,7 +95,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const exact = items.filter((i) => artikelId(i) === pad.id);
   const matches = exact.length ? exact : items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === pad.id || oudeLinkId(b.href) === pad.id));
   const item = matches.length === 1 ? matches[0] : undefined;
-  if (!item || !(publiceerbaar(item) || (item.alleenLink && magPubliceren(item)))) return redirect(302, "/", "no-store");
+  if (!publiceerbaar(item)) return redirect(302, "/", "no-store");
   const canoniek = artikelPad(item, pad.dag);
   if (u.pathname !== canoniek) return redirect(301, `${canoniek}${u.search}`, "no-store");
   // Hergebruik HTML alleen als de gedeelde dagdata nog dezelfde versie heeft.

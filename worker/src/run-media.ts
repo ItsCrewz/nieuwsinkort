@@ -22,7 +22,7 @@ import { externeUrl } from "./url";
 import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
 import { maakControleTerugval } from "../../src/controle-terugval";
-import { rssBronnen } from "./run-samenvatten";
+import { rssBronnen, wachtOpSamenvatting } from "./run-samenvatten";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -89,8 +89,10 @@ export async function fotos(c: RunCtx) {
     const sommen = new Map(shown.map((k) => [k, sumOf(k)]));
     const herzienSinds = new Map<string, number>();
     const ogLinks = begrensOg(shown.flatMap((k) => {
+      const som = sommen.get(k);
+      if (!som) return [];
       const links = k.c.filter((b) => !heeftBruikbaarBeeld(b.img) && !openBron(b.href) && !alleenTekst(b.href) && !/instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com/.test(b.href)).slice(0, 3).map((b) => b.href).filter((h) => externeUrl(h) !== null);
-      const bijgewerkt = sommen.get(k)?.bijgewerkt;
+      const bijgewerkt = som.bijgewerkt;
       if (bijgewerkt) for (const link of links) {
         const sleutel = ogSl(link);
         herzienSinds.set(sleutel, Math.max(herzienSinds.get(sleutel) ?? 0, bijgewerkt));
@@ -142,7 +144,7 @@ export async function fotos(c: RunCtx) {
       const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) {
+      else if (wachtOpSamenvatting(c, k)) {
         const kaart = maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t);
         items.push(kaart);
         (c.linkkaartBronnen ||= {})[kaart.id] = rssBronnen(k).map(({ href, site, t, s, d, img }) => ({ href, site, t, s, d, img }));

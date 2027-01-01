@@ -38,10 +38,11 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     c.FACTOR = FACTOR;
     c.BUDGET = BUDGET;
     const site = env.SITE.replace(/\/$/, "");
-    const [bronnenR, staticR, geladen] = await Promise.all([
+    const [bronnenR, staticR, geladen, vorigUur] = await Promise.all([
       c.nacht ? null : haal(`${site}/bronnen.json?t=${now}`, { ua: UA, timeout: 15000 }),
       haal(`${site}/data.json?statisch=1&t=${now}`, { ua: UA, timeout: 15000 }).catch(() => { console.error("voorbereiden: statische data.json ophalen mislukt"); return new Response(null, { status: 503 }); }),
       leesState(opslag),
+      c.nacht ? null : env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Promise<Uur | null>,
     ]);
     // state staat primair in DO-opslag; de KV-kopie wordt alleen gelezen en wint bij nieuwere inhoud (terugrollen naar de vorige Worker, of een mislukte DO-write), zie kvStateWint
     const kvState = (await env.NIEUWS.get("state", "json").catch(() => { console.error("voorbereiden: KV state lezen mislukt"); return null; })) as State | null;
@@ -77,10 +78,7 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;
-    if (!c.nacht && Object.keys(st.somAfgekeurd || {}).length) {
-      const uur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Uur | null;
-      c.linkkaarten = linkkaarten(uur, now);
-    }
+    if (!c.nacht) c.linkkaarten = linkkaarten(vorigUur, now);
 }
 
 export async function jobs(c: RunCtx) {

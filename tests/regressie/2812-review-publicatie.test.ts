@@ -42,15 +42,9 @@ async function vraag(kv: Record<string, any>, stat: any = leeg, query = "") {
   return await r.json() as any;
 }
 
-function controleerTerugval(d: any, titel: string) {
-  assert.equal(d.items.length, 1, "het artikel blijft zichtbaar");
-  const i = d.items[0];
-  assert.equal(i.alleenLink, true);
-  assert.equal(i.kop, titel);
-  assert.equal(i.ai, "Lees bij NH Nieuws");
-  assert.equal(i.samenvatting, "");
-  assert.deepEqual(i.punten, []);
-  assert.equal(i.meer, undefined);
+function controleerVerborgen(d: any) {
+  assert.deepEqual(d.items, []);
+  assert.deepEqual(d.hoofdselectie.items, []);
   assert.ok(!JSON.stringify(d).includes("Ongecontroleerde kop"));
   assert.ok(!JSON.stringify(d).includes("Ongecontroleerd kernpunt"));
 }
@@ -69,10 +63,10 @@ function controleerTerugval(d: any, titel: string) {
   const tag = 'W/"' + "a".repeat(40) + '"';
   const body = JSON.stringify({ ...pak([oud]), hoofdselectie: { items: [oud], tekort: 0 } });
   const oudeVooraf = dag + "\n" + tag + " klaar=" + (nu + 600e3) + "\n" + body;
-  controleerTerugval(await vraag({ "data-vooraf": oudeVooraf, uur: pak([metKop]) }), "Politie Haarlem zoekt vermiste man");
-  controleerTerugval(await vraag({ uur: pak([metKop]) }), "Politie Haarlem zoekt vermiste man");
-  controleerTerugval(await vraag({}, pak([metKop]), "?statisch=1"), "Politie Haarlem zoekt vermiste man");
-  controleerTerugval(await vraag({}, pak([oud]), "?statisch=1"), "Lees bij NH Nieuws");
+  controleerVerborgen(await vraag({ "data-vooraf": oudeVooraf, uur: pak([metKop]) }));
+  controleerVerborgen(await vraag({ uur: pak([metKop]) }));
+  controleerVerborgen(await vraag({}, pak([metKop]), "?statisch=1"));
+  controleerVerborgen(await vraag({}, pak([oud]), "?statisch=1"));
 
   const samen = merge(pak([oud], 120e3), { ...pak([metKop]), meerKeys: [normLink(href)] });
   assert.equal(samen.items[0].alleenLink, true);
@@ -102,7 +96,7 @@ function controleerTerugval(d: any, titel: string) {
   const dubbel2: any = voegDagSamen([terug, { ...terug, bronnen: [{ site: "NOS", href: "https://nos.nl/l/1" }] }]);
   assert.equal(dubbel2.alleenLink, true);
   assert.equal(dubbel2.samenvatting, "");
-  console.log("✓ alle publicatiepaden tonen alleen gecontroleerde samenvattingen of een terugval");
+  console.log("✓ alle publicatiepaden verbergen berichten zonder gecontroleerde samenvatting");
 }
 
 {

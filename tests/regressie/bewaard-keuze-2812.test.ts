@@ -16,7 +16,7 @@ const { BRAND_AI } = await import("../../src/correcties");
 const { metHoofdselectie, merge } = await import("../../src/dagdata");
 
 const dag = "2026-12-27";
-const item: Item = { id: "abc12345", cat: "nl", kop: "Treinen rijden weer na de storing", ai: "Het treinverkeer komt weer op gang.", samenvatting: "De storing is verholpen.", punten: ["Reizigers kunnen weer reizen."], tijd: "12:30", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }], meer: "meer-1", feitContext: ["intern"] };
+const item: Item = { id: "abc12345", cat: "nl", geverifieerd: true, kop: "Treinen rijden weer na de storing", ai: "Het treinverkeer komt weer op gang.", samenvatting: "De storing is verholpen.", punten: ["Reizigers kunnen weer reizen."], tijd: "12:30", bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }], meer: "meer-1", feitContext: ["intern"] };
 const tweede: Item = { ...item, id: "def67890", kop: "Brug in Haarlem gaat morgen dicht", meer: undefined };
 const data = (items: Item[], tijd = "2026-12-27T13:00:00+01:00", extra: Partial<Data> = {}): Data => ({
   datum: tijd.slice(0, 10), gegenereerd: tijd, dag_samenvatting: "", items, filmpjes: [],

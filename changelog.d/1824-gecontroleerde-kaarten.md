@@ -1,0 +1,1 @@
+- Wachtende artikelen krijgen voorrang binnen hun rubriek en kunnen in een volgende dagrun ook buiten de RSS-feed worden ingehaald. De dagfeed toont alleen artikelen met een gecontroleerde samenvatting (#1824).

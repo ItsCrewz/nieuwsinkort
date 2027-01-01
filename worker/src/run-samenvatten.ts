@@ -36,7 +36,7 @@ import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
 import { zuiverSom } from "./somcheck";
 import { herindeelSport, sportCatItem } from "./sportcat";
 import { BEKENDMAKING_HINTS, NEWS_CATS, NIET_ALS_NIEUWS } from "./state";
-import { AFKEUR_WACHT_MS, magHerkansen } from "./samenvat-wachtrij";
+import { AFKEUR_WACHT_MS, magHerkansen, wachtrijClusters } from "./samenvat-wachtrij";
 import { bruikbareInvoer, isWeigering } from "./weigering";
 
 export async function kandidaten(c: RunCtx) {
@@ -99,6 +99,15 @@ export async function kandidaten(c: RunCtx) {
       if (!k.c.some((c) => ["f1", "voetbal", "auto", "sport"].includes(c.cat))) k.cat = k.c.find((c) => c.cat !== "politiek")?.cat || "politiek";
       herindeelSport(k);
       herindeelShow(k);
+    }
+    // De bewaarde invoer is de terugval zodra een wachtend bericht uit de feeds is verdwenen.
+    if (c.linkkaarten?.kaarten.length) {
+      for (const k of wachtrijClusters(c.linkkaarten, c.st).keys()) {
+        const links = k.c.map((b) => normLink(b.href));
+        if (links.some((l) => seenL.has(l))) continue;
+        links.forEach((l) => seenL.add(l));
+        c.clusters.push(k);
+      }
     }
 }
 
@@ -616,7 +625,12 @@ export async function budget(c: RunCtx) {
       .slice(0, herzienCap);
     const bezet = new Set(herzien.map((k) => k.cat).filter((cat) => eenPerRun.has(cat)));
     const byCat: Record<string, Cluster[]> = {};
-    for (const k of todoAI.filter((k) => !c.herzienClusters?.has(k.key) && !bezet.has(k.cat)).sort((a, b) => b.c.length - a.c.length || Math.max(...b.c.map((c) => c.d)) - Math.max(...a.c.map((c) => c.d)))) (byCat[k.cat] ||= []).push(k);
+    const wachtend = new Set(todoAI.filter((k) => c.linkkaarten?.heeft(k)));
+    const nieuwste = (k: Cluster) => Math.max(...k.c.map((b) => b.d));
+    const opVolgorde = todoAI.filter((k) => !c.herzienClusters?.has(k.key) && !bezet.has(k.cat)).sort((a, b) =>
+      Number(wachtend.has(b)) - Number(wachtend.has(a))
+      || (wachtend.has(a) ? nieuwste(a) - nieuwste(b) : b.c.length - a.c.length || nieuwste(b) - nieuwste(a)));
+    for (const k of opVolgorde) (byCat[k.cat] ||= []).push(k);
     const pick = [...herzien, ...kiesVoorAI(byCat, tier0, capN - herzien.length)];
     const ruweCache = (k: Cluster): (Sum & { at: number }) | null => {
       for (const b of k.c) { const id = st.links[normLink(b.href)]; if (id && st.sums[id]) return st.sums[id]; }
@@ -820,14 +834,15 @@ export async function budget(c: RunCtx) {
 
 export async function items(c: RunCtx) {
     const { geweigerd, sumOf } = c;
-    // ---- items opbouwen: alleen kaarten met een geverifieerde samenvatting; nooit ruw:true / extractieve noodtekst (#2512).
+    // Linkkaarten blijven in uurdata als wachtrij-invoer en houden verouderde routineversies tegen.
     const firstSentence = (s: string) => (s.match(/^.{20,240}?[.!?](\s|$)/)?.[0] || s.slice(0, 200)).trim();
     c.firstSentence = firstSentence;
-    const shown = c.clusters.filter((k) => !geweigerd.has(k.key) && (!!sumOf(k) || (k.cat !== "politiek" && (!!c.opgegeven?.(k) || !!c.controleUitval?.has(k.key) || !!c.wachtendeCache?.(k)))));
-    // Een overgenomen routineartikel blijft zichtbaar als terugval, ook als de Worker geen nieuwe tekst heeft.
-    for (const k of c.clusters) {
-      if (!c.routineOvergenomen?.has(k.key) || shown.includes(k)) continue;
-      shown.push(k);
-    }
-    c.shown = shown;
+    c.shown = c.clusters.filter((k) => (!geweigerd.has(k.key) && !!sumOf(k)) || wachtOpSamenvatting(c, k));
+}
+
+export function wachtOpSamenvatting(c: RunCtx, k: Cluster): boolean {
+  if (c.routineOvergenomen?.has(k.key)) return true;
+  return !c.geweigerd.has(k.key) && k.cat !== "politiek" && !!(
+    c.controleUitval?.has(k.key) || c.wachtendeCache?.(k) || c.opgegeven?.(k) || c.linkkaarten?.heeft(k)
+  );
 }
