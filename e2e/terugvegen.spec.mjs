@@ -57,6 +57,61 @@ test("veeg naar rechts sluit het artikel", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => Math.abs(window.scrollY - window.positie583))).toBeLessThan(3);
 });
 
+test("het artikel komt als blad los en klapt vanaf de vinger in tot zijn kaart", async ({ page }) => {
+  await openArtikel(page);
+  const y = await startY(page);
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (cb) => {
+      const r = document.querySelector(".detail.blad")?.getBoundingClientRect();
+      const t = start(cb);
+      t.ready.then(() => { const s = document.documentElement.style; window.blad = { van: r && [r.left, r.width], bt: s.getPropertyValue("--bt"), bb: s.getPropertyValue("--bb"), br: s.getPropertyValue("--br"), et: s.getPropertyValue("--et"), eb: s.getPropertyValue("--eb") }; });
+      return t;
+    };
+  });
+  const g = await veeg(page, [60, y], [260, y + 40]);
+  const artikel = page.locator("article.detail");
+  await expect(artikel).toHaveClass(/blad/);
+  // De transform komt via requestAnimationFrame: wachten tot de laatste beweging is toegepast.
+  await expect.poll(() => artikel.evaluate((e) => e.style.transform)).toMatch(/^translateX\(200px\) translateY\(24px\) scale\(0\.9/);
+  await g.eind();
+  await expect(artikel).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => !!window.blad)).toBe(true);
+  const b = await page.evaluate(() => window.blad);
+  const px = (t) => parseFloat(t.match(/-?[\d.]+(?=px)/)[0]);
+  // Begin = het blad onder de vinger (met de zijmarge erbij), niet het artikel op zijn rustplek.
+  expect(px(b.bt)).toBeGreaterThan(150);
+  expect(Math.abs(px(b.bt) + px(b.bb) / 2 - (b.van[0] + b.van[1] / 2))).toBeLessThan(1);
+  expect(parseFloat(b.br)).toBeGreaterThan(20);
+  // Eind = de kaart, en er blijft niets achter.
+  const kaart = await page.locator(ARTIKEL).filter({ visible: true }).nth(2).evaluate((e) => { const r = e.closest("[data-id]").getBoundingClientRect(); return [r.left, r.width]; });
+  expect(Math.abs(px(b.et) - kaart[0])).toBeLessThan(1.5);
+  expect(Math.abs(px(b.eb) - kaart[1])).toBeLessThan(1.5);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.length + document.body.style.length)).toBe(0);
+});
+
+test("zonder View Transitions schuift het artikel nog gewoon weg", async ({ page }) => {
+  await page.addInitScript(() => { Document.prototype.startViewTransition = undefined; });
+  await openArtikel(page);
+  const y = await startY(page);
+  const g = await veeg(page, [60, y], [260, y + 40]);
+  await expect(page.locator("article.detail")).not.toHaveClass(/blad/);
+  await expect.poll(() => page.locator("article.detail").evaluate((e) => e.style.transform)).toBe("translateX(200px)");
+  await g.eind();
+  await expect(page.locator("article.detail")).toHaveCount(0);
+});
+
+test("blijft de navigatie uit, dan veert het blad terug", async ({ page }) => {
+  await openArtikel(page);
+  const y = await startY(page);
+  await page.evaluate(() => { history.back = () => {}; });
+  const g = await veeg(page, [60, y], [260, y + 10]);
+  await g.eind();
+  const artikel = page.locator("article.detail");
+  await expect.poll(() => artikel.evaluate((e) => `${e.className.includes("blad")}|${e.getAttribute("style") ?? ""}`)).toBe("false|");
+  await expect(artikel).toBeVisible();
+});
+
 test("korte veeg veert terug en laat het artikel staan", async ({ page }) => {
   await openArtikel(page);
   const y = await startY(page);

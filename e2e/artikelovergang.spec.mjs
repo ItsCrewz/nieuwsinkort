@@ -62,7 +62,7 @@ test("sluiten via browser-terug eindigt in het overzicht met overgang", async ({
   expect(await page.evaluate(() => window.overgangen)).toBe(2);
 });
 
-test("terugvegen sluit het artikel zonder overgang", async ({ browser, baseURL }) => {
+test("terugvegen klapt het artikel in met precies één overgang", async ({ browser, baseURL }) => {
   const { defaultBrowserType: _d, ...iphone } = devices["iPhone 15"];
   const context = await browser.newContext({ ...iphone, baseURL });
   const page = await context.newPage();
@@ -90,6 +90,6 @@ test("terugvegen sluit het artikel zonder overgang", async ({ browser, baseURL }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(page.locator("article.detail")).toHaveCount(0);
   await expect(eersteArtikel(page)).toBeVisible();
-  expect(await page.evaluate(() => window.overgangen)).toBe(1);
+  expect(await page.evaluate(() => window.overgangen)).toBe(2);
   await context.close();
 });

@@ -1,6 +1,7 @@
 // Terugvegen in een artikel (links → rechts, zoals op social media): pure gebaarlogica + hook die de pagina de vinger laat volgen.
 import { useLayoutEffect, useRef } from "react";
-import { rustig } from "./beweging";
+import { kanOvergang, rustig } from "./beweging";
+import { zetStijl } from "./kaartreis";
 
 export const RAND = 20; // px: linkerrand is van het iOS-terugvegen van Safari
 export const START = 10; // px: pas daarna beslissen we wat het gebaar is
@@ -72,6 +73,28 @@ export function magStartenOp(artikel: Element | null, doel: Element | null): boo
   return !!artikel && !!doel && artikel.contains(doel) && !negeerDoel(doel, artikel.parentElement);
 }
 
+export const KRIMP = 0.16; // zoveel kleiner is het blad als de vinger de hele breedte heeft afgelegd
+const MEE = 0.6; // verticaal volgt het blad de vinger gedempt
+
+// Kan het artikel vanaf de vinger inklappen tot zijn kaart (kaartreis.ts)? Alleen op een artikeladres, want daar loopt Terug via de route. Bewaard en browsers zonder View Transitions houden het wegschuiven.
+const kanInklappen = () => kanOvergang() && [window.location?.pathname, window.location?.hash.slice(1)].some((p) => p?.startsWith("/bericht/"));
+
+// Maakt van het zichtbare stuk artikel een los blad: uitgeknipt op het scherm onder de bovenbalk, schalend rond de vinger.
+function maakBlad(e: HTMLElement, x: number, y: number) {
+  zetStijl();
+  const r = e.getBoundingClientRect();
+  const boven = Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, r.top) - r.top;
+  const onder = r.bottom - window.innerHeight;
+  const rand = Math.min(24, Math.max(0, r.left));
+  for (const [v, n] of [["--vt", boven], ["--vb", onder], ["--vg", rand], ["--vs", Math.max(rand, -onder)]] as const) e.style.setProperty(v, `${n}px`);
+  e.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
+  e.classList.add("blad");
+}
+function wisBlad(e: HTMLElement) {
+  e.classList.remove("blad");
+  for (const v of ["--vt", "--vb", "--vg", "--vs", "transform-origin"]) e.style.removeProperty(v);
+}
+
 const selectie = () => { const s = window.getSelection?.(); return !!s && !s.isCollapsed && s.toString().length > 0; };
 
 // Pagina volgt de vinger; los te vroeg = terugveren, anders onBack (history.back via de bestaande sluitroute).
@@ -83,14 +106,14 @@ export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opt
 
 export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }) {
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, breedte0 = 0, punten: Punt[] = [], stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
-    let frame = 0, breed = 0, eindX = 0;
+    let frame = 0, breed = 0, eindX = 0, dy = 0, blad = false;
     let timer: ReturnType<typeof setTimeout> | undefined, overflowVoor: string | null = null;
     const el = () => ref.current;
     const zet = (x: number, anim: boolean, veer = false) => {
       const e = el();
       if (!e) return;
       e.style.transition = anim ? `transform var(--dur-2) var(${veer ? "--ease-veer" : "--ease-uit"})` : "none";
-      e.style.transform = x ? `translateX(${x}px)` : "";
+      e.style.transform = !x ? "" : blad ? `translateX(${x}px) translateY(${dy * MEE}px) scale(${1 - KRIMP * Math.min(1, x / breed)})` : `translateX(${x}px)`;
     };
     const wis = () => { if (timer !== undefined) { clearTimeout(timer); timer = undefined; } };
     // Herstelt stijl en de body-overflow van vóór het gebaar (niet blind ""), en breekt lopende timers af.
@@ -99,7 +122,8 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       stopFrame();
       wis();
       const e = el();
-      if (e) { e.style.transition = ""; e.style.transform = ""; e.classList.remove("veegt"); }
+      if (e) { e.style.transition = ""; e.style.transform = ""; e.classList.remove("veegt"); if (blad) wisBlad(e); }
+      blad = false;
       if (overflowVoor !== null) { document.body.style.overflowX = overflowVoor; overflowVoor = null; }
     };
     const plan = (fn: () => void, ms: number) => { wis(); timer = setTimeout(() => { timer = undefined; fn(); }, ms); };
@@ -129,10 +153,11 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       const t = ev.touches[0];
       if (!t || ev.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1 || selectie()) { if (stand === "veeg") klaar(); stand = "uit"; return; }
       dx = t.clientX - x0;
+      dy = t.clientY - y0;
       punten.push({ dx, t: ev.timeStamp });
       if (punten.length > 12) punten.shift();
       if (stand === "wacht") {
-        const b = besluit(dx, t.clientY - y0);
+        const b = besluit(dx, dy);
         if (b === "wacht") return;
         if (b === "nee") { stand = "uit"; return; }
         const artikel = el();
@@ -145,7 +170,9 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
         frame = 0;
         if (overflowVoor === null) {
           overflowVoor = document.body.style.overflowX;
-          el()?.classList.add("veegt");
+          const e = el();
+          e?.classList.add("veegt");
+          if (e && kanInklappen()) { blad = true; maakBlad(e, x0, y0); }
           document.body.style.overflowX = "hidden";
         }
         zet(Math.max(0, dx), false);
@@ -161,6 +188,13 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       if (ev.type !== "touchcancel" && !selectie() && sluit(dx, breed, ev.timeStamp - t0, recenteSnelheid(punten, ev.timeStamp))) {
         if (rustig()) { klaar(); terug.current({ geveegd: true }); return; }
         stand = "sluit";
+        if (blad) {
+          // Het blad blijft onder de vinger staan; de kaartreis neemt het vanaf die plek over. Komt er geen navigatie, dan veert het terug.
+          zet(dx, false);
+          plan(() => { stand = "uit"; veer(); }, 1000);
+          terug.current();
+          return;
+        }
         zet(eindX, true);
         plan(() => { stand = "uit"; terug.current({ geveegd: true }); klaar(); }, 200);
       } else veer();
