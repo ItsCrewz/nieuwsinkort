@@ -111,7 +111,7 @@ export function Zoekbalk({ desktop, snelkeuzes, openZoekroute, filtert, query, o
         e.preventDefault();
         e.stopPropagation();
         sluit();
-      } else if (((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !e.ctrlKey && !e.metaKey)) && !toon && !e.altKey && !e.isComposing &&
+      } else if (((e.ctrlKey || e.metaKey) ? e.key.toLowerCase() === "k" : e.key === "/") && !toon && !e.altKey && !e.isComposing &&
         window.matchMedia("(hover: hover) and (pointer: fine)").matches && !staatFocusInInvoer(document.activeElement as HTMLElement | null)) {
         e.preventDefault();
         openen();
@@ -121,11 +121,11 @@ export function Zoekbalk({ desktop, snelkeuzes, openZoekroute, filtert, query, o
     return () => document.removeEventListener("keydown", toets);
   }, [toon, sluit, openen]);
   // Buiten .shell renderen (container-type:inline-size), anders scrolt de vaste knop mee, net als de deelknop.
-  const knopEl = <><button ref={knop} type="button" className="zoek-knop" aria-expanded={toon} aria-controls={toon ? formId : undefined} aria-label="Zoeken" title="Zoeken" onClick={() => { if (toon) sluit(); else openen(); }}><Icon name="search" /></button>{toon && !!query.trim() && !veldZichtbaar && <button type="button" className="zoek-terug" onClick={() => invoer.current?.focus()}>Terug naar zoekveld</button>}</>;
+  const knopEl = <><button ref={knop} type="button" className="zoek-knop" aria-expanded={toon} aria-controls={toon ? formId : undefined} aria-label="Zoeken" title="Zoeken" onClick={toon ? sluit : openen}><Icon name="search" /></button>{toon && !!query.trim() && !veldZichtbaar && <button type="button" className="zoek-terug" onClick={() => invoer.current?.focus()}>Terug naar zoekveld</button>}</>;
   return (
     <div className="zoek-container">
       {zoekBrowser ? createPortal(knopEl, document.body) : knopEl}
-      {toon && <ZoekFormulier snelkeuzes={snelkeuzes} start={start} bewaarPlek={() => { if (start) plek.current = window.scrollY; }} filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
+      {toon && <ZoekFormulier snelkeuzes={snelkeuzes} start={start} bewaarPlek={start ? () => { plek.current = window.scrollY; } : undefined} filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
       <span className="zoek-status" aria-live="polite">{toon && (heeftZoekinvoer(query) && !normaliseer(query) ? zoekAanwijzing : query.trim() && melding?.query === query && melding.aantal === aantal ? resultaatTekst(aantal) + (modus === "of" ? " · één van de zoektermen (OF)" : " · alle zoektermen") + (heleWoorden ? " · hele woorden" : "") + scopeMelding : "")}</span>
     </div>
   );
