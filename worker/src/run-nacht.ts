@@ -1,6 +1,7 @@
 import { linkId } from "../../src/artikelid";
 import { ams } from "../../src/tijd";
 import { magPubliceren } from "../../src/publicatie";
+import { dataVerouderd } from "../../src/vandaag";
 import { laadOfficieleStand, type OfficieleStand } from "./officieel-run";
 import { normLink, type Cluster } from "./cluster";
 import { bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, uurInhoudVandaag, type KvStand } from "./opslag";
@@ -15,37 +16,62 @@ import { externeUrl } from "./url";
 import { hash } from "./state";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 
+const looptAchter = (ks: KvStand) => ks.uur && (ks["data-vooraf"]?.at || 0) < ks.uur.at;
+const uurHash = (uur: Uur) => hash(`${ams(Date.parse(uur.gegenereerd)).iso}\n${uurInhoudVandaag(uur)}`);
+
+async function herstelDataVooraf(c: RunCtx, uur: Uur, ks: KvStand) {
+  if (!c.stat || !looptAchter(ks)) return;
+  const { now, opslag, env } = c;
+  const dag = ams(Date.parse(uur.gegenereerd)).iso;
+  // KV kan nog de oude uurversie leveren. Wacht dan op de versie die de Runner heeft geschreven.
+  if (ks.uur.h !== await uurHash(uur)) return;
+  const sv = await env.NIEUWS.get("sv-klaar", "json");
+  const body = await berekenBody(c.stat, uur, sv, now);
+  const tag = await etag(body), h = `${dag}|${tag}`;
+  if (ks["data-vooraf"]?.h !== h) await env.NIEUWS.put("data-vooraf", voorafTekst(dag, tag, body, now));
+  await bewaarKvStand(opslag, { "data-vooraf": { h, at: now } });
+}
+
 export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   const uur = await c.tel.kv.get("uur", "json") as Uur | null;
-  const wachtrij = linkkaarten(uur, Date.now());
-  if (!uur || !wachtrij.kaarten.length) return { ok: true, kandidaten: 0, overgeslagen: "geen linkkaarten" };
+  const nu = Date.now();
+  if (!uur || dataVerouderd(uur, nu) || !Array.isArray(uur.items)) return { ok: true, kandidaten: 0, overgeslagen: "geen actuele uurdata" };
+  const wachtrij = linkkaarten(uur, nu);
+  const ks = (await c.tel.opslag.get("kvstand") as KvStand | undefined) || {};
+  const overgeslagen = { ok: true, kandidaten: 0, overgeslagen: "geen linkkaarten met RSS-invoer" };
+  // Oudere linkkaarten missen de oorspronkelijke RSS-tekst. De eerstvolgende dagrun leest hun feeds opnieuw.
+  const kaarten = wachtrij.kaarten.filter((i) => i.id && uur.linkkaartBronnen?.[i.id]?.length);
+  if (!kaarten.length && !looptAchter(ks)) return overgeslagen;
 
   c.nacht = true;
   c.linkkaarten = wachtrij;
   await voorbereiden(c, bindings);
+  if (!kaarten.length) {
+    await herstelDataVooraf(c, uur, ks);
+    return overgeslagen;
+  }
+
   const { st, now, opslag, env, U } = c;
   const sleutels = new Map([...Object.keys(st.somAfgekeurd || {}), ...Object.keys(st.herzien || {})].map((k) => [linkId(k), k]));
   const clusters = new Map<Cluster, Uur["items"][number]>();
-  const nachtRss = new Map<Cluster, NonNullable<Uur["linkkaartRss"]>[string]>();
-  c.nachtRss = nachtRss;
-  for (const i of wachtrij.kaarten) {
-    if (!magPubliceren(i)) continue;
-    const c = i.bronnen.filter((b) => externeUrl(b.href)).map((b, idx) => ({
-      href: b.href, site: b.site, t: b.ft || (idx === 0 ? i.kop : ""), s: b.fd || "", d: i.t || 0,
-      cat: i.cat === "buitenland" ? "nl" : i.cat,
-    }));
-    if (!c.length || c[0].href !== i.bronnen[0].href) continue;
-    const cluster = { key: sleutels.get(i.id || "") || normLink(c[0].href), cat: c[0].cat, c, tok: new Set<string>(), tokS: new Set<string>(), leden: [] };
-    clusters.set(cluster, i);
-    const rss = i.id && uur.linkkaartRss?.[i.id];
-    if (rss) nachtRss.set(cluster, rss);
+  for (const i of kaarten) {
+    if (!i.id || !magPubliceren(i)) continue;
+    const cat = i.cat === "buitenland" ? "nl" : i.cat;
+    const bronnen = uur.linkkaartBronnen![i.id].filter((b) => externeUrl(b.href)).map((b) => ({ ...b, cat }));
+    if (!bronnen.length || bronnen[0].href !== i.bronnen[0].href) continue;
+    const key = sleutels.get(i.id) || normLink(bronnen[0].href);
+    clusters.set({ key, cat, c: bronnen, tok: new Set<string>(), tokS: new Set<string>(), leden: [] }, i);
+  }
+  if (!clusters.size) {
+    await herstelDataVooraf(c, uur, ks);
+    return overgeslagen;
   }
   c.clusters = [...clusters.keys()];
   c.cands = c.clusters.flatMap((k) => k.c);
   c.statItems = [];
   c.buitenL = new Set();
   await samenvattingen(c);
-  // Linkkaarten bewaren alleen uitgever en URL. Laat de bestaande artikel-fetcher ontbrekende tekst ophalen.
+  // Laat de bestaande artikel-fetcher zo nodig aanvullende tekst ophalen.
   st.art ||= {};
   for (const k of c.todo.slice(0, c.CAP)) st.art[normLink(k.c[0].href)] ||= [];
   await voorafArtikels(c);
@@ -57,7 +83,6 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   c.verwerkYt = () => {};
   if (c.shown.length) await fotos(c);
   bewaarRunVerbruik(c);
-  const ks = (await opslag.get<KvStand>("kvstand")) || {};
   await bewaarRunState(c, async () => {
     await env.NIEUWS.put("state", JSON.stringify(st));
     await bewaarKvStand(opslag, { state: { at: now } });
@@ -73,23 +98,19 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   }));
   const items = uur.items.map((i) => vervang.get(i) || i);
   const gewijzigd = items.filter((i, idx) => i !== uur.items[idx]).length;
-  const uit = { ...uur, items };
-  const max = publiceerInterval(await leesKvDag(opslag, U));
-  const dag = ams(Date.parse(uur.gegenereerd)).iso;
   if (gewijzigd) {
-    const h = await hash(`${dag}\n${uurInhoudVandaag(uit)}`);
-    if (!moetPubliceren(ks.uur, h, now, max)) return { ok: true, kandidaten: clusters.size, gewijzigd: 0 };
-    await env.NIEUWS.put("uur", JSON.stringify(uit));
-    await bewaarKvStand(opslag, { uur: { h, at: now } });
-  }
-  if (c.stat) {
-    const sv = await env.NIEUWS.get("sv-klaar", "json");
-    const body = await berekenBody(c.stat, uit, sv, now);
-    const tag = await etag(body), h = `${dag}|${tag}`;
-    if ((gewijzigd || ks.uur && (ks["data-vooraf"]?.at || 0) < ks.uur.at) && ks["data-vooraf"]?.h !== h) {
-      await env.NIEUWS.put("data-vooraf", voorafTekst(dag, tag, body, now));
-      await bewaarKvStand(opslag, { "data-vooraf": { h, at: now } });
+    const linkkaartBronnen = Object.fromEntries(items.filter((i) => i.alleenLink && uur.linkkaartBronnen?.[i.id]).map((i) => [i.id, uur.linkkaartBronnen![i.id]]));
+    const uit = { ...uur, items, linkkaartBronnen };
+    const max = publiceerInterval(await leesKvDag(opslag, U));
+    const h = await uurHash(uit);
+    if (moetPubliceren(ks.uur, h, now, max)) {
+      await env.NIEUWS.put("uur", JSON.stringify(uit));
+      ks.uur = { h, at: now };
+      await bewaarKvStand(opslag, { uur: ks.uur });
+      await herstelDataVooraf(c, uit, ks);
+      return { ok: true, kandidaten: clusters.size, gewijzigd, aiCalls: c.usage.calls };
     }
   }
-  return { ok: true, kandidaten: clusters.size, gewijzigd, aiCalls: c.usage.calls };
+  await herstelDataVooraf(c, uur, ks);
+  return { ok: true, kandidaten: clusters.size, gewijzigd: 0, aiCalls: c.usage.calls };
 }

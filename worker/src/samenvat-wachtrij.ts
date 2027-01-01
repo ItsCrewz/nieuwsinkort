@@ -1,16 +1,15 @@
 import { linkId } from "../../src/artikelid";
 import { ams } from "../../src/tijd";
-import type { Bron, Item } from "../../src/types";
+import type { Item } from "../../src/types";
 import { dataVerouderd } from "../../src/vandaag";
-import { normLink, type Cluster } from "./cluster";
+import { normLink, type Cand, type Cluster } from "./cluster";
 import type { State } from "./state";
-import type { BronVersie } from "./verificatie";
 
 export const AFKEUR_WACHT_MS = 24 * 3600e3;
 const HERKANS_NA_MS = 6 * 3600e3;
 
-type Linkkaart = Omit<Item, "bronnen"> & { bronnen: (Bron & { fd?: string })[] };
-export type Uur = { gegenereerd: string; items: Linkkaart[]; filmpjes: unknown[]; meta?: Record<string, unknown>; linkkaartRss?: Record<string, BronVersie["rss"]> };
+export type LinkkaartBron = Pick<Cand, "href" | "site" | "t" | "s" | "d" | "img">;
+export type Uur = { gegenereerd: string; items: Item[]; filmpjes: unknown[]; meta?: Record<string, unknown>; linkkaartBronnen?: Record<string, LinkkaartBron[]> };
 
 export function linkkaarten(uur: Uur | null, nu: number) {
   const kaarten = !dataVerouderd(uur, nu) && Array.isArray(uur?.items)

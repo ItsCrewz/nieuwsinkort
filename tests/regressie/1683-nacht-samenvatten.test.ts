@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import worker, { Runner } from "../../worker/src/index";
-import { linkId } from "../../src/artikelid";
+import { readFileSync } from "node:fs";
+import { onRequestGet as lijst } from "../../functions/data.json";
+import { onRequestGet as detail } from "../../functions/bericht/[[pad]]";
+import { artikelPad, linkId } from "../../src/artikelid";
 import { maakControleTerugval } from "../../src/controle-terugval";
 import { normLink } from "../../worker/src/cluster";
 import { leesState, schrijfState } from "../../worker/src/opslag";
@@ -20,10 +23,17 @@ const sleutel = normLink(eersteBron.href), id = linkId(sleutel);
 const t = nu - 3 * uurMs;
 const alleenLink = maakControleTerugval({ id, cat: "nl", tijd: "22:00", t, bronnen: [eersteBron] }, heeswijk.kop);
 const bestaandeKaart = { ...heeswijk, id: "ander", t, geverifieerd: true };
-const uur = { gegenereerd: new Date(t).toISOString(), items: [alleenLink, bestaandeKaart], weer: { versie: "bewaard" }, filmpjes: [{ id: "bewaard" }] };
 const feed = "https://nos.nl/voorbeeld.rss";
 const artikel = `${heeswijk.kop}. ${heeswijk.ai} ${heeswijk.samenvatting} ${heeswijk.punten.join(" ")}`;
-const rss = artikel.slice(0, 500);
+const correctie = "De EOD bevestigt dat het voorwerp geen explosief was.";
+const rss = artikel.replace("Onderzoek door de Explosieven Opruimingsdienst Defensie (EOD) toonde aan dat er geen explosief was.", "Het voorwerp is onderzocht.") + " " + correctie;
+assert.ok(rss.indexOf(correctie) > 300 && !artikel.includes(correctie));
+const uur = {
+  gegenereerd: new Date(t).toISOString(),
+  items: [alleenLink, bestaandeKaart], weer: { versie: "bewaard" }, filmpjes: [{ id: "bewaard" }],
+  linkkaartBronnen: { [id]: [{ ...eersteBron, t: heeswijk.kop, s: rss, d: t }] },
+};
+const sjabloon = readFileSync("index.html", "utf8");
 const stand = {
   datum: "2026-12-30", neuronDag: "2026-12-30", neurons: 9000, calls: 40, runs: 40, sums: {}, links: {}, hashes: {},
   somAfgekeurd: { [sleutel]: nu - 7 * uurMs },
@@ -36,6 +46,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
   const goedgekeurd = oordeel === "goedgekeurd" || overdracht;
   let klok = nu;
   let beschrijving = rss;
+  let voorafFout = false;
   let verificatieBeschikbaar = oordeel !== "uitval";
   const waarden = new Map<string, unknown>();
   const kv = new Map<string, string>([["uur", JSON.stringify(uur)]]);
@@ -52,7 +63,11 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
     SITE: "https://nieuwsinkort.example", MODEL: "model",
     NIEUWS: {
       get: async (key: string, soort?: string) => kv.has(key) ? soort === "json" ? JSON.parse(kv.get(key)!) : kv.get(key) : null,
-      put: async (key: string, waarde: string) => { writes.push(key); kv.set(key, waarde); },
+      put: async (key: string, waarde: string) => {
+        if (key === "data-vooraf" && voorafFout) throw new Error("test: data-vooraf schrijven mislukt");
+        writes.push(key);
+        kv.set(key, waarde);
+      },
     },
     AI: { run: async (_model: string, o: { messages: { content: string }[] }) => {
       const prompt = o.messages[1].content;
@@ -94,20 +109,25 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       if (pad === "/data.json") return Response.json({ gegenereerd: uur.gegenereerd, items: [], filmpjes: [] });
       return new Response(null, { status: 404 });
     };
+    let oudeVooraf: string | undefined;
     if (overdracht) {
       klok = t + 15 * 60e3;
       const res = await runner.fetch(new Request("https://do/run?force=1"));
       assert.equal(res.status, 200);
       const dag = JSON.parse(kv.get("uur")!);
       assert.equal(dag.items[0].alleenLink, true);
-      assert.ok(dag.linkkaartRss[id], "de dagrun bewaart de volledige RSS-versie bij de linkkaart");
-      assert.equal(JSON.parse(kv.get("data-vooraf")!.split("\n").at(-1)!).linkkaartRss, undefined);
+      assert.equal(dag.linkkaartBronnen[id][0].s, rss, "de dagrun bewaart de oorspronkelijke RSS-tekst");
+      assert.deepEqual(dag.items[0].bronnen, [eersteBron]);
+      oudeVooraf = kv.get("data-vooraf");
+      assert.equal(JSON.parse(oudeVooraf!.split("\n").at(-1)!).linkkaartBronnen, undefined);
+      voorafFout = true;
       assert.deepEqual(prompts, []);
       klok = nu;
     }
     await worker.scheduled({ scheduledTime: nu } as any, env as any, {} as any);
     assert.deepEqual(geplandeRuns, [`https://do/run?gepland=${nu}`]);
     if (oordeel !== "uitval") assert.equal(prompts.length, 2, "alleen de linkkaart gaat naar de samenvatter en feitencontrole");
+    if (goedgekeurd) assert.ok(prompts.every((prompt) => prompt.includes(correctie)), "de RSS-correctie staat in de samenvattingsprompt en de feitencontrole");
     const opgeslagen = (await leesState(opslag as any))!.st;
     assert.equal(opgeslagen.neuronDag, "2026-12-31", "het budget reset bij 00:00 UTC");
     assert.ok(opgeslagen.neurons < 9000);
@@ -126,6 +146,28 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
       assert.equal(opgeslagen.somHerkansd?.[sleutel], oordeel === "afgekeurd" ? true : undefined);
     }
     if (overdracht) {
+      assert.equal(kv.get("data-vooraf"), oudeVooraf, "de eerste schrijfpoging van data-vooraf is mislukt");
+      assert.equal(uit.items.some((i: { alleenLink?: boolean }) => i.alleenLink), false);
+      const aantalUur = writes.filter((k) => k === "uur").length;
+      voorafFout = false;
+      klok += 15 * 60e3;
+      await worker.scheduled({ scheduledTime: klok } as any, env as any, {} as any);
+      assert.equal(writes.filter((k) => k === "uur").length, aantalUur, "herstel schrijft alleen data-vooraf opnieuw");
+      assert.equal(prompts.length, 2, "herstel gebruikt geen AI");
+      assert.notEqual(kv.get("data-vooraf"), oudeVooraf);
+      const context = (pad: string) => ({
+        request: new Request(`https://nieuwsinkort.example${pad}`),
+        env: {
+          NIEUWS: { get: (k: string, opt: { type: string }) => env.NIEUWS.get(k, opt.type) },
+          ASSETS: { fetch: async () => new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
+        },
+        waitUntil: () => {},
+      });
+      const gepubliceerd = (await (await lijst(context("/data.json"))).json()).items[0];
+      assert.equal(gepubliceerd.samenvatting, heeswijk.samenvatting);
+      const pagina = await detail(context(artikelPad(gepubliceerd, "2026-12-30")));
+      assert.equal(pagina.status, 200);
+      assert.ok((await pagina.text()).includes(heeswijk.samenvatting));
       klok = nu + 5 * uurMs;
       await worker.scheduled({ scheduledTime: klok } as any, env as any, {} as any);
       const ochtend = JSON.parse(kv.get("uur")!);

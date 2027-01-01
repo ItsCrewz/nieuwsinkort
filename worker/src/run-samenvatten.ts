@@ -156,11 +156,7 @@ export async function routine(c: RunCtx) {
 
 const rssKern = (b: Cand) => bronTekstKern(b.t + "\n" + (b.s || ""));
 // Volg zowel de bestaande AI-bronnen als de zes bronnen die op de kaart kunnen staan.
-const rssBronnen = (k: Cluster) => [...new Set([...k.c.slice(0, 4), ...eenPerUitgever(k.c).slice(0, 6)])];
-
-export function rssVersieVan(k: Cluster): BronVersie["rss"] {
-  return Object.fromEntries(rssBronnen(k).map((b) => [tekstHash(normLink(b.href)), rssKern(b)]));
-}
+export const rssBronnen = (k: Cluster) => [...new Set([...k.c.slice(0, 4), ...eenPerUitgever(k.c).slice(0, 6)])];
 
 function rssGewijzigd(b: Cand, vorige?: BronVersie["rss"]): boolean {
   const oud = vorige?.[tekstHash(normLink(b.href))];
@@ -172,11 +168,10 @@ function rssGewijzigd(b: Cand, vorige?: BronVersie["rss"]): boolean {
  *  Max 20 per run (Jina gratis: 20/min); alleen hosts in worker/src/jina-hosts.ts; niet herhalen (st.artJ).
  */
 function bronVersieVan(c: RunCtx, k: Cluster): BronVersie {
-  const nachtRss = c.nachtRss?.get(k);
-  const rss: BronVersie["rss"] = { ...nachtRss }, art: Record<string, string> = {};
+  const rss: BronVersie["rss"] = {}, art: Record<string, string> = {};
   rssBronnen(k).forEach((b, idx) => {
     const l = normLink(b.href), id = tekstHash(l);
-    if (!nachtRss) rss[id] = rssKern(b);
+    rss[id] = rssKern(b);
     if (idx < 3 && !verzamelUrl(b.href)) {
       const a = artikelTekstCache(c.st, l) || c.artVooraf?.get(l) || "";
       if (a) art[id] = bronTekstKern(a);
@@ -580,6 +575,7 @@ export async function budget(c: RunCtx) {
     // prioriteit: meer bronnen eerst, dan nieuwste; eerlijk verdeeld over rubrieken
     // Na Jina-verrijking: kandidaten beoordelen op de verrijkte invoer (RSS + Jina/cache) (#2512)
     const rssInvoer = (k: Cluster) => {
+      if (c.nacht) return k.c;
       const vorige = st.herzien?.[k.key]?.bronVersie.rss;
       return vorige ? rssBronnen(k).filter((b, idx) => idx < 4 || rssGewijzigd(b, vorige)) : k.c.slice(0, 4);
     };
@@ -687,16 +683,17 @@ export async function budget(c: RunCtx) {
       const basis = rss.map((b) => b.tekst).join(" // ");
       // Behoud gewijzigde koppen en teksten ook voorbij de gewone invoerlimiet (#1683).
       const gewijzigdeKoppen = rss.filter((b) => b.gewijzigd).map((b) => b.kop);
-      const rssMax = Math.max(900, rss.filter((b) => b.gewijzigd).map((b) => b.tekst).join(" // ").length);
+      const rssMax = c.nacht ? basis.length : Math.max(900, rss.filter((b) => b.gewijzigd).map((b) => b.tekst).join(" // ").length);
       // Ook een korte RSS-correctie kan de ongewijzigde artikelcache tegenspreken (#1683).
       const link = normLink(cs[0].href);
       const jinaT = c.artVooraf.get(link) || "";
       const herzien = c.herzienClusters?.has(k.key);
+      const rssEerst = herzien || c.nacht;
       const aanvulling = herzien
         ? !rssLeidend(k, cs) && (jinaT || artikelTekstCache(st, link))
         : basis.trim().length < 150 && jinaT;
       let tekst = aanvulling
-        ? (herzien ? [basis.trim(), aanvulling] : [aanvulling, basis.trim()]).filter(Boolean).join(" // ").slice(0, 1500)
+        ? (rssEerst ? [basis.trim(), aanvulling] : [aanvulling, basis.trim()]).filter(Boolean).join(" // ").slice(0, c.nacht ? Math.max(1500, basis.length) : 1500)
         : basis.slice(0, rssMax);
       const vorige = ruweCache(k);
       const oorspronkelijkeTekst = tekst;
@@ -712,7 +709,7 @@ export async function budget(c: RunCtx) {
           tekst = uitgebreideInvoer(tekst, [schoneFeedTekst(al)]);
         }
       }
-      const extraGebruikt = tekst !== oorspronkelijkeTekst;
+      const extraGebruikt = tekst !== oorspronkelijkeTekst || (c.nacht && cs.length > 4);
       if (c.artikelGewijzigd?.has(k.key) || (vorige && oudeCache(k))) {
         // De actuele artikeltekst moet mee naar zowel de samenvatting als de feitencontrole.
         const bronVersie = st.herzien?.[k.key]?.bronVersie || vorige?.bronVersie;
@@ -725,7 +722,8 @@ export async function budget(c: RunCtx) {
           tekst = actueel + (basis.trim() ? " // " + basis.trim().slice(0, rssMax) : "");
         }
       }
-      return { id, cat: k.cat, bronnen: [...new Set(cs.map((c) => c.site))], titels: [...new Set([...[...new Set(cs.map((c) => c.t))].slice(0, 3), ...gewijzigdeKoppen])], tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
+      const titels = [...new Set(cs.map((b) => b.t))].slice(0, c.nacht ? cs.length : 3);
+      return { id, cat: k.cat, bronnen: [...new Set(cs.map((b) => b.site))], titels: [...new Set([...titels, ...gewijzigdeKoppen])], tekst, ...(extraGebruikt ? { extraInvoer: tekst } : {}) };
     };
     // bundelen (#453): nieuwe clusters wachten op een volle batch of op de 10-minutengrens; force en interval 60 gaan direct
     st.aiGezien ||= {};

@@ -22,7 +22,7 @@ import { externeUrl } from "./url";
 import { YT_NIEUWS, ruimYtCache, type Video, type YtDiag, ytCombineer, ytGeblokkeerdeShorts, ytNieuweControles, ytUrl, ytVideoId } from "./videos";
 import { magPubliceren } from "../../src/publicatie";
 import { maakControleTerugval } from "../../src/controle-terugval";
-import { rssVersieVan } from "./run-samenvatten";
+import { rssBronnen } from "./run-samenvatten";
 
 export async function filmpjes(c: RunCtx) {
     const { R, bronTier, insta, now, srcFeeds, st, stat, xj } = c;
@@ -145,7 +145,7 @@ export async function fotos(c: RunCtx) {
       else if ((k.cat !== "politiek" && (c.opgegeven?.(k) || c.controleUitval?.has(k.key) || c.wachtendeCache?.(k))) || c.routineOvergenomen?.has(k.key)) {
         const kaart = maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t);
         items.push(kaart);
-        (c.linkkaartRss ||= {})[kaart.id] = rssVersieVan(k);
+        (c.linkkaartBronnen ||= {})[kaart.id] = rssBronnen(k).map(({ href, site, t, s, d, img }) => ({ href, site, t, s, d, img }));
       }
       const routineItems = c.routineOvergenomen?.get(k.key);
       const gemaakt = items[items.length - 1];

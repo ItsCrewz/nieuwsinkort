@@ -108,7 +108,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, linkkaartRss, linkkaartBronnen, ...rest } = d;
   if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   const zonderFeedtekst = (i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i;
@@ -376,13 +376,15 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
 };
 
 // Edgecache (C1, #2712): Pages Functions worden niet vanzelf gecachet. Eén verwerkt antwoord per colo, per dag en per variant (statisch of live) voor
-// de duur van s-maxage (alleen het publieke /data.json; interne aanroepers van `dagdata` (bericht, vandaag, sitemaps) houden hun eigen cache); willekeurige queryparameters (cache-busting) delen dezelfde sleutel. Gelijktijdige missers delen één berekening per isolate.
-const lopendeBouw = new Map<string, Promise<{ status: number; body: string; headers: [string, string][] }>>();
+// de duur van s-maxage. Lijst en berichtdetail delen de live-cache; willekeurige queryparameters delen dezelfde sleutel.
+// Gelijktijdige missers delen één berekening per isolate.
+type EdgeData = { status: number; body: string; headers: [string, string][] };
+const lopendeBouw = new Map<string, Promise<EdgeData>>();
 const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } | undefined => {
   try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
 };
 const antwoord = (status: number, body: string | null, h: Headers | [string, string][]) => new Response(status === 304 || status === 204 ? null : body, { status, headers: h });
-// Eigen verlooptijden in de cache-entry (C1): vers tot X-Edge-Tot, daarna tot X-Edge-Hard nog bruikbaar terwijl op de achtergrond wordt ververst.
+// Eigen verlooptijden: na X-Edge-Tot kan tot X-Edge-Hard het vorige antwoord nog als terugval dienen.
 const EDGE_TOT = "X-Edge-Tot", EDGE_HARD = "X-Edge-Hard", EDGE_CC = "X-Edge-Cc";
 
 export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => {
@@ -399,8 +401,8 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (tag && etagPast(inm, tag)) { const h = new Headers(r.headers); return antwoord(304, null, h); }
     return antwoord(r.status, body, new Headers(r.headers));
   };
-  // Gedeelde bouw per isolate: gelijktijdige missers (en de achtergrondverversing) delen één berekening; alleen geslaagde antwoorden worden bewaard.
-  const bouw = (): { p: Promise<{ status: number; body: string; headers: [string, string][] }>; maker: boolean } => {
+  // Gedeelde bouw per isolate: gelijktijdige missers en verzoeken na cacheverval delen één berekening; alleen geslaagde antwoorden worden bewaard.
+  const bouw = (): { p: Promise<EdgeData>; maker: boolean } => {
     let p = lopendeBouw.get(sleutelUrl);
     if (p) return { p, maker: false };
     // Zonder If-None-Match van deze bezoeker: de gedeelde berekening geeft altijd de volledige body.
@@ -411,14 +413,17 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       r.headers.forEach((v, k) => { if (!(variant === "statisch" && r.status === 200 && k.toLowerCase() === "cache-control")) headers.push([k, v]); });
       // de statische terugval (no-cache voor de browser) mag wel kort op de rand staan: juist bij een storm wordt hij massaal gevraagd
       if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", `public, max-age=0, s-maxage=${Math.max(0, Math.min(120, Math.floor((cacheGrens(Date.now()) - Date.now()) / 1000)))}`]);
-      return { status: r.status, body: await r.text(), headers };
+      const g = { status: r.status, body: await r.text(), headers };
+      // Een volgende live-aanvraag moet de nieuwe versie al kunnen lezen.
+      if (variant === "live") await bewaar(g);
+      return g;
     })();
     lopendeBouw.set(sleutelUrl, p);
     const klaar = () => { if (lopendeBouw.get(sleutelUrl) === p) lopendeBouw.delete(sleutelUrl); };
     p.then(klaar, klaar);
     return { p, maker: true };
   };
-  const bewaar = async (g: { status: number; body: string; headers: [string, string][] }) => {
+  const bewaar = async (g: EdgeData) => {
     const cc = new Headers(g.headers).get("Cache-Control") || "";
     if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return; // een 503 (no-store) blijft ongecachet
     const smax = Number(/s-maxage=(\d+)/i.exec(cc)?.[1] || 0), swr = Number(/stale-while-revalidate=(\d+)/i.exec(cc)?.[1] || 0), nu = Date.now();
@@ -433,27 +438,32 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (cc) h.set("Cache-Control", verouderd ? "public, max-age=0, must-revalidate" : cc);
     return uitCache(new Response(null, { status: hit.status, headers: h }), body);
   };
+  let terugval: { hit: Response; body: string; hard: number } | undefined;
   try {
     const hit = await cache.match(sleutel);
     if (hit) {
       const nu = Date.now(), tot = hit.headers.get(EDGE_TOT), hard = hit.headers.get(EDGE_HARD);
       const body = await hit.text();
       if (!tot || nu < Number(tot)) return naarClient(hit, body, false);
-      // Verlopen maar binnen het swr-venster: meteen het eerdere goede antwoord geven en op de achtergrond verversen (niemand wacht op de herbouw).
-      if (hard && nu < Number(hard)) {
-        const { p, maker } = bouw();
-        if (maker) {
-          const verversen = p.then(bewaar).catch(() => console.error("data.json: achtergrondverversing mislukt"));
-          if (ctx.waitUntil) ctx.waitUntil(verversen);
-        }
-        return naarClient(hit, body, true);
-      }
+      // Live-verzoeken wachten samen op de verversing. Gebruik de oude versie alleen bij uitval.
+      if (hard && nu < Number(hard)) terugval = { hit, body, hard: Number(hard) };
     }
   } catch { console.error("data.json: edgecache lezen mislukt"); }
   const { p, maker } = bouw();
-  const g = await p;
+  const verouderd = () => terugval && Date.now() < terugval.hard ? naarClient(terugval.hit, terugval.body, true) : undefined;
+  let g: EdgeData;
+  try { g = await p; }
+  catch (e) {
+    const oud = verouderd();
+    if (oud) return oud;
+    throw e;
+  }
+  if (g.status >= 500) {
+    const oud = verouderd();
+    if (oud) return oud;
+  }
   const res = antwoord(g.status, g.body, g.headers);
-  if (maker) {
+  if (maker && variant === "statisch") {
     const opslaan = bewaar(g);
     if (ctx.waitUntil) ctx.waitUntil(opslaan); else await opslaan;
   }
