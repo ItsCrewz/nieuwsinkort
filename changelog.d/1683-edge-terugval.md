@@ -1,2 +1,3 @@
 - Bij trage of tijdelijk onbereikbare opslag geeft de nieuwslijst beschikbare dagdata uit de gedeelde cache terug vóór de browser afbreekt. Een intussen gepubliceerde artikelversie krijgt voorrang op statische terugval (#1683).
 - Een trage KV-lezing geeft voorrang aan de dagcache die intussen is vernieuwd. Bij één overeenkomende routinekaart publiceert de nachtrun de gecorrigeerde samenvatting met de bijbehorende beelden (#1683).
+- De HEAD-test van `/data.json` gebruikt een vaste klok en faalt niet meer willekeurig; het niet-atomaire venster bij de gedeelde cache is in de code toegelicht (#1801).

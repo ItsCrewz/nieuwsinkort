@@ -51,10 +51,15 @@ await t("C1: statisch is een aparte sleutel; een 503 wordt niet gecachet", async
   assert.equal(puts, 2);
 });
 await t("H4: HEAD geeft dezelfde status en headers zonder body", async () => {
-  const g = await vraag();
-  const h = await onRequestHead({ request: new Request("https://nieuwsinkort.nl/data.json", { method: "HEAD" }), env, waitUntil: () => {} });
-  assert.equal(h.status, g.status); assert.equal(h.headers.get("etag"), g.headers.get("etag")); assert.equal(h.headers.get("cache-control"), g.headers.get("cache-control"));
-  assert.equal(await h.text(), "");
+  // Vaste klok: de resterende s-maxage mag niet tussen GET en HEAD een seconde verspringen.
+  const klok = Date.now, vast = klok();
+  Date.now = () => vast;
+  try {
+    const g = await vraag();
+    const h = await onRequestHead({ request: new Request("https://nieuwsinkort.nl/data.json", { method: "HEAD" }), env, waitUntil: () => {} });
+    assert.equal(h.status, g.status); assert.equal(h.headers.get("etag"), g.headers.get("etag")); assert.equal(h.headers.get("cache-control"), g.headers.get("cache-control"));
+    assert.equal(await h.text(), "");
+  } finally { Date.now = klok; }
   const mh = await meerHead({ request: new Request("https://nieuwsinkort.nl/meer?k=x", { method: "HEAD" }), env: {} });
   assert.equal(mh.status, 400); assert.equal(await mh.text(), "");
   assert.equal(typeof sitemapHead, "function"); assert.equal(typeof sitemapGet, "function");

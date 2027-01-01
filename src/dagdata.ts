@@ -455,6 +455,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
     // Tijdens een KV-lezing kan een andere isolate al een versie hebben gepubliceerd, ook met dezelfde gegenereerd-tijd.
+    // Controle en write zijn tussen isolates niet atomair: bekend, geaccepteerd eventual-consistency-venster (max. s-maxage), opvolging in #1801.
     if (variant === "live") {
       const actueel = await leesCache(true);
       if (actueel && Date.now() < actueel.tot) return actueel;
