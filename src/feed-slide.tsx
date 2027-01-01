@@ -94,6 +94,10 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
             <NativePlayer {...props} kind={p!.kind} src={p!.src} pool={pool} slot={slotVan(i)} />
           )
         ) : null}
+        {/* De YouTube-speler slokt elke aanraking op: deze smalle strook links vangt het terugvegen (filmveeg.ts). Tikken pauzeert, de bediening onderin blijft vrij. */}
+        {active && playable && mount && p?.kind === "youtube" ? (
+          <div className="f-veeg" aria-hidden="true" onClick={onTap} style={{ position: "absolute", left: 0, top: 0, bottom: 64, width: 72, zIndex: 1, touchAction: "pan-y" }} />
+        ) : null}
         {/* Poster boven de speler tot er echt beeld is. */}
         {v.thumb && posterOk && !(p?.kind === "youtube" && playable && mount) ? (
           <img
