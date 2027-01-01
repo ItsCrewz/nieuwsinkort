@@ -62,6 +62,21 @@ for (const breedte of [390, 1440]) {
       await expect.poll(() => artikel.locator("img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
       expect(dagdataVerzoeken).toBe(0);
     });
+
+    test(`#1683 toont bronnen terwijl de bijgewerkte samenvatting ontbreekt op ${breedte}px (${kleur})`, async ({ page }) => {
+      await page.setViewportSize({ width: breedte, height: 900 });
+      await page.addInitScript((thema) => localStorage.setItem("nieuwsinkort-thema", thema), kleur);
+      const kop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
+      const pad = await serveer(page, { ...heeswijk, kop, t: nu.getTime(), ai: "Lees bij NOS", alleenLink: true,
+        geverifieerd: false, samenvatting: "", punten: [], beelden: [] });
+      await page.goto(pad);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", kleur);
+      const bronnenweergave = page.locator("section.detail");
+      await expect(bronnenweergave.getByRole("heading", { name: kop })).toBeVisible();
+      await expect(bronnenweergave.getByText("Er is nog geen gecontroleerde samenvatting.", { exact: false })).toBeVisible();
+      await expect(bronnenweergave.locator(".srcrow").first()).toHaveAttribute("href", heeswijk.bronnen[0].href);
+      await expect(page.locator("article.detail")).toHaveCount(0);
+    });
   }
 }
 

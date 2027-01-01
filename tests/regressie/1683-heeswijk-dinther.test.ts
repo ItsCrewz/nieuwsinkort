@@ -83,6 +83,10 @@ try {
   assert.equal(pagina.status, 200);
   assert.equal(pagina.headers.get("Location"), null);
   const bronHtml = await pagina.text();
+  assert.ok(bronHtml.includes(`<section><h1>${nieuweKop}</h1>`));
+  assert.ok(bronHtml.includes("Er is nog geen gecontroleerde samenvatting."));
+  assert.ok(!bronHtml.includes('"@type":"NewsArticle"'));
+  assert.match(bronHtml, /<meta property="og:type" content="website"/);
   assert.match(bronHtml, /<meta name="robots" content="noindex"/);
   assert.ok(bronHtml.includes(`href="${item.bronnen[0].href}" target="_blank"`));
   assert.ok(!bronHtml.includes(`<p>${item.samenvatting}</p>`));
