@@ -89,3 +89,70 @@ for (const width of [375, 768, 1280]) {
     }
   }
 }
+
+test("Desktopzoeken bewaart extra berichten en de positie bij losse tekens en wissen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: Date.parse(basis.gegenereerd) });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
+  await page.route("**/data.json", (route) => route.fulfill({ json: { ...basis, filmpjes: [] } }));
+  await page.goto("/#/");
+  const kaarten = page.locator("article.verhaal");
+  const meer = page.getByRole("button", { name: "Meer berichten tonen" });
+  await expect(meer).toBeVisible();
+  const eersteAantal = await kaarten.count();
+  await meer.click();
+  const aantal = await kaarten.count();
+  expect(aantal).toBeGreaterThan(eersteAantal);
+  await kaarten.nth(eersteAantal + 1).scrollIntoViewIfNeeded();
+  await layoutStil(page);
+  const plek = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Control+k");
+  const veld = page.getByRole("searchbox");
+  for (const teken of ["!", "-"]) {
+    await veld.fill(teken);
+    await expect(kaarten).toHaveCount(aantal);
+    await expect(page.getByRole("group", { name: "Rubrieken", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(plek);
+  }
+  await veld.press("Z");
+  await expect(page.locator("#zoek-resultaten")).toBeVisible();
+  await expect(veld).toHaveValue("-Z");
+  await veld.fill("");
+  await expect(kaarten).toHaveCount(aantal);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(plek);
+  await layoutStil(page);
+  const plekVoorSluiten = await page.evaluate(() => scrollY);
+  await veld.fill("9");
+  await expect(page.locator("#zoek-resultaten")).toBeVisible();
+  await veld.press("Escape");
+  await expect(kaarten).toHaveCount(aantal);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(plekVoorSluiten);
+});
+
+test("Zoekgroei begint vóór de uitgestelde CSS en loopt door als die actief wordt", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    document.addEventListener("focusin", ({ target }) => {
+      if (!target.matches(".zoek-invoer")) return;
+      window.zoekAnimatie = target.getAnimations().find((a) => a.animationName === "zoek-groei");
+      window.zoekAnimatie?.pause();
+    });
+  });
+  const wachtOpKlik = Promise.withResolvers();
+  await page.route(/\/(src\/uitgesteld\.css|assets\/uitgesteld-)/, async (route) => {
+    await wachtOpKlik.promise;
+    await route.continue();
+  });
+  await page.goto("/#/");
+  try {
+    await page.getByRole("button", { name: "Zoeken", exact: true }).click();
+    await expect(page.getByRole("searchbox")).toBeFocused();
+    await expect(page.locator(".zoek-snelkeuzes")).toHaveCSS("display", "block");
+    expect(await page.evaluate(() => window.zoekAnimatie?.effect.getTiming().duration)).toBe(240);
+  } finally {
+    wachtOpKlik.resolve();
+  }
+  await expect(page.locator(".zoek-snelkeuzes")).toHaveCSS("display", "flex");
+  expect(await page.evaluate(() => document.getAnimations().includes(window.zoekAnimatie))).toBe(true);
+});

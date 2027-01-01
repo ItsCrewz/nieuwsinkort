@@ -252,7 +252,16 @@ export default function App() {
   const rubriekLabel = CAT_LABEL[zoekRubriek as Cat];
   const periodeLabel = TIJD_LABEL[zoekPeriode as keyof typeof TIJD_LABEL];
   const gekozen = [rubriekLabel, periodeLabel, bronLabelGekozen, (zoekTijd.begin || zoekTijd.einde) && "Tijdvenster"].filter(Boolean);
-  const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekterm) || gekozen.length > 0);
+  const [desktop, setDesktop] = useState(() => matchMedia("(min-width:1021px)").matches);
+  useEffect(() => {
+    const media = matchMedia("(min-width:1021px)");
+    media.onchange = (e) => setDesktop(e.matches);
+    return () => { media.onchange = null; };
+  }, []);
+  const snelkeuzes = desktop && !/[\p{L}\p{N}]/u.test(zoekterm);
+  const zoekInvoerTerm = snelkeuzes ? "" : zoekterm;
+  const filtert = gekozen.length > 0;
+  const zoekcontext = kanZoeken && (heeftZoekinvoer(zoekInvoerTerm) || filtert);
   const zoekt = zoekcontext && !route.bewaard;
   const open = useCallback((key: string, herhaal?: boolean) => {
     geopendeHerhaalrij.current = herhaal ? key : null;
@@ -273,8 +282,8 @@ export default function App() {
   let zoekBasis = zoekt ? filterOpBron(zoekRubriek ? corpus.filter((i) => i.cat === zoekRubriek) : corpus, zoekBron, bronSleutel) : [];
   if (zoekt && zoekPeriode) zoekBasis = filterNieuws(zoekBasis, { ...STANDAARD, tijd: zoekPeriode as "vandaag" }, flt.vorig, raw?.gegenereerd, false).items;
   if (zoekt) zoekBasis = metZoekTijd(zoekBasis);
-  const zoekUitkomst = zoekt ? rangschikZoek(zoekItems(zoekBasis, zoekterm, zoekmodus, alleenKoppen, heleWoorden), zoekterm, zoekmodus, heleWoorden, raw?.gegenereerd) : [];
-  const suggesties = zoekt && zoekterm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekBasis, zoekterm, alleenKoppen, zoekmodus, heleWoorden) : [];
+  const zoekUitkomst = zoekt ? rangschikZoek(zoekItems(zoekBasis, zoekInvoerTerm, zoekmodus, alleenKoppen, heleWoorden), zoekInvoerTerm, zoekmodus, heleWoorden, raw?.gegenereerd) : [];
+  const suggesties = zoekt && zoekInvoerTerm.trim() && !zoekUitkomst.length ? zoeksuggesties(zoekBasis, zoekInvoerTerm, alleenKoppen, zoekmodus, heleWoorden) : [];
   const wisZoekFilters = () => {
     if (history.state?.zoekfilters !== undefined) history.replaceState({ ...history.state, zoekfilters: undefined }, "");
     wijzigFilter("zoekRubriek", "");
@@ -305,6 +314,8 @@ export default function App() {
         zoeken={(
           <Zoekbalk
             key={zoekbalkSleutel}
+            desktop={desktop}
+            snelkeuzes={snelkeuzes}
             alleenKoppen={alleenKoppen}
             onAlleenKoppen={(v) => wijzigFilter("alleenKoppen", v)}
             heleWoorden={heleWoorden}
@@ -323,7 +334,7 @@ export default function App() {
               wijzigZoekterm(term);
             }}
             aantal={zoekUitkomst.length}
-            filtert={gekozen.length > 0}
+            filtert={filtert}
             invoer={zoekInvoer}
             scope={zoekScope}
           />
@@ -423,8 +434,9 @@ export default function App() {
       <FilterBlad f={flt.f} set={flt.set} reset={flt.reset} u={uitkomst} bron={basisItems} catBron={data.items} vorig={flt.vorig} alles={alles} video={isVideo} onClose={sluitFilters} />
     </Suspense></Foutgrens>
   ) : null;
-  const zoekLeeg = zoekt ? <ZoekLeeg query={zoekterm} bron={bronLabelGekozen} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} onWisFilters={gekozen.length ? wisZoekFilters : undefined} /> : filterLeeg;
+  const zoekLeeg = zoekt ? <ZoekLeeg query={zoekInvoerTerm} bron={bronLabelGekozen} suggesties={suggesties} onSuggestie={(term) => { wijzigZoekterm(term); zoekInvoer.current?.focus(); }} onWis={() => { wijzigZoekterm(""); zoekInvoer.current?.focus(); }} onWisFilters={filtert ? wisZoekFilters : undefined} /> : filterLeeg;
   const lijstItems = zoekt ? zoekUitkomst : uitkomst?.items ?? [];
+  const keepOrder = zoekt || houdVolgorde(flt.f, zoekInvoerTerm);
   // De route is al bekend voordat de lazy Redactie zich meldt (#1667).
   const geenRubriek = !!route.bewaard || !!verlaatBewaard;
   const rubriekenBalk = zoekt || route.rubrieken ? null : (
@@ -443,17 +455,17 @@ export default function App() {
           {rubriekenBalk}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" {...!(zoekt || geenRubriek) && { role: "tabpanel", "aria-labelledby": rubriekTabId(view) }}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekterm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={keepOrder} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekInvoerTerm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}
             verversActief={!error}
             laatstVerversd={laatstVerversd}
             items={lijstItems}
-            zoekterm={zoekterm}
+            zoekterm={zoekInvoerTerm}
             heleWoorden={heleWoorden}
             nieuwsdata={raw}
-            keepOrder={zoekt || houdVolgorde(flt.f, zoekterm)}
+            keepOrder={keepOrder}
             empty={zoekLeeg}
             bionic={bionic}
             focusKey={focusKey}

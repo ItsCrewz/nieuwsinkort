@@ -84,7 +84,7 @@ function Verhaal({ item, hero, compact, rij, bionic, dag, onOpen, query = "", he
 const Rubrieken = lazy(() => Promise.all([import("./rubrieken"), laadStijlen()]).then(([m]) => m));
 const LIMIET = 24;
 const MEDIUM = 3; // niveau 2: de eerste drie overige verhalen als middelgrote kaart, de rest als compacte regel
-const lijstGeheugen = { sleutel: "", limiet: LIMIET };
+const lijstGeheugen = { view: "" as View | "", limiet: LIMIET };
 export default function Redactie({ items, data, view, bionic, onOpen, keepOrder, empty, children, footer, note, zoekterm, heleWoorden = false, rubrieken = false, zoeken = false, terugZoeken, filterBronnen, opZonderRubriek }: { opZonderRubriek?: (verlaat: (() => (() => void)) | null) => void; zoeken?: boolean; terugZoeken?: () => void; filterBronnen?: (item: Item) => Item | null; live?: boolean; items: Item[]; data: Data; view: View; bionic: boolean; onOpen: OpenFn; keepOrder?: boolean; empty?: ReactNode; children: ReactNode; footer: ReactNode; note?: string; zoekterm: string; heleWoorden?: boolean; rubrieken?: boolean }) {
   const opBewaard = () => typeof window !== "undefined" && window.location.hash === "#/bewaard";
   const [pagina, setModus] = useState<"vandaag" | "bewaard" | "rubrieken" | "feed">(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : feedModus.terug ? "feed" : "vandaag");
@@ -99,10 +99,13 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   };
   const [direct, setDirect] = useState<string | null>(directeLink);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
-  // Lijstlimiet blijft bewaard bij een artikel openen en terug (Redactie wordt dan ontkoppeld), zodat de geopende kaart er na "Meer berichten tonen" nog is (#2612).
+  // De lijstlimiet hoort bij de rubriek. Zoeken en terugkeer uit een artikel behouden de extra kaarten.
   const sleutel = `${view}|${zoekterm}|${zoeken}`;
-  const [limiet, zetLimiet] = useState(() => (lijstGeheugen.sleutel === sleutel ? lijstGeheugen.limiet : LIMIET));
-  const setLimiet = (n: number) => { lijstGeheugen.sleutel = sleutel; lijstGeheugen.limiet = n; zetLimiet(n); };
+  const [limiet, zetLimiet] = useState(() => (lijstGeheugen.view === view ? lijstGeheugen.limiet : LIMIET));
+  const setLimiet = (n: number) => { lijstGeheugen.view = view; lijstGeheugen.limiet = n; zetLimiet(n); };
+  useEffect(() => {
+    if (lijstGeheugen.view !== view) Object.assign(lijstGeheugen, { view, limiet: LIMIET });
+  }, [view]);
   const vorige = useRef(sleutel);
   const bewaardPlek = useRef(0); // scrollY van de bewaardlijst vóór het openen van een bewaard bericht
   const { lijst: opgeslagen } = useBewaard();
@@ -133,7 +136,7 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     if (vorige.current === sleutel) return;
     vorige.current = sleutel;
     setModus(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : "vandaag");
-    setLimiet(LIMIET); setOpenBewaard(null);
+    setOpenBewaard(null);
   }, [sleutel]); // niet bij het (her)monteren
   // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
