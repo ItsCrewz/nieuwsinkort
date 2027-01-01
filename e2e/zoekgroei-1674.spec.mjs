@@ -53,6 +53,25 @@ test("Ctrl+K vanuit een artikel focust het lege desktopzoekveld", async ({ page 
   await testZoekenVanuitArtikel(page, zoekFixture);
 });
 
+test("Rubrieksnelkeuzes werken met de pijltjestoetsen als zoek-extra niet laadt", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route(/\/zoek-extra[.-]/, (route) => route.abort());
+  await zoekFixture(page);
+  const veld = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
+  await expect(page.getByRole("button", { name: "Zoeken", exact: true })).toBeVisible();
+  const laadfout = page.waitForEvent("requestfailed", (request) => /\/zoek-extra[.-]/.test(request.url()));
+  await page.keyboard.press("Control+k");
+  await laadfout;
+  await expect(veld).toBeFocused();
+  const keuzes = page.getByRole("group", { name: "Rubrieken", exact: true }).getByRole("button");
+  await page.keyboard.press("ArrowDown");
+  await expect(keuzes.nth(0)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(keuzes.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(keuzes.nth(1)).toHaveAttribute("aria-pressed", "true");
+});
+
 for (const width of [375, 768, 1280]) {
   for (const thema of ["light", "dark"]) {
     for (const reducedMotion of ["no-preference", "reduce"]) {

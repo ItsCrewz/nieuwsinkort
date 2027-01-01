@@ -5,13 +5,13 @@ import { staatFocusInInvoer } from "./zoekfocus";
 import { heeftZoekinvoer, begrensZoekterm, type BronOptie, MAX_ZOEKTEKENS, normaliseer, resultaatTekst, type Zoekmodus } from "./zoek";
 import type { ZoekTijd } from "./zoek-tijdvenster";
 import { touchNu } from "./invoer";
+import { rubriekPijlToets } from "./tabs";
 
 // Resultaatnavigatie en tijdvenster staan in een eigen chunk (houdt de hoofdbundel klein, #1461); bij een mislukte laadpoging blijft het formulier zonder deze onderdelen werken.
-let pijlToets: typeof import("./zoek-extra").pijlToets | undefined;
 type ExtraProps = { query: string; aantal: number; reset: string; tijdvenster?: ZoekScope["tijdvenster"] };
 function ZoekExtra(props: ExtraProps) {
   const [C, setC] = useState<ComponentType<ExtraProps> | null>(null);
-  useEffect(() => { import("./zoek-extra").then((m) => { pijlToets = m.pijlToets; setC(() => m.default); }, () => {}); }, []);
+  useEffect(() => { import("./zoek-extra").then((m) => setC(() => m.default), () => {}); }, []);
   return C && <C {...props} />;
 }
 const zoekAanwijzing = "Voer letters of cijfers in om te zoeken.";
@@ -146,7 +146,7 @@ export function ZoekFormulier({ snelkeuzes, start, bewaarPlek, filtert, id, quer
     [(tijd?.begin || tijd?.einde) && "Tijdvenster", () => tijd!.wijzig({})],
   ] as [string | undefined | false, () => void][]).filter(([naam]) => naam);
   const keuze = (label: string, alle: string, k?: ZoekKeuze) => k && <label className="zoek-scope">{label} <select value={k.waarde} onChange={(e) => k.onKies(e.target.value)}><option value="">{alle}</option>{k.opties.map(([w, l]) => <option key={w} value={w}>{l}</option>)}</select></label>;
-  return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}${start ? " start" : ""}`} role="search" onChangeCapture={bewaarPlek} onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }} onKeyDown={(e) => { if (rubriek && !compositie.current) pijlToets?.(e, invoer.current); }}>
+  return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}${start ? " start" : ""}`} role="search" onChangeCapture={bewaarPlek} onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }} onKeyDown={(e) => { if (rubriek && !compositie.current) rubriekPijlToets(e, invoer.current); }}>
         <input ref={invoer} className="zoek-invoer" type="search" enterKeyHint="search" aria-label="Zoek in het nieuws" aria-describedby={scope ? scopeId : hintId} value={query} onChange={(e) => wijzig(e.target.value)} onCompositionStart={() => { compositie.current = true; }} onCompositionEnd={() => { compositie.current = false; }} onBlur={() => { compositie.current = false; }} onKeyDown={(e) => {
           if (e.key === "Enter" && (compositie.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) { e.preventDefault(); return; }
           if (e.key === "Escape") {

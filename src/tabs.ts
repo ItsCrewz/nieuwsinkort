@@ -1,4 +1,5 @@
 // Rubrieken (tabs) van het hoofdscherm: volgorde, slugs en het verbergen van lege nieuws-tabs.
+import type { KeyboardEvent } from "react";
 import type { Cat, View } from "./types";
 
 export const CATS: { id: Cat; label: string; slug: string }[] = [
@@ -48,6 +49,19 @@ export function tabToets(e: { key: string; currentTarget: HTMLElement; preventDe
   e.preventDefault();
   tabs[volgende].focus();
   tabs[volgende].click();
+}
+
+// Pijltjestoetsen door de rubriekkeuzes van het lege desktopzoeken.
+export function rubriekPijlToets(e: KeyboardEvent<HTMLFormElement>, veld: HTMLInputElement | null) {
+  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+  const inVeld = e.target === veld;
+  const stap = e.key === "ArrowDown" || (!inVeld && e.key === "ArrowRight") ? 1 : e.key === "ArrowUp" || (!inVeld && e.key === "ArrowLeft") ? -1 : 0;
+  if (!stap) return;
+  const knoppen = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".zoek-snelkeuzes button"));
+  const huidig = knoppen.indexOf(e.target as HTMLButtonElement);
+  if (!inVeld && huidig < 0) return;
+  e.preventDefault();
+  knoppen[((inVeld && stap < 0 ? 0 : huidig) + stap + knoppen.length) % knoppen.length]?.focus();
 }
 
 /** Richting van de paneelwissel volgens de tabvolgorde: 1 = naar rechts (volgende tab), -1 = terug, 0 = geen wissel. */
