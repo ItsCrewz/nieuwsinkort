@@ -171,6 +171,108 @@ test("volgorde aanpassen met knoppen en toetsenbord blijft bewaard; eerste/laats
   expect(await namen()).toEqual(na);
 });
 
+for (const breedte of [375, 768, 1280]) {
+  for (const thema of ["light", "dark"]) {
+    for (const beweging of ["no-preference", "reduce"]) {
+      test(`rubrieken slepen en met toetsenbord verplaatsen op ${breedte}px, ${thema}, ${beweging}`, async ({ page }) => {
+        await rubrieken(page, breedte, 900, thema);
+        await page.emulateMedia({ reducedMotion: beweging });
+        const rijen = page.locator(".rub-rij");
+        const namen = () => rijen.locator(".rub-naam").allInnerTexts();
+        const eerst = await namen();
+        const aanpassen = page.getByRole("button", { name: "Volgorde aanpassen" });
+        await expect(page.locator(".rub-greep")).toHaveCount(0);
+        await aanpassen.focus();
+        await page.keyboard.press("Enter");
+        const grepen = page.locator(".rub-greep");
+        await expect(grepen).toHaveCount(eerst.length);
+        const van = await grepen.first().boundingBox(), naar = await grepen.nth(2).boundingBox();
+        expect(van.width).toBeGreaterThanOrEqual(44);
+        expect(await grepen.first().evaluate((el) => getComputedStyle(el).touchAction)).toBe("none");
+        expect(await rijen.first().locator("a").evaluate((el) => getComputedStyle(el).touchAction)).toBe("auto");
+        await expect(rijen.nth(1)).toHaveCSS("transition-property", "none");
+        await page.mouse.move(van.x + van.width / 2, van.y + van.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(naar.x + naar.width / 2, naar.y + naar.height / 2 + 8, { steps: 6 });
+        await expect.poll(() => rijen.nth(1).evaluate((rij) => new DOMMatrix(getComputedStyle(rij).transform).m42)).toBeLessThan(-10);
+        if (beweging === "no-preference") await expect(rijen.nth(1)).toHaveCSS("transition-property", "transform");
+        else await expect(rijen.nth(1)).toHaveCSS("transition-property", "none");
+        expect(await namen()).toEqual(eerst);
+        await page.mouse.up();
+        expect((await namen()).slice(0, 3)).toEqual([eerst[1], eerst[2], eerst[0]]);
+        await expect(page.getByRole("status").filter({ hasText: `${eerst[0]} staat nu op plaats 3` })).toHaveCount(1);
+
+        await page.getByRole("button", { name: "Klaar" }).focus();
+        await page.keyboard.press("Tab");
+        await expect(rijen.first().locator("a")).toBeFocused();
+        await page.keyboard.press("Tab");
+        const omlaag = page.getByRole("button", { name: `${eerst[1]} omlaag verplaatsen` });
+        await expect(omlaag).toBeFocused();
+        await page.evaluate(() => {
+          document.addEventListener("click", () => {
+            window.rubriekAnimaties = [...document.querySelectorAll(".rub-rij")].flatMap((rij) => rij.getAnimations()).length;
+          }, { once: true });
+        });
+        await page.keyboard.press("Enter");
+        const animaties = await page.evaluate(() => window.rubriekAnimaties);
+        if (beweging === "no-preference") expect(animaties).toBeGreaterThan(0);
+        else expect(animaties).toBe(0);
+        await expect(omlaag).toBeFocused();
+        await expect(page.getByRole("status").filter({ hasText: `${eerst[1]} staat nu op plaats 2` })).toHaveCount(1);
+        await page.reload();
+        await expect(rijen.nth(0).locator(".rub-naam")).toHaveText(eerst[2]);
+        await expect(rijen.nth(1).locator(".rub-naam")).toHaveText(eerst[1]);
+        await expect(rijen.nth(2).locator(".rub-naam")).toHaveText(eerst[0]);
+      });
+    }
+  }
+}
+
+test("rubrieken slepen met aanraking, randscroll in beide richtingen en annuleren", async ({ page }) => {
+  await rubrieken(page, 375, 550);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const raak = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  const scroll = () => page.evaluate(() => scrollY);
+  await page.getByRole("button", { name: "Volgorde aanpassen" }).click();
+  const rijen = page.locator(".rub-rij");
+  const namen = () => rijen.locator(".rub-naam").allInnerTexts();
+  const eerst = await namen();
+  const greep = rijen.first().locator(".rub-greep");
+  const start = await greep.boundingBox(), x = start.x + start.width / 2;
+  await raak("touchStart", x, start.y + start.height / 2);
+  await raak("touchMove", x, 540);
+  await expect.poll(scroll).toBeGreaterThan(80);
+  const onder = await scroll();
+  await raak("touchMove", x, 12);
+  await expect.poll(scroll).toBeLessThan(onder - 30);
+  await page.keyboard.press("Escape");
+  await raak("touchEnd");
+  await expect(page.locator("[data-rub-sleept]")).toHaveCount(0);
+  expect(await namen()).toEqual(eerst);
+  await expect(page).toHaveURL(/#\/rubrieken$/);
+
+  await page.evaluate(() => scrollTo(0, 0));
+  const link = await rijen.first().locator("a").boundingBox();
+  const linkX = link.x + link.width / 2;
+  await raak("touchStart", linkX, link.y + 20);
+  await raak("touchMove", linkX, link.y - 100);
+  await raak("touchEnd");
+  await expect.poll(scroll).toBeGreaterThan(30);
+  expect(await namen()).toEqual(eerst);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Volgorde aanpassen" }).click();
+  const midden = await greep.boundingBox(), doel = await rijen.nth(1).locator(".rub-greep").boundingBox();
+  await raak("touchStart", midden.x + midden.width / 2, midden.y + midden.height / 2);
+  await expect(page.locator("[data-rub-sleept]")).toHaveCount(1);
+  await raak("touchMove", midden.x + midden.width / 2, doel.y + doel.height / 2 + 10);
+  await expect.poll(() => rijen.nth(1).evaluate((rij) => new DOMMatrix(getComputedStyle(rij).transform).m42)).toBeLessThan(-10);
+  await raak("touchEnd");
+  await expect(rijen.first().locator(".rub-naam")).toHaveText(eerst[1]);
+  await expect(page.getByRole("status").filter({ hasText: `${eerst[0]} staat nu op plaats 2` })).toHaveCount(1);
+});
+
 test("alle rubrieken: gegroepeerd met koppen; tabs bedienbaar met pijltjes; rubriek openen toont de rubriek", async ({ page }) => {
   await rubrieken(page);
   await page.getByRole("tab", { name: "Mijn rubrieken" }).focus();

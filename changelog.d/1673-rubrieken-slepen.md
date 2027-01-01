@@ -1,0 +1,1 @@
+- Versleep rubrieken in ‘Volgorde aanpassen’ met muis of aanraking. Ook met de pijlknoppen schuiven de rijen vloeiend naar hun nieuwe plek.

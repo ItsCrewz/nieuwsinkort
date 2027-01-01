@@ -50,6 +50,7 @@ t("verplaatsBewaard: tijdelijk lege rubrieken houden hun opgeslagen plek", () =>
   const opgeslagen = ["a", "politiek", "b", "c", "dumpert"];
   assert.deepEqual(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "c", -1), ["a", "politiek", "c", "b", "dumpert"]);
   assert.deepEqual(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "a", 1), ["b", "politiek", "a", "c", "dumpert"]);
+  assert.deepEqual(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "c", -2), ["c", "politiek", "a", "b", "dumpert"]);
   // niets te verplaatsen: opgeslagen lijst ongewijzigd (zelfde array)
   assert.equal(verplaatsBewaard(opgeslagen, ["a", "b", "c", "dumpert"], "a", -1), opgeslagen);
   // zichtbare rubrieken die nog niet zijn opgeslagen komen achteraan; verborgen blijft staan

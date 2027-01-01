@@ -367,8 +367,8 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 .rub-kop{display:flex;align-items:center;justify-content:space-between;gap:var(--sp3);margin-top:var(--sp2)}
 .rub-kop h2,.rub-groep h2{font-size:var(--t-kop);font-weight:600;letter-spacing:-.02em}
 .rub-kop .textbtn{min-height:44px;min-width:44px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.rub-lijst{display:flex;flex-direction:column}
-.rub-rij{display:flex;align-items:center;gap:var(--sp1);border-bottom:1px solid var(--line)}
+.rub-lijst{position:relative;display:flex;flex-direction:column}
+.rub-rij{display:flex;align-items:center;gap:var(--sp1);border-bottom:1px solid var(--line);transition-property:none}
 .rub-rij:last-child{border-bottom:0}
 .rub-link{flex:1;min-width:0;display:flex;align-items:center;gap:var(--sp3);padding:var(--sp3) 0;min-height:64px}
 .rub-pict{--c:var(--rc);flex:none;width:44px;height:44px;border-radius:var(--rad2);display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
@@ -380,7 +380,16 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 .rub-nieuw{padding:0 var(--sp2);border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-weight:600}
 .rub-pijl{flex:none;color:var(--muted)}
 .bewerk .rub-pijl{display:none}
-.rub-ster,.rub-volgorde button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+.rub-ster,.rub-volgorde button,.rub-greep{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+.rub-greep{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.rub-greep svg{pointer-events:none}
+@media (max-width:360px){.bewerk .rub-pict{display:none}}
+.rub-lijst[data-rub-sleept]>.rub-rij{transform:translateY(var(--rub-y,0))}
+@media (prefers-reduced-motion:no-preference){
+  .rub-lijst[data-rub-sleept]>.rub-rij:not([data-rub-vast]){transition:transform var(--dur-2) var(--ease-standaard)}
+}
+.rub-rij[data-rub-vast]{z-index:1;background:var(--p)}
+.rub-rij[data-rub-vast] .rub-greep{cursor:grabbing}
 .rub-ster[aria-pressed="true"]{color:var(--accent)}
 .rub-volgorde{display:flex}
 .rub-volgorde button:disabled{opacity:.3;cursor:default}
