@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { testTerugNaarLeeskaart } from "../tests/regressie/zoek-leeskaart-1674.mjs";
+import { testZoekenVanuitArtikel } from "../tests/regressie/zoek-artikelfocus-1674.mjs";
 import { frames, layoutStil } from "./hulp.mjs";
 
 const fixture = JSON.parse(readFileSync("tests/regressie/fixtures/zoeken-1629.json", "utf8"));
@@ -46,6 +47,10 @@ for (const width of [375, 768]) {
 
 test("Desktopzoeken keert ook na een geopend zoekresultaat terug naar dezelfde leeskaart", async ({ page }) => {
   await testTerugNaarLeeskaart(page, zoekFixture);
+});
+
+test("Ctrl+K vanuit een artikel focust het lege desktopzoekveld", async ({ page }) => {
+  await testZoekenVanuitArtikel(page, zoekFixture);
 });
 
 for (const width of [375, 768, 1280]) {

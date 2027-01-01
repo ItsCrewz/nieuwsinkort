@@ -151,19 +151,21 @@ export default function App() {
       const n = herhaalrij || kaarten[0];
       if (plek.view !== route.view) { plek.view = route.view; plek.y = 0; }
       const y = Math.min(plek.y, maxY);
+      if (!n) scroll(y);
+      else if (!n.closest(".nf")) {
+        const r = n.getBoundingClientRect();
+        const top = r.top + window.scrollY;
+        // Kies de scrollbestemming vóór de write, ook als de lijst intussen korter is.
+        scroll(top + r.height < y || top > y + hoogte ? top + (r.height - hoogte) / 2 : y, n);
+      } else meetVoorScroll.current?.(0, n);
+      // Focus in de lijst verbergt het lege zoekformulier.
+      if (focusZoekenNaRoute.current) return;
       if (n) {
-        if (!n.closest(".nf")) {
-          const r = n.getBoundingClientRect();
-          const top = r.top + window.scrollY;
-          // Kies de scrollbestemming vóór de write, ook als de lijst intussen korter is.
-          scroll(top + r.height < y || top > y + hoogte ? top + (r.height - hoogte) / 2 : y, n);
-        } else meetVoorScroll.current?.(0, n);
         // Focus terug op de link/kaart (toetsenbord, schermlezer)
         const f = n instanceof HTMLAnchorElement ? n : n.querySelector<HTMLElement>("a[href]") ?? n;
         if (f === n && !n.hasAttribute("tabindex")) n.tabIndex = -1;
         f.focus({ preventScroll: true });
       } else {
-        scroll(y);
         // Zoekknop alleen als er echt gezocht wordt, anders de hoofdinhoud
         (document.querySelector<HTMLElement>('.zoek-knop[aria-expanded="true"]') ?? document.querySelector<HTMLElement>("main#top"))?.focus({ preventScroll: true });
       }
