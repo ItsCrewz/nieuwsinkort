@@ -1,11 +1,13 @@
 // Rubriekenpagina (#2612 fase 5): Mijn rubrieken (eigen volgorde), Alle rubrieken (ontdekken, gegroepeerd) en Favorieten.
 // Eigen lazy chunk; de stijlen staan in uitgesteld.css; redactie.tsx wacht erop via laadStijlen (met noodstijl bij een laadfout).
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Data, View } from "./types";
 import { CATS, tabToets } from "./tabs";
 import { viewHash } from "./route";
 import { Icon } from "./icons";
-import { leesGezien, leesRubriekPrefs, markeerGezien, rubriekVolgorde, schrijfRubriekPrefs, verplaats, verplaatsBewaard, wissel, type RubriekPrefs } from "./rubriekprefs";
+import { leesGezien, leesRubriekPrefs, markeerGezien, rubriekVolgorde, schrijfRubriekPrefs, verplaatsBewaard, wissel, type RubriekPrefs } from "./rubriekprefs";
+import { animeerRijen, meetRijen, sleepRubriek } from "./rubrieksleep";
 
 // Lijniconen (24x24, stroke currentColor, naar Lucide); kleuren = ingetogen accent per rubriek, licht en donker.
 const PADEN: Record<string, ReactNode> = {
@@ -50,6 +52,8 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
   const [tab, setTab] = useState<"mijn" | "alle" | "fav">("mijn");
   const [aanpassen, setAanpassen] = useState(false);
   const [melding, setMelding] = useState("");
+  const mijnLijst = useRef<HTMLUListElement>(null);
+  const stopSlepen = useRef<(() => void) | null>(null);
   const zet = (p: RubriekPrefs) => { setPrefs(p); schrijfRubriekPrefs(p); };
 
   const rubs = useMemo(() => {
@@ -64,13 +68,25 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
   const perId = new Map(rubs.map((r) => [r.id, r]));
   const volgorde = rubriekVolgorde(rubs.map((r) => r.id), prefs.volgorde);
   const favs = volgorde.filter((id) => prefs.fav.includes(id));
+  const volgordeSleutel = volgorde.join(",");
   useEffect(() => { if (!aanpassen) setMelding(""); }, [aanpassen]);
+  useLayoutEffect(() => () => stopSlepen.current?.(), [aanpassen, tab, volgordeSleutel, prefs]);
+
+  const zetVolgorde = (id: string, d: number, posities?: ReturnType<typeof meetRijen>) => {
+    const volgordeBewaard = verplaatsBewaard(prefs.volgorde, volgorde, id, d);
+    if (volgordeBewaard === prefs.volgorde) return false;
+    const lijst = mijnLijst.current;
+    const voor = posities ?? (lijst ? meetRijen(lijst) : undefined);
+    flushSync(() => {
+      zet({ ...prefs, volgorde: volgordeBewaard });
+      setMelding(`${perId.get(id)?.label} staat nu op plaats ${volgorde.indexOf(id) + d + 1} van ${volgorde.length}`);
+    });
+    if (lijst) animeerRijen(lijst, voor);
+    return true;
+  };
 
   const beweeg = (id: string, d: -1 | 1) => {
-    const nieuw = verplaats(volgorde, id, d);
-    if (nieuw === volgorde) return;
-    zet({ ...prefs, volgorde: verplaatsBewaard(prefs.volgorde, volgorde, id, d) }); // volledige opgeslagen lijst, ook rubrieken die nu leeg zijn
-    setMelding(`${perId.get(id)?.label} staat nu op plaats ${nieuw.indexOf(id) + 1} van ${nieuw.length}`);
+    if (stopSlepen.current || !zetVolgorde(id, d)) return;
     requestAnimationFrame(() => {
       // Alleen de focus herstellen als die nog in deze rij (of nergens) staat: een gebruiker die al verder is gegaan, wordt niet teruggezet.
       const nu = document.activeElement, rij = document.querySelector(`[data-rub="${id}"]`);
@@ -87,7 +103,31 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
 
   const rij = (id: string, n: number, lijst: string[]) => { const r = perId.get(id); if (!r) return null; return <li className="rub-rij" key={id} data-rub={id} onKeyDown={(e) => { if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); beweeg(id, e.key === "ArrowUp" ? -1 : 1); } }}>
     {link(r)}
-    {aanpassen && tab === "mijn" ? <span className="rub-volgorde"><button type="button" className="rub-omhoog" disabled={n === 0} aria-label={`${r.label} omhoog verplaatsen`} onClick={() => beweeg(id, -1)}><Icon name="chevup" /></button><button type="button" className="rub-omlaag" disabled={n === lijst.length - 1} aria-label={`${r.label} omlaag verplaatsen`} onClick={() => beweeg(id, 1)}><Icon name="chevdown" /></button></span> : null}
+    {aanpassen && tab === "mijn" ? <span className="rub-volgorde">
+      <span className="rub-greep" aria-hidden="true" onPointerDown={(e) => {
+        const element = mijnLijst.current;
+        if (!element || lijst.length < 2 || !e.isPrimary || e.button !== 0 || stopSlepen.current) return;
+        e.preventDefault();
+        stopSlepen.current = sleepRubriek(e.currentTarget, element, n, e.nativeEvent, (naar, posities) => {
+          stopSlepen.current = null;
+          if (naar === undefined || naar === n) return;
+          const focus = document.activeElement;
+          zetVolgorde(id, naar - n, posities);
+          if (!(focus instanceof HTMLElement) || !element.contains(focus)) return;
+          const huidig = document.activeElement;
+          if (huidig !== document.body && huidig !== focus) return;
+          const doel = focus.matches(":disabled")
+            ? focus.closest(".rub-rij")?.querySelector<HTMLButtonElement>(".rub-volgorde button:enabled")
+            : focus;
+          if (doel !== huidig) doel?.focus({ preventScroll: true });
+        });
+      }}><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+        <circle cx="7" cy="5" r="1.5" /><circle cx="13" cy="5" r="1.5" />
+        <circle cx="7" cy="10" r="1.5" /><circle cx="13" cy="10" r="1.5" />
+        <circle cx="7" cy="15" r="1.5" /><circle cx="13" cy="15" r="1.5" />
+      </svg></span>
+      <button type="button" className="rub-omhoog" disabled={n === 0} aria-label={`${r.label} omhoog verplaatsen`} onClick={() => beweeg(id, -1)}><Icon name="chevup" /></button><button type="button" className="rub-omlaag" disabled={n === lijst.length - 1} aria-label={`${r.label} omlaag verplaatsen`} onClick={() => beweeg(id, 1)}><Icon name="chevdown" /></button>
+    </span> : null}
     {sterKnop(r)}
   </li>; };
 
@@ -100,7 +140,7 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
     <div id="rub-paneel" role="tabpanel" aria-labelledby={`rub-tab-${tab}`}>
       {tab === "mijn" ? <>
         <div className="rub-kop"><h2>Jouw volgorde</h2><button type="button" className="textbtn" aria-pressed={aanpassen} onClick={() => setAanpassen(!aanpassen)}>{aanpassen ? "Klaar" : "Volgorde aanpassen"}</button></div>
-        <ul className="rub-lijst">{volgorde.map((id, n) => rij(id, n, volgorde))}</ul>
+        <ul className="rub-lijst" ref={mijnLijst}>{volgorde.map((id, n) => rij(id, n, volgorde))}</ul>
         {aanpassen ? <p className="rub-hint">Gebruik de pijlen of Alt + pijl omhoog of omlaag. Je volgorde blijft op dit apparaat bewaard.</p> : null}
         <p className="sr-only" role="status" aria-live="polite">{melding}</p>
       </> : null}

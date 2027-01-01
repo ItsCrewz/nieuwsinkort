@@ -23,15 +23,17 @@ export function rubriekVolgorde(ids: string[], opgeslagen: string[]): string[] {
   const eerst = opgeslagen.filter((id) => rest.delete(id));
   return [...eerst, ...ids.filter((id) => rest.has(id))];
 }
-/** Eén plaats omhoog (-1) of omlaag (1); dezelfde array terug als er niets te verplaatsen valt. */
-export function verplaats(l: string[], id: string, d: -1 | 1): string[] {
+/** Verplaats over het gevraagde aantal plaatsen; dezelfde array terug als de positie niet verandert. */
+export function verplaats(l: string[], id: string, d: number): string[] {
   const i = l.indexOf(id), j = i + d;
-  if (i < 0 || j < 0 || j >= l.length) return l;
-  const n = [...l]; [n[i], n[j]] = [n[j], n[i]];
+  if (i < 0 || j < 0 || j >= l.length || !Number.isInteger(d) || d === 0) return l;
+  const n = [...l];
+  n.splice(i, 1);
+  n.splice(j, 0, id);
   return n;
 }
 /** Verplaats binnen de zichtbare volgorde en bewaar de volledige opgeslagen lijst: tijdelijk lege rubrieken houden hun plek. */
-export function verplaatsBewaard(opgeslagen: string[], zichtbaar: string[], id: string, d: -1 | 1): string[] {
+export function verplaatsBewaard(opgeslagen: string[], zichtbaar: string[], id: string, d: number): string[] {
   const nieuw = verplaats(zichtbaar, id, d);
   if (nieuw === zichtbaar) return opgeslagen;
   const zicht = new Set(zichtbaar);

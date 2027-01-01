@@ -1,0 +1,2 @@
+- Versleep rubrieken in ‘Volgorde aanpassen’ met muis of aanraking. Ook met de pijlknoppen schuiven de rijen vloeiend naar hun nieuwe plek.
+- Randscroll begint na een verticale sleepbeweging van minstens 6 pixels. Als een pijlknop na slepen wordt uitgeschakeld, gaat de focus naar de andere pijlknop in dezelfde rij.
