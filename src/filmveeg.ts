@@ -28,6 +28,7 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
   let stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, dy = 0, frame = 0, hoogte = 0, punten: Punt[] = [];
   let beeld: HTMLImageElement | undefined, doel = {} as DOMRect, b: Bron | undefined, terugveer: Animation | null = null, doek: Animation | null = null, slot: string | null = null;
+  let scrollVoor: number | undefined;
   const delen = () => [...(laag.current?.querySelectorAll<HTMLElement>(":scope > .feed-scroll, :scope > .feed-top") ?? [])];
   const stopFrame = () => { cancelAnimationFrame(frame); frame = 0; };
   const deel = () => Math.min(1, Math.max(0, dx) / (window.innerWidth || 1));
@@ -43,6 +44,7 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
   };
   const ruimOp = () => {
     stopFrame();
+    terugveer?.cancel();
     terugveer = null;
     doek?.cancel();
     doek = null;
@@ -50,6 +52,8 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     beeld?.remove();
     beeld = undefined;
     if (b?.kaart) b.kaart.style.visibility = "";
+    if (scrollVoor !== undefined) window.scrollTo({ top: scrollVoor, behavior: "instant" });
+    scrollVoor = undefined;
     if (slot !== null && document.body.style.overflow === "clip") document.body.style.overflow = slot;
     slot = null;
     veeg.current = undefined;
@@ -60,15 +64,20 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     const e = laag.current;
     b = nu.current.bron();
     const r = b.speler?.getBoundingClientRect();
+    if (!e || !r?.width || !r.height) return false;
     const src = b.kaart?.currentSrc || b.kaart?.src || b.thumb;
-    if (!e || !r?.width || !r.height || !src) return false;
+    if (!src) return true;
     doel = r;
     // De kaart van het bekeken filmpje komt achter de nog dekkende laag in beeld, zodat het beeld altijd thuis kan landen.
     const { kaart } = b;
     // Het scrollslot maakt van body een scrolcontainer, waardoor de plakkende balken wegvallen; met clip blijven ze zichtbaar achter het beeld.
     slot = document.body.style.overflow;
     document.body.style.overflow = "clip";
-    if (kaart) meetZonderScrollslot(() => { if (!kaartZichtbaar(kaart)) kaart.scrollIntoView({ block: "center", behavior: "instant" }); });
+    if (kaart) meetZonderScrollslot(() => {
+      if (kaartZichtbaar(kaart)) return;
+      scrollVoor = window.scrollY;
+      kaart.scrollIntoView({ block: "center", behavior: "instant" });
+    });
     hoogte = r.width * (kaart?.naturalWidth ? kaart.naturalHeight / kaart.naturalWidth : 3 / 4);
     beeld = new Image();
     beeld.className = "film-reis";
@@ -77,7 +86,6 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     beeld.referrerPolicy = "no-referrer";
     beeld.src = src;
     Object.assign(beeld.style, { background: "#111", objectFit: "cover", width: `${r.width}px`, height: `${hoogte}px` });
-    e.dataset.filmReis = "veeg";
     e.append(beeld);
     if (kaart) kaart.style.visibility = "hidden"; // niet dubbel in beeld: het plaatje is nu onder de vinger
     animeer(beeld, [{ opacity: 0 }, { opacity: 1 }], { duration: DUUR[1] });
@@ -89,6 +97,9 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     const e = laag.current;
     if (!beeld || !e) return undefined;
     stopFrame();
+    terugveer?.cancel();
+    terugveer = null;
+    scrollVoor = undefined;
     stand = "sluit";
     e.dataset.filmReis = "terug";
     const duim = b?.kaart;
@@ -105,7 +116,7 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
   const veer = () => {
     stopFrame();
     stand = "uit";
-    if (!beeld || !laag.current) return;
+    if (!beeld || !laag.current) return ruimOp();
     const opties: KeyframeAnimationOptions = { duration: DUUR[3], easing: "cubic-bezier(.05,.7,.1,1)", fill: "both" };
     const a = terugveer = animeer(beeld, [positie(vlak(), 24), positie(doel, 0)], opties);
     laag.current.style.background = "";
@@ -116,7 +127,7 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
   const start = (ev: TouchEvent) => {
     if (stand === "sluit") return;
     if (stand === "veeg") { veer(); return; } // tweede vinger
-    if (terugveer) { terugveer.cancel(); ruimOp(); }
+    if (terugveer) ruimOp();
     stand = "uit";
     const t = ev.touches[0];
     const op = ev.target instanceof Element ? ev.target : null;
@@ -137,9 +148,10 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
       if (keuze === "wacht") return;
       stand = keuze === "veeg" && (rustig() || pak()) ? "veeg" : "uit";
       if (stand === "uit") return;
+      if (laag.current) laag.current.dataset.filmReis = "veeg";
     }
     if (ev.cancelable) ev.preventDefault();
-    if (!frame) frame = requestAnimationFrame(() => { frame = 0; teken(); });
+    if (beeld && !frame) frame = requestAnimationFrame(() => { frame = 0; teken(); });
   };
   const eind = (ev: TouchEvent) => {
     if (stand === "wacht") stand = "uit";
