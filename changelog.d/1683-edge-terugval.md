@@ -1,1 +1,2 @@
 - Bij trage of tijdelijk onbereikbare opslag geeft de nieuwslijst beschikbare dagdata uit de gedeelde cache terug vóór de browser afbreekt. Een intussen gepubliceerde artikelversie krijgt voorrang op statische terugval (#1683).
+- Een trage KV-lezing geeft voorrang aan de dagcache die intussen is vernieuwd. Bij één overeenkomende routinekaart publiceert de nachtrun de gecorrigeerde samenvatting met de bijbehorende beelden (#1683).

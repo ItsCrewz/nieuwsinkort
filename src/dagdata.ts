@@ -168,13 +168,14 @@ export function merge(S: any, H: any, nu = Date.now()) {
     const matches = sLinks.map((set, n) => !vervangen.has(n) && ((id && id === ids[n]) || uurLinks.some((link: string) => set.has(link))) ? n : -1).filter((n) => n >= 0);
     if (!matches.length) return [i];
     // De linkkaart verving deze routinekaarten al vóór de nachtelijke verificatie.
-    const promotie = matches.length > 1 && hNieuwer && i.nachtPromotie === true && i.geverifieerd === true && !i.alleenLink;
+    const nachtPromotie = hNieuwer && i.nachtPromotie === true && i.geverifieerd === true && !i.alleenLink;
+    const promotie = matches.length > 1 && nachtPromotie;
     let gepromoveerd = i;
     for (const n of matches) {
       const bestaand = routine[n];
       const herzien = i.kop !== bestaand.kop || (i.bijgewerkt && i.bijgewerkt !== bestaand.bijgewerkt);
       const eenduidigeMatch = matches.length === 1 || (id && id === ids[n]);
-      const kiesUur = hNieuwer && i.geverifieerd === true && herzien && eenduidigeMatch;
+      const kiesUur = (nachtPromotie || (hNieuwer && i.geverifieerd === true && herzien)) && eenduidigeMatch;
       const eerste = promotie ? gepromoveerd : kiesUur ? i : bestaand;
       const tweede = promotie || kiesUur ? bestaand : i;
       const bronnen = [...(eerste.bronnen || [])];
@@ -396,7 +397,8 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
 // de duur van s-maxage. Lijst en berichtdetail delen de live-cache; willekeurige queryparameters delen dezelfde sleutel.
 // Gelijktijdige missers delen één berekening per isolate.
 type EdgeData = { status: number; body: string; headers: [string, string][] };
-const lopendeBouw = new Map<string, Promise<EdgeData>>();
+type EdgeTreffer = { hit: Response; body: string; tot: number; hard: number };
+const lopendeBouw = new Map<string, Promise<EdgeData | EdgeTreffer>>();
 const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } | undefined => {
   try { return (globalThis as any).caches?.default; } catch { return undefined; } // geen cache-API (tests, lokaal): rechtstreeks bouwen
 };
@@ -424,7 +426,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     return antwoord(r.status, body, new Headers(r.headers));
   };
   // Gedeelde bouw per isolate: gelijktijdige missers en verzoeken na cacheverval delen één berekening; alleen geslaagde antwoorden worden bewaard.
-  const bouw = (): { p: Promise<EdgeData>; maker: boolean } => {
+  const bouw = () => {
     let p = lopendeBouw.get(sleutelUrl);
     if (p) return { p, maker: false };
     // Zonder If-None-Match van deze bezoeker: de gedeelde berekening geeft altijd de volledige body.
@@ -437,7 +439,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
       if (variant === "statisch" && r.status === 200) headers.push(["Cache-Control", `public, max-age=0, s-maxage=${Math.max(0, Math.min(120, Math.floor((cacheGrens(Date.now()) - Date.now()) / 1000)))}`]);
       const g = { status: r.status, body: await r.text(), headers };
       // Een volgende live-aanvraag moet de nieuwe versie al kunnen lezen.
-      if (variant === "live") await bewaar(g);
+      if (variant === "live") return (await bewaar(g)) ?? g;
       return g;
     })();
     lopendeBouw.set(sleutelUrl, p);
@@ -448,11 +450,15 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   const bewaar = async (g: EdgeData) => {
     const h = new Headers(g.headers), cc = h.get("Cache-Control") || "";
     if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return; // een 503 (no-store) blijft ongecachet
-    // Een andere isolate kan intussen goede dagdata publiceren.
     if (variant === "live" && isTerugval(h)) return;
     const smax = Number(/s-maxage=(\d+)/i.exec(cc)?.[1] || 0), swr = Number(/stale-while-revalidate=(\d+)/i.exec(cc)?.[1] || 0), nu = Date.now();
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
+    // Tijdens een KV-lezing kan een andere isolate al een versie hebben gepubliceerd, ook met dezelfde gegenereerd-tijd.
+    if (variant === "live") {
+      const actueel = await leesCache(true);
+      if (actueel && Date.now() < actueel.tot) return actueel;
+    }
     try { await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
   };
   const naarClient = (hit: Response, body: string, rest: number) => {
@@ -461,12 +467,12 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (cc) h.set("Cache-Control", browserCc(cc, rest));
     return uitCache(new Response(null, { status: hit.status, headers: h }), body);
   };
-  const leesCache = async () => {
+  const leesCache = async (alleenVers = false): Promise<EdgeTreffer | undefined> => {
     try {
       const hit = await cache.match(sleutel);
       if (!hit || (variant === "live" && isTerugval(hit.headers))) return;
       const tot = Number(hit.headers.get(EDGE_TOT) ?? Infinity), hard = Number(hit.headers.get(EDGE_HARD) ?? tot);
-      if (Date.now() >= hard) return;
+      if (Date.now() >= (alleenVers ? Math.min(tot, hard) : hard)) return;
       return { hit, body: await hit.text(), tot, hard };
     } catch { console.error("data.json: edgecache lezen mislukt"); }
   };
@@ -480,7 +486,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (actueel && Date.now() < actueel.hard) return cacheAntwoord(actueel);
     if (eerste && Date.now() < eerste.hard) return cacheAntwoord(eerste);
   };
-  let g: EdgeData;
+  let g: EdgeData | EdgeTreffer;
   try { g = await (variant === "live" && eerste ? begrens(p, EDGE_WACHT_MS) : p); }
   catch (e) {
     const oud = await goedeTerugval();
@@ -491,6 +497,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (variant !== "live" || !eerste) throw e;
     g = await p;
   }
+  if ("hit" in g) return cacheAntwoord(g);
   const terugval = variant === "live" && isTerugval(new Headers(g.headers));
   if (g.status >= 500 || terugval) {
     const oud = await goedeTerugval();

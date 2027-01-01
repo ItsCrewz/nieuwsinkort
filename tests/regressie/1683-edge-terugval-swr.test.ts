@@ -91,6 +91,35 @@ try {
   assert.equal((await lijstRespons.json()).items[0].kop, kop);
   console.log("✓ KV-terugval gebruikt de versie die een andere isolate intussen heeft gepubliceerd");
 
+  cache.clear();
+  let meldTrageLezing!: () => void, geefOudeVersieVrij!: () => void;
+  const trageLezing = new Promise<void>((ok) => { meldTrageLezing = ok; });
+  const oudeVersie = new Promise<void>((ok) => { geefOudeVersieVrij = ok; });
+  const trageLijst = dagdataEdge({
+    request: new Request("https://nieuwsinkort.nl/data.json"),
+    env: { ...env, NIEUWS: { get: async (key: string) => {
+      if (key !== "uur") return null;
+      meldTrageLezing();
+      await oudeVersie;
+      return { ...uur, items: [{ ...item, samenvatting: "De politie onderzoekt of het voorwerp in de schuur een explosief is." }] };
+    } } },
+  });
+  await trageLezing;
+  cache.set(sleutel, nieuweCache);
+  assert.equal((await haal()).items[0].kop, kop);
+  geefOudeVersieVrij();
+  const trageRespons = await trageLijst;
+  assert.equal(trageRespons.headers.get("ETag"), nieuweCache.headers.get("ETag"));
+  assert.equal((await trageRespons.json()).items[0].kop, kop);
+  assert.equal(cache.get(sleutel)!.headers.get("ETag"), nieuweCache.headers.get("ETag"));
+  const naTrageLezing = await detail({
+    request: new Request(`https://nieuwsinkort.nl${artikelPad(nieuwItem, "2026-12-30")}`),
+    env: { ...env, ASSETS: { fetch: async () => new Response(readFileSync("index.html", "utf8"), { headers: { "Content-Type": "text/html" } }) } },
+    waitUntil: () => {},
+  });
+  assert.match(await naTrageLezing.text(), new RegExp(`<h1>${kop}</h1>`));
+  console.log("✓ Een trage geldige KV-versie verdringt de intussen gepubliceerde versie niet");
+
   nu += 121_000;
   let geefAssetVrij!: () => void;
   const assetWacht = new Promise<void>((ok) => { geefAssetVrij = ok; });

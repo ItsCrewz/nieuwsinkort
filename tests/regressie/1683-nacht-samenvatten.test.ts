@@ -5,6 +5,7 @@ import { onRequestGet as lijst } from "../../functions/data.json";
 import { onRequestGet as detail } from "../../functions/bericht/[[pad]]";
 import { artikelPad, linkId } from "../../src/artikelid";
 import { maakControleTerugval } from "../../src/controle-terugval";
+import { merge } from "../../src/dagdata";
 import { normLink } from "../../worker/src/cluster";
 import { leesState, schrijfState } from "../../worker/src/opslag";
 import { cronSoort } from "../../worker/src/samenvat-wachtrij";
@@ -38,6 +39,21 @@ const uur = {
   items: [alleenLink, bestaandeKaart], weer: { versie: "bewaard" }, filmpjes: [{ id: "bewaard" }],
   linkkaartBronnen: { [id]: [{ ...eersteBron, t: heeswijk.kop, s: rss, d: t }] },
 };
+const oudeFoto = heeswijk.beelden[0];
+const nieuweFoto = "https://images.cdn.nos.nl/nieuwe-foto.webp";
+const oudeSom = "De politie onderzoekt of het voorwerp in de schuur een explosief is.";
+const routine = { ...heeswijk, t, kop: herzieneKop, samenvatting: oudeSom, beeld: oudeFoto, bronnen: heeswijk.bronnen.slice(0, 2) };
+const promotie = { ...heeswijk, t, kop: herzieneKop, beelden: [nieuweFoto], bronnen: [eersteBron], nachtPromotie: true };
+const { items: gepromoveerd } = merge(
+  { gegenereerd: new Date(t - 60e3).toISOString(), items: [routine] },
+  { ...uur, items: [promotie] }, nu,
+);
+assert.equal(gepromoveerd.length, 1);
+assert.equal(gepromoveerd[0].samenvatting, heeswijk.samenvatting);
+assert.deepEqual(gepromoveerd[0].beelden, [nieuweFoto]);
+assert.equal(gepromoveerd[0].beeld, undefined);
+assert.deepEqual(gepromoveerd[0].bronnen, routine.bronnen);
+
 const sjabloon = readFileSync("index.html", "utf8");
 const stand = {
   datum: "2026-12-30", neuronDag: "2026-12-30", neurons: 9000, calls: 40, runs: 40, sums: {}, links: {}, hashes: {},
