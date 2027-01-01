@@ -1,1 +1,1 @@
-- Bij tijdelijke opslaguitval blijft de laatst goede dagpagina staan, en de nieuwslijst loopt in de browser niet meer achter op de artikelpagina (#1683).
+- Bij trage of tijdelijk onbereikbare opslag geeft de nieuwslijst beschikbare dagdata uit de gedeelde cache terug vóór de browser afbreekt. Een intussen gepubliceerde artikelversie krijgt voorrang op statische terugval (#1683).

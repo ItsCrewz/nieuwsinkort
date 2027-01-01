@@ -403,6 +403,8 @@ const edgeCache = (): { match(r: Request): Promise<Response | undefined>; put(r:
 const antwoord = (status: number, body: string | null, h: Headers | [string, string][]) => new Response(status === 304 || status === 204 ? null : body, { status, headers: h });
 // Eigen verlooptijden: na X-Edge-Tot kan tot X-Edge-Hard het vorige antwoord nog als terugval dienen.
 const EDGE_TOT = "X-Edge-Tot", EDGE_HARD = "X-Edge-Hard", EDGE_CC = "X-Edge-Cc";
+// Houd ruimte over voor de overdracht vóór de browser na 8 seconden afbreekt.
+const EDGE_WACHT_MS = 4000;
 const isTerugval = (h: Headers) => h.has("X-Data-Terugval") || h.has("X-Data-Verouderd");
 // De browser krijgt geen swr: /data.json mag niet achterlopen op de detailpagina, die dezelfde edgecache leest.
 const browserCc = (cc: string, rest: number) => `public, max-age=${Math.min(Number(/(?:^|, *)max-age=(\d+)/i.exec(cc)?.[1] || 0), rest)}, s-maxage=${rest}, must-revalidate`;
@@ -444,17 +446,14 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     return { p, maker: true };
   };
   const bewaar = async (g: EdgeData) => {
-    const cc = new Headers(g.headers).get("Cache-Control") || "";
+    const h = new Headers(g.headers), cc = h.get("Cache-Control") || "";
     if (g.status !== 200 || /no-store|no-cache|s-maxage=0\b/i.test(cc)) return; // een 503 (no-store) blijft ongecachet
+    // Een andere isolate kan intussen goede dagdata publiceren.
+    if (variant === "live" && isTerugval(h)) return;
     const smax = Number(/s-maxage=(\d+)/i.exec(cc)?.[1] || 0), swr = Number(/stale-while-revalidate=(\d+)/i.exec(cc)?.[1] || 0), nu = Date.now();
-    const h = new Headers(g.headers);
     h.set(EDGE_CC, cc); h.set(EDGE_TOT, String(nu + smax * 1000)); h.set(EDGE_HARD, String(nu + (smax + swr) * 1000));
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
-    try {
-      if (isTerugval(h)) {
-        const oud = await cache.match(sleutel);
-        if (oud && !isTerugval(oud.headers) && nu < Number(oud.headers.get(EDGE_HARD))) return;
-      } await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
+    try { await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
   };
   const naarClient = (hit: Response, body: string, rest: number) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
@@ -462,35 +461,45 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     if (cc) h.set("Cache-Control", browserCc(cc, rest));
     return uitCache(new Response(null, { status: hit.status, headers: h }), body);
   };
-  let terugval: { hit: Response; body: string; hard: number } | undefined;
-  try {
-    const hit = await cache.match(sleutel);
-    if (hit) {
-      const tot = hit.headers.get(EDGE_TOT), hard = hit.headers.get(EDGE_HARD);
-      const body = await hit.text();
-      const nu = Date.now();
-      if (!tot || nu < Number(tot)) return naarClient(hit, body, Math.max(0, Math.floor((Number(tot) - nu) / 1000)));
-      // Live-verzoeken wachten samen op de verversing. Gebruik de oude versie alleen bij uitval.
-      if (hard && nu < Number(hard)) terugval = { hit, body, hard: Number(hard) };
-    }
-  } catch { console.error("data.json: edgecache lezen mislukt"); }
+  const leesCache = async () => {
+    try {
+      const hit = await cache.match(sleutel);
+      if (!hit || (variant === "live" && isTerugval(hit.headers))) return;
+      const tot = Number(hit.headers.get(EDGE_TOT) ?? Infinity), hard = Number(hit.headers.get(EDGE_HARD) ?? tot);
+      if (Date.now() >= hard) return;
+      return { hit, body: await hit.text(), tot, hard };
+    } catch { console.error("data.json: edgecache lezen mislukt"); }
+  };
+  const eerste = await leesCache();
+  const cacheAntwoord = (data: NonNullable<typeof eerste>) =>
+    naarClient(data.hit, data.body, Math.max(0, Math.floor((data.tot - Date.now()) / 1000)));
+  if (eerste && Date.now() < eerste.tot) return cacheAntwoord(eerste);
   const { p, maker } = bouw();
-  const verouderd = () => terugval && Date.now() < terugval.hard ? naarClient(terugval.hit, terugval.body, 0) : undefined;
+  const goedeTerugval = async () => {
+    const actueel = variant === "live" ? await leesCache() : undefined;
+    if (actueel && Date.now() < actueel.hard) return cacheAntwoord(actueel);
+    if (eerste && Date.now() < eerste.hard) return cacheAntwoord(eerste);
+  };
   let g: EdgeData;
-  try { g = await p; }
+  try { g = await (variant === "live" && eerste ? begrens(p, EDGE_WACHT_MS) : p); }
   catch (e) {
-    const oud = verouderd();
-    if (oud) return oud;
-    throw e;
+    const oud = await goedeTerugval();
+    if (oud) {
+      ctx.waitUntil?.(p.catch(() => { /* de verversing is al opgevangen */ }));
+      return oud;
+    }
+    if (variant !== "live" || !eerste) throw e;
+    g = await p;
   }
-  // Bij een fout of terugval gaat een nog bruikbaar vorig antwoord voor.
-  if (g.status >= 500 || (isTerugval(new Headers(g.headers)) && terugval && !isTerugval(terugval.hit.headers))) {
-    const oud = verouderd();
+  const terugval = variant === "live" && isTerugval(new Headers(g.headers));
+  if (g.status >= 500 || terugval) {
+    const oud = await goedeTerugval();
     if (oud) return oud;
   }
   const res = antwoord(g.status, g.body, g.headers);
   const cc = res.headers.get("Cache-Control");
-  if (variant === "live" && cc?.includes("s-maxage")) res.headers.set("Cache-Control", browserCc(cc, Number(/s-maxage=(\d+)/i.exec(cc)![1])));
+  if (terugval) res.headers.set("Cache-Control", "no-store");
+  else if (variant === "live" && cc?.includes("s-maxage")) res.headers.set("Cache-Control", browserCc(cc, Number(/s-maxage=(\d+)/i.exec(cc)![1])));
   if (maker && variant === "statisch") {
     const opslaan = bewaar(g);
     if (ctx.waitUntil) ctx.waitUntil(opslaan); else await opslaan;
