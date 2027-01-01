@@ -99,7 +99,7 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
     const nieuweBronnen: Uur["items"][number]["bronnen"] = kaart.bronnen;
     const links = new Set(nieuweBronnen.map((b) => normLink(b.href)));
     const bronnen = [...nieuweBronnen, ...oud.bronnen.filter((b) => !links.has(normLink(b.href)))];
-    return [oud, { ...kaart, id: oud.id || id, bronnen }];
+    return [oud, { ...kaart, id: oud.id || id, bronnen, nachtPromotie: true as const }];
   }));
   const items = uur.items.map((i) => vervang.get(i) || i);
   const gewijzigd = items.filter((i, idx) => i !== uur.items[idx]).length;

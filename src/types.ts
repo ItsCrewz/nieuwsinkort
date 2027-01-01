@@ -1,6 +1,7 @@
 export type Cat = "nl" | "buitenland" | "tech" | "haarlem" | "showbizz" | "politiek" | "voetbal" | "f1" | "auto" | "sport";
 export type Bron = { ft?: string; site: string; href: string; alleenLink?: boolean; licentie?: string; licentieUrl?: string; vermelding?: string };
 export type Item = {
+  nachtPromotie?: true; // Alleen in opgeslagen uurdata.
   id?: string;
   cat: Cat;
   kop: string;

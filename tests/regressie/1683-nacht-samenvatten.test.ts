@@ -23,7 +23,10 @@ const sleutel = normLink(eersteBron.href), id = linkId(sleutel);
 const t = nu - 3 * uurMs;
 const alleenLink = maakControleTerugval({ id, cat: "nl", tijd: "22:00", t, bronnen: [eersteBron] }, heeswijk.kop);
 const bestaandeKaart = { ...heeswijk, id: "ander", t, geverifieerd: true };
-const routineKaart = { ...heeswijk, id: "routine1", t: t - 60e3, bronnen: heeswijk.bronnen.slice(1) };
+const routineKaarten = [
+  { ...heeswijk, id: "routine1", t: t - 60e3, bronnen: [heeswijk.bronnen[1]] },
+  { ...heeswijk, id: "routine2", t: t - 60e3, bronnen: [heeswijk.bronnen[2]], kop: "Minderjarige opgepakt na ontruiming in Heeswijk-Dinther" },
+];
 const herzieneKop = "Toch geen explosief in schuur Heeswijk-Dinther, omwonenden weer thuis";
 const feed = "https://nos.nl/voorbeeld.rss";
 const artikel = `${heeswijk.kop}. ${heeswijk.ai} ${heeswijk.samenvatting} ${heeswijk.punten.join(" ")}`;
@@ -52,7 +55,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
   let voorafFout = false;
   let verificatieBeschikbaar = oordeel !== "uitval";
   const waarden = new Map<string, unknown>();
-  // De dagrun koppelde de routinekaart met bronlinks die niet uit de RSS-invoer komen.
+  // De dagrun koppelde twee routinekaarten via bronlinks buiten de RSS-invoer.
   const beginUur = metRoutine ? { ...uur, items: [{ ...alleenLink, bronnen: heeswijk.bronnen }] } : uur;
   const kv = new Map<string, string>([["uur", JSON.stringify(beginUur)]]);
   const writes: string[] = [], prompts: string[] = [], geplandeRuns: string[] = [];
@@ -112,7 +115,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
         return Response.json({ groepen: [{ id, bronnen: [{ id: "nos", naam: "NOS", feeds: [{ url: feed }] }] }] });
       }
       if (pad === "/data.json") return metRoutine
-        ? Response.json({ gegenereerd: new Date(routineKaart.t).toISOString(), items: [routineKaart], filmpjes: [] })
+        ? Response.json({ gegenereerd: new Date(t - 60e3).toISOString(), items: routineKaarten, filmpjes: [] })
         : Response.json({ gegenereerd: uur.gegenereerd, items: [], filmpjes: [] });
       return new Response(null, { status: 404 });
     };
@@ -193,9 +196,11 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht"]) {
     }
     if (metRoutine) {
       const { items } = JSON.parse(kv.get("data-vooraf")!.split("\n").at(-1)!);
-      assert.equal(items.length, 1, "de nachtrun vervangt de oude routinekaart via de behouden links");
+      assert.equal(items.length, 1, "de nachtrun vervangt beide routinekaarten via de behouden links");
+      assert.equal(items[0].id, id, "de gepromoveerde kaart behoudt haar eigen id");
       assert.equal(items[0].kop, herzieneKop);
       assert.equal(items[0].geverifieerd, true);
+      assert.equal(items[0].nachtPromotie, undefined);
       assert.deepEqual(uit.items[0].bronnen.map((b: { href: string }) => b.href), heeswijk.bronnen.map((b) => b.href));
       klok += 60e3;
       const res = await runner.fetch(new Request("https://do/run?force=1"));

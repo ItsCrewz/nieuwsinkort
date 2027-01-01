@@ -60,8 +60,19 @@ try {
   assert.ok(html.includes(gepubliceerd.samenvatting));
   await wachtOpCache();
 
+  nu += 119_000;
+  const bijnaVerlopen = await lijst(context("/data.json"));
+  const cacheKop = "public, max-age=1, s-maxage=1, must-revalidate";
+  assert.equal(bijnaVerlopen.headers.get("Cache-Control"), cacheKop);
+  assert.equal((await bijnaVerlopen.json()).items[0].samenvatting, gepubliceerd.samenvatting);
+  const voorwaardelijk = context("/data.json");
+  voorwaardelijk.request.headers.set("If-None-Match", bijnaVerlopen.headers.get("ETag")!);
+  const ongewijzigd = await lijst(voorwaardelijk);
+  assert.equal(ongewijzigd.status, 304);
+  assert.equal(ongewijzigd.headers.get("Cache-Control"), cacheKop);
+
   // Ververs de dagdata terwijl de HTML van de vorige versie nog geldig is.
-  nu += 121_000;
+  nu += 2_000;
   const tekst = "Onderzoek wees uit dat er geen explosief lag. De bewoners mochten in de ochtend weer naar huis.";
   const nieuwBody = JSON.stringify({ ...uur, items: [{ ...gepubliceerd, samenvatting: tekst }] });
   vooraf = voorafTekst(dag, await etag(nieuwBody), nieuwBody);

@@ -111,7 +111,13 @@ export function slim(d: any) {
   const { ontdubbeld, routine_gegenereerd, oud, linkkaartRss, linkkaartBronnen, ...rest } = d;
   if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
-  const zonderFeedtekst = (i: any) => Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i;
+  const zonderFeedtekst = (i: any) => {
+    if (i?.nachtPromotie) {
+      const { nachtPromotie, ...publiek } = i;
+      i = publiek;
+    }
+    return Array.isArray(i?.bronnen) && i.bronnen.some((b: any) => b && typeof b === "object" && ("ft" in b || "fd" in b)) ? { ...i, bronnen: i.bronnen.map((bron: any) => { if (!bron || typeof bron !== "object") return bron; const { ft, fd, ...b } = bron; return b; }) } : i;
+  };
   if (Array.isArray(rest.items)) rest.items = rest.items.map(zonderFeedtekst);
   // De hoofdselectie is uit dezelfde items gemaakt en droeg ft/fd nog wel mee (#1644): zelfde opschoning.
   if (Array.isArray(rest.hoofdselectie?.items)) rest.hoofdselectie = { ...rest.hoofdselectie, items: rest.hoofdselectie.items.map(zonderFeedtekst) };
@@ -153,26 +159,36 @@ export function merge(S: any, H: any, nu = Date.now()) {
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
   const ids = routine.map((i) => i.id);
+  const vervangen = new Set<number>();
   const uurItems = corrigeerData(metOorspronkelijkeKoppen(alleenVandaag(H, nu, true), base)).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
-  const nieuw = uurItems.filter((i: any) => {
-    if (officieleKaart(i)) return true;
+  const nieuw = uurItems.flatMap((i: any) => {
+    if (officieleKaart(i)) return [i];
     const uurLinks = links(i);
     const id = typeof i.id === "string" && /^[a-z0-9]{8}$/.test(i.id) ? i.id : "";
-    const matches = sLinks.map((set, n) => ((id && id === ids[n]) || uurLinks.some((link: string) => set.has(link))) ? n : -1).filter((n) => n >= 0);
-    if (!matches.length) return true;
+    const matches = sLinks.map((set, n) => !vervangen.has(n) && ((id && id === ids[n]) || uurLinks.some((link: string) => set.has(link))) ? n : -1).filter((n) => n >= 0);
+    if (!matches.length) return [i];
+    // De linkkaart verving deze routinekaarten al vóór de nachtelijke verificatie.
+    const promotie = matches.length > 1 && hNieuwer && i.nachtPromotie === true && i.geverifieerd === true && !i.alleenLink;
+    let gepromoveerd = i;
     for (const n of matches) {
       const bestaand = routine[n];
       const herzien = i.kop !== bestaand.kop || (i.bijgewerkt && i.bijgewerkt !== bestaand.bijgewerkt);
       const eenduidigeMatch = matches.length === 1 || (id && id === ids[n]);
       const kiesUur = hNieuwer && i.geverifieerd === true && herzien && eenduidigeMatch;
-      const eerste = kiesUur ? i : bestaand, tweede = kiesUur ? bestaand : i;
+      const eerste = promotie ? gepromoveerd : kiesUur ? i : bestaand;
+      const tweede = promotie || kiesUur ? bestaand : i;
       const bronnen = [...(eerste.bronnen || [])];
       const gezien = new Set<string>(links(eerste));
       for (const bron of tweede.bronnen || []) {
         const link = typeof bron?.href === "string" ? norm(bron.href) : "";
         if (link && !gezien.has(link)) { bronnen.push(bron); gezien.add(link); }
       }
-      const feitContext = [...new Set([...(bestaand.feitContext || []), ...(i.feitContext || [])])].sort();
+      const feitContext = [...new Set([...(eerste.feitContext || []), ...(tweede.feitContext || [])])].sort();
+      if (promotie) {
+        gepromoveerd = { ...eerste, bronnen, ...(feitContext.length ? { feitContext } : {}) };
+        vervangen.add(n);
+        continue;
+      }
       sLinks[n] = gezien;
       // Bij een herziening of terugval horen kop, tekst en foto's bij de gekozen versie.
       if (kiesUur || (herzien && routineTijd > uurTijd && !bestaand.alleenLink)) {
@@ -198,7 +214,7 @@ export function merge(S: any, H: any, nu = Date.now()) {
       if (zelfde && hNieuwer && !i.ruw && (i.ai || i.samenvatting)) samen.ruw = i.ruw;
       routine[n] = samen;
     }
-    return false;
+    return promotie ? [gepromoveerd] : [];
   });
   // Selecteer de dag vóór de keuze tussen routine en uurdata.
   for (const key of ["filmpjes"] as const) {
@@ -234,7 +250,7 @@ export function merge(S: any, H: any, nu = Date.now()) {
     return k ? { ...i, meer: mk.get(k) } : i;
   };
   const isObj = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
-  const routineItems = routine.map(metMeer);
+  const routineItems = routine.filter((_, n) => !vervangen.has(n)).map(metMeer);
   const [weerNieuw, weerOud] = hNieuwer ? [H.weer, base.weer] : [base.weer, H.weer];
   // Per veld: de oudere dataset is de basis, de nieuwere overschrijft met geldige velden (ongeldige overschrijven niets).
   const weerVelden = (w: any): [string, any][] => !isObj(w) ? [] : Object.entries(w).filter(([k, v]) => k === "nu" ? isObj(v) : k === "dagen" ? Array.isArray(v) && v.length > 0 : k === "verwachting" ? typeof v === "string" : v != null);
@@ -432,25 +448,29 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
     h.set("Cache-Control", `public, max-age=${smax + swr}`);
     try { await cache.put(sleutel, antwoord(200, g.body, h)); } catch { console.error("data.json: edgecache schrijven mislukt"); }
   };
-  const naarClient = (hit: Response, body: string, verouderd: boolean) => {
+  const naarClient = (hit: Response, body: string, rest: number) => {
     const h = new Headers(hit.headers), cc = h.get(EDGE_CC);
     for (const k of [EDGE_TOT, EDGE_HARD, EDGE_CC]) h.delete(k);
-    if (cc) h.set("Cache-Control", verouderd ? "public, max-age=0, must-revalidate" : cc);
+    if (cc) {
+      const browser = Number(/(?:^|, *)max-age=(\d+)/i.exec(cc)?.[1] || 0);
+      h.set("Cache-Control", `public, max-age=${Math.min(browser, rest)}, s-maxage=${rest}, must-revalidate`);
+    }
     return uitCache(new Response(null, { status: hit.status, headers: h }), body);
   };
   let terugval: { hit: Response; body: string; hard: number } | undefined;
   try {
     const hit = await cache.match(sleutel);
     if (hit) {
-      const nu = Date.now(), tot = hit.headers.get(EDGE_TOT), hard = hit.headers.get(EDGE_HARD);
+      const tot = hit.headers.get(EDGE_TOT), hard = hit.headers.get(EDGE_HARD);
       const body = await hit.text();
-      if (!tot || nu < Number(tot)) return naarClient(hit, body, false);
+      const nu = Date.now();
+      if (!tot || nu < Number(tot)) return naarClient(hit, body, Math.max(0, Math.floor((Number(tot) - nu) / 1000)));
       // Live-verzoeken wachten samen op de verversing. Gebruik de oude versie alleen bij uitval.
       if (hard && nu < Number(hard)) terugval = { hit, body, hard: Number(hard) };
     }
   } catch { console.error("data.json: edgecache lezen mislukt"); }
   const { p, maker } = bouw();
-  const verouderd = () => terugval && Date.now() < terugval.hard ? naarClient(terugval.hit, terugval.body, true) : undefined;
+  const verouderd = () => terugval && Date.now() < terugval.hard ? naarClient(terugval.hit, terugval.body, 0) : undefined;
   let g: EdgeData;
   try { g = await p; }
   catch (e) {

@@ -2,3 +2,4 @@
 - Linkkaarten openen een bronnenweergave met uitleg zolang een gecontroleerde samenvatting ontbreekt. (#1683)
 - De nachtrun gebruikt de oorspronkelijke RSS-tekst voor de samenvatting en feitencontrole, en herstelt een mislukte schrijfbeurt van `data-vooraf` ook bij een lege wachtrij. Lijst en detail wachten bij cacheverval op dezelfde verversing. (#1683)
 - Nachtelijk gepromoveerde kaarten behouden de bronlinks naar de vervangen routinekaart. Ook na een nachtrun geldt de wachttijd van tien minuten voor een geforceerde run. (#1683)
+- Eén nachtelijk gepromoveerde kaart kan meerdere verouderde routinekaarten vervangen. Bij een treffer op de gedeelde cache vervalt de browsercache uiterlijk tegelijk met die cache. (#1683)
