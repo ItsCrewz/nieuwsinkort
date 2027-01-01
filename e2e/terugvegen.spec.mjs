@@ -1,5 +1,6 @@
 import { test, expect, devices } from "@playwright/test";
 import { ARTIKEL, layoutStil } from "./hulp.mjs";
+import "../tests/regressie/1809-terugvegen-bewaard.mjs";
 
 // Terugvegen in een artikel (iPhone-emulatie, echte aanraakgebeurtenissen via CDP). Fixture-data, externe verzoeken geblokkeerd.
 // Lokaal zonder Playwright-chromium: PW_CHROME=/usr/bin/google-chrome.

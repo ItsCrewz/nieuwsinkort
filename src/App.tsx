@@ -383,6 +383,7 @@ export default function App() {
           <Suspense fallback={null}>
             <ArtikelDetail
               item={selectedItem}
+              kaartoverdracht={window.history.state?.binnen === true}
               meerBronnen={off.size ? actieveBronnen(selectedItem, index, off) : undefined}
               filmpjes={data?.artikelVideos}
               dag={ams(Date.parse(raw.gegenereerd!)).iso}

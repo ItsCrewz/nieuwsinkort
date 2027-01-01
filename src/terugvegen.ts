@@ -76,9 +76,6 @@ export function magStartenOp(artikel: Element | null, doel: Element | null): boo
 export const KRIMP = 0.16; // zoveel kleiner is het blad als de vinger de hele breedte heeft afgelegd
 const MEE = 0.6; // verticaal volgt het blad de vinger gedempt
 
-// Kan het artikel vanaf de vinger inklappen tot zijn kaart (kaartreis.ts)? Alleen op een artikeladres, want daar loopt Terug via de route. Bewaard en browsers zonder View Transitions houden het wegschuiven.
-const kanInklappen = () => kanOvergang() && [window.location?.pathname, window.location?.hash.slice(1)].some((p) => p?.startsWith("/bericht/"));
-
 // Maakt van het zichtbare stuk artikel een los blad: uitgeknipt op het scherm onder de bovenbalk, schalend rond de vinger.
 function maakBlad(e: HTMLElement, x: number, y: number) {
   zetStijl();
@@ -98,13 +95,13 @@ function wisBlad(e: HTMLElement) {
 const selectie = () => { const s = window.getSelection?.(); return !!s && !s.isCollapsed && s.toString().length > 0; };
 
 // Pagina volgt de vinger; los te vroeg = terugveren, anders onBack (history.back via de bestaande sluitroute).
-export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opties?: { geveegd?: boolean }) => void) {
+export function useTerugvegen(ref: { current: HTMLElement | null }, onBack: (opties?: { geveegd?: boolean }) => void, kaartoverdracht = false) {
   const terug = useRef(onBack);
   terug.current = onBack;
-  useLayoutEffect(() => luisterTerugvegen(ref, terug), [ref]);
+  useLayoutEffect(() => luisterTerugvegen(ref, terug, kaartoverdracht), [ref, kaartoverdracht]);
 }
 
-export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }) {
+export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: { current: (opties?: { geveegd?: boolean }) => void }, kaartoverdracht = false) {
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, breedte0 = 0, punten: Punt[] = [], stand: "uit" | "wacht" | "veeg" | "sluit" = "uit";
     let frame = 0, breed = 0, eindX = 0, dy = 0, blad = false;
     let timer: ReturnType<typeof setTimeout> | undefined, overflowVoor: string | null = null;
@@ -141,7 +138,7 @@ export function luisterTerugvegen(ref: { current: HTMLElement | null }, terug: {
       overflowVoor = document.body.style.overflowX;
       const e = el();
       e?.classList.add("veegt");
-      if (e && kanInklappen()) { blad = true; maakBlad(e, x0, y0); }
+      if (e && kaartoverdracht && kanOvergang()) { blad = true; maakBlad(e, x0, y0); }
       document.body.style.overflowX = "hidden";
     };
     const start = (ev: TouchEvent) => {
