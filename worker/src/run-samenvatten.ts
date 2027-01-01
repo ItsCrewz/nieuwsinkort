@@ -10,7 +10,7 @@ import { bronVanCluster, dagLijst, haalPrimaireArtikelen, namenVanCluster, regis
 import { MODEL_KLEIN } from "../../src/modellen";
 import type { RunCtx } from "./run-ctx";
 import { jinaHostToegestaan } from "./jina-hosts";
-import { magPubliceren, verwijderdeBron } from "../../src/publicatie";
+import { magPubliceren, verwijderdeBron, verwijderdeBronNaam } from "../../src/publicatie";
 import { isPromotie } from "./puzzel";
 import { corrigeerRubriek } from "../../src/rubriekcorrectie";
 import { llmTimeoutMs } from "../../src/llm-aanroep";
@@ -36,7 +36,8 @@ import { herindeelShow, nietAlsNieuws, showCat } from "./showcat";
 import { zuiverSom } from "./somcheck";
 import { herindeelSport, sportCatItem } from "./sportcat";
 import { BEKENDMAKING_HINTS, NEWS_CATS, NIET_ALS_NIEUWS } from "./state";
-import { AFKEUR_WACHT_MS, magHerkansen, wachtrijClusters } from "./samenvat-wachtrij";
+import { AFKEUR_WACHT_MS, magHerkansen, wachtrijClusters, type WachtrijBericht } from "./samenvat-wachtrij";
+import { externeUrl } from "./url";
 import { bruikbareInvoer, isWeigering } from "./weigering";
 
 export async function kandidaten(c: RunCtx) {
@@ -91,23 +92,37 @@ export async function kandidaten(c: RunCtx) {
         }
       }
     }
+    // Actuele RSS-invoer gaat voor. Verdwenen bronnen doen mee aan dezelfde clustering en bronregels.
+    const bewaard = new Map<string, WachtrijBericht>();
+    const voegBewaardToe = (bericht: WachtrijBericht) => {
+      for (const b of bericht.bronnen) {
+        if (!externeUrl(b.href) || verwijderdeBronNaam(b.site, b.href) || isPromotie(b.t, b.href, b.s)) continue;
+        const l = normLink(b.href);
+        bewaard.set(l, bericht);
+        if (seenL.has(l)) continue;
+        if (b.buitenFeed) buitenL.add(l);
+        seenL.add(l);
+        cands.push(b);
+      }
+    };
+    for (const bericht of Object.values(c.st?.samenvatWachtrij || {})) voegBewaardToe(bericht);
+    if (c.linkkaarten?.kaarten.length) {
+      for (const k of wachtrijClusters(c.linkkaarten, c.st).keys()) voegBewaardToe({ sleutel: k.key, bronnen: k.c, wachtend: true });
+    }
     c.officieleClusters = cluster(officieel);
     c.clusters = cluster(cands);
     ontdubbelOpen(c);
+    c.bewaardeBerichten = new Map();
     // Een politieke post over hetzelfde verhaal hoort bij dat nieuwsbericht (rubriek van het nieuws, partij als extra bron)
     for (const k of c.clusters) {
+      const vorig = bewaard.get(k.key) || k.c.map((b) => bewaard.get(normLink(b.href))).find(Boolean);
+      if (vorig) {
+        c.bewaardeBerichten.set(k, vorig);
+        if (k.c.some((b) => normLink(b.href) === vorig.sleutel)) k.key = vorig.sleutel;
+      }
       if (!k.c.some((c) => ["f1", "voetbal", "auto", "sport"].includes(c.cat))) k.cat = k.c.find((c) => c.cat !== "politiek")?.cat || "politiek";
       herindeelSport(k);
       herindeelShow(k);
-    }
-    // De bewaarde invoer is de terugval zodra een wachtend bericht uit de feeds is verdwenen.
-    if (c.linkkaarten?.kaarten.length) {
-      for (const k of wachtrijClusters(c.linkkaarten, c.st).keys()) {
-        const links = k.c.map((b) => normLink(b.href));
-        if (links.some((l) => seenL.has(l))) continue;
-        links.forEach((l) => seenL.add(l));
-        c.clusters.push(k);
-      }
     }
 }
 
@@ -453,7 +468,7 @@ export async function samenvattingen(c: RunCtx) {
       return true;
     };
     c.opgegeven = opgegeven;
-    c.magHerkansen = (k) => magHerkansen(st, k.key, c.linkkaarten?.heeft(k), now);
+    c.magHerkansen = (k) => magHerkansen(st, k.key, stondInWachtrij(c, k), now);
     const ruweSumOf = (k: Cluster) => {
       const eerste = k.c[0];
       if (eerste && alleenTekst(eerste.href)) {
@@ -602,6 +617,7 @@ export async function budget(c: RunCtx) {
       return art?.length ? [{ ...b, artikel: art }, ...rest] : vooraf ? [{ ...b, artikel: [vooraf] }, ...rest] : bronnen;
     };
     const todoAI = openBinnenDagmaximum(c, todo.filter((k) => {
+      if ((c.bewaardeBerichten?.get(k)?.storing?.overgeslagenTot ?? -1) >= st.runs) return false;
       if (openBron(k.c[0]?.href)) {
         const art = st.art?.[normLink(k.c[0].href)] || [];
         return art.length > 0 && bruikbareInvoer([{ t: k.c[0].t, s: "", artikel: art }]);
@@ -625,7 +641,7 @@ export async function budget(c: RunCtx) {
       .slice(0, herzienCap);
     const bezet = new Set(herzien.map((k) => k.cat).filter((cat) => eenPerRun.has(cat)));
     const byCat: Record<string, Cluster[]> = {};
-    const wachtend = new Set(todoAI.filter((k) => c.linkkaarten?.heeft(k)));
+    const wachtend = new Set(todoAI.filter((k) => stondInWachtrij(c, k)));
     const nieuwste = (k: Cluster) => Math.max(...k.c.map((b) => b.d));
     const opVolgorde = todoAI.filter((k) => !c.herzienClusters?.has(k.key) && !bezet.has(k.cat)).sort((a, b) =>
       Number(wachtend.has(b)) - Number(wachtend.has(a))
@@ -768,6 +784,10 @@ export async function budget(c: RunCtx) {
           if (oud) for (const [id, s] of Object.entries(st.sums)) if (s === oud) delete st.sums[id];
         };
         g.forEach((k, i) => {
+          const s = res.get(i + 1);
+          if (controleUitval.has(i + 1) || (!s && !afgekeurd.has(i + 1))) {
+            (c.mislukteSamenvattingen ||= new Set()).add(k);
+          }
           if (controleUitval.has(i + 1)) {
             c.controleUitval ||= new Set<string>();
             c.controleUitval.add(k.key);
@@ -782,7 +802,6 @@ export async function budget(c: RunCtx) {
             if (c.herzienClusters?.has(k.key) || oudeCache(k)) verwijderOude(k);
             return;
           }
-          const s = res.get(i + 1);
           if (!s) return;
           delete st.somAfgekeurd?.[k.key];
           delete st.somAfgekeurdBron?.[k.key];
@@ -843,6 +862,10 @@ export async function items(c: RunCtx) {
 export function wachtOpSamenvatting(c: RunCtx, k: Cluster): boolean {
   if (c.routineOvergenomen?.has(k.key)) return true;
   return !c.geweigerd.has(k.key) && k.cat !== "politiek" && !!(
-    c.controleUitval?.has(k.key) || c.wachtendeCache?.(k) || c.opgegeven?.(k) || c.linkkaarten?.heeft(k)
+    c.controleUitval?.has(k.key) || c.mislukteSamenvattingen?.has(k) || c.wachtendeCache?.(k) || c.opgegeven?.(k) || stondInWachtrij(c, k)
   );
+}
+
+function stondInWachtrij(c: RunCtx, k: Cluster): boolean {
+  return !!(c.bewaardeBerichten?.get(k)?.wachtend || c.linkkaarten?.heeft(k));
 }

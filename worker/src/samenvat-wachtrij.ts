@@ -12,6 +12,19 @@ const HERKANS_NA_MS = 6 * 3600e3;
 
 export type LinkkaartBron = Pick<Cand, "href" | "site" | "t" | "s" | "d" | "img">;
 export type Uur = { gegenereerd: string; items: Item[]; filmpjes: unknown[]; meta?: Record<string, unknown>; linkkaartBronnen?: Record<string, LinkkaartBron[]> };
+export type WachtrijBericht = {
+  sleutel: string;
+  bronnen: (Cand & { buitenFeed?: true })[];
+  wachtend: boolean;
+  storing?: { pogingen: number; overgeslagenTot: number };
+};
+
+export function nieuweStoring(vorige: WachtrijBericht["storing"], run: number) {
+  const pogingen = (vorige?.pogingen ?? 0) + 1;
+  // Eén directe herkansing. Daarna krijgt ander nieuws minimaal één run voorrang.
+  const pauze = pogingen === 1 ? 0 : 2 ** Math.min(pogingen - 2, 3);
+  return { pogingen, overgeslagenTot: run + pauze };
+}
 
 export function linkkaarten(uur: Uur | null, nu: number) {
   const kaarten = !dataVerouderd(uur, nu) && Array.isArray(uur?.items)

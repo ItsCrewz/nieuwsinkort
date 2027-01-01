@@ -11,6 +11,7 @@ import { begrensOg } from "../../src/kv";
 import { relevantePunten, verzamelUrl } from "../../src/puntenrelevantie";
 import { isBuitenland, opgeslagenNederlandsOnderwerp } from "../../src/regio";
 import { nieuwsteTijd } from "../../src/vandaag";
+import { nieuweStoring, type WachtrijBericht } from "./samenvat-wachtrij";
 import { hhmm } from "./basis";
 import { eenPerUitgever, normLink } from "./cluster";
 import { Job, Res, haalArtikelBatches } from "./ophalen";
@@ -124,6 +125,7 @@ export async function fotos(c: RunCtx) {
     } catch { /* zonder og-foto's verder */ }
     for (const u of ogLinks) { const foto = actueleOg(ogSl(u))?.[0]; if (foto) og.set(u, foto); }
     const items: any[] = [];
+    const wachtrij: Record<string, WachtrijBericht> = {};
     c.items = items;
     for (const k of shown) {
       const s = sommen.get(k);
@@ -143,15 +145,28 @@ export async function fotos(c: RunCtx) {
       if (open) bron = bron.map((b) => openLicentie(b));
       const beelden = open || speciaal ? [] : uniekeBeelden(k.c.flatMap((c) => [c.img, og.get(c.href)])).filter((u) => !openBron(u));
       const bb = beelden.length ? { beelden } : {};
+      const linkkaart = !s && wachtOpSamenvatting(c, k);
       if (s) items.push({ id, cat: k.cat, kop: s.kop, ai: s.ai, samenvatting: s.samenvatting, punten: bron.some((b) => verzamelUrl(b.href)) ? relevantePunten(s.punten, s.kop, s.ai, s.samenvatting) : s.punten, ...((open || speciaal) && s.aanvulling?.length ? { aanvulling: s.aanvulling } : {}), tijd: hhmm(laatst), geverifieerd: true, ...(s.bijgewerkt ? { bijgewerkt: hhmm(s.bijgewerkt) } : {}), bronnen: bron, ...bb, t: laatst, _t: laatst, uur: true });
-      else if (wachtOpSamenvatting(c, k)) {
+      else if (linkkaart) {
         const kaart = maakControleTerugval({ id: linkId(k.key), cat: k.cat, tijd: hhmm(laatst), bronnen: bron, t: laatst, _t: laatst, uur: true }, k.c[0]?.t);
         items.push(kaart);
         (c.linkkaartBronnen ||= {})[kaart.id] = rssBronnen(k).map(({ href, site, t, s, d, img }) => ({ href, site, t, s, d, img }));
       }
       const routineItems = c.routineOvergenomen?.get(k.key);
       const gemaakt = items[items.length - 1];
-      if (routineItems?.length && gemaakt) {
+      const vorig = c.bewaardeBerichten?.get(k);
+      if (!c.nacht && (linkkaart || (s && vorig))) {
+        const storing = !s && (c.mislukteSamenvattingen?.has(k) ? nieuweStoring(vorig?.storing, st.runs) : vorig?.storing);
+        const sleutelbron = k.c.find((b) => normLink(b.href) === k.key);
+        wachtrij[gemaakt.id] = {
+          sleutel: k.key,
+          bronnen: [...new Set([...rssBronnen(k), ...(sleutelbron ? [sleutelbron] : [])])]
+            .map((b) => ({ ...b, ...(buitenL.has(normLink(b.href)) ? { buitenFeed: true as const } : {}) })),
+          wachtend: !s,
+          ...(storing ? { storing } : {}),
+        };
+      }
+      if (routineItems?.length && (s || linkkaart)) {
         // De nieuwe kaart moet alle overeenkomende routinekaarten vervangen, ook bij een overeenkomst zonder gedeelde link.
         for (const ri of routineItems) {
           const eigen = new Set((gemaakt.bronnen || []).map((b: any) => normLink(b.href || "")));
@@ -172,4 +187,8 @@ export async function fotos(c: RunCtx) {
     // Sport kan pas hier samenkomen (heringedeeld na de AI-stap): dezelfde race in meerdere clusters samenvoegen (#440)
     { const dagCache = c.st.dagOordelen || {}; const dagItems = await verifieerDag(items, { vraag: dagLlm(env.AI, c.model, c.usage), cache: dagCache, nu: now }); if (Object.keys(dagCache).length && !c.st.dagOordelen) c.st.dagOordelen = dagCache; if (dagItems !== items) { items.length = 0; items.push(...dagItems); } }
     { const sd = ontdubbelSport(items); if (sd.samengevoegd) { items.length = 0; items.push(...sd.items); } }
+    // Runner-state gaat ook naar opslag als de publicatie naar KV deze run wordt overgeslagen.
+    if (!c.nacht && (st.samenvatWachtrij || Object.keys(wachtrij).length)) {
+      st.samenvatWachtrij = Object.fromEntries(items.filter((i) => wachtrij[i.id]).map((i) => [i.id, wachtrij[i.id]]));
+    }
 }

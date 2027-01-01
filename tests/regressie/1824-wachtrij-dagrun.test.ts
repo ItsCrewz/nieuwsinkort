@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { onRequestGet as detail } from "../../functions/bericht/[[pad]]";
+import { artikelPad } from "../../src/artikelid";
 import { dagdata } from "../../src/dagdata";
 import { Runner } from "../../worker/src/index";
 import { leesState } from "../../worker/src/opslag";
 import { normLink } from "../../worker/src/cluster";
 import heeswijk from "./fixtures/1683-heeswijk-dinther.json";
+import voetbal from "../fixtures/malen-inter-feeds.json";
 
 const kwartier = 15 * 60e3;
-let nu = Date.parse("2026-12-30T12:00:00Z");
+const start = Date.parse("2026-12-30T12:00:00Z");
+let nu = start;
 const gepubliceerd = nu - kwartier;
 const href = heeswijk.bronnen[0].href;
 const feed = "https://nos.nl/voorbeeld.rss";
+const andereFeed = "https://www.ad.nl/voorbeeld.rss";
 const rss = [heeswijk.ai, heeswijk.samenvatting, ...heeswijk.punten].join(" ");
 const stat = { gegenereerd: new Date(gepubliceerd).toISOString(), items: [], filmpjes: [] };
 const kv = new Map<string, string>();
@@ -24,6 +30,9 @@ const opslag = {
 const invoer: string[] = [], controles: string[] = [];
 const ctx = { storage: opslag, blockConcurrencyWhile: (fn: () => unknown) => fn() };
 let inFeed = true;
+let andereBron = false;
+let sportNieuws: typeof voetbal = [];
+let zonderAntwoord = false;
 let controleBeschikbaar = false;
 const env = {
   SITE: "https://nieuwsinkort.example", MODEL: "model", CAP: "1",
@@ -37,35 +46,43 @@ const env = {
   FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_url: string, init: RequestInit) => {
     const { jobs } = JSON.parse(String(init.body)) as { jobs: { url: string; kind: string }[] };
     return Response.json(jobs.map(({ url, kind }) => {
+      if (url === feed && sportNieuws.length) return { url, ok: true, status: 200, total: sportNieuws.length, entries: sportNieuws.map((b, idx) => ({ t: b.t, s: b.s, l: b.href, d: gepubliceerd + idx * 60e3 })) };
       if (url === feed) return { url, ok: true, status: 200, total: +inFeed, entries: inFeed ? [{ t: heeswijk.kop, s: rss, l: href, d: gepubliceerd }] : [] };
+      if (url === andereFeed) return { url, ok: true, status: 200, total: +andereBron, entries: andereBron ? [{ t: heeswijk.kop, s: rss, l: heeswijk.bronnen[2].href, d: gepubliceerd + 60e3 }] : [] };
       if (url === href && kind === "og") return { url, ok: true, status: 200, text: heeswijk.beelden[0] };
       return { url, ok: true, status: 200, entries: [], videos: [] };
     }));
   } }) },
-  AI: { run: async (_model: string, opties: { messages: { content: string }[] }) => {
+  AI: { run: async (model: string, opties: { messages: { content: string }[] }) => {
     const prompt = opties.messages[1].content;
     if (prompt.includes("Te controleren:\n")) {
       controles.push(prompt);
       return { response: JSON.stringify({ items: controleBeschikbaar ? [{ id: 1, ok: true }] : [] }) };
     }
     if (!prompt.includes("Vat elk bericht samen")) return { response: "{}" };
-    invoer.push(prompt);
+    if (model === "model") invoer.push(prompt);
+    if (zonderAntwoord) return { response: '{"items":[]}' };
     return { response: JSON.stringify({ items: [{ id: 1, kop: heeswijk.kop, ai: heeswijk.ai, samenvatting: heeswijk.samenvatting, punten: [] }] }) };
   } },
 };
-const lijst = () => dagdata({
-  request: new Request("https://nieuwsinkort.example/data.json"),
+const sjabloon = readFileSync("index.html", "utf8");
+const context = (pad: string) => ({
+  request: new Request(`https://nieuwsinkort.example${pad}`),
   env: {
-    ASSETS: { fetch: async () => Response.json(stat) },
-    NIEUWS: { get: (key, opties) => env.NIEUWS.get(key, opties.type) },
+    ASSETS: { fetch: async (req: Request) => new URL(req.url).pathname === "/data.json" ? Response.json(stat) : new Response(sjabloon, { headers: { "Content-Type": "text/html" } }) },
+    NIEUWS: { get: (key: string, opties: { type: string }) => env.NIEUWS.get(key, opties.type) },
   },
+  waitUntil: () => {},
 });
+const lijst = () => dagdata(context("/data.json"));
 const echteKlok = Date.now, echteFetch = globalThis.fetch;
 try {
   Date.now = () => nu;
   globalThis.fetch = async (input) => {
     const pad = new URL(String(input)).pathname;
-    if (pad === "/bronnen.json") return Response.json({ groepen: [{ id: "nl", bronnen: [{ id: "nos", naam: "NOS", feeds: [{ url: feed }] }] }] });
+    if (pad === "/bronnen.json") return Response.json({ groepen: [{ id: sportNieuws.length ? "voetbal" : "nl", bronnen: [
+      { id: "nos", naam: "NOS", feeds: [{ url: feed }] }, { id: "ad", naam: "AD", feeds: [{ url: andereFeed }] },
+    ] }] });
     if (pad === "/data.json") return Response.json(stat);
     return new Response(null, { status: 404 });
   };
@@ -94,6 +111,63 @@ try {
   const publiek = await (await lijst()).json();
   assert.equal(publiek.items.length, 1);
   assert.equal(publiek.items[0].samenvatting, heeswijk.samenvatting);
+
+  nu += 50 * 60e3;
+  assert.equal((await draai()).status, 200);
+  assert.equal(JSON.parse(kv.get("uur")!).gegenereerd, new Date(nu).toISOString());
+  const [bewaard] = (await (await lijst()).json()).items;
+  assert.equal(bewaard.id, kaart.id, "de ingehaalde kaart blijft zichtbaar zonder RSS-invoer van deze run");
+  assert.deepEqual(bewaard.beelden, publiek.items[0].beelden);
+  assert.equal(bewaard.samenvatting, heeswijk.samenvatting);
+  assert.equal(invoer.length, 2, "de derde run hergebruikt de gecontroleerde samenvatting");
+  const pagina = await detail(context(artikelPad(bewaard, "2026-12-30")));
+  assert.equal(pagina.status, 200);
+  assert.ok((await pagina.text()).includes(heeswijk.samenvatting));
+
+  kv.clear();
+  waarden.clear();
+  invoer.length = 0;
+  nu = start;
+  assert.equal((await draai()).status, 200);
+  const oudePublicatie = kv.get("uur");
+  waarden.set("kvDag", { dag: "2026-12-30", n: 900 });
+  inFeed = true;
+  controleBeschikbaar = false;
+  nu += kwartier;
+  assert.equal((await draai()).status, 200);
+  assert.equal(kv.get("uur"), oudePublicatie, "de KV-dagrem slaat deze publicatie over");
+  assert.equal(invoer.length, 1);
+
+  inFeed = false;
+  andereBron = true;
+  controleBeschikbaar = true;
+  nu += 50 * 60e3;
+  assert.equal((await draai()).status, 200);
+  assert.equal(invoer.length, 2);
+  assert.ok(invoer[1].includes('"bron":"NOS, AD"'), "bewaarde en nieuwe bron zitten samen in de AI-invoer");
+  const ingehaald = (await (await lijst()).json()).items;
+  assert.equal(ingehaald.length, 1);
+  assert.equal(ingehaald[0].id, kaart.id);
+  assert.deepEqual(ingehaald[0].bronnen.map((b: { href: string }) => b.href), [href, heeswijk.bronnen[2].href]);
+
+  kv.clear();
+  waarden.clear();
+  invoer.length = 0;
+  nu = start;
+  andereBron = false;
+  zonderAntwoord = true;
+  const ouder = voetbal[2], nieuwer = voetbal[3];
+  sportNieuws = [ouder];
+  assert.equal((await draai()).status, 200);
+  nu += kwartier;
+  sportNieuws = [ouder, nieuwer];
+  assert.equal((await draai()).status, 200);
+  assert.equal(invoer.length, 2);
+  assert.ok(invoer.every((prompt) => prompt.includes(ouder.t) && !prompt.includes(nieuwer.t)));
+  nu += kwartier;
+  assert.equal((await draai()).status, 200);
+  assert.equal(invoer.length, 3);
+  assert.ok(invoer[2].includes(nieuwer.t) && !invoer[2].includes(ouder.t), "een tweede technische mislukking geeft de voetbalplek aan nieuw nieuws");
 } finally {
   Date.now = echteKlok;
   globalThis.fetch = echteFetch;

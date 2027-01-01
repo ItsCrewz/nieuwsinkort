@@ -3,6 +3,7 @@ import { type AiLaatsteFout, type Sum, type Usage } from "./ai";
 import { Env } from "./basis";
 import { type Bronfout } from "./bronfouten";
 import { type Cand, type Cluster } from "./cluster";
+import type { WachtrijBericht } from "./samenvat-wachtrij";
 import { type GroepOpslag } from "./filmgroep";
 import type { Runner } from "./index";
 import { type Teller } from "./llm";
@@ -24,6 +25,8 @@ export interface RunCtx {
   nacht?: boolean;
   linkkaartBronnen?: NonNullable<import("./samenvat-wachtrij").Uur["linkkaartBronnen"]>;
   linkkaarten?: import("./samenvat-wachtrij").Linkkaarten;
+  bewaardeBerichten?: Map<Cluster, WachtrijBericht>;
+  mislukteSamenvattingen?: Set<Cluster>;
   meldBronfouten: (fouten: Bronfout[]) => void;
   env: Env;
   opslag: DurableObjectStorage;

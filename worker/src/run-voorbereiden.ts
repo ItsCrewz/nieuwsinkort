@@ -78,7 +78,7 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;
-    if (!c.nacht) c.linkkaarten = linkkaarten(vorigUur, now);
+    if (!c.nacht && !st.samenvatWachtrij) c.linkkaarten = linkkaarten(vorigUur, now);
 }
 
 export async function jobs(c: RunCtx) {
