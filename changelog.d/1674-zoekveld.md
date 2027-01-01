@@ -1,0 +1,1 @@
+- Laat het desktopzoekveld uit de zoekknop groeien en houd het nieuws zichtbaar zolang er geen zoekopdracht of filter actief is.

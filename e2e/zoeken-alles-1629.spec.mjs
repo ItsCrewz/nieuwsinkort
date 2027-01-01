@@ -23,8 +23,7 @@ test("#1629: zoeken vanuit Showbizz doorzoekt alles; filters alleen zelfgekozen 
   await page.goto("/#/showbizz");
   await expect(page.locator("article.verhaal").first()).toBeVisible();
   await openZoeken(page);
-  // Leeg zoekscherm: niets van de pagina eronder.
-  await expect(page.locator("main")).toBeHidden();
+  await expect(page.locator("main")).toBeVisible();
   const invoer = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
   await invoer.fill("vuurwerk");
   await expect(page.locator("#zoek-resultaten article.verhaal")).toHaveCount(7);
@@ -113,7 +112,8 @@ for (const breedte of [390, 1440]) {
       await expect(page.locator(".pagina-video .fpill")).toHaveText("Laatste uur");
       await openZoeken(page);
       await expect(zoekveld(page)).toBeFocused();
-      await expect(page.locator("main")).toBeHidden();
+      if (breedte <= 1020) await expect(page.locator("main")).toBeHidden();
+      else await expect(page.locator("main")).toBeVisible();
       await expect(page.locator("#zoek-scope")).toHaveText("Zoekt in alle rubrieken en beschikbare berichten");
       await zoekveld(page).fill("vuurwerk");
       await expect(resultaten(page)).toHaveCount(7);

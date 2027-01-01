@@ -332,8 +332,10 @@ test("wissen van een zoekopdracht herstelt de focus en de resultaten", async ({ 
   await page.keyboard.press("Enter");
   await expect(invoer).toBeFocused();
   await expect(invoer).toHaveValue("");
-  if ((page.viewportSize()?.width ?? 1280) > 1020) await expect(knop).toHaveAttribute("aria-expanded", "true"); // de onderste navigatie heeft geen aria-expanded
-  await expect(resultaat).toBeHidden(); // #1629: leeg zoekscherm
+  if ((page.viewportSize()?.width ?? 1280) > 1020) {
+    await expect(knop).toHaveAttribute("aria-expanded", "true");
+    await expect(resultaat).toBeVisible();
+  } else await expect(resultaat).toBeHidden();
   await page.keyboard.type("onvindbarezoekterm769");
   await expect(wis).toBeVisible();
   await invoer.press("Escape");

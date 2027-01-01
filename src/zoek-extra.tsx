@@ -1,7 +1,23 @@
 import { useEffect, useState, type ComponentProps } from "react";
-import { navTekst, naarResultaat, resultatenId } from "./zoekbalk";
+import { resultatenId } from "./zoekbalk";
 import { normaliseer } from "./zoek";
 import { filterZoekTijd, valideerZoekTijd, type ZoekTijd } from "./zoek-tijdvenster";
+
+type KaartEl = { querySelector(s: string): { focus(): void } | null; scrollIntoView?(o?: { block: "start" }): void };
+type NavDoc = { getElementById(id: string): { querySelectorAll(s: string): ArrayLike<KaartEl> } | null };
+// Focus op de link van kaart k. Kaarten buiten het venster met inhoud hebben nog geen link: scroll er eerst heen en probeer het opnieuw (de feed mount dan de inhoud).
+export function naarResultaat(doc: NavDoc, k: number, wacht: (f: () => void) => void = (f) => { window.setTimeout(f, 120); }, pogingen = 5): boolean {
+  const kaart = doc.getElementById(resultatenId)?.querySelectorAll(".nc")[k];
+  if (!kaart) return false;
+  const link = kaart.querySelector("a[href]");
+  if (link) { link.focus(); return true; }
+  if (pogingen > 0) { kaart.scrollIntoView?.({ block: "start" }); wacht(() => { naarResultaat(doc, k, wacht, pogingen - 1); }); }
+  return false;
+}
+// Tekst voor de aria-live-regel van de resultaatnavigatie (k is 0-gebaseerd).
+export function navTekst(k: number, aantal: number, poging?: "eerste" | "laatste") {
+  return poging === "eerste" ? "Eerste resultaat" : poging === "laatste" ? "Laatste resultaat" : `Resultaat ${k + 1} van ${aantal}`;
+}
 
 const MELDING = { ongeldig: "Vul een geldige begin- en eindtijd in.", omgekeerd: "De begintijd moet vóór of gelijk aan de eindtijd zijn." };
 

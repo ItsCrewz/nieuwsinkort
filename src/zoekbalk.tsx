@@ -1,6 +1,6 @@
 import { Icon } from "./icons";
 import { createPortal, flushSync } from "react-dom";
-import { type ComponentType, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ComponentType, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { staatFocusInInvoer } from "./zoekfocus";
 import { heeftZoekinvoer, begrensZoekterm, type BronOptie, MAX_ZOEKTEKENS, normaliseer, resultaatTekst, type Zoekmodus } from "./zoek";
 import type { ZoekTijd } from "./zoek-tijdvenster";
@@ -37,27 +37,12 @@ export function focusResultaten(doc: FocusDoc, balk?: HTMLElement | null) {
   doel.scrollIntoView({ block: "start" });
 }
 
-type KaartEl = { querySelector(s: string): { focus(): void } | null; scrollIntoView?(o?: { block: "start" }): void };
-type NavDoc = { getElementById(id: string): { querySelectorAll(s: string): ArrayLike<KaartEl> } | null };
-// Focus op de link van kaart k. Kaarten buiten het venster met inhoud hebben nog geen link: scroll er eerst heen en probeer het opnieuw (de feed mount dan de inhoud).
-export function naarResultaat(doc: NavDoc, k: number, wacht: (f: () => void) => void = (f) => { window.setTimeout(f, 120); }, pogingen = 5): boolean {
-  const kaart = doc.getElementById(resultatenId)?.querySelectorAll(".nc")[k];
-  if (!kaart) return false;
-  const link = kaart.querySelector("a[href]");
-  if (link) { link.focus(); return true; }
-  if (pogingen > 0) { kaart.scrollIntoView?.({ block: "start" }); wacht(() => { naarResultaat(doc, k, wacht, pogingen - 1); }); }
-  return false;
-}
-// Tekst voor de aria-live-regel van de resultaatnavigatie (k is 0-gebaseerd).
-export function navTekst(k: number, aantal: number, poging?: "eerste" | "laatste") {
-  return poging === "eerste" ? "Eerste resultaat" : poging === "laatste" ? "Laatste resultaat" : `Resultaat ${k + 1} van ${aantal}`;
-}
-
 // Mobiel is de kopknop verborgen (display:none): de focus keert dan terug naar Zoek in de onderste navigatie, nooit naar een onzichtbare knop.
 function terugFocus(k: HTMLButtonElement | null) {
-  const zichtbaar = !k?.getClientRects || k.getClientRects().length > 0;
-  (zichtbaar ? k : document.querySelector<HTMLElement>("[data-zoek]") ?? k)?.focus();
+  (k?.getClientRects().length ? k : document.querySelector<HTMLElement>("[data-zoek]"))?.focus({ preventScroll: true });
 }
+
+const breedZoeken = "(min-width: 1021px)";
 
 export function Zoekbalk({ openZoekroute, filtert, query, onChange, aantal, invoer, scope, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { openZoekroute?: () => void; filtert?: boolean; heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; query: string; onChange: (query: string) => void; aantal: number; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope }) {
   const [open, setOpen] = useState(!!query || !!filtert);
@@ -66,8 +51,14 @@ export function Zoekbalk({ openZoekroute, filtert, query, onChange, aantal, invo
   const [melding, setMelding] = useState<{ query: string; aantal: number } | null>(null);
   // Op een artikel en in Bewaard blijft de zoekterm in de URL. Het formulier staat bij de zoekresultaten.
   const toon = open && !openZoekroute;
+  const [desktop, setDesktop] = useState(() => window.matchMedia(breedZoeken).matches);
+  useEffect(() => {
+    const media = window.matchMedia(breedZoeken);
+    media.onchange = (e) => setDesktop(e.matches);
+    return () => { media.onchange = null; };
+  }, []);
+  const start = desktop && !heeftZoekinvoer(query) && !filtert;
   const scopeMelding = scope ? `. ${scope.tekst}${scope.bron?.gewist ? `. Bron ${scope.bron.gewist} is uitgezet; er wordt nu in alle bronnen gezocht` : ""}` : "";
-  // Openen verbergt de pagina eronder; bij sluiten terug naar dezelfde plek.
   const plek = useRef(0);
   const openen = useCallback(() => {
     plek.current = openZoekroute ? 0 : window.scrollY;
@@ -91,12 +82,30 @@ export function Zoekbalk({ openZoekroute, filtert, query, onChange, aantal, invo
   }, [toon, invoer]);
   const knop = useRef<HTMLButtonElement>(null);
   const focusBijOpenen = useRef(false);
+  const vorigeStart = useRef(false);
   const sluit = useCallback(() => {
     flushSync(() => { onChange(""); scope?.wis?.(); setOpen(false); }); // eerst renderen: de onderste navigatie is verborgen zolang het formulier staat
     terugFocus(knop.current);
-    if (plek.current) window.scrollTo(0, plek.current);
-  }, [onChange, scope]);
-  useEffect(() => { if (toon && focusBijOpenen.current) { focusBijOpenen.current = false; invoer.current?.focus(); } }, [toon, invoer]);
+    if (!start) window.scrollTo(0, plek.current);
+  }, [onChange, scope, start]);
+  useLayoutEffect(() => {
+    const veld = toon ? invoer.current : null;
+    if (veld && focusBijOpenen.current) {
+      focusBijOpenen.current = false;
+      if (start && knop.current) {
+        const vak = veld.getBoundingClientRect();
+        const bron = knop.current.getBoundingClientRect();
+        const x = bron.x + (bron.width - vak.width) / 2 - vak.x;
+        const y = bron.y + (bron.height - vak.height) / 2 - vak.y;
+        veld.style.setProperty("--zoek-groei", `translate(${x}px,${y}px) scaleX(${bron.width / vak.width})`);
+      }
+      veld.focus({ preventScroll: desktop });
+    } else if (veld && start !== vorigeStart.current) {
+      veld.style.removeProperty("--zoek-groei");
+      if (desktop) window.scrollTo(0, start ? plek.current : 0);
+    }
+    vorigeStart.current = toon && start;
+  }, [toon, invoer, desktop, start]);
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -118,14 +127,15 @@ export function Zoekbalk({ openZoekroute, filtert, query, onChange, aantal, invo
   return (
     <div className="zoek-container">
       {typeof document === "undefined" ? knopEl : createPortal(knopEl, document.body)}
-      {toon && <ZoekFormulier filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
+      {toon && <ZoekFormulier desktop={desktop} start={start} bewaarPlek={() => { if (start) plek.current = window.scrollY; }} filtert={filtert} alleenKoppen={alleenKoppen} onAlleenKoppen={onAlleenKoppen} id={formId} query={query} onChange={onChange} sluit={sluit} invoer={invoer} scope={scope} aantal={aantal} modus={modus} onModus={onModus} heleWoorden={heleWoorden} onHeleWoorden={onHeleWoorden} />}
       <span className="zoek-status" aria-live="polite">{toon && (heeftZoekinvoer(query) && !normaliseer(query) ? zoekAanwijzing : query.trim() && melding?.query === query && melding.aantal === aantal ? resultaatTekst(aantal) + (modus === "of" ? " · één van de zoektermen (OF)" : " · alle zoektermen") + (heleWoorden ? " · hele woorden" : "") + scopeMelding : "")}</span>
     </div>
   );
 }
 
-export function ZoekFormulier({ filtert, id, query, onChange, sluit, invoer, scope, aantal = 0, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { filtert?: boolean; heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; id?: string; query: string; onChange: (query: string) => void; sluit: () => void; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope; aantal?: number }) {
+export function ZoekFormulier({ desktop, start, bewaarPlek, filtert, id, query, onChange, sluit, invoer, scope, aantal = 0, alleenKoppen = false, onAlleenKoppen, modus = "alle", onModus = () => {}, heleWoorden = false, onHeleWoorden }: { desktop?: boolean; start?: boolean; bewaarPlek?: () => void; filtert?: boolean; heleWoorden?: boolean; onHeleWoorden?: (waarde: boolean) => void; alleenKoppen?: boolean; onAlleenKoppen?: (waarde: boolean) => void; modus?: Zoekmodus; onModus?: (modus: Zoekmodus) => void; id?: string; query: string; onChange: (query: string) => void; sluit: () => void; invoer: React.RefObject<HTMLInputElement>; scope?: ZoekScope; aantal?: number }) {
   const compositie = useRef(false);
+  const rubriek = desktop && !heeftZoekinvoer(query) ? scope?.rubriek : undefined;
   // Geen maxLength: dat kapt plakken stil af en kan IME-invoer storen; hier melden we het wel, alleen als er echt tekst is weggegooid.
   const [ingekort, setIngekort] = useState(false);
   const wijzig = (tekst: string) => { const begrensd = begrensZoekterm(tekst); setIngekort(begrensd !== tekst); onChange(begrensd); };
@@ -138,7 +148,17 @@ export function ZoekFormulier({ filtert, id, query, onChange, sluit, invoer, sco
     [(tijd?.begin || tijd?.einde) && "Tijdvenster", () => tijd!.wijzig({})],
   ] as [string | undefined | false, () => void][]).filter(([naam]) => naam);
   const keuze = (label: string, alle: string, k?: ZoekKeuze) => k && <label className="zoek-scope">{label} <select value={k.waarde} onChange={(e) => k.onKies(e.target.value)}><option value="">{alle}</option>{k.opties.map(([w, l]) => <option key={w} value={w}>{l}</option>)}</select></label>;
-  return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}`} role="search" onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }}>
+  return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}`} data-zoek-start={start ? "" : undefined} role="search" onChangeCapture={bewaarPlek} onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }} onKeyDown={(e) => {
+    if (!rubriek || e.nativeEvent.isComposing || compositie.current || e.nativeEvent.keyCode === 229) return;
+    const inVeld = e.target === invoer.current;
+    const stap = e.key === "ArrowDown" || (!inVeld && e.key === "ArrowRight") ? 1 : e.key === "ArrowUp" || (!inVeld && e.key === "ArrowLeft") ? -1 : 0;
+    if (!stap) return;
+    const knoppen = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".zoek-snelkeuzes button"));
+    const huidig = knoppen.indexOf(e.target as HTMLButtonElement);
+    if (!inVeld && huidig < 0) return;
+    e.preventDefault();
+    knoppen[((inVeld && stap < 0 ? 0 : huidig) + stap + knoppen.length) % knoppen.length]?.focus();
+  }}>
         <input ref={invoer} className="zoek-invoer" type="search" enterKeyHint="search" aria-label="Zoek in het nieuws" aria-describedby={scope ? scopeId : hintId} value={query} onChange={(e) => wijzig(e.target.value)} onCompositionStart={() => { compositie.current = true; }} onCompositionEnd={() => { compositie.current = false; }} onBlur={() => { compositie.current = false; }} onKeyDown={(e) => {
           if (e.key === "Enter" && (compositie.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) { e.preventDefault(); return; }
           if (e.key === "Escape") {
@@ -148,6 +168,13 @@ export function ZoekFormulier({ filtert, id, query, onChange, sluit, invoer, sco
           }
         }} />
         <button type="button" className="zoek-sluit" onClick={sluit}>Sluiten</button>
+        {rubriek && <div className="zoek-snelkeuzes" role="group" aria-label="Rubrieken">
+          {rubriek.opties.map(([waarde, naam], i) => <button key={waarde} type="button" tabIndex={i === 0 ? 0 : -1} aria-pressed={rubriek.waarde === waarde} className="zoek-chip" onClick={() => {
+            bewaarPlek?.();
+            invoer.current?.focus({ preventScroll: true });
+            rubriek.onKies(rubriek.waarde === waarde ? "" : waarde);
+          }}>{naam}</button>)}
+        </div>}
         <span className="zoek-scope" role="status">{ingekort && query ? `Zoekopdracht ingekort tot ${MAX_ZOEKTEKENS} tekens` : ""}</span>
         {zoekt && <span className="zoek-scope zoek-telling">{resultaatTekst(aantal)}{modus === "of" ? " · één van de zoektermen (OF)" : ""}{heleWoorden ? " · hele woorden" : ""}</span>}
         {aantal > 0 && zoekt && <a href={`#${resultatenId}`} className="zoek-wis-filters zoek-naar-resultaten" onClick={(e) => { e.preventDefault(); focusResultaten(document, e.currentTarget.closest<HTMLElement>(".topbar")); }}>Ga naar resultaten ({aantal})</a>}

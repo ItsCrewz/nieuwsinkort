@@ -4,7 +4,7 @@ import { ZoekFormulier } from "../../src/zoekbalk";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server.browser";
 import { Zoekbalk } from "../../src/zoekbalk";
-import { naarResultaat, navTekst } from "../../src/zoekbalk";
+import { naarResultaat, navTekst } from "../../src/zoek-extra";
 
 // Japanse zoektekst blijft behouden wanneer Escape de IME-kandidaat annuleert.
 const dispatcher = (React as any).__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentDispatcher;
