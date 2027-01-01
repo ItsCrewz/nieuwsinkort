@@ -413,7 +413,7 @@ html[data-overgang="terug"]::view-transition-new(root){animation:vtn var(--dur-4
 
 /* ---------- Fase 6/7 (#2612): zoeken, bewaard, leesinstellingen, meldingen en micro-interacties ---------- */
 /* Zoekweergave (#1629): de pagina zelf is het zoekscherm, met alleen de balk en de resultaten; niets schemert door of ligt onder het toetsenbord. */
-.zoek-formulier:not([data-zoek-start]){position:static}
+.zoek-formulier:not([data-zoek-start]){position:static;padding:12px 0}
 .zoek-formulier[data-zoek-start]{border-radius:var(--rad2);box-shadow:var(--float)}
 .zoek-formulier[data-zoek-start]:has(.zoek-filters[open]){max-height:calc(100dvh - var(--hh));overflow-y:auto}
 .zoek-snelkeuzes{display:flex;flex:0 0 100%;flex-wrap:wrap;gap:var(--sp1)}
