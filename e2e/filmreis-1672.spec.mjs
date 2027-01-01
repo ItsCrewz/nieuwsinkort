@@ -134,7 +134,7 @@ lijst.describe("Desktopdialoog", () => {
   lijst.describe("Directe video", () => {
     lijst.use({ metDirecteVideo: true });
 
-    lijst("houdt de speler zichtbaar bij vertraagde metadata", async ({ page }) => {
+    lijst("groeit naar het videovlak voordat metadata beschikbaar zijn", async ({ page }) => {
       let geefMediaVrij;
       const wachtOpMedia = new Promise((klaar) => { geefMediaVrij = klaar; });
       await page.route(direct.embed, async (r) => {
@@ -147,13 +147,19 @@ lijst.describe("Desktopdialoog", () => {
       await kaartknop(page).click();
       const video = page.locator(".filmpje-dialoog video");
       await expect(video).toBeVisible();
-      await expect(video).toHaveCSS("opacity", "1");
       expect(await video.evaluate((el) => el.videoWidth)).toBe(0);
-      await expect(page.locator(".film-reis")).toHaveCount(0);
+      const reis = page.locator('[data-film-reis="heen"] .film-reis');
+      await expect(reis).toHaveCount(1);
+      await expect(video).toHaveCSS("opacity", "0");
+      await reis.evaluate((el) => el.getAnimations()[0].finish());
+      await expect(video).toHaveCSS("opacity", "1");
       geefMediaVrij();
       await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBe(160);
       await expect(video).toHaveCSS("opacity", "1");
       await expect(page.locator(".film-reis")).toHaveCount(0);
+      const [heen] = await reizen(page);
+      expect(heen.duur).toBe(240);
+      expect(heen.frames[0].transform).not.toBe(heen.frames[1].transform);
     });
   });
 });
@@ -309,6 +315,7 @@ lijst.describe("Liggende video op mobiel", () => {
     await kaartknop(page).tap();
     const video = page.locator(".f-slot video").first();
     await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBe(160);
+    await expect.poll(() => reizen(page)).toHaveLength(1);
     const verwacht = await video.evaluate((el) => {
       const { x, y, width, height } = el.getBoundingClientRect();
       return {
@@ -318,7 +325,7 @@ lijst.describe("Liggende video op mobiel", () => {
     });
     await page.goBack();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    const [terug] = await reizen(page);
+    const [, terug] = await reizen(page);
     expect(terug.duur).toBe(180);
     expect(terug.frames[0]).toEqual(verwacht);
   });
@@ -327,7 +334,7 @@ lijst.describe("Liggende video op mobiel", () => {
 lijst.describe("Staande video met liggende miniatuur op mobiel", () => {
   lijst.use({ viewport: { width: 375, height: 900 }, hasTouch: true, metDirecteVideo: true });
 
-  lijst("houdt de feed zichtbaar bij vertraagde metadata", async ({ page }) => {
+  lijst("groeit naar het postervlak voordat metadata beschikbaar zijn", async ({ page }) => {
     const media = readFileSync(new URL("../tests/fixtures/stil-staand.webm", import.meta.url));
     let geefMediaVrij;
     const wachtOpMedia = new Promise((klaar) => { geefMediaVrij = klaar; });
@@ -344,13 +351,26 @@ lijst.describe("Staande video met liggende miniatuur op mobiel", () => {
     const video = speler.locator(".f-slot video").first();
     await expect(feed).toHaveCSS("opacity", "1");
     await expect(speler.locator(".f-poster")).toBeVisible();
-    await expect(speler).toHaveCSS("opacity", "1");
     await expect(video).toBeAttached();
     expect(await video.evaluate((el) => el.videoWidth)).toBe(0);
-    await expect(page.locator(".film-reis")).toHaveCount(0);
+    const reis = page.locator('[data-film-reis="heen"] .film-reis');
+    await expect(reis).toHaveCount(1);
+    await expect(speler).toHaveCSS("opacity", "0");
+    const verwacht = await video.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return {
+        transform: `translate(${x}px, ${y + (height - width * 360 / 640) / 2}px) scale(1)`,
+        clipPath: "inset(0px 0px)",
+      };
+    });
+    await reis.evaluate((el) => el.getAnimations()[0].finish());
+    await expect(speler).toHaveCSS("opacity", "1");
     geefMediaVrij();
     await expect.poll(() => video.evaluate((el) => el.videoWidth)).toBeGreaterThan(0);
     await expect(speler).toHaveCSS("opacity", "1");
     await expect(page.locator(".film-reis")).toHaveCount(0);
+    const [heen] = await reizen(page);
+    expect(heen.duur).toBe(240);
+    expect(heen.frames[1]).toEqual(verwacht);
   });
 });

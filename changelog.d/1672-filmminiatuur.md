@@ -1,2 +1,2 @@
 - Een filmpje opent vanuit zijn miniatuur naar het zichtbare beeldvlak. Ook met browserterug krimpt de speler naar de kaart van het bekeken filmpje. De mobiele speler vervaagt als de kaart buiten beeld staat of volledig achter de rubriekbalk valt (#1672).
-- Als de videoafmetingen bij het openen nog ontbreken, verschijnt de speler direct en blijft hij zichtbaar zodra de metadata binnenkomt (#1672).
+- Mp4 en HLS openen ook vanuit de miniatuur als de videoafmetingen nog ontbreken. Op mobiel groeit het beeld naar de poster en op desktop naar het videovlak van de dialoog (#1672).

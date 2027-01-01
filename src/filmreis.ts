@@ -8,14 +8,14 @@ export function filmreis(
   terug = false,
 ) {
   if (!laag || !speler || !miniatuur?.naturalWidth || !miniatuur.naturalHeight || rustig() || document.hidden) return;
-  // Zonder metadata verschijnt de speler meteen, zodat een latere meting hem niet opnieuw kan bedekken.
-  if (!terug && speler instanceof HTMLVideoElement && !speler.videoWidth) return;
   const kaart = miniatuur.parentElement?.getBoundingClientRect();
   let doel = speler.getBoundingClientRect();
   if (speler instanceof HTMLVideoElement && getComputedStyle(speler).objectFit === "contain") {
-    const b = speler.videoWidth;
-    const h = speler.videoHeight;
-    if (!b || !h) return;
+    const heeftMetadata = speler.videoWidth > 0 && speler.videoHeight > 0;
+    if (terug && !heeftMetadata) return;
+    // Vóór de eerste paint past de miniatuur in hetzelfde vlak als de feedposter.
+    const b = heeftMetadata ? speler.videoWidth : miniatuur.naturalWidth;
+    const h = heeftMetadata ? speler.videoHeight : miniatuur.naturalHeight;
     const schaal = Math.min(doel.width / b, doel.height / h);
     const breedte = b * schaal;
     const hoogte = h * schaal;
