@@ -82,6 +82,8 @@ export type Data = {
   gegenereerd?: string;
   /** Expliciet ingetrokken berichten; gewone dagelijkse afwezigheid is geen intrekking. */
   ingetrokken?: (string | { id: string; dag?: string })[];
+  /** Artikel- en bron-id’s van kaarten die wachten op een gecontroleerde samenvatting. */
+  hercontrole?: string[];
   /** Correcties voor eerder bewaarde berichten, ook van vorige dagen. */
   bewaardeCorrecties?: { id: string; dag?: string; item: Partial<Item> }[];
   /** Per bron ("<groep>|<bron-id>" uit bronnen.json): door de pipeline zelf geteld uit de feeds. */

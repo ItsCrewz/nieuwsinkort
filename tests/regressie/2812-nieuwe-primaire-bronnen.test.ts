@@ -223,7 +223,7 @@ await t("dagmaximum per bron blijft gelden en artikelen worden één keer opgeha
 
 await t("CBS-licentie en bronvermelding staan overal; geen foto's en geen samenvoeging", () => {
   const now = Date.now();
-  const cbs = { id: "abcd1234", cat: "nl", kop: "Economie groeit in derde kwartaal", ai: "Volgens het CBS groeide de economie met 0,7 procent.", samenvatting: "Volgens het CBS groeide de economie. Huishoudens gaven meer uit.", punten: [], tijd: "10:00", t: now, bronnen: [{ site: "CBS", href: "https://www.cbs.nl/nl-nl/nieuws/economie" }], beelden: ["https://images.nu.nl/a.jpg"] };
+  const cbs = { id: "abcd1234", cat: "nl", geverifieerd: true, kop: "Economie groeit in derde kwartaal", ai: "Volgens het CBS groeide de economie met 0,7 procent.", samenvatting: "Volgens het CBS groeide de economie. Huishoudens gaven meer uit.", punten: [], tijd: "10:00", t: now, bronnen: [{ site: "CBS", href: "https://www.cbs.nl/nl-nl/nieuws/economie" }], beelden: ["https://images.nu.nl/a.jpg"] };
   const ander = { ...cbs, id: "abcd1235", bronnen: [{ site: "NU.nl", href: "https://www.nu.nl/economie/1" }], beelden: [] };
   const data: any = metHoofdselectie({ items: [cbs, ander] }, now);
   const uit = data.items.find((i: any) => i.id === cbs.id);

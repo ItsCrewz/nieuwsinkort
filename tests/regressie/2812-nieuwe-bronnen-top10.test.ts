@@ -286,7 +286,7 @@ await t("toeschrijving en licentie overal zichtbaar, geen foto's of samenvoeging
     assert.ok(s);
     assert.ok(s!.ai.includes(p.volgens.slice(1)), p.naam + ": " + s!.ai);
     assert.ok(s!.samenvatting.includes(p.volgens.slice(1)));
-    const item = { id: "abcd12" + String(idx).padStart(2, "0"), cat: "nl", ...s!, tijd: "10:00", t: now, bronnen: [{ site: p.naam, href: url }], beeld: "https://images.nu.nl/a.jpg", beelden: ["https://images.nu.nl/a.jpg"] };
+    const item = { id: "abcd12" + String(idx).padStart(2, "0"), cat: "nl", ...s!, geverifieerd: true, tijd: "10:00", t: now, bronnen: [{ site: p.naam, href: url }], beeld: "https://images.nu.nl/a.jpg", beelden: ["https://images.nu.nl/a.jpg"] };
     const data: any = metHoofdselectie({ items: [item] }, now);
     const uit = data.items[0];
     assert.ok(uit, p.naam);
@@ -308,7 +308,7 @@ await t("toeschrijving en licentie overal zichtbaar, geen foto's of samenvoeging
     const ander = { ...item, id: "ffff0000", bronnen: [{ site: "NU.nl", href: "https://www.nu.nl/economie/1" }] };
     assert.equal(ontdubbelVerhalen([item, ander] as any).length, 2);
   }
-  const bestaand = { id: "abcd9999", cat: "nl", kop: "Economie groeit in derde kwartaal", ai: "De economie groeide in het derde kwartaal.", samenvatting: "Huishoudens gaven meer geld uit.", punten: [], tijd: "10:00", t: now, bronnen: [{ site: "NU.nl", href: "https://www.nu.nl/economie/1" }], beelden: ["https://images.nu.nl/a.jpg"] };
+  const bestaand = { id: "abcd9999", cat: "nl", geverifieerd: true, kop: "Economie groeit in derde kwartaal", ai: "De economie groeide in het derde kwartaal.", samenvatting: "Huishoudens gaven meer geld uit.", punten: [], tijd: "10:00", t: now, bronnen: [{ site: "NU.nl", href: "https://www.nu.nl/economie/1" }], beelden: ["https://images.nu.nl/a.jpg"] };
   const uit: any = (metHoofdselectie({ items: [bestaand] }, now) as any).items[0];
   assert.equal(openPubliekeKaart(bestaand), bestaand);
   assert.equal(uit.bronnen[0].licentie, undefined);

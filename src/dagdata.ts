@@ -8,12 +8,12 @@ import { aparteKaart, officieleKaart } from "./aparte-kaart";
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerRubriek } from "./rubriekcorrectie";
 import { corrigeerData, INGETROKKEN_BERICHTEN, OUDE_BRONVERMELDING, pastBij } from "./correcties";
-import { artikelId } from "./artikelid";
+import { artikelId, linkId, oudeLinkId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
 import { ontdubbelDag } from "./dagontdubbel";
 import { magPubliceren, schoonPubItem } from "./publicatie";
-import { veiligePublicatie, veiligGepubliceerdItem, metOorspronkelijkeKoppen, mistOorspronkelijkeKop } from "./publicatie-verificatie";
+import { veiligGepubliceerdItem, metOorspronkelijkeKoppen } from "./publicatie-verificatie";
 import { hoofdselectie } from "./hoofdselectie";
 import { normLink as norm } from "./linknorm";
 import { alleenVandaag, publicatieTijd, TOEKOMST_MARGE, videoCacheMs, volgende6, dataVerouderd } from "./vandaag";
@@ -64,7 +64,7 @@ export function voorafTekst(iso: string, tag: string, body: string, nu = Date.no
     eind = Math.min(eind, nu + videoCacheMs(data, nu), ...verseYoutube(data.artikelVideos, nu).map((v) => v.opgehaald + YOUTUBE_MAX_LEEFTIJD));
   } catch { eind = nu; } // onleesbaar: de Function verwerkt zelf
   // De voorbewerkte respons moet ook dezelfde selectieregels hebben als Pages.
-  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=7 rubriek=3 selectie=2\n${body}`;
+  return `${iso}\n${tag} klaar=${Math.floor(eind)} v=8 rubriek=3 selectie=2\n${body}`;
 }
 
 /** Geef intrekkingen op losse berichten expliciet door, ook nadat die berichten uit de feed zijn gehaald. */
@@ -85,7 +85,7 @@ function zonderOverzichten<T>(data: T): T {
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
-  const data = veiligePublicatie(corrigeerData(zonderOverzichten(data0))) as typeof data0;
+  const data = corrigeerData(zonderOverzichten(data0));
   const basisItems = Array.isArray(data?.items) ? data.items : [];
   const gecontroleerdeOpen = basisItems.map((i: any) => openPubliekeKaart(i));
   const rawItems = gecontroleerdeOpen.some((i: any, n: number) => i !== basisItems[n]) ? gecontroleerdeOpen : basisItems;
@@ -98,11 +98,22 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   ingetrokken.push(...perItem);
   const actief = (i: any) => !i?.ingetrokken && !ingetrokken.some((v) => pastBij(v, artikelId(i ?? {}), dagVanData));
   const toegestaneItems = ingetrokken.length || publicatieItems.some((i) => i?.ingetrokken) ? publicatieItems.filter(actief) : publicatieItems;
-  const items = toegestaneItems.every((i) => magPubliceren(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(magPubliceren).map(schoonPubItem);
+  // Pas dit na de merge toe: een wachtend bericht kan een achterhaalde routineversie intrekken.
+  const publiceerbaar = (i: any) => i?.geverifieerd === true && !i.alleenLink && magPubliceren(i);
+  const hercontrole = new Set<string>(Array.isArray(d0.hercontrole) ? d0.hercontrole : []);
+  for (const i of toegestaneItems) if (i?.alleenLink === true) {
+    const id = artikelId(i);
+    if (id) hercontrole.add(id);
+    for (const b of Array.isArray(i.bronnen) ? i.bronnen : []) if (typeof b?.href === "string" && b.href) {
+      hercontrole.add(linkId(b.href));
+      hercontrole.add(oudeLinkId(b.href));
+    }
+  }
+  const items = toegestaneItems.every((i) => publiceerbaar(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(publiceerbaar).map(schoonPubItem);
   const ingedeeld = items.map(corrigeerRubriek);
   const dagItems = ontdubbelDag(ingedeeld.some((i, n) => i !== items[n]) ? ingedeeld : items);
   const selectie = hoofdselectie(dagItems, nu);
-  return { ...data, ...("artikelVideos" in d0 ? { artikelVideos: verseYoutube(d0.artikelVideos, nu) } : {}), ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
+  return { ...data, ...("artikelVideos" in d0 ? { artikelVideos: verseYoutube(d0.artikelVideos, nu) } : {}), ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), ...(hercontrole.size ? { hercontrole: [...hercontrole] } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
@@ -294,7 +305,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
         if (einde > 11 && !/ v=[456] rubriek=3 selectie=2$/.test(vooraf.slice(11, einde))) {
           const nu = Date.now(), vandaag = dag();
           // Kant-en-klare body van de Worker (C1): geen parse, dagfilter, hoofdselectie of SHA-1 op een koude miss.
-          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=7 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
+          const klaar = /^(W\/"[0-9a-f]{40}") klaar=(\d+) v=8 rubriek=3 selectie=2$/.exec(vooraf.slice(11, einde));
           if (klaar && vooraf.slice(0, 10) === vandaag && nu < Number(klaar[2])) {
             const tag = klaar[1], kop = kopMet(Number(klaar[2]));
             const ruw = vooraf.slice(einde + 1);
@@ -308,14 +319,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
           }
           let g = voorafGeheugen;
           if (!g || g.vooraf !== vooraf || g.dag !== vandaag || g.tot <= nu) {
-            let data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1)))); // ook oude, al opgeslagen data-vooraf: afgebroken tekst nooit publiceren (#2612)
-            // Oude kant-en-klare data bevat geen oorspronkelijke koppen; KV "uur" bewaart die wel.
-            if (mistOorspronkelijkeKop(data)) {
-              try {
-                const uur = await begrens(env.NIEUWS!.get("uur", kvOpt("json")), wacht.kv);
-                data = metOorspronkelijkeKoppen(data, uur);
-              } catch { console.error("data.json: oorspronkelijke koppen ophalen mislukt"); }
-            }
+            const data = herstelDag(normaliseerOptioneel(JSON.parse(vooraf.slice(einde + 1))));
             const gefilterd = alleenVandaag(data, nu);
             const body = JSON.stringify(metHoofdselectie({ ...data, ...(Array.isArray(data.filmpjes) ? { filmpjes: gefilterd.filmpjes } : {}) }, nu));
             g = voorafGeheugen = { vooraf, dag: vandaag, tot: Math.min(nu + 30e3, cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)), body, tag: await etag(body), eind: Math.min(cacheGrens(nu), nu + videoCacheMs(gefilterd, nu)) };
@@ -419,7 +423,7 @@ export const dagdataEdge = async (ctx: Ctx, video = true): Promise<Response> => 
   if (!cache) return dagdata(ctx, video);
   const u = new URL(request.url);
   const variant = u.searchParams.has("statisch") ? "statisch" : "live";
-  const sleutelUrl = `${u.origin}/data.json?_ec=r1669-verif7-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
+  const sleutelUrl = `${u.origin}/data.json?_ec=r1669-verif8-rubriek3-selectie2-${variant}-${dag()}${video ? "" : "-zv"}`;
   const sleutel = new Request(sleutelUrl);
   const inm = request.headers.get("If-None-Match");
   const uitCache = (r: Response, body: string | null) => {

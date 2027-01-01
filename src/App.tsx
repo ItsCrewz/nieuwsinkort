@@ -231,7 +231,7 @@ export default function App() {
     if (!data) return [];
     const bekend = new Set(raw?.items.map((i) => artikelId(i) || itemKey(i)));
     const ouder = bewaardItems.flatMap((i) => {
-      if (bekend.has(artikelId(i) || itemKey(i))) return [];
+      if (i.alleenLink || bekend.has(artikelId(i) || itemKey(i))) return [];
       const actief = filterBronnen(i);
       return actief ? [actief] : [];
     });

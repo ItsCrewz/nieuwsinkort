@@ -1,9 +1,8 @@
 import { linkId } from "../../src/artikelid";
 import { ams } from "../../src/tijd";
-import { magPubliceren } from "../../src/publicatie";
 import { dataVerouderd } from "../../src/vandaag";
 import { laadOfficieleStand, type OfficieleStand } from "./officieel-run";
-import { normLink, type Cluster } from "./cluster";
+import { normLink } from "./cluster";
 import { bewaarKvStand, leesKvDag, moetPubliceren, moetSchrijven, publiceerInterval, uurInhoudVandaag, type KvStand } from "./opslag";
 import type { Env } from "./basis";
 import type { RunCtx } from "./run-ctx";
@@ -11,8 +10,7 @@ import { budget, voorafArtikels, samenvattingen } from "./run-samenvatten";
 import { fotos } from "./run-media";
 import { voorbereiden } from "./run-voorbereiden";
 import { bewaarRunVerbruik, bewaarRunState } from "./run-opslaan";
-import { linkkaarten, type Uur } from "./samenvat-wachtrij";
-import { externeUrl } from "./url";
+import { linkkaarten, wachtrijClusters, type Uur } from "./samenvat-wachtrij";
 import { hash } from "./state";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 
@@ -58,16 +56,7 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   }
 
   const { st, now, opslag, env, U } = c;
-  const sleutels = new Map([...Object.keys(st.somAfgekeurd || {}), ...Object.keys(st.herzien || {})].map((k) => [linkId(k), k]));
-  const clusters = new Map<Cluster, Uur["items"][number]>();
-  for (const i of kaarten) {
-    if (!i.id || !magPubliceren(i)) continue;
-    const cat = i.cat === "buitenland" ? "nl" : i.cat;
-    const bronnen = uur.linkkaartBronnen![i.id].filter((b) => externeUrl(b.href)).map((b) => ({ ...b, cat }));
-    if (!bronnen.length || bronnen[0].href !== i.bronnen[0].href) continue;
-    const key = sleutels.get(i.id) || normLink(bronnen[0].href);
-    clusters.set({ key, cat, c: bronnen, tok: new Set<string>(), tokS: new Set<string>(), leden: [] }, i);
-  }
+  const clusters = wachtrijClusters(wachtrij, st);
   if (!clusters.size) {
     await herstelDataVooraf(c, uur, ks);
     return overgeslagen;

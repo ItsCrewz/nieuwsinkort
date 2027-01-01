@@ -129,7 +129,7 @@ export function uurInhoudVandaag(out: any): string {
 
 // ---------------------------------------------------------------- state in DO-opslag
 /** Grote onderdelen van `state` krijgen een eigen sleutel (waarde max 2 MB); de rest staat in `st:rest`. */
-export const STATE_DELEN = ["sums", "links", "hashes", "art", "artJ", "diep", "ytEmbed", "llm"] as const;
+export const STATE_DELEN = ["sums", "links", "hashes", "art", "artJ", "diep", "ytEmbed", "samenvatWachtrij", "llm"] as const;
 const sl = (d: string) => `st:${d}`;
 
 /** Verwijder de opgeslagen tijdstempel van de verwijderde Dumpert-bron; andere bronnen blijven ongewijzigd. */

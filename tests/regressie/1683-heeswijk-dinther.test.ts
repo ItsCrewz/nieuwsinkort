@@ -25,7 +25,7 @@ const datum = "2026-12-30T08:55:00Z";
 const uur = { gegenereerd: datum, items: [item] };
 const oudeBody = JSON.stringify({ ...uur, items: [leeg] });
 let voorafLezingen = 0;
-let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=7 ", " v=4 ");
+let vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=8 ", " v=4 ");
 const sjabloon = readFileSync("index.html", "utf8");
 const env = {
   ASSETS: { fetch: async (r: Request | string) => new URL(String((r as Request).url ?? r)).pathname === "/data.json"
@@ -94,21 +94,17 @@ try {
   await wachtOpCache();
 
   nu += 421_000;
-  vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody);
-  const nieuw = await lijst(context("/data.json"));
-  assert.equal((await nieuw.json()).items[0].alleenLink, true);
+  const oudeTag = await etag(oudeBody);
+  vooraf = voorafTekst(dag, oudeTag, oudeBody).replace(" v=8 ", " v=7 ");
+  const oudeAanvraag = context("/data.json");
+  oudeAanvraag.request.headers.set("If-None-Match", oudeTag);
+  const nieuw = await lijst(oudeAanvraag);
+  assert.equal(nieuw.status, 200);
+  assert.deepEqual((await nieuw.json()).items, []);
   await wachtOpCache();
   pagina = await detail(context(nieuwPad));
-  assert.equal(pagina.status, 200);
-  assert.equal(pagina.headers.get("Location"), null);
-  const bronHtml = await pagina.text();
-  assert.ok(bronHtml.includes(`<section><h1>${nieuweKop}</h1>`));
-  assert.ok(bronHtml.includes("Er is nog geen gecontroleerde samenvatting."));
-  assert.ok(!bronHtml.includes('"@type":"NewsArticle"'));
-  assert.match(bronHtml, /<meta property="og:type" content="website"/);
-  assert.match(bronHtml, /<meta name="robots" content="noindex"/);
-  assert.ok(bronHtml.includes(`href="${item.bronnen[0].href}" target="_blank"`));
-  assert.ok(!bronHtml.includes(`<p>${item.samenvatting}</p>`));
+  assert.equal(pagina.status, 302);
+  assert.equal(pagina.headers.get("Location"), "/");
   await wachtOpCache();
 
   const vorigeVersie = { ...item, bijgewerkt: undefined, beelden: ["https://images.cdn.nos.nl/oud.jpg"], samenvatting: "De politie onderzoekt of het om een explosief gaat." };
@@ -118,7 +114,7 @@ try {
     assert.deepEqual(samengevoegd[veld], herzieneVersie[veld], veld);
   }
   // De vorige dag blijft vóór 06:00 bruikbaar ondanks de oude voorbereide respons.
-  vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=7 ", " v=4 ");
+  vooraf = voorafTekst(dag, await etag(oudeBody), oudeBody).replace(" v=8 ", " v=4 ");
   nu = Date.parse("2026-12-31T02:00:00Z");
   const nacht = await lijst(context("/data.json"));
   assert.equal(nacht.headers.get("X-Data-Verouderd"), null);
