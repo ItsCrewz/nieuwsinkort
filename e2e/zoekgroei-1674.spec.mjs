@@ -1,9 +1,52 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { testTerugNaarLeeskaart } from "../tests/regressie/zoek-leeskaart-1674.mjs";
 import { frames, layoutStil } from "./hulp.mjs";
 
 const fixture = JSON.parse(readFileSync("tests/regressie/fixtures/zoeken-1629.json", "utf8"));
 const basis = JSON.parse(readFileSync("public/data.json", "utf8"));
+
+async function zoekFixture(page) {
+  await page.clock.setFixedTime(Date.parse(fixture.gegenereerd));
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:\d+)/, (route) => route.abort());
+  await page.route("**/data.json", (route) => route.fulfill({ json: { ...basis, ...fixture, filmpjes: [] } }));
+  await page.goto("/#/");
+}
+
+for (const width of [375, 768]) {
+  test.describe(`Zoeken met aanraking op ${width}px`, () => {
+    test.use({ isMobile: true, hasTouch: true, viewport: { width, height: 800 } });
+
+    test("houdt het mobiele zoekscherm bruikbaar bij minder schermruimte", async ({ page }) => {
+      await zoekFixture(page);
+      const knop = page.getByRole("button", { name: "Zoek", exact: true });
+      await knop.tap();
+      const veld = page.getByRole("searchbox", { name: "Zoek in het nieuws" });
+      await expect(veld).toBeFocused();
+      await expect(veld).toHaveAttribute("enterkeyhint", "search");
+      await expect(page.locator("main")).toBeHidden();
+      await expect(page.getByRole("group", { name: "Rubrieken", exact: true })).toHaveCount(0);
+
+      // Benader de beschikbare hoogte boven een schermtoetsenbord.
+      await page.setViewportSize({ width, height: 480 });
+      await expect(veld).toBeInViewport({ ratio: 1 });
+      await page.keyboard.insertText("vuurwerk");
+      await expect(page.locator("#zoek-resultaten mark").first()).toBeVisible();
+      await veld.press("Enter");
+      await expect(veld).not.toBeFocused();
+      await expect(veld).toHaveValue("vuurwerk");
+      await page.setViewportSize({ width, height: 800 });
+      await page.getByRole("button", { name: "Sluiten", exact: true }).tap();
+      await expect(veld).toBeHidden();
+      await expect(knop).toBeFocused();
+      await expect(page.locator("article.verhaal").first()).toBeVisible();
+    });
+  });
+}
+
+test("Desktopzoeken keert na wissen en Escape terug naar dezelfde leeskaart", async ({ page }) => {
+  await testTerugNaarLeeskaart(page, zoekFixture);
+});
 
 for (const width of [375, 768, 1280]) {
   for (const thema of ["light", "dark"]) {
@@ -104,28 +147,32 @@ test("Desktopzoeken bewaart extra berichten en de positie bij losse tekens en wi
   await meer.click();
   const aantal = await kaarten.count();
   expect(aantal).toBeGreaterThan(eersteAantal);
+  await expect(page.locator('style[data-vite-dev-id$="/uitgesteld.css"]:not([media="not all"]), link[href*="/uitgesteld-"]:not([media="not all"])')).toBeAttached();
+  await page.evaluate(async () => { await document.fonts.ready; });
   await kaarten.nth(eersteAantal + 1).scrollIntoViewIfNeeded();
   await layoutStil(page);
   const plek = await page.evaluate(() => scrollY);
   await page.keyboard.press("Control+k");
   const veld = page.getByRole("searchbox");
   for (const teken of ["!", "-"]) {
-    await veld.fill(teken);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText(teken);
     await expect(kaarten).toHaveCount(aantal);
     await expect(page.getByRole("group", { name: "Rubrieken", exact: true })).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBe(plek);
   }
-  await veld.press("Z");
+  await page.keyboard.press("Z");
   await expect(page.locator("#zoek-resultaten")).toBeVisible();
   await expect(veld).toHaveValue("-Z");
-  await veld.fill("");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Backspace");
   await expect(kaarten).toHaveCount(aantal);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(plek);
   await layoutStil(page);
   const plekVoorSluiten = await page.evaluate(() => scrollY);
-  await veld.fill("9");
+  await page.keyboard.insertText("9");
   await expect(page.locator("#zoek-resultaten")).toBeVisible();
-  await veld.press("Escape");
+  await page.keyboard.press("Escape");
   await expect(kaarten).toHaveCount(aantal);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(plekVoorSluiten);
 });

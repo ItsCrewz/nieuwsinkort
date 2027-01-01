@@ -100,13 +100,12 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const [direct, setDirect] = useState<string | null>(directeLink);
   const [openBewaard, setOpenBewaard] = useState<string | null>(null);
   // De lijstlimiet hoort bij de rubriek. Zoeken en terugkeer uit een artikel behouden de extra kaarten.
-  const sleutel = `${view}|${zoekterm}|${zoeken}`;
   const [limiet, zetLimiet] = useState(() => (lijstGeheugen.view === view ? lijstGeheugen.limiet : LIMIET));
   const setLimiet = (n: number) => { lijstGeheugen.view = view; lijstGeheugen.limiet = n; zetLimiet(n); };
   useEffect(() => {
     if (lijstGeheugen.view !== view) Object.assign(lijstGeheugen, { view, limiet: LIMIET });
   }, [view]);
-  const vorige = useRef(sleutel);
+  const vorigeRubriek = useRef(view);
   const bewaardPlek = useRef(0); // scrollY van de bewaardlijst vóór het openen van een bewaard bericht
   const { lijst: opgeslagen } = useBewaard();
   const lijst = useMemo(() => opgeslagen.map(toonBewaard).filter((b) => !officieleKaart(b.item) || !filterBronnen || filterBronnen(b.item)), [opgeslagen, filterBronnen]);
@@ -133,11 +132,12 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
     };
   }, [rubrieken]);
   useEffect(() => {
-    if (vorige.current === sleutel) return;
-    vorige.current = sleutel;
+    // Zoekresultaten vervangen de leesstand tijdelijk. Alleen een rubriekwissel reset de pagina.
+    if (vorigeRubriek.current === view) return;
+    vorigeRubriek.current = view;
     setModus(rubrieken ? "rubrieken" : opBewaard() ? "bewaard" : "vandaag");
     setOpenBewaard(null);
-  }, [sleutel]); // niet bij het (her)monteren
+  }, [view]); // niet bij het (her)monteren
   // #/rubrieken is een echte route (deeplink, terugknop); de modus volgt de route.
   useEffect(() => { setModus((m) => rubrieken ? "rubrieken" : m === "rubrieken" ? "vandaag" : m); setOpenBewaard(null); }, [rubrieken]);
   const kies = (m: typeof modus) => {
