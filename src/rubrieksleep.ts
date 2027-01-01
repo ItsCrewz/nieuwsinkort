@@ -1,6 +1,7 @@
 import { animeer, DUUR, rustig } from "./beweging";
 
 type Posities = Map<HTMLElement, number>;
+const SLEEPDREMPEL = 6;
 
 export function meetRijen(lijst: HTMLUListElement): Posities | undefined {
   if (rustig()) return;
@@ -26,7 +27,7 @@ export function sleepRubriek(
 ): () => void {
   const rijen = Array.from(lijst.children) as HTMLElement[];
   const rij = rijen[van];
-  const { pointerId, clientX: startX, clientY: startY } = event;
+  const { pointerId, clientY: startY } = event;
   const luister = new AbortController();
   const opties = { signal: luister.signal };
   greep.setPointerCapture(pointerId);
@@ -76,7 +77,7 @@ export function sleepRubriek(
   greep.addEventListener("pointermove", (e) => {
     if (e.pointerId !== pointerId) return;
     y = e.clientY;
-    if (frame === undefined && (e.clientX !== startX || y !== startY)) frame = requestAnimationFrame(volg);
+    if (frame === undefined && Math.abs(y - startY) >= SLEEPDREMPEL) frame = requestAnimationFrame(volg);
   }, opties);
   greep.addEventListener("pointerup", (e) => {
     if (e.pointerId !== pointerId) return;

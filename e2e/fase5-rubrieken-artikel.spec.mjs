@@ -228,7 +228,7 @@ for (const breedte of [375, 768, 1280]) {
   }
 }
 
-test("een rubriekgreep stilhouden aan de onderrand scrolt niet en behoudt de volgorde", async ({ page }) => {
+test("een kleine aanwijzerbeweging aan de onderrand scrolt niet en behoudt de rubriekvolgorde", async ({ page }) => {
   await rubrieken(page, 1280, 900);
   await page.getByRole("button", { name: "Volgorde aanpassen" }).click();
   const namen = page.locator(".rub-rij .rub-naam");
@@ -244,13 +244,45 @@ test("een rubriekgreep stilhouden aan de onderrand scrolt niet en behoudt de vol
   await page.mouse.down();
   await expect(page.locator("[data-rub-sleept]")).toHaveCount(1);
   await page.clock.runFor(480);
+  expect(await scroll()).toBe(begin);
+  await page.mouse.move(x + width / 2 + 1, y + height / 2);
+  await page.clock.runFor(480);
+  expect(await scroll()).toBe(begin);
+  await page.mouse.move(x + width / 2 + 1, y + height / 2 + 1);
+  await page.clock.runFor(480);
   await page.mouse.up();
   await expect(page.locator("[data-rub-sleept]")).toHaveCount(0);
   expect(await scroll()).toBe(begin);
   await expect(namen).toHaveText(eerst);
 });
 
-test("rubrieken slepen met aanraking, randscroll in beide richtingen en annuleren", async ({ page }) => {
+for (const eerste of [true, false]) {
+  test(`rubriek slepen naar de ${eerste ? "eerste" : "laatste"} plek behoudt focus in de rij`, async ({ page }) => {
+    await rubrieken(page, 1280, 900);
+    await page.getByRole("button", { name: "Volgorde aanpassen" }).click();
+    const rijen = page.locator(".rub-rij");
+    const rand = eerste ? rijen.first() : rijen.last();
+    const rij = rijen.nth(eerste ? 1 : -2);
+    const id = await rij.getAttribute("data-rub");
+    const verplaatst = page.locator(`.rub-rij[data-rub="${id}"]`);
+    const knop = verplaatst.locator(eerste ? ".rub-omhoog" : ".rub-omlaag");
+    const alternatief = verplaatst.locator(eerste ? ".rub-omlaag" : ".rub-omhoog");
+    await knop.focus();
+    await expect(knop).toBeFocused();
+    const begin = await verplaatst.locator(".rub-greep").boundingBox();
+    const doel = await rand.locator(".rub-greep").boundingBox();
+    await page.mouse.move(begin.x + begin.width / 2, begin.y + begin.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(doel.x + doel.width / 2, doel.y + doel.height / 2 + (eerste ? -8 : 8));
+    await page.mouse.up();
+    await expect(rand).toHaveAttribute("data-rub", id);
+    await expect(knop).toBeDisabled();
+    await expect(alternatief).toBeFocused();
+  });
+}
+
+test("rubrieken slepen met aanraking, randscroll in beide richtingen en annuleren", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Aanraakgebaren via Chromium-CDP");
   await rubrieken(page, 375, 550);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });

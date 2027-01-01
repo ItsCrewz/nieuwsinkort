@@ -113,9 +113,13 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
           if (naar === undefined || naar === n) return;
           const focus = document.activeElement;
           zetVolgorde(id, naar - n, posities);
-          if (focus instanceof HTMLElement && element.contains(focus) && document.activeElement === document.body) {
-            focus.focus({ preventScroll: true });
-          }
+          if (!(focus instanceof HTMLElement) || !element.contains(focus)) return;
+          const huidig = document.activeElement;
+          if (huidig !== document.body && huidig !== focus) return;
+          const doel = focus.matches(":disabled")
+            ? focus.closest(".rub-rij")?.querySelector<HTMLButtonElement>(".rub-volgorde button:enabled")
+            : focus;
+          if (doel !== huidig) doel?.focus({ preventScroll: true });
         });
       }}><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
         <circle cx="7" cy="5" r="1.5" /><circle cx="13" cy="5" r="1.5" />
