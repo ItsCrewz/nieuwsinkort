@@ -8,7 +8,7 @@ import { aparteKaart, officieleKaart } from "./aparte-kaart";
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerRubriek } from "./rubriekcorrectie";
 import { corrigeerData, INGETROKKEN_BERICHTEN, OUDE_BRONVERMELDING, pastBij } from "./correcties";
-import { artikelId } from "./artikelid";
+import { artikelId, linkId, oudeLinkId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
 import { ontdubbelDag } from "./dagontdubbel";
@@ -100,11 +100,20 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
   const toegestaneItems = ingetrokken.length || publicatieItems.some((i) => i?.ingetrokken) ? publicatieItems.filter(actief) : publicatieItems;
   // Pas dit na de merge toe: een wachtend bericht kan een achterhaalde routineversie intrekken.
   const publiceerbaar = (i: any) => i?.geverifieerd === true && !i.alleenLink && magPubliceren(i);
+  const hercontrole = new Set<string>(Array.isArray(d0.hercontrole) ? d0.hercontrole : []);
+  for (const i of toegestaneItems) if (i?.alleenLink === true) {
+    const id = artikelId(i);
+    if (id) hercontrole.add(id);
+    for (const b of Array.isArray(i.bronnen) ? i.bronnen : []) if (typeof b?.href === "string" && b.href) {
+      hercontrole.add(linkId(b.href));
+      hercontrole.add(oudeLinkId(b.href));
+    }
+  }
   const items = toegestaneItems.every((i) => publiceerbaar(i) && schoonPubItem(i) === i) ? toegestaneItems : toegestaneItems.filter(publiceerbaar).map(schoonPubItem);
   const ingedeeld = items.map(corrigeerRubriek);
   const dagItems = ontdubbelDag(ingedeeld.some((i, n) => i !== items[n]) ? ingedeeld : items);
   const selectie = hoofdselectie(dagItems, nu);
-  return { ...data, ...("artikelVideos" in d0 ? { artikelVideos: verseYoutube(d0.artikelVideos, nu) } : {}), ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
+  return { ...data, ...("artikelVideos" in d0 ? { artikelVideos: verseYoutube(d0.artikelVideos, nu) } : {}), ...(Array.isArray(data?.items) ? { items: dagItems } : {}), ...(perItem.length ? { ingetrokken } : {}), ...(hercontrole.size ? { hercontrole: [...hercontrole] } : {}), hoofdselectie: selectie } as T & { hoofdselectie: typeof selectie };
 }
 
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */

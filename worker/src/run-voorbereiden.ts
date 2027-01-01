@@ -38,14 +38,13 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     c.FACTOR = FACTOR;
     c.BUDGET = BUDGET;
     const site = env.SITE.replace(/\/$/, "");
-    const [bronnenR, staticR, geladen, vorigUur] = await Promise.all([
+    const [bronnenR, staticR, geladen, kvState] = await Promise.all([
       c.nacht ? null : haal(`${site}/bronnen.json?t=${now}`, { ua: UA, timeout: 15000 }),
       haal(`${site}/data.json?statisch=1&t=${now}`, { ua: UA, timeout: 15000 }).catch(() => { console.error("voorbereiden: statische data.json ophalen mislukt"); return new Response(null, { status: 503 }); }),
       leesState(opslag),
-      c.nacht ? null : env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Promise<Uur | null>,
+      env.NIEUWS.get("state", "json").catch(() => { console.error("voorbereiden: KV state lezen mislukt"); return null; }) as Promise<State | null>,
     ]);
     // state staat primair in DO-opslag; de KV-kopie wordt alleen gelezen en wint bij nieuwere inhoud (terugrollen naar de vorige Worker, of een mislukte DO-write), zie kvStateWint
-    const kvState = (await env.NIEUWS.get("state", "json").catch(() => { console.error("voorbereiden: KV state lezen mislukt"); return null; })) as State | null;
     const kvWint = !geladen || kvStateWint(geladen.st, kvState, geladen.at);
     if (geladen?.onvolledig && !kvWint) console.error(onvolledigMelding(kvState));
     const stateRaw: State | null = kvWint ? (geladen?.onvolledig ? herstelBasis(geladen.st, kvState) : kvState) ?? geladen?.st ?? null : geladen!.st;
@@ -78,7 +77,10 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;
-    if (!c.nacht && !st.samenvatWachtrij) c.linkkaarten = linkkaarten(vorigUur, now);
+    if (!c.nacht && !st.samenvatWachtrij) {
+      const vorigUur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Uur | null;
+      c.linkkaarten = linkkaarten(vorigUur, now);
+    }
 }
 
 export async function jobs(c: RunCtx) {

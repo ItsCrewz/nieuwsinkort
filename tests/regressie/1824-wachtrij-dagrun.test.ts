@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { onRequestGet as detail } from "../../functions/bericht/[[pad]]";
 import { artikelPad } from "../../src/artikelid";
+import { BEWAARD_SLEUTEL, leesBewaard, maakBewaard, toonBewaard, werkBewaardBij } from "../../src/bewaard";
 import { dagdata } from "../../src/dagdata";
 import { Runner } from "../../worker/src/index";
 import { leesState } from "../../worker/src/opslag";
@@ -17,6 +18,8 @@ const href = heeswijk.bronnen[0].href;
 const feed = "https://nos.nl/voorbeeld.rss";
 const andereFeed = "https://www.ad.nl/voorbeeld.rss";
 const rss = [heeswijk.ai, heeswijk.samenvatting, ...heeswijk.punten].join(" ");
+let rssTekst = rss;
+let samenvatting = heeswijk.samenvatting;
 const stat = { gegenereerd: new Date(gepubliceerd).toISOString(), items: [], filmpjes: [] };
 const kv = new Map<string, string>();
 const waarden = new Map<string, unknown>();
@@ -34,10 +37,12 @@ let andereBron = false;
 let sportNieuws: typeof voetbal = [];
 let zonderAntwoord = false;
 let controleBeschikbaar = false;
+let uurLezingen = 0;
 const env = {
   SITE: "https://nieuwsinkort.example", MODEL: "model", CAP: "1",
   NIEUWS: {
     get: async (key: string, soort?: string) => {
+      if (key === "uur") uurLezingen++;
       const tekst = kv.get(key);
       return tekst === undefined ? null : soort === "json" ? JSON.parse(tekst) : tekst;
     },
@@ -47,7 +52,7 @@ const env = {
     const { jobs } = JSON.parse(String(init.body)) as { jobs: { url: string; kind: string }[] };
     return Response.json(jobs.map(({ url, kind }) => {
       if (url === feed && sportNieuws.length) return { url, ok: true, status: 200, total: sportNieuws.length, entries: sportNieuws.map((b, idx) => ({ t: b.t, s: b.s, l: b.href, d: gepubliceerd + idx * 60e3 })) };
-      if (url === feed) return { url, ok: true, status: 200, total: +inFeed, entries: inFeed ? [{ t: heeswijk.kop, s: rss, l: href, d: gepubliceerd }] : [] };
+      if (url === feed) return { url, ok: true, status: 200, total: +inFeed, entries: inFeed ? [{ t: heeswijk.kop, s: rssTekst, l: href, d: gepubliceerd }] : [] };
       if (url === andereFeed) return { url, ok: true, status: 200, total: +andereBron, entries: andereBron ? [{ t: heeswijk.kop, s: rss, l: heeswijk.bronnen[2].href, d: gepubliceerd + 60e3 }] : [] };
       if (url === href && kind === "og") return { url, ok: true, status: 200, text: heeswijk.beelden[0] };
       return { url, ok: true, status: 200, entries: [], videos: [] };
@@ -62,7 +67,7 @@ const env = {
     if (!prompt.includes("Vat elk bericht samen")) return { response: "{}" };
     if (model === "model") invoer.push(prompt);
     if (zonderAntwoord) return { response: '{"items":[]}' };
-    return { response: JSON.stringify({ items: [{ id: 1, kop: heeswijk.kop, ai: heeswijk.ai, samenvatting: heeswijk.samenvatting, punten: [] }] }) };
+    return { response: JSON.stringify({ items: [{ id: 1, kop: heeswijk.kop, ai: heeswijk.ai, samenvatting, punten: [] }] }) };
   } },
 };
 const sjabloon = readFileSync("index.html", "utf8");
@@ -88,6 +93,7 @@ try {
   };
   const draai = () => new Runner(ctx as any, env as any).fetch(new Request(`https://do/run?gepland=${nu}`));
   assert.equal((await draai()).status, 200);
+  assert.equal(uurLezingen, 1, "zonder wachtrij leest de dagrun de oude uurdata voor de terugval");
   const wacht = JSON.parse(kv.get("uur")!);
   assert.equal(wacht.items.length, 1);
   const [kaart] = wacht.items;
@@ -99,7 +105,9 @@ try {
   inFeed = false;
   controleBeschikbaar = true;
   nu += kwartier;
+  uurLezingen = 0;
   assert.equal((await draai()).status, 200);
+  assert.equal(uurLezingen, 0, "met wachtrij en een nieuwe publicatie hoeft de dagrun uur niet te lezen");
   const volgende = JSON.parse(kv.get("uur")!);
   assert.equal(volgende.items.length, 1);
   assert.equal(volgende.items[0].id, kaart.id);
@@ -124,10 +132,56 @@ try {
   assert.equal(pagina.status, 200);
   assert.ok((await pagina.text()).includes(heeswijk.samenvatting));
 
+  const bladwijzer = {
+    ...maakBewaard({ ...bewaard, meer: href }, "2026-12-30"),
+    uitgebreid: { uitleg: [heeswijk.punten[1]] },
+  };
+  assert.equal(toonBewaard(bladwijzer).item.samenvatting, heeswijk.samenvatting);
+  assert.deepEqual(toonBewaard(bladwijzer).uitgebreid, bladwijzer.uitgebreid);
+  inFeed = true;
+  controleBeschikbaar = false;
+  samenvatting = "De Explosieven Opruimingsdienst Defensie onderzocht het voorwerp. Bewoners mochten rond 08.30 uur weer naar huis.";
+  rssTekst = [heeswijk.ai, samenvatting, heeswijk.punten[1]].join(" ");
+  nu += kwartier;
+  assert.equal((await draai()).status, 200);
+  const voorbewerkt = kv.get("data-vooraf")!;
+  const hercontrole = await (await lijst()).json();
+  assert.deepEqual(hercontrole.items, [], "ook een eerder gecontroleerde kaart verdwijnt tijdens hercontrole");
+  const wachtendePagina = await detail(context(bladwijzer.adres!));
+  assert.equal(wachtendePagina.status, 302);
+  assert.equal(wachtendePagina.headers.get("Location"), "/");
+  assert.ok(hercontrole.hercontrole.includes(kaart.id));
+  kv.delete("data-vooraf");
+  assert.deepEqual((await (await lijst()).json()).hercontrole, hercontrole.hercontrole, "ook het pad via uur meldt hercontrole");
+  kv.set("data-vooraf", voorbewerkt);
+  const [wachtend] = werkBewaardBij([bladwijzer], hercontrole);
+  assert.equal(wachtend.adres, bladwijzer.adres);
+  assert.equal(wachtend.item.meer, undefined);
+  assert.equal(wachtend.uitgebreid, undefined);
+  const [opgeslagen] = leesBewaard({ getItem: (sleutel) => sleutel === BEWAARD_SLEUTEL ? JSON.stringify([wachtend]) : null });
+  assert.equal(toonBewaard(opgeslagen).item.alleenLink, true);
+  assert.equal(toonBewaard(opgeslagen).item.samenvatting, "");
+  assert.deepEqual(toonBewaard(opgeslagen).item.punten, []);
+
+  controleBeschikbaar = true;
+  nu += kwartier;
+  assert.equal((await draai()).status, 200);
+  const herzien = await (await lijst()).json();
+  assert.equal(herzien.hercontrole, undefined);
+  assert.equal(herzien.items[0].samenvatting, samenvatting);
+  const [bijgewerkt] = werkBewaardBij([opgeslagen], herzien);
+  assert.equal(bijgewerkt.adres, bladwijzer.adres);
+  assert.equal(bijgewerkt.item.geverifieerd, true);
+  assert.equal(toonBewaard(bijgewerkt).item.samenvatting, samenvatting);
+  assert.equal(toonBewaard(bijgewerkt).uitgebreid, undefined);
+
   kv.clear();
   waarden.clear();
   invoer.length = 0;
   nu = start;
+  inFeed = false;
+  rssTekst = rss;
+  samenvatting = heeswijk.samenvatting;
   assert.equal((await draai()).status, 200);
   const oudePublicatie = kv.get("uur");
   waarden.set("kvDag", { dag: "2026-12-30", n: 900 });

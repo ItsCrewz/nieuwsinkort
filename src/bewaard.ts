@@ -186,11 +186,12 @@ function vindLive(b: BewaardBericht, items: Item[]): Item | undefined {
   return undefined;
 }
 
-/** Verwerk alleen expliciete correcties en intrekkingen; een bericht dat door de dagwissel verdwijnt blijft gewoon bewaard. */
+/** Verwerk correcties, intrekkingen en hercontrole; afwezigheid door een dagwissel laat een bladwijzer intact. */
 export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live = true): BewaardBericht[] {
   let gewijzigd = false;
   const t = Date.parse(data?.gegenereerd || "");
   const dag = Number.isFinite(t) ? ams(t).iso : "";
+  const hercontrole = new Set(Array.isArray(data?.hercontrole) ? data.hercontrole : []);
   const uit = lijst.map((oud) => {
     let b = herstelBewaard(oud);
     if (data && live && dag) {
@@ -220,6 +221,13 @@ export function werkBewaardBij(lijst: BewaardBericht[], data: Data | null, live 
           else nieuw = (data.items ?? []).find((i) => bewaarId(i) === id);
         }
         if (nieuw?.ingetrokken) b = trekIn(b);
+        else if (hercontrole.has(id) && b.dag <= dag && !b.ontbreekt) {
+          const titel = b.item.bronnen.find((bron) => typeof bron.ft === "string" && bron.ft.trim())?.ft;
+          const item = maakControleTerugval({ ...b.item, geverifieerd: false }, titel);
+          delete item.aanvulling; delete item.meer; delete item.bijgewerkt;
+          b = { ...b, item: { ...item, bronnen: b.item.bronnen } };
+          delete b.uitgebreid;
+        }
         else if (nieuw) {
           const nieuweDag = b.ontbreekt && !b.dag ? dag : b.dag;
           if (b.ontbreekt) b = maakBewaard(nieuw, nieuweDag);
