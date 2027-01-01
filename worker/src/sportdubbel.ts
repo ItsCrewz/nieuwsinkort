@@ -39,7 +39,7 @@ const sleutel = (i: Item) => {
   return a && a.length && n.length ? `${n.join("+")}|${a.join("+")}` : "";
 };
 
-/** voegt sportitems met dezelfde namen en afstand samen: meest complete (meeste bronnen, dan nieuwste) blijft, bronnen unie; behoudt de volgorde */
+/** Voegt sportitems met dezelfde namen en afstand samen. Een samenvatting gaat voor, daarna tellen bronaantal en tijd. */
 export function ontdubbelSport<T extends Item>(items: T[]): { items: T[]; samengevoegd: number } {
   const groepen: T[][] = [];
   const sl = new Map<T, string>();
@@ -53,7 +53,8 @@ export function ontdubbelSport<T extends Item>(items: T[]): { items: T[]; sameng
   const uit = groepen.map((g) => {
     if (g.length < 2) return g[0];
     samengevoegd += g.length - 1;
-    const hoofd = [...g].sort((a, b) => (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
+    const hoofd = [...g].sort((a, b) => Number(!!a.alleenLink) - Number(!!b.alleenLink)
+      || (b.bronnen?.length || 0) - (a.bronnen?.length || 0) || (b.t || 0) - (a.t || 0))[0];
     // bronnen van het hoofditem eerst, zodat de eerste bron (sleutel van "Lees verder") stabiel blijft
     // één link per uitgever (#443), het hoofditem eerst
     const bronnen = eenPerUitgever([...new Map([hoofd, ...g].flatMap((x) => x.bronnen || []).map((b) => [normLink(b.href), b])).values()]);
