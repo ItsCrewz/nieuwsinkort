@@ -91,7 +91,11 @@ export default function Redactie({ items, data, view, bionic, onOpen, keepOrder,
   const modus = zoeken ? "vandaag" : pagina;
   const feedVanuit = useRef<"vandaag" | "bewaard">("vandaag");
   useEffect(() => { feedModus.terug = null; }, []);
-  useEffect(() => { feedModus.aan = modus === "feed"; return () => { feedModus.aan = false; }; }, [modus]);
+  useEffect(() => {
+    // Een zoekresultaat kan het artikel openen terwijl de nieuwsleesstand tijdelijk verborgen is.
+    feedModus.aan = pagina === "feed" && (!zoeken || feedVanuit.current === "vandaag");
+    return () => { feedModus.aan = false; };
+  }, [pagina, zoeken]);
   // Een directe hashlink (bijvoorbeeld in een nieuw tabblad) opent ook de lokale kopie als het bericht niet meer in de feed staat.
   const directeLink = () => {
     if (typeof window === "undefined") return null;

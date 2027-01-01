@@ -44,7 +44,7 @@ for (const width of [375, 768]) {
   });
 }
 
-test("Desktopzoeken keert na wissen en Escape terug naar dezelfde leeskaart", async ({ page }) => {
+test("Desktopzoeken keert ook na een geopend zoekresultaat terug naar dezelfde leeskaart", async ({ page }) => {
   await testTerugNaarLeeskaart(page, zoekFixture);
 });
 

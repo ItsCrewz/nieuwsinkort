@@ -1,3 +1,3 @@
 - Laat het desktopzoekveld uit de zoekknop groeien en houd het nieuws zichtbaar zolang er geen zoekopdracht of filter actief is.
 - Behoud extra geladen berichten en de scrollpositie bij het wissen of sluiten van zoeken. Laat losse tekens het nieuwsoverzicht op desktop zichtbaar houden en start de zoekgroei ook vóór de uitgestelde stijlen.
-- Keer na het wissen of sluiten van desktopzoeken terug naar dezelfde kaart in ‘Eén voor één lezen’.
+- Keer na het wissen of sluiten van desktopzoeken terug naar dezelfde kaart in ‘Eén voor één lezen’, ook nadat een zoekresultaat is geopend.

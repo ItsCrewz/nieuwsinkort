@@ -17,12 +17,21 @@ export async function testTerugNaarLeeskaart(page, zoekFixture) {
   const veld = page.getByRole("searchbox");
   await expect(veld).toBeFocused();
   await expect(teller).toHaveText(/^2\//);
-  for (const afsluiting of ["wissen", "Escape"]) {
+  for (const afsluiting of ["wissen", "artikel", "Escape"]) {
     await veld.fill("vuurwerk");
     await expect(page.locator("#zoek-resultaten mark").first()).toBeVisible();
     await expect(teller).toHaveCount(0);
-    if (afsluiting === "wissen") await veld.fill("");
-    else await veld.press("Escape");
+    if (afsluiting === "artikel") {
+      const resultaat = page.locator(`#zoek-resultaten article:not([data-id="${id}"]) .verhaal-link`).first();
+      await resultaat.press("Enter");
+      const terug = page.getByRole("button", { name: "Terug naar het nieuws" });
+      await expect(terug).toBeVisible();
+      await terug.press("Enter");
+      await expect(veld).toHaveValue("vuurwerk");
+      await expect(resultaat).toBeFocused();
+    }
+    if (afsluiting === "Escape") await veld.press("Escape");
+    else await veld.fill("");
     await expect(teller).toHaveText(/^2\//);
     await expect(kaart).toHaveAttribute("data-id", id);
     await expect(kaart.locator(".nc-title")).toBeInViewport();
