@@ -192,11 +192,12 @@ export default function App() {
   const setView = (v: View) => {
     // Touch: Filmpjes opent meteen de verticale feed (sluiten gaat naar het overzicht); desktop houdt het overzicht met kopjes.
     if (v === "filmpjes" && data && touchNu()) {
-      const fl = vids ?? data;
-      const list = fl.filmpjes.filter((x) => soortVan(x) === startSoort(fl.filmpjes));
-      if (list.length) {
+      const { filmpjes } = vids ?? data;
+      const soort = startSoort(filmpjes);
+      const eerste = filmpjes.find((film) => soortVan(film) === soort);
+      if (eerste) {
         feedNav.geopend(false);
-        gekozenVideo.current = videoSlug(list[0]);
+        gekozenVideo.current = videoSlug(eerste);
         navigeerHash(`#/filmpjes/${encodeURIComponent(gekozenVideo.current)}`);
         return;
       }
