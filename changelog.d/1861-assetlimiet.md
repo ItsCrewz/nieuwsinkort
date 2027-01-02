@@ -1,0 +1,1 @@
+- Snoei bij de deploylimiet eerst de snelst verlopende oude assets en behoud de assets van de huidige productie en de nieuwe build.

@@ -1,6 +1,7 @@
 // Rubrieken (tabs) van het hoofdscherm: volgorde, slugs en het verbergen van lege nieuws-tabs.
 import type { KeyboardEvent } from "react";
 import type { Cat, View } from "./types";
+import { isInCompositie } from "./zoekfocus";
 
 export const CATS: { id: Cat; label: string; slug: string }[] = [
   { id: "nl", label: "Nederland", slug: "nederland" },
@@ -53,7 +54,7 @@ export function tabToets(e: { key: string; currentTarget: HTMLElement; preventDe
 
 // Pijltjestoetsen door de rubriekkeuzes van het lege desktopzoeken.
 export function rubriekPijlToets(e: KeyboardEvent<HTMLFormElement>, veld: HTMLInputElement | null) {
-  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+  if (isInCompositie(e.nativeEvent)) return;
   const inVeld = e.target === veld;
   const stap = e.key === "ArrowDown" || (!inVeld && e.key === "ArrowRight") ? 1 : e.key === "ArrowUp" || (!inVeld && e.key === "ArrowLeft") ? -1 : 0;
   if (!stap) return;
