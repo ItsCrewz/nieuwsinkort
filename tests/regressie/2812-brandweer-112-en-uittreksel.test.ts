@@ -58,7 +58,7 @@ await t("redactionele correctie krijgt een vaste wijzigingstijd in artikel en si
   const gecorrigeerd = uitgeven(kaart);
   assert.equal(gecorrigeerd.gewijzigd, Date.parse(correctie));
   assert.equal(gecorrigeerd.gepubliceerd, gepubliceerd);
-  assert.equal(corrigeerItem(gecorrigeerd), gecorrigeerd);
+  assert.deepEqual(uitgeven(gecorrigeerd), gecorrigeerd);
   const later = gepubliceerd + 3 * 3600e3;
   assert.equal(uitgeven({ ...kaart, gewijzigd: later }).gewijzigd, later);
   assert.ok(berichtHtml(readFileSync("index.html", "utf8"), gecorrigeerd, dag).includes(`"dateModified":"${correctie}"`));
