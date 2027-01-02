@@ -1,3 +1,5 @@
+import { ARTIKEL_SEO, versieerArtikelen, type ArtikelSeo } from "./artikel-seo";
+import type { Uur } from "./samenvat-wachtrij";
 import type { RunCtx } from "./run-ctx";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
 import { schrijfRun, uurFout } from "../../src/kv";
@@ -71,6 +73,17 @@ export async function kvOpslaan(c: RunCtx) {
     // ---- KV alleen bij wijziging (of hartslag van 50 minuten); state staat primair in DO-opslag (#452)
     verwijderDumpertState(st);
     const ks: KvStand = (await opslag.get("kvstand")) || {}, wijz: KvStand = {};
+    const vorigeSeo = await opslag.get<ArtikelSeo>(ARTIKEL_SEO);
+    // Eenmalige migratie: behoud de identiteit en metadata van de al gepubliceerde dag.
+    const vorigUur = !vorigeSeo && ks.uur
+      ? c.vorigUur === undefined ? await env.NIEUWS.get("uur", "json") as Uur | null : c.vorigUur
+      : null;
+    const zaai = (d: Uur | null) => {
+      const generatie = Date.parse(d?.gegenereerd || "");
+      return Array.isArray(d?.items) && Number.isFinite(generatie) && ams(generatie).iso === A.iso ? d.items : [];
+    };
+    const seo = versieerArtikelen(out.items, A.iso, now, vorigeSeo, [...zaai(vorigUur), ...zaai(stat)]);
+    out.items = seo.items;
     const uurH = await hash(`${A.iso}\n${uurInhoudVandaag(out)}`), meerH = await hash(JSON.stringify({ datum: A.iso, items: meer }));
     // publicatie hooguit elke PUBLICEER_MIN_MS (en bij veel writes vandaag langzamer, zie publiceerInterval); hartslag blijft 50 minuten
     const kvDag = await leesKvDag(opslag, U), pubInt = publiceerInterval(kvDag);
@@ -110,6 +123,9 @@ export async function kvOpslaan(c: RunCtx) {
       const gepland = await opslag.getAlarm(), over = Date.now() + 60e3;
       if (gepland === null || gepland > over) await opslag.setAlarm(over);
     });
+    if (schrijfUur && uurGelukt && seo.veranderd) {
+      await opslag.put(ARTIKEL_SEO, seo.stand).catch(() => console.error("artikelmetadata opslaan mislukt"));
+    }
     if (schrijfUur && uurGelukt) for (const [sleutel, moment] of momenten) {
       await opslag.put(sleutel, moment).catch(() => console.error("videomoment schrijven mislukt"));
     }

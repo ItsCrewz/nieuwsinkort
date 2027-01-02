@@ -1,7 +1,7 @@
 // #1611: nette bericht-URL's in de app, oude hashlinks en og:image per bericht.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { artikelPad } from "../src/artikelid";
+import { artikelPad, oudeLinkId } from "../src/artikelid";
 import { berichtHtml } from "../src/berichthtml";
 import { berichtHref, openBericht, registreerBerichten, stuurOudeBerichtlinkDoor, verlaatBerichtPadVoorHash } from "../src/berichtnavigatie";
 import { huidigeRoute } from "../src/app-route";
@@ -52,6 +52,10 @@ w = venster("/?q=vuurwerk#/bericht/abcd5678");
 assert.equal(stuurOudeBerichtlinkDoor(), true);
 assert.equal(w.url(), `${artikelPad(ander, dag)}?q=vuurwerk`, "oude hashlink wordt de nette URL, query blijft");
 assert.equal(w.lengte(), 1, "doorsturen maakt geen extra geschiedenisstap");
+
+w = venster(`/?q=1#/bericht/${oudeLinkId(item.bronnen[0].href)}`);
+assert.equal(stuurOudeBerichtlinkDoor(), true);
+assert.equal(w.url(), `${artikelPad(item, dag)}?q=1`, "oude bron-id verwijst naar de huidige vaste artikel-URL");
 
 w = venster("/#/bericht/nietvand1");
 assert.equal(stuurOudeBerichtlinkDoor(), false, "oude bewaarde berichten blijven op de hashlink");

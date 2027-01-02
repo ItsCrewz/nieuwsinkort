@@ -43,7 +43,6 @@ export function useHashRoute(route: AppRoute, setRoute: Dispatch<SetStateAction<
   const sluitVideoBijTerug = useRef<SluitVideoBijTerug>();
   useEffect(() => {
     ruimOudeFocusKeuzeOp(browserStorage());
-    stuurOudeBerichtlinkDoor();
     let volgnummer = 0;
     let vorigeHash = window.location.hash;
     let vorigeUrl = window.location.pathname + window.location.search + window.location.hash;

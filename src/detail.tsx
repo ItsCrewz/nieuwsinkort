@@ -3,7 +3,7 @@ import { BewaarKnop, bewaarUitgebreid } from "./bewaar-knop";
 import { bewaarId, toonBewaard, type BewaardBericht } from "./bewaard";
 import OnderNavigatie from "./ondernavigatie";
 import { Foutgrens } from "./foutgrens";
-// Detailscherm van één bericht (#/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
+// Detailscherm van één bericht (/bericht/...); lui geladen, het hoofdscherm toont alleen de lijst.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArtikelVideo } from "./artikelvideo-ui";
 import type { ArtikelYoutube } from "./youtube-api";
@@ -23,6 +23,8 @@ import { CAT_LABEL } from "./tabs";
 import { useMeer } from "./meer";
 import { corrigeerMeer } from "./correcties";
 import { artikelUrl, deel } from "./delen";
+import { parsePad } from "./artikelid";
+import { artikelRobots } from "./indexeerbaar";
 import { useTerugvegen } from "./terugvegen";
 import { useKopFocus } from "./kopfocus";
 import { bronVolgnummers } from "./bronnaam";
@@ -173,6 +175,28 @@ export function DeelBlok({ item, url }: { item: Item; url: string }) {
 export { escapeSluit } from "./kopfocus";
 export { kaartReis } from "./kaartreis";
 
+function useArtikelMeta(kop: string, robotsInhoud: string, bewaard: boolean) {
+  const pad = !bewaard && typeof window !== "undefined" ? window.location.pathname : "";
+  useEffect(() => {
+    if (bewaard) return;
+    document.title = `${kop} – Nieuws in Kort`;
+    if (!parsePad(pad)) return;
+    const canonical = document.querySelector('link[rel="canonical"]');
+    canonical?.setAttribute("href", `https://nieuwsinkort.nl${pad}`);
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.setAttribute("name", "robots");
+      document.head.appendChild(robots);
+    }
+    robots.setAttribute("content", robotsInhoud);
+    return () => {
+      canonical?.setAttribute("href", "https://nieuwsinkort.nl/");
+      robots.remove();
+    };
+  }, [pad, kop, robotsInhoud, bewaard]);
+}
+
 export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, filterBronnen, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; filterBronnen?: (item: Item) => Item | null; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {
   if (bewaard) {
     bewaard = toonBewaard(bewaard);
@@ -185,13 +209,13 @@ export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, fi
       }
     }
   }
+  useArtikelMeta(item.kop, artikelRobots(item), !!bewaard);
   const url = bewaard?.adres ? "https://nieuwsinkort.nl" + bewaard.adres : artikelUrl(item, dag);
   const kopRef = useRef<HTMLHeadingElement>(null);
   const artRef = useRef<HTMLElement>(null);
   useTerugvegen(artRef, onBack);
   // Focus naar de kop bij openen (scrollpositie blijft bovenaan); Escape = terug
   useKopFocus(kopRef, item.id ?? url, onBack);
-  // documenttitel zet App (zelfde vorm als de serverpagina, #622)
   // punten alleen als ze iets nieuws zeggen (#488)
   const tekst = zonderBronvermelding(toonBekendmaking(item));
   const { paragraphs: alleAlineas, bronnen } = detailInhoud(tekst);

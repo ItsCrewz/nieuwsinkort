@@ -16,6 +16,9 @@ export type Item = {
   officieel?: true;
   /** Nederlandse tijd (HH:MM) waarop de samenvatting na bronwijziging is bijgewerkt. */
   bijgewerkt?: string;
+  slug?: string; // Vaste slug vanaf de eerste publicatie.
+  gepubliceerd?: number; // Oorspronkelijke publicatietijd voor artikelmetadata.
+  gewijzigd?: number; // Laatste inhoudelijke wijziging van de gepubliceerde tekst.
   /** Absolute publicatietijd in milliseconden sinds de Unix-epoch. */
   t?: number;
   bronnen: Bron[];

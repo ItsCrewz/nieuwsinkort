@@ -4,14 +4,15 @@ import { openLicentie } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
 // Serverpagina /bericht/…: de echte app-HTML (index.html) met per bericht eigen title/description/OG/JSON-LD in de head,
 // zodat de gedeelde link exact dezelfde weergave opent als in de app. Binnen #root staat tekst voor crawlers; React vervangt die bij het starten.
+import { artikelDatums, type ArtikelDatums } from "./artikeldatums";
 import { artikelPad } from "./artikelid";
-import { indexeerbaar } from "./indexeerbaar";
+import { artikelRobots, indexeerbaar } from "./indexeerbaar";
 import { LINKKAART_MELDING } from "./leesverder";
 import { veiligeUrl } from "./url";
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-type Bericht = { officieel?: true; aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
-type Verwant = { id?: string; kop: string; bronnen?: { href: string }[] };
+type Bericht = ArtikelDatums & { officieel?: true; aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; slug?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; beeld?: string; beelden?: string[] };
+type Verwant = { id?: string; slug?: string; kop: string; bronnen?: { href: string }[] };
 const BASIS = "https://nieuwsinkort.nl";
 // Laat een aanvullend Unicode-teken heel als de grens tussen zijn surrogaten valt.
 function veiligKnippen(tekst: string, grens: number): string {
@@ -39,15 +40,14 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   // Eigen kaart per bericht (#1611), zonder foto van de uitgever; de generator valt zelf terug op og-image.png.
   const beeld = `${url}/og.png`;
   const bronnen: { site: string; href: string; vermelding?: string; licentie?: string; licentieUrl?: string }[] = (item.bronnen || []).filter((b) => veiligeUrl(b.href)).map((b) => licentieBron(openLicentie(b)));
-  const tms = item.t ? new Date(item.t).getTime() : NaN, datum = Number.isFinite(tms) ? new Date(tms).toISOString() : `${dag}T00:00:00+01:00`; // ongeldige t mag de pagina niet breken
-  // dateModified alleen bij een echte wijzigingstijd (niet vóór publicatie, hooguit 20 minuten vooruit); nooit afgeleid van de publicatietijd
-  const gms = item.gewijzigd ? new Date(item.gewijzigd).getTime() : NaN, gewijzigd = Number.isFinite(gms) && Number.isFinite(tms) && gms >= tms && gms <= Date.now() + 20 * 60000 ? new Date(gms).toISOString() : "";
+  const { gepubliceerd, gewijzigd } = artikelDatums(item);
+  const datum = gepubliceerd || `${dag}T00:00:00+01:00`;
   const json = JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", headline: veiligKnippen(title, 110), datePublished: datum, ...(gewijzigd ? { dateModified: gewijzigd } : {}), inLanguage: "nl-NL", description: desc, mainEntityOfPage: url, author: { "@type": "Organization", name: "Nieuws in Kort", url: BASIS }, publisher: { "@type": "NewsMediaOrganization", name: "Nieuws in Kort", url: `${BASIS}/`, logo: { "@type": "ImageObject", url: `${BASIS}/icon-512.png`, width: 512, height: 512 } }, image: [beeld], isBasedOn: bronnen.map((b) => b.href), citation: bronnen.map((b) => b.href) }).replace(/</g, "\\u003c");
   let h = sjabloon.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)} – Nieuws in Kort</title>`)
     .replace(/<link rel="canonical"[^>]*>/, () => `<link rel="canonical" href="${esc(url)}" />`)
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => item.alleenLink ? "" : `<script type="application/ld+json">${json}</script>`);
   h = zetMeta(h, "name", "description", desc);
-  h = zetMeta(h, "name", "robots", indexeer ? "max-image-preview:large" : "noindex");
+  h = zetMeta(h, "name", "robots", artikelRobots(item));
   h = zetMeta(h, "property", "og:type", item.alleenLink ? "website" : "article");
   h = zetMeta(h, "property", "og:title", title);
   h = zetMeta(h, "property", "og:description", desc);
@@ -61,7 +61,7 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   h = zetMeta(h, "name", "twitter:card", "summary_large_image");
   h = zetMeta(h, "name", "twitter:image", beeld);
   h = h.replace(/<meta\b(?=[^>]*\bproperty\s*=\s*["']article:published_time["'])[^>]*>/gi, "");
-  if (!item.alleenLink && Number.isFinite(tms)) h = zetMeta(h, "property", "article:published_time", new Date(tms).toISOString());
+  if (!item.alleenLink && gepubliceerd) h = zetMeta(h, "property", "article:published_time", gepubliceerd);
   h = zetMeta(h, "name", "twitter:title", title);
   h = zetMeta(h, "name", "twitter:description", desc);
   const bij = item.bijgewerkt ? `<p>Bijgewerkt om ${esc(item.bijgewerkt)}</p>` : "";

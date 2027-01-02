@@ -83,21 +83,15 @@ export default function App() {
   const { catalogStatus, catalogOpnieuw, off, setMany, reset, groups, index, filtered, data } = useAppBronnen(raw);
   registreerBerichten(raw?.items, raw?.gegenereerd);
   const [route, setRoute] = useState<AppRoute>(() => huidigeRoute());
-  useEffect(() => {
-    if (stuurOudeBerichtlinkDoor()) meldRoute();
-  }, [raw]);
   // Ook een direct gedeeld bericht kan buiten de gefilterde lijst staan.
   const selectedItem = !isStatisch && route.selected && gedeeldeDagBeschikbaar(route.gedeeldeDag, raw?.gegenereerd)
     ? data?.items.find((i) => (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? raw?.items.find((i) => !officieleKaart(i) && (itemKey(i) === route.selected || artikelId(i) === route.selected)) ?? null
     : null;
   useLayoutEffect(() => {
+    if (selectedItem) return;
     document.title = pagina
       ? pagina === "contact" ? "Contact · Nieuws in Kort" : "Over Nieuws in Kort"
-      : selectedItem
-        ? `${selectedItem.kop} – Nieuws in Kort`
-        : route.rubrieken
-          ? "Rubrieken · Nieuws in Kort"
-          : viewTitel(route.view);
+      : route.rubrieken ? "Rubrieken · Nieuws in Kort" : viewTitel(route.view);
   }, [pagina, route.view, route.rubrieken, selectedItem]);
   useRubriekAnimatie(route);
   const [bionic, setBionic] = useState(() => leesFocusKeuze(browserStorage(), browserSessieStorage())); // lazy: geen flits van aan naar uit
@@ -128,6 +122,9 @@ export default function App() {
   const bewaarLijstPlek = useCallback(() => { lijstPlek.current.y = window.scrollY; }, []);
   const meetVoorScroll = useRef<(dy: number, doelkaart?: HTMLElement) => void>();
   const { geveegd, sluitVideoBijTerug } = useHashRoute(route, setRoute, setFocusKey, volgZoekroute, bewaarLijstPlek, meetVoorScroll);
+  useEffect(() => {
+    if (stuurOudeBerichtlinkDoor()) meldRoute();
+  }, [raw]);
 
   const geopendeHerhaalrij = useRef<string | null>(null);
   useLayoutEffect(() => {
