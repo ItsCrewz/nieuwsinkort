@@ -1,0 +1,110 @@
+{
+  "versie": 1,
+  "bevestigdeGroepen": [
+    ["7moibxwa", "3ee6xnki"]
+  ],
+  "onbeslisteKoppelingen": [
+    {
+      "id": "ajdp7jt4",
+      "groep": ["7moibxwa", "3ee6xnki"],
+      "reden": "Het overzicht bevat ook het afzonderlijke nieuwsfeit dat ASN Bank maatregelen neemt."
+    }
+  ],
+  "kaarten": [
+    {
+      "id": "7moibxwa",
+      "kop": "Klanten NIBC kunnen niet inloggen op spaarrekening",
+      "ai": "Bank NIBC meldt dat klanten op 31 december niet kunnen inloggen op hun spaarrekening.",
+      "samenvatting": "Klanten kunnen door aanhoudende cyberactiviteiten niet inloggen op hun spaarrekening. Ook het openen van een nieuwe spaarrekening is niet mogelijk. De bank hanteert deze maatregel uit voorzorg.",
+      "punten": ["Eerder werd er eerst gedacht aan een storing.", "Het spaarplatform blijft tijdelijk afgesloten."],
+      "t": 1798707281000,
+      "cat": "tech",
+      "bronlabels": ["Security.nl"]
+    },
+    {
+      "id": "3ee6xnki",
+      "kop": "Spaarplatform NIBC gesloten door cyberdreiging",
+      "ai": "Het spaarplatform van NIBC blijft donderdag gesloten vanwege aanhoudende cyberactiviteiten.",
+      "samenvatting": "Klanten van NIBC kunnen donderdag niet bij hun spaarrekening. Inloggen of het openen van een nieuwe rekening is niet mogelijk.",
+      "punten": ["De bank sluit het platform uit voorzorg"],
+      "t": 1798709611000,
+      "cat": "nl",
+      "bronlabels": ["NU.nl"]
+    },
+    {
+      "id": "ajdp7jt4",
+      "kop": "Cyberdreiging escaleert: ASN Bank neemt maatregelen, NIBC uit de lucht",
+      "ai": "Lees bij FD",
+      "samenvatting": "",
+      "punten": [],
+      "t": 1798750680000,
+      "cat": "nl",
+      "bronlabels": ["FD", "Telegraaf", "AD", "NU.nl", "NOS", "RTL Nieuws"]
+    }
+  ],
+  "opnamen": [
+    {
+      "naam": "3112-2200",
+      "openbaar": {
+        "gegenereerd": "2026-12-31T21:00:13.717Z",
+        "oppervlakken": {
+          "dagfeed": { "kaarten": 214, "kandidaatIds": ["7moibxwa", "3ee6xnki", "ajdp7jt4"] },
+          "homeVolledigMobiel": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "homeVolledigDesktop": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "nederland": { "kaarten": 54, "kandidaatIds": ["3ee6xnki", "ajdp7jt4"] }
+        }
+      },
+      "uur": {
+        "gegenereerd": "2026-12-31T21:00:13.717Z",
+        "oppervlakken": {
+          "dagfeed": { "kaarten": 215, "kandidaatIds": ["7moibxwa", "3ee6xnki", "ajdp7jt4"] },
+          "homeVolledigMobiel": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "homeVolledigDesktop": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "nederland": { "kaarten": 55, "kandidaatIds": ["3ee6xnki", "ajdp7jt4"] }
+        }
+      }
+    },
+    {
+      "naam": "3112-2215",
+      "openbaar": {
+        "gegenereerd": "2026-12-31T21:15:13.537Z",
+        "oppervlakken": {
+          "dagfeed": { "kaarten": 217, "kandidaatIds": ["7moibxwa", "3ee6xnki", "ajdp7jt4"] },
+          "homeVolledigMobiel": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "homeVolledigDesktop": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "nederland": { "kaarten": 56, "kandidaatIds": ["3ee6xnki", "ajdp7jt4"] }
+        }
+      },
+      "uur": {
+        "gegenereerd": "2026-12-31T21:15:13.537Z",
+        "oppervlakken": {
+          "dagfeed": { "kaarten": 218, "kandidaatIds": ["7moibxwa", "3ee6xnki", "ajdp7jt4"] },
+          "homeVolledigMobiel": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "homeVolledigDesktop": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "nederland": { "kaarten": 57, "kandidaatIds": ["3ee6xnki", "ajdp7jt4"] }
+        }
+      }
+    },
+    {
+      "naam": "3112-2230",
+      "openbaar": {
+        "gegenereerd": "2026-12-31T21:30:13.759Z",
+        "oppervlakken": {
+          "dagfeed": { "kaarten": 212, "kandidaatIds": ["7moibxwa", "3ee6xnki", "ajdp7jt4"] },
+          "homeVolledigMobiel": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "homeVolledigDesktop": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "nederland": { "kaarten": 52, "kandidaatIds": ["3ee6xnki", "ajdp7jt4"] }
+        }
+      },
+      "uur": {
+        "gegenereerd": "2026-12-31T21:30:13.759Z",
+        "oppervlakken": {
+          "dagfeed": { "kaarten": 213, "kandidaatIds": ["7moibxwa", "3ee6xnki", "ajdp7jt4"] },
+          "homeVolledigMobiel": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "homeVolledigDesktop": { "kaarten": 28, "kandidaatIds": ["ajdp7jt4"] },
+          "nederland": { "kaarten": 53, "kandidaatIds": ["3ee6xnki", "ajdp7jt4"] }
+        }
+      }
+    }
+  ]
+}

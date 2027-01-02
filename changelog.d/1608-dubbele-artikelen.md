@@ -1,1 +1,1 @@
-- Leg de meting van dubbele nieuwsfeiten, de oorzaken en het voorstel voor dagelijkse bewaking vast (#1608).
+- Leg de meting van dubbele nieuwsfeiten, de oorzaken en het voorstel voor dagelijkse bewaking vast. Onderbouw de meting met gecontroleerde voorbeelden en een manifest van gekoppelde openbare en KV-opnamen (#1608).

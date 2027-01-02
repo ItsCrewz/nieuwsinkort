@@ -4,10 +4,11 @@ Dezelfde bankuitval bleef op 29 december 2026 in alle zes onderzochte openbare o
 
 ## Meting
 
-De tabel telt per opname en per oppervlak de overbodige kaarten. Van een herkende groep met drie kaarten zijn er twee overbodig. De noemer is het aantal kaarten in dat oppervlak. Dezelfde groep kan in verschillende opnamen terugkomen. De meettijden zijn Amsterdams. De telling komt uit [het dagrapport](dagrapport.md), dat op deze opnamen mobiel en desktop gelijk telt.
+De tabel toont de automatische indicatie uit [het dagrapport](dagrapport.md). Van een herkende groep met drie kaarten telt de detector er twee als overbodig. De noemer is het aantal kaarten na clientvalidatie en selectie voor dat oppervlak. Dezelfde groep kan in verschillende opnamen terugkomen. De meettijden zijn Amsterdams. Home volledig telt op deze opnamen mobiel en desktop gelijk.
 
 | Dag en tijd | Openbare dagfeed | Home volledig | Nederland | KV `uur` van dezelfde generatie |
 | --- | ---: | ---: | ---: | ---: |
+| 25 dec. 11.15 | 0/168 | 0/28 | 0/63 | onbekend |
 | 29 dec. 11.00 | 4/169 | 1/28 | 2/61 | onbekend |
 | 29 dec. 11.30 | 6/197 | 1/28 | 3/66 | onbekend |
 | 29 dec. 14.15 | 5/229 | 2/28 | 3/82 | onbekend |
@@ -23,9 +24,25 @@ De tabel telt per opname en per oppervlak de overbodige kaarten. Van een herkend
 | 1 jan. 2027, 09.00 | 0/85 | 0/28 | 0/37 | onbekend |
 | 2 jan. 2027, 08.00 | 0/55 | 0/28 | 0/22 | onbekend |
 
-De oudere titelmeting vond in alle rijen nul dubbelen. Ook de nieuwe teller heeft blinde vlekken. In de [gelabelde opname van 25 december](../tests/fixtures/joey/dagontdubbel-2512.json) staan negen paren op 179 invoerkaarten, terwijl het dagrapport nul dubbelen meldt op de 168 kaarten die na de clientvalidatie overblijven. De tabel biedt waarnemingen, met een teller die vooral op bankgevallen is afgesteld. Voor 30 december en voor de overige uren is het aandeel onbekend. Nul treffers op 1 en 2 januari bewijzen geen dagpercentage. Het incidentoverzicht met ASN-maatregelen wordt op 31 december als derde lid geteld. De twee specifiek op NIBC gerichte kaarten vormen het duidelijke dubbel. Het overzicht heeft ook een eigen nieuwsfeit over ASN, waardoor samenvoegen zonder behoud van die inhoud fout kan zijn.
+De oudere titelmeting vond in alle rijen nul dubbelen. De nieuwe detector is vooral op bankgevallen afgesteld. Voor 30 december en voor de overige uren is het aandeel onbekend. Nul treffers op 1 en 2 januari geven geen uitsluitsel over het dagpercentage.
 
-De opnamen van 29 december komen uit eerder opgeslagen openbare responsen, waaronder de [reproduceerbare fixtures van 11.30 en 17.45](../tests/fixtures/1616/manifest-2912.json). Voor 31 december en 1 januari zijn lokale exports van `/data.json` gebruikt. De opname van 2 januari is rechtstreeks van de site gelezen. De drie KV-opnamen zijn lokale exports van `uur` en hebben dezelfde generatietijd als de betreffende openbare respons. De dubbele koppen en ID’s staan al in die exports. De API-weergave telt één kaart minder per opname, terwijl de dubbelgroep gelijk blijft. Live KV lezen is geweigerd door Cloudflare. Er kwamen geen passende historische `data-vooraf`-exports beschikbaar. De twee KV-sleutels worden tijdens het publiceren overschreven ([run-opslaan.ts:101](../worker/src/run-opslaan.ts)). Door het dagrapport ook op een opgeslagen `uur`-export als invoer te draaien, is de kaarttelling afzonderlijk te controleren. Voor de openbare respons geldt het werkelijke meetmoment of, bij exports zonder vastgelegde meettijd, de gerapporteerde generatietijd.
+De opnamen van 29 december komen uit eerder opgeslagen openbare responsen, waaronder de [fixtures van 11.30 en 17.45](../tests/fixtures/1616/manifest-2912.json). Voor 31 december en 1 januari zijn lokale exports van `/data.json` gebruikt. De opname van 2 januari is rechtstreeks van de site gelezen. Het [geschoonde manifest van 31 december](../tests/fixtures/1616/manifest-3112-1608.json) bewaart voor de drie openbare en KV-opnamen de generatietijden, noemers, kandidaat-ID’s per oppervlak, bronlabels en kaartinhoud van de kandidaten. De regressietest reproduceert de tellers met die kaartinhoud en toetst ze tegen de vastgelegde noemers. De noemers komen uit het dagrapport op de volledige exports. De openbare dagfeed telt telkens één kaart minder dan `uur`.
+
+Live KV lezen is geweigerd door Cloudflare. Passende historische `data-vooraf`-exports ontbraken. De twee KV-sleutels worden tijdens het publiceren overschreven ([run-opslaan.ts:101](../worker/src/run-opslaan.ts)). Voor de openbare respons geldt het werkelijke meetmoment of, bij exports zonder vastgelegde meettijd, de gerapporteerde generatietijd.
+
+### Gecontroleerde steekproef
+
+De steekproef gebruikt de bestaande labels van 25 december en de automatische kandidaatgroepen uit twee latere opnamen. Per groep vergelijken we de concrete gebeurtenis en de getroffen dienst of het gevolg aan de hand van kop en beschikbare kaarttekst. Een groep draagt één overbodige kaart per bevestigd extra lid bij. Een onbesliste kaart heeft onvoldoende bewijs voor samenvoeging zonder verlies van een eigen nieuwsfeit. De aantallen gelden voor de beoordeelde groepen in deze opnamen en geven een ondergrens voor de hele dagfeed.
+
+| Openbare opname | Bevestigde groepen | Bevestigde overbodige kaarten | Onbesliste kaarten |
+| --- | ---: | ---: | ---: |
+| 25 dec. 11.15 | 9 | 17/168 | 0 |
+| 29 dec. 17.45 | 2 | 4/171 | 0 |
+| 31 dec. 22.00 | 1 | 1/214 | 1 |
+
+- **25 december.** De [gelabelde opname](../tests/fixtures/joey/dagontdubbel-2512.json) bevat negen groepen met 19 overbodige kaarten op 179 invoerkaarten. Twee groepsleden vallen weg bij de client, waardoor alle negen groepen samen 17 overbodige kaarten overhouden. De detector vindt er nul.
+- **29 december.** De uitval bij de drie banken en de latere uitkeringen door het BNG-incident vormen elk een groep van drie kaarten. Op heel Home is één kaart overbodig (zowel mobiel als desktop). In Nederland zijn er drie overbodig, verdeeld over beide groepen.
+- **31 december.** De specifieke kaarten van Security.nl en NU.nl bevestigen één dubbel over de sluiting van de NIBC-spaartoegang. Het overzicht telt als één onbesliste kaart omdat het ook eigen nieuws over ASN bevat. Home toont alleen dat overzicht. Nederland toont de NU.nl-kaart en het overzicht. Daar staat dus nul bevestigd dubbel en één onbesliste koppeling, terwijl de detector één kaart als overbodig telt. De drie gekoppelde avondopnamen hebben dezelfde kandidaatleden en beoordeling in de openbare dagfeed en in `uur`.
 
 ### Gemeten patronen en bronnen
 
