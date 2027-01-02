@@ -1,1 +1,1 @@
-- Leg de oorzaken van ontbrekende artikeltekst vast, met een tweede productiemeting per bron en een vergelijking van mogelijke vervolgstappen.
+- Leg de oorzaken van ontbrekende artikeltekst vast, met een momentopname van de productiecache per bron en een vergelijking van mogelijke vervolgstappen.
