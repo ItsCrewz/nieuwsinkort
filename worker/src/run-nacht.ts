@@ -1,3 +1,4 @@
+import { ARTIKEL_SEO, versieerArtikelen, type ArtikelSeo } from "./artikel-seo";
 import { linkId } from "../../src/artikelid";
 import { ams } from "../../src/tijd";
 import { dataVerouderd } from "../../src/vandaag";
@@ -100,13 +101,17 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
   const gewijzigd = items.filter((i, idx) => i !== uur.items[idx]).length;
   if (gewijzigd) {
     const linkkaartBronnen = Object.fromEntries(items.filter((i) => i.alleenLink && uur.linkkaartBronnen?.[i.id]).map((i) => [i.id, uur.linkkaartBronnen![i.id]]));
-    const uit = { ...uur, items, linkkaartBronnen };
+    const dag = ams(Date.parse(uur.gegenereerd)).iso;
+    const vorigeSeo = await opslag.get<ArtikelSeo>(ARTIKEL_SEO);
+    const seo = versieerArtikelen(items, dag, now, vorigeSeo, uur.items);
+    const uit = { ...uur, items: seo.items, linkkaartBronnen };
     const max = publiceerInterval(await leesKvDag(opslag, U));
     const h = await uurHash(uit);
     if (moetPubliceren(ks.uur, h, now, max)) {
       const stand = { h, at: now };
       await bewaarKvStand(opslag, { "uur-nacht": stand });
       await env.NIEUWS.put("uur", JSON.stringify(uit));
+      if (seo.veranderd) await opslag.put(ARTIKEL_SEO, seo.stand).catch(() => console.error("artikelmetadata opslaan mislukt"));
       ks.uur = stand;
       await bewaarKvStand(opslag, { uur: ks.uur });
       await herstelDataVooraf(c, uit, ks);

@@ -1,0 +1,1 @@
+- De voorpagina linkt ook zonder JavaScript naar de eigen artikelpagina’s. Een gewijzigd artikel houdt zijn vaste URL en oorspronkelijke publicatietijd. Alleen inhoudelijke wijzigingen krijgen een nieuwe wijzigingstijd.

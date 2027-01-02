@@ -30,10 +30,10 @@ assert.ok(html.includes("<p>Meer uitleg</p>") && html.includes("<li>Punt een</li
 const zonder = berichtHtml(sjabloon, { ...item, beelden: undefined }, dag);
 assert.ok(!zonder.includes("media/beeld"), "nooit een uitgeversfoto als og:image");
 
-const xml = sitemap([item, { ...ander, ruw: true }, { ...ander, cat: "politiek" }], dag, "2026-11-04T10:00:00.000Z");
+const xml = sitemap([item, { ...ander, ruw: true }, { ...ander, cat: "politiek" }], dag);
 assert.ok(xml.includes(`<loc>https://nieuwsinkort.nl${artikelPad(item, dag)}</loc><lastmod>2026-11-04T10:00:00.000Z</lastmod>`));
 assert.equal((xml.match(/<url>/g) || []).length, 5, "4 vaste pagina's + 1 indexeerbaar artikel");
-const dubbel = sitemap([{ ...item, id: "aaaaaaaa" }, { ...ander, id: "aaaaaaaa" }, { ...ander, id: "bbbbbbbb", kop: "Uniek" }], dag, "2026-11-04T10:00:00.000Z");
+const dubbel = sitemap([{ ...item, id: "aaaaaaaa" }, { ...ander, id: "aaaaaaaa" }, { ...ander, id: "bbbbbbbb", kop: "Uniek" }], dag);
 assert.ok(!dubbel.includes("aaaaaaaa") && dubbel.includes("bbbbbbbb"), "dubbele id's niet in sitemap");
 const env = (gegenereerd: string) => ({ ASSETS: { fetch: async () => Response.json({}) }, NIEUWS: { get: async () => `${dag}\ntag\n${JSON.stringify({ gegenereerd, items: [item] })}` } });
 const origineel = Date.now; Date.now = () => t0;

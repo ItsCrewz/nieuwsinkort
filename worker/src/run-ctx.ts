@@ -23,6 +23,7 @@ export interface RunCtx {
   tel: Tel;
   geplandTijd: number | undefined;
   nacht?: boolean;
+  vorigUur?: import("./samenvat-wachtrij").Uur | null;
   linkkaartBronnen?: NonNullable<import("./samenvat-wachtrij").Uur["linkkaartBronnen"]>;
   linkkaarten?: import("./samenvat-wachtrij").Linkkaarten;
   bewaardeBerichten?: Map<Cluster, WachtrijBericht>;

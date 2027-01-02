@@ -1,11 +1,11 @@
 // Nette bericht-URL's in de app (#1611): een geopend bericht staat op /bericht/<dag>/<id>-<slug> (History API, zonder hash).
 // Rubrieken en andere weergaven blijven hashroutes op /. Oudere bewaarde berichten houden hun #/bericht/-link, omdat de
 // serverpagina van een verlopen dag naar de voorpagina doorstuurt en de lokale kopie dan niet meer bereikbaar zou zijn.
-import { artikelId, artikelPad, parsePad } from "./artikelid";
+import { artikelId, artikelPad, parsePad, vindArtikel } from "./artikelid";
 import { itemKey } from "./nieuws-hulp";
 import { ams } from "./tijd";
 
-type ItemLike = { id?: string; kop: string; bronnen?: { href: string }[] };
+type ItemLike = { id?: string; slug?: string; kop: string; bronnen?: { href: string }[] };
 const paden = new Map<string, string>();
 let dagVanData = "";
 let laatsteItems: ItemLike[] | undefined;
@@ -72,23 +72,28 @@ export function verlaatBerichtPadVoorHash(hash: string): boolean {
   return true;
 }
 
+function padVanOudeSleutel(id: string): string | undefined {
+  const vast = paden.get(id);
+  if (vast || !laatsteItems) return vast;
+  const item = vindArtikel(laatsteItems, id);
+  return item && paden.get(artikelId(item));
+}
+
 // Oude /#/bericht/<id>-links: vervang door de nette URL als het bericht van de huidige dag is.
 export function stuurOudeBerichtlinkDoor(): boolean {
-  // Ook /bericht/<oud>#/bericht/<ander> of /bericht/<oud>#/bewaard: de hashroute wint en het pad gaat terug naar /.
-  if (isBerichtPad() && window.location.hash && window.location.hash !== "#" && window.location.hash !== "#/") {
-    const ander = oudeBerichtIdUitHash(window.location.hash);
-    const doel = ander ? paden.get(ander) : undefined;
-    if (doel) window.history.replaceState(window.history.state, "", `${doel}${window.location.search}`);
-    else if (ander && ander === parsePad(window.location.pathname)?.id) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
-    else window.history.replaceState(window.history.state, "", `/${window.location.search}${window.location.hash}`);
+  const { pathname, search, hash } = window.location;
+  const { history } = window;
+  const id = oudeBerichtIdUitHash(hash);
+  const doel = id && padVanOudeSleutel(id);
+  // Een hash vanaf een artikel krijgt voorrang, ook bij een wissel naar een rubriek.
+  const huidig = hash && hash !== "#" && hash !== "#/" && parsePad(pathname);
+  if (huidig) {
+    const pad = doel || (id === huidig.id ? pathname : "");
+    history.replaceState(history.state, "", pad ? pad + search : "/" + search + hash);
     return true;
   }
-  if (window.location.pathname !== "/" || !window.location.hash.startsWith("#/bericht/")) return false;
-  let id: string;
-  try { id = decodeURIComponent(window.location.hash.slice(10)); } catch { return false; }
-  const pad = paden.get(id);
-  if (!pad) return false;
-  window.history.replaceState(window.history.state, "", `${pad}${window.location.search}`);
+  if (pathname !== "/" || !doel) return false;
+  history.replaceState(history.state, "", doel + search);
   return true;
 }
 

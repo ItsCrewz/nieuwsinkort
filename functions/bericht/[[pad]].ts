@@ -1,6 +1,6 @@
 import { maakOgPng } from "../../src/og/beeldkaart";
 import { alsHead } from "../../src/head";
-import { artikelId, artikelPad, heeftArtikelId, linkId, oudeLinkId, parsePad } from "../../src/artikelid";
+import { artikelId, artikelPad, heeftArtikelId, parsePad, vindArtikel } from "../../src/artikelid";
 import { indexeerbaar } from "../../src/indexeerbaar";
 import { berichtHtml } from "../../src/berichthtml";
 import { dagdataEdge, etag } from "../../src/dagdata";
@@ -46,9 +46,7 @@ async function ogBeeld(ctx: Ctx, m: RegExpExecArray): Promise<Response> {
     if (!data.ok) return ogTerugval(env, u.origin);
     const d = await data.json() as { gegenereerd?: string; items?: Bericht[] };
     if (!d || typeof d.gegenereerd !== "string" || !Array.isArray(d.items) || ams(Date.parse(d.gegenereerd)).iso !== dag) return ogTerugval(env, u.origin);
-    const exact = d.items.filter((i) => artikelId(i) === id);
-    const matches = exact.length ? exact : d.items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === id || oudeLinkId(b.href) === id));
-    item = matches.length === 1 ? matches[0] : undefined;
+    item = vindArtikel(d.items, id);
   } catch { console.error("og: dagdata laden mislukt"); return ogTerugval(env, u.origin); }
   if (!publiceerbaar(item) || !item.kop) return ogTerugval(env, u.origin);
   const canoniek = `${artikelPad(item, dag)}/og.png`;
@@ -91,15 +89,12 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   } catch { console.error("bericht: dagdata laden mislukt"); return tijdelijk(); }
   if (!dag || typeof dag.gegenereerd !== "string" || !Number.isFinite(Date.parse(dag.gegenereerd)) || !Array.isArray(dag.items) || ams(Date.parse(dag.gegenereerd)).iso !== pad.dag) return tijdelijk();
   const items = dag.items;
-  // Een pad-id is nooit leeg, dus een bericht zonder id en bron matcht hier nooit en gaat naar /.
-  const exact = items.filter((i) => artikelId(i) === pad.id);
-  const matches = exact.length ? exact : items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === pad.id || oudeLinkId(b.href) === pad.id));
-  const item = matches.length === 1 ? matches[0] : undefined;
+  const item = vindArtikel(items, pad.id);
   if (!publiceerbaar(item)) return redirect(302, "/", "no-store");
   const canoniek = artikelPad(item, pad.dag);
   if (u.pathname !== canoniek) return redirect(301, `${canoniek}${u.search}`, "no-store");
   // Hergebruik HTML alleen als de gedeelde dagdata nog dezelfde versie heeft.
-  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1669-1683&dag=${encodeURIComponent(dagTag)}`) : null;
+  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1601&dag=${encodeURIComponent(dagTag)}`) : null;
   const bestaand = sleutel && await cache?.match(sleutel).catch(() => undefined);
   const naarClient = (r: Response) => {
     const headers = new Headers(r.headers);

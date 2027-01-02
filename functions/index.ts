@@ -16,7 +16,7 @@ async function buildSleutel(assets: Env["ASSETS"], origin: string): Promise<Requ
     const { commit, datum } = await begrens(lees(), wacht.asset, () => afbreken.abort());
     if (typeof commit !== "string" || !/^[a-f0-9]{40}$/.test(commit)
       || typeof datum !== "string" || !Number.isFinite(Date.parse(datum))) return;
-    return new Request(`${origin}/?_home=1606-${commit}-${Date.parse(datum)}`);
+    return new Request(`${origin}/?_home=1601-${commit}-${Date.parse(datum)}`);
   } catch {
     // Zonder versiegegevens is opnieuw renderen veiliger dan een gedeelde sleutel.
     return;

@@ -31,5 +31,5 @@ t("links naar /contact in de voettekst en op /over", () => {
     assert.ok(h.includes('href="/contact"'));
 });
 t("sitemap bevat /contact", () => {
-  assert.match(sitemap([], "2026-12-29", "2026-12-29T10:00:00.000Z"), /<loc>https:\/\/nieuwsinkort\.nl\/contact<\/loc>/);
+  assert.match(sitemap([], "2026-12-29"), /<loc>https:\/\/nieuwsinkort\.nl\/contact<\/loc>/);
 });
