@@ -1,5 +1,6 @@
 // #1653: volledige Runner-runs. Een bericht valt uit de feed; de gepubliceerde kaart blijft, zonder nieuwe AI-aanroep.
 import assert from "node:assert/strict";
+import { dagdata } from "../../src/dagdata";
 import { Runner } from "../../worker/src/index";
 import heeswijk from "./fixtures/1683-heeswijk-dinther.json";
 
@@ -61,11 +62,22 @@ try {
 
   // KV loopt achter (geen of een oudere versie): niet publiceren, anders is de kaart weg
   nu += 15 * 60e3;
-  const laatste = kv.get("uur");
+  const laatste = kv.get("uur"), vooraf = kv.get("data-vooraf");
+  assert.ok(vooraf?.includes(eerste.id));
+  const publiek = async () => {
+    const res = await dagdata({ request: new Request("https://nieuwsinkort.example/data.json"), env: {
+      NIEUWS: { get: (k: string, o: { type: string }) => env.NIEUWS.get(k, o.type) },
+      ASSETS: { fetch: async () => Response.json({ gegenereerd: new Date(start - 6 * 3600e3).toISOString(), items: [], filmpjes: [] }) },
+    } } as any);
+    return ((await res.json()) as any).items.map((i: any) => i.id);
+  };
   for (const tekst of [null, JSON.stringify({ gegenereerd: new Date(start - kwartier).toISOString(), items: [], filmpjes: [] })]) {
     oudeLezing = { tekst };
     assert.deepEqual((await draai()).items.map((i: any) => i.id), [eerste.id]);
     assert.equal(kv.get("uur"), laatste);
+    assert.equal(kv.get("data-vooraf"), vooraf);
+    assert.deepEqual(await publiek(), [eerste.id]);
+    nu += 15 * 60e3; // voorbij de publicatierem: zonder de blokkade zou de oude versie nu data-vooraf vullen
   }
   oudeLezing = null;
 

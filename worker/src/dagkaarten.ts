@@ -8,7 +8,7 @@ import { magPubliceren, schoonPubItem } from "../../src/publicatie";
 import { ams } from "../../src/tijd";
 import { zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { normLink, sim, toks } from "./cluster";
-import { broncontrole } from "./dagcontrole";
+import { broncontrole, type Controle } from "./dagcontrole";
 import { verouderd, type KvStand } from "./opslag";
 import type { RunCtx } from "./run-ctx";
 import { hash } from "./state";
@@ -22,7 +22,8 @@ const links = (i: any): string[] => (Array.isArray(i?.bronnen) ? i.bronnen : [])
 const bewaarbaar = (i: any) => i?.geverifieerd === true && !i.alleenLink && !i.ingetrokken && !i.officieel && !openKaart(i) && !aparteKaart(i)
   && links(i).length > 0 && !i.bronnen.some((b: any) => alleenTekst(b.href)) && magPubliceren(i);
 
-/** Ruimer dan de gewone ontdubbeling: liever een oude kaart missen dan hetzelfde nieuwsfeit twee keer tonen. */
+/** Iets ruimer dan de gewone ontdubbeling (die verbindt vanaf 0,9), maar altijd met bewijs uit de kop:
+ *  woorden in de uitleg alleen (storing, bank, e-mail) verbinden ook verschillende nieuwsfeiten. */
 export function misschienZelfde(kaarten: any[]) {
   const dag = dagVergelijker(kaarten), botsen = dagFeitenVergelijker(kaarten);
   const tok = new Map<any, { kop: Set<string>; vol: Set<string> }>();
@@ -32,7 +33,9 @@ export function misschienZelfde(kaarten: any[]) {
     // Een veto (andere deelnemers, plaats, bedrag, uitslag…) gaat vóór elke ruime woordovereenkomst.
     if (botsen(a, b)) return false;
     const kop = sim(van(a).kop, van(b).kop), vol = sim(van(a).vol, van(b).vol);
-    return kop.n >= 3 && kop.j >= 0.4 || vol.n >= 4 && vol.j >= 0.2 || dag(a, b) >= 0.5 || zelfdeVerhaal(verhaal(a), verhaal(b));
+    if (kop.n >= 3 && kop.j >= 0.4 || kop.n >= 2 && vol.n >= 4 && vol.j >= 0.2) return true;
+    const score = dag(a, b);
+    return score >= 0.9 || score >= 0.5 && kop.n >= 3 || zelfdeVerhaal(verhaal(a), verhaal(b));
   };
 }
 
@@ -67,10 +70,16 @@ function ingehaald(c: RunCtx) {
 
 export async function dagkaarten(c: RunCtx): Promise<void> {
   const vorig = c.vorigUur as any;
+  const feeds = feedTeksten(c), bekend = new Set(c.srcFeeds.map((f) => f.s.naam));
+  const teControleren = (i: any): Controle[] => i.bronnen.filter((b: any) => bekend.has(b.site));
+  // Een verse kaart zonder enig feedbericht komt uit de samenvatwachtrij (gecachete samenvatting): ook die controleren bij de bron.
+  const uitFeed: any[] = c.items.filter((i) => bewaarbaar(i) && !links(i).some((l) => feeds.has(l)));
   const vandaag = (t: unknown) => typeof t === "number" && Number.isFinite(t) && ams(t).iso === c.A.iso;
-  if (!vorig || !Array.isArray(vorig.items) || !vandaag(Date.parse(vorig.gegenereerd))) return;
+  const dagstand = !!vorig && Array.isArray(vorig.items) && vandaag(Date.parse(vorig.gegenereerd));
 
-  const vervangen = new Map<string, DagVervangen>((Array.isArray(vorig.dagVervangen) ? vorig.dagVervangen : []).map((v: DagVervangen) => [v.id, v]));
+  const vervangen = new Map<string, DagVervangen>((dagstand && Array.isArray(vorig.dagVervangen) ? vorig.dagVervangen : []).map((v: DagVervangen) => [v.id, v]));
+  // Nog in de feed: de eerste controle legt dan vast hoe de pagina er bij publicatie uitziet.
+  const inFeed = c.items.filter((i) => bewaarbaar(i) && !uitFeed.includes(i)).flatMap(teControleren);
   const ids = new Set(c.items.map((i) => i.id));
   const aanwezig: any[] = [...c.items, ...(c.statItems || [])];
   const dragers = new Map<string, any>();
@@ -80,13 +89,22 @@ export async function dagkaarten(c: RunCtx): Promise<void> {
     const drager = k.c.map((b) => dragers.get(normLink(b.href))).find(Boolean);
     if (drager) for (const b of k.c) dragers.set(normLink(b.href), drager);
   }
-  const oud: any[] = vorig.items.filter((i: any) => i?.id && !ids.has(i.id) && vandaag(i.t) && bewaarbaar(i));
+  const oud: any[] = dagstand ? vorig.items.filter((i: any) => i?.id && !ids.has(i.id) && vandaag(i.t) && bewaarbaar(i)) : [];
   const zelfde = misschienZelfde([...aanwezig, ...oud]);
-  const feeds = feedTeksten(c), herzien = ingehaald(c);
-  const bekend = new Set(c.srcFeeds.map((f) => f.s.naam));
+  const herzien = ingehaald(c);
   const terug: any[] = [];
   // Buiten de feed ziet de Worker een correctie of verwijdering alleen op de artikelpagina zelf.
-  const weg = await broncontrole(c, oud.flatMap((i) => links(i).some((l) => dragers.has(l)) ? [] : i.bronnen.filter((b: any) => bekend.has(b.site)).map((b: any) => b.href)));
+  const buitenFeed = [...uitFeed, ...oud.filter((i) => !links(i).some((l) => dragers.has(l)))].flatMap(teControleren);
+  const weg = await broncontrole(c, buitenFeed, inFeed);
+  for (const i of uitFeed) {
+    const reden = links(i).map((l) => weg.get(l)).find(Boolean);
+    if (!reden) continue;
+    c.items.splice(c.items.indexOf(i), 1);
+    aanwezig.splice(aanwezig.indexOf(i), 1);
+    for (const l of links(i)) dragers.delete(l);
+    ids.delete(i.id);
+    vervangen.set(i.id, { id: i.id, reden, naar: [] });
+  }
   // Meeste bronnen eerst: van twee oude kaarten over hetzelfde feit blijft de volledigste.
   for (const i of [...oud].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t)) {
     const eigen = links(i);

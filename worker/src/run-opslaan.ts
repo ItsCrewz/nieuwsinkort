@@ -76,12 +76,14 @@ export async function kvOpslaan(c: RunCtx) {
     const kvDag = await leesKvDag(opslag, U), pubInt = publiceerInterval(kvDag);
     // Zonder actuele vorige `uur` of `meer` zou publiceren de bewaarde kaarten van vandaag wissen (#1653): de volgende run probeert het opnieuw.
     const schrijfUur = !c.publicatieOverslaan && moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
-    // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
+    // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag.
+    // Is de vorige `uur` niet actueel te lezen, dan ook geen data-vooraf: die gaat in /data.json voor en zou bewaarde kaarten missen (#1653).
     let voorafNieuw: { h: string; waarde: string } | null = null;
-    if (stat) {
+    if (stat && !c.publicatieOverslaan) {
       try {
         const sv = await env.NIEUWS.get("sv-klaar", "json");
-        const H: any = schrijfUur ? out : await env.NIEUWS.get("uur", "json");
+        // De lezing uit het begin van de run is op achterlopen getoetst; een tweede lezing niet.
+        const H: any = schrijfUur ? out : c.vorigUur ? { ...c.vorigUur } : await env.NIEUWS.get("uur", "json");
         if (Array.isArray(H?.items)) H.items = H.items.filter((i: any) => !isWeigering(i));
         if (H) {
           const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body), h = `${A.iso}|${await etag(zonderOphaaltijd(await berekenBody(zonderGisteren(stat), zonderGisteren(H), sv, Date.now())))}`;

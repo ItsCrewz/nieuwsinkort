@@ -173,3 +173,69 @@ test("het dagrapport leest de redenen uit uur ook bij een respons uit data-voora
   const m = meetVandaag("1745", nu, data, { uur: JSON.stringify(uur), "data-vooraf": JSON.stringify(data), statisch: null }, middag.items, historie, new Map(), "data-vooraf");
   assert.match(m.sindsVorige!.respons.verschillen.find((v) => v.id === weg.id)!.reden, /^Worker: zelfde verhaal/);
 });
+
+test("woorden in de uitleg alleen voegen verschillende nieuwsfeiten niet samen", async () => {
+  const c = ctx();
+  await dagkaarten(c);
+  assert.ok(heeft(c, "cwvpmv1s"));
+  assert.ok(heeft(c, "alun5j1l"), "spaargeld bij Ayvens en NIBC is iets anders dan vertraagde betalingen in Haarlem");
+  assert.ok(heeft(c, "7835gnb2"), "twee oproepen met een e-mailadres");
+  assert.ok(heeft(c, "53a672v7"), "de aanval is iets anders dan de reacties erop");
+});
+
+const metBron = (ft: string) => {
+  const k = ruil();
+  k.bronnen = [{ ...k.bronnen[0], ft, fd: "Rusland en Oekra\u00efne hebben opnieuw gevangenen geruild, melden beide landen." }];
+  return k;
+};
+function paginas(c: RunCtx, opslag: Map<string, unknown>, antwoord: { status: number; text: string }, gevraagd: string[] = []) {
+  c.opslag = { get: async (s: string) => structuredClone(opslag.get(s)), put: async (s: string, v: unknown) => { opslag.set(s, v); } } as any;
+  (c.env as any).FETCHER = { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: RequestInit) =>
+    Response.json(JSON.parse(String(init.body)).jobs.map((j: any) => { gevraagd.push(j.url); return { url: j.url, ...antwoord }; })) }) };
+}
+const pagina = (titel: string) => ({ status: 200, text: JSON.stringify([titel, "Andere uitleg", "/artikel"]) });
+
+test("een correctie v\u00f3\u00f3r de eerste paginacontrole blijft niet staan", async () => {
+  const proef = async (titel: string) => {
+    const c = ctx({ items: [], vorig: vorigMet(metBron("Rusland en Oekra\u00efne ruilen gevangenen")) });
+    paginas(c, new Map(), pagina(titel));
+    await dagkaarten(c);
+    return c.items.length;
+  };
+  assert.equal(await proef("Rectificatie: geen gevangenenruil"), 0);
+  assert.equal(await proef("Toch geen gevangenen geruild"), 0);
+  assert.equal(await proef("Rusland en Oekra&iuml;ne ruilen gevangenen | NOS"), 1);
+});
+
+test("zolang de kaart in de feed staat wordt het uitgangspunt vastgelegd", async () => {
+  const opslag = new Map<string, unknown>(), gevraagd: string[] = [];
+  const k = metBron("Kop in de feed");
+  const draai = async (items: any[], entries: any[], titel: string) => {
+    const c = ctx({ items, vorig: vorigMet(kopie(k)), entries });
+    paginas(c, opslag, pagina(titel), gevraagd);
+    await dagkaarten(c);
+    return c.items.length;
+  };
+  const entries = [{ l: k.bronnen[0].href, t: "Kop in de feed", s: k.bronnen[0].fd }];
+  // de paginakop wijkt af van de feedkop: dat mag zolang de pagina zelf gelijk blijft
+  await draai([kopie(k)], entries, "Paginakop");
+  await draai([kopie(k)], entries, "Paginakop");
+  assert.equal(gevraagd.length, 1, "\u00e9\u00e9n uitgangspunt per feedtekst");
+  assert.equal(await draai([], [], "Paginakop"), 1);
+});
+
+test("een kaart uit de samenvatwachtrij wordt ook bij de bron gecontroleerd", async () => {
+  for (const status of [404, 410]) {
+    const k = metBron("Kop in de feed");
+    const c = ctx({ items: [kopie(k)], vorig: vorigMet(kopie(k)) });
+    paginas(c, new Map(), { status, text: "" });
+    await dagkaarten(c);
+    assert.equal(heeft(c, k.id), false);
+    assert.equal(reden(c, k.id), "artikel verwijderd bij de bron");
+  }
+  // ook zonder bruikbare vorige publicatie
+  const c = ctx({ items: [metBron("Kop in de feed")], vorig: { gegenereerd: "2026-12-28T20:00:00Z", items: [] }, bronnen: ruil().bronnen.map((b: any) => b.site) });
+  paginas(c, new Map(), { status: 410, text: "" });
+  await dagkaarten(c);
+  assert.deepEqual(c.items, []);
+});

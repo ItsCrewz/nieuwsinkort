@@ -4,6 +4,7 @@
   "kv:run-status": "2831078388038399",
   "kv:state": "d5b528e4bf6f0524",
   "kv:uur": "cef37829a1d69460",
+  "do:dagcheck": "d2de08cc2d0f9472",
   "do:filmgroep": "f610fc5fb547ed85",
   "do:kvDag": "14d1846d5a56055f",
   "do:kvstand": "25eee32cfa8322fb",
@@ -56,11 +57,11 @@
   "do:tc:https://x.com/RTLnieuws": "09c5cd81a525a2d9",
   "do:tc:https://x.com/nhnieuws": "63540e12e0cd1c95",
   "do:tc:https://x.com/telegraaf": "acd17abb7b4e95cc",
-  "do:tellers": "d8d9e8e576639100",
+  "do:tellers": "3ead6c2edda789b0",
   "do:video-moment:filmpjes": "def3ad8e310e3923",
   "do:vooraf": "97d01564dae76633",
   "do:vorigeRunStart": "3caf101b00638e65",
-  "antwoord0": "5af7ca2624730727",
+  "antwoord0": "4a8a34973682d5bf",
   "antwoord1": "2829d61c0eb98cac",
   "aiAanroepen": "88476c198352911a"
 }
