@@ -89,7 +89,7 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
       <div className={`fcol${p?.kind === "youtube" && playable ? " yt-slide" : ""}`}>
         {playable && mount ? (
           p!.kind === "youtube" ? (
-            <YouTubePlayer {...props} id={ytId!} vangnet={ytVangnet} setVangnet={setVangnet} onYtFout={ytFout} onYtSpeelt={onYtSpeelt} />
+            <YouTubePlayer {...props} id={ytId!} vangnet={ytVangnet} setVangnet={setVangnet} onYtFout={ytFout} onYtSpeelt={onYtSpeelt} onTap={onTap} />
           ) : (
             <NativePlayer {...props} kind={p!.kind} src={p!.src} pool={pool} slot={slotVan(i)} />
           )

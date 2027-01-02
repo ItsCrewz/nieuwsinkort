@@ -48,9 +48,10 @@ t("terugvegen: pauze en daarna snelle veeg sluit, even lang langzaam niet", () =
 t("terugvegen: snel maar onder FLICK_MIN of stilgehouden vinger sluit niet", () => {
   const kort = [{ dx: 0, t: 0 }, { dx: 30, t: 40 }];
   assert.equal(sluit(30, 390, 40, recenteSnelheid(kort, 45)), false);
-  const stil = [{ dx: 0, t: 0 }, { dx: 80, t: 50 }];
-  assert.equal(recenteSnelheid(stil, 400), undefined);
-  assert.equal(sluit(80, 390, 400, recenteSnelheid(stil, 400)), false);
+  const stil = [{ dx: 0, t: 0 }, { dx: 100, t: 50 }];
+  assert.equal(sluit(100, 390, 50, recenteSnelheid(stil, 50)), true);
+  assert.equal(sluit(100, 390, 165, recenteSnelheid(stil, 165)), false);
+  assert.equal(sluit(120, 390, 165, recenteSnelheid(stil, 165)), true);
 });
 
 t("terugvegen: eindAfstand brengt het artikel voorbij de rechterrand", () => {

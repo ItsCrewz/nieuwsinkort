@@ -18,6 +18,8 @@ De mobiele browserproef `e2e/pinch-zoom-1462.spec.mjs` controleert de berekende 
 
 Terugvegen in een artikel (#583) staat in `e2e/terugvegen.spec.mjs`: iPhone-emulatie met aanraakgebeurtenissen, vaste tijd en geblokkeerde externe verzoeken. De test controleert ook herstel van de feedpositie, korte en verticale gebaren en reduced motion. Draai lokaal met `PW_CHROME=/usr/bin/google-chrome npx playwright test e2e/terugvegen.spec.mjs --project=chromium` (of laat `PW_CHROME` weg voor de geïnstalleerde Playwright-browser).
 
+Voor terugvegen uit de filmpjesfeed (#1831) draait `npx playwright test --project=chromium filmveeg filmreis terugvegen kaartreis artikelovergang` ook de pinchtest op de YouTube-veegstrook. Draai voor de algemene pinchregressies apart `npx playwright test --project=pixel pinch-zoom`.
+
 ### Pinch-zoom (#1462)
 
 De CSS-regressietest controleert zoomtoestemming op de feed, fotocarrousel en navigatie. De pixeltest verstuurt twee aanraakpunten via CDP en meet een schaal groter dan 1; deze gebruikt geen ingestelde paginaschaal als bewijs. Controle op een fysiek mobiel apparaat blijft nuttig.

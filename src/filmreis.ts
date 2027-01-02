@@ -1,5 +1,28 @@
 import { animeer, DUUR, rustig } from "./beweging";
 
+/** Staat de miniatuur zichtbaar op het scherm, dus niet buiten beeld of volledig achter de balken? */
+export function kaartZichtbaar(miniatuur: HTMLImageElement): boolean {
+  const kaart = miniatuur.parentElement?.getBoundingClientRect();
+  const balk = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+  const rubrieken = document.querySelector(".nf-tabs")?.getBoundingClientRect();
+  if (!kaart?.width || !kaart.height ||
+      kaart.bottom <= Math.max(0, balk) || kaart.right <= 0 ||
+      kaart.top >= document.documentElement.clientHeight || kaart.left >= document.documentElement.clientWidth) return false;
+  return !(rubrieken && kaart.bottom <= rubrieken.bottom && Math.max(kaart.top, balk, 0) >= rubrieken.top &&
+      kaart.left >= rubrieken.left && kaart.right <= rubrieken.right);
+}
+
+/** Zet een beeld van breedte x hoogte bijgesneden (cover) op vlak r, eventueel met ronde hoeken. */
+export function filmPositie(breedte: number, hoogte: number, r: DOMRect, hoek?: number) {
+  const schaal = Math.max(r.width / breedte, r.height / hoogte);
+  const x = Math.max(0, breedte - r.width / schaal) / 2;
+  const y = Math.max(0, hoogte - r.height / schaal) / 2;
+  return {
+    transform: `translate(${r.x - x * schaal}px, ${r.y - y * schaal}px) scale(${schaal})`,
+    clipPath: `inset(${y}px ${x}px${hoek === undefined ? "" : ` round ${hoek / schaal}px`})`,
+  };
+}
+
 // Alleen de miniatuur beweegt. De speler blijft op zijn plek en wordt direct gestart.
 export function filmreis(
   laag: HTMLElement | null,
@@ -21,25 +44,10 @@ export function filmreis(
     const hoogte = h * schaal;
     doel = new DOMRect(doel.x + (doel.width - breedte) / 2, doel.y + (doel.height - hoogte) / 2, breedte, hoogte);
   }
-  const balk = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
-  const rubrieken = document.querySelector(".nf-tabs")?.getBoundingClientRect();
-  if (!kaart?.width || !kaart.height || !doel.width || !doel.height ||
-      kaart.bottom <= Math.max(0, balk) || kaart.right <= 0 ||
-      kaart.top >= document.documentElement.clientHeight || kaart.left >= document.documentElement.clientWidth) return;
-  if (rubrieken && kaart.bottom <= rubrieken.bottom && Math.max(kaart.top, balk, 0) >= rubrieken.top &&
-      kaart.left >= rubrieken.left && kaart.right <= rubrieken.right) return;
+  if (!kaart || !doel.width || !doel.height || !kaartZichtbaar(miniatuur)) return;
 
   const breedte = doel.width;
   const hoogte = breedte * miniatuur.naturalHeight / miniatuur.naturalWidth;
-  const positie = (r: DOMRect) => {
-    const schaal = Math.max(r.width / breedte, r.height / hoogte);
-    const x = Math.max(0, breedte - r.width / schaal) / 2;
-    const y = Math.max(0, hoogte - r.height / schaal) / 2;
-    return {
-      transform: `translate(${r.x - x * schaal}px, ${r.y - y * schaal}px) scale(${schaal})`,
-      clipPath: `inset(${y}px ${x}px)`,
-    };
-  };
   const beeld = new Image();
   beeld.className = "film-reis";
   beeld.alt = "";
@@ -48,7 +56,7 @@ export function filmreis(
   beeld.src = miniatuur.currentSrc || miniatuur.src;
   beeld.style.width = `${breedte}px`;
   beeld.style.height = `${hoogte}px`;
-  const frames = [positie(kaart), positie(doel)];
+  const frames = [filmPositie(breedte, hoogte, kaart), filmPositie(breedte, hoogte, doel)];
   const animatie = animeer(beeld, terug ? frames.reverse() : frames, {
     duration: terug ? DUUR[2] : DUUR[3],
     easing: getComputedStyle(laag).getPropertyValue(terug ? "--ease-uit" : "--ease-in").trim(),

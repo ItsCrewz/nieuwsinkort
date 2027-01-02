@@ -4,6 +4,7 @@ import { geluidTik, onthoudGeluidTik } from "./geluid";
 import { heeftSpeelbareBron, slotVan } from "./videopool";
 import { debug as DEBUG } from "./debug";
 import type { Pool, VideoMetFrames } from "./feed-pool";
+import { veegtFilm } from "./filmveeg";
 import type { GeluidStand, SwipePoging } from "./feed-swipe";
 
 // Gebaren op de feed: een eerste tik geeft geluid vrij, en swipes starten de volgende speler direct.
@@ -68,7 +69,7 @@ export function useFeedGebaren({ root, scroller, pool, activeRef, richting, aanr
       gestart = false;
     };
     const touchMove = (e: TouchEvent) => {
-      if (meervoud) return;
+      if (meervoud || veegtFilm(r)) return;
       const t = e.touches[0] ?? e.changedTouches[0];
       const i = swipeDoel(startX, startY, t?.clientX ?? startX, t?.clientY ?? startY, swipeStart.current?.van ?? activeRef.current);
       if (gestart) { if (i === null) { gestart = false; herstel(); } return; } // werd alsnog horizontaal of keerde om
@@ -102,7 +103,7 @@ export function useFeedGebaren({ root, scroller, pool, activeRef, richting, aanr
       if (e.touches.length > 0) return; // nog een vinger op het scherm
       aanraking.current = false;
       const t = e.changedTouches[0];
-      const doel = meervoud ? null : swipeDoel(startX, startY, t?.clientX ?? startX, t?.clientY ?? startY, swipeStart.current?.van ?? activeRef.current);
+      const doel = meervoud || veegtFilm(r) ? null : swipeDoel(startX, startY, t?.clientX ?? startX, t?.clientY ?? startY, swipeStart.current?.van ?? activeRef.current);
       meervoud = false;
       if (doel === null || (swipeStart.current && doel !== swipeStart.current.naar)) herstel();
       if (doel !== null) startDirect(doel);

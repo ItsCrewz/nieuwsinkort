@@ -11,7 +11,7 @@ import { Icon } from "./icons";
 import { meetZonderScrollslot, vergrendelScroll } from "./scrollslot";
 import { rustig, scrollGedrag } from "./beweging";
 import { maakSluiter, type SluitVideoBijTerug } from "./feedsluiten";
-import { playerFor } from "./videosoort";
+import { playerFor, viaProxy } from "./videosoort";
 import { tabToets } from "./tabs";
 import { negeerFeedToets } from "./scrub";
 export { Scrub } from "./feed-scrub";
@@ -34,6 +34,7 @@ import { useUnmuteNow } from "./feed-geluid-vrij";
 import { Slide } from "./feed-slide";
 import { maakPool } from "./feed-pool";
 import { filmreis } from "./filmreis";
+import { useFilmVeeg, type FilmVeeg } from "./filmveeg";
 import { parseHash } from "./route";
 export type { Bar, PlayerProps, SeekApi, SeekRef } from "./feed-bar";
 
@@ -124,7 +125,8 @@ export function Feed({
   const swipeStart = useRef<SwipePoging | null>(null);
   useFeedZicht({ pool, root, verborgenRef, zichtGeneratie, swipeStart, setVerborgen });
 
-  const reis = useRef<ReturnType<typeof filmreis>>();
+  const reis = useRef<ReturnType<FilmVeeg["land"]>>();
+  const veegRef = useRef<{ current: FilmVeeg | undefined }>();
   const spelerOp = useCallback((i: number) =>
     scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"] :is(iframe.f-yt, .f-slot video)`), []);
   const sluitAnimatie = useRef<() => Promise<unknown> | undefined>();
@@ -132,7 +134,7 @@ export function Feed({
     reis.current?.opruimen();
     const i = activeRef.current;
     const film = items[i];
-    reis.current = film && miniatuur ?
+    reis.current = veegRef.current?.current ? veegRef.current.current.land() : film && miniatuur ?
       meetZonderScrollslot(() => filmreis(root.current, spelerOp(i), miniatuur(videoSlug(film)), true)) : undefined;
     setClosing(true);
     return reis.current?.klaar;
@@ -144,6 +146,13 @@ export function Feed({
   useLayoutEffect(() => sluiter.ontkoppel, [sluiter]);
   const rondAf = sluiter.rondAf;
   const close = useCallback(() => sluiter.sluit(), [sluiter]);
+  veegRef.current = useFilmVeeg(root, () => {
+    const film = items[activeRef.current];
+    return { speler: spelerOp(activeRef.current), kaart: film && miniatuur?.(videoSlug(film)), thumb: viaProxy(film?.thumb) };
+  }, close);
+  // Het beeld voor terugvegen staat klaar voordat de vinger beweegt.
+  const thumbNu = items[active]?.thumb;
+  useEffect(() => { if (thumbNu && typeof Image === "function") Object.assign(new Image(), { referrerPolicy: "no-referrer", src: viaProxy(thumbNu) }); }, [thumbNu]);
   useLayoutEffect(() => {
     if (!sluitVideoBijTerug) return;
     sluitVideoBijTerug.current = (klaar) => {

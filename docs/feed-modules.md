@@ -15,6 +15,7 @@ De rest van de feed is voor #302 opgesplitst zonder gedragswijziging; elk bestan
 - `src/feed-native.tsx`: `NativePlayer` (mp4/HLS uit de pool), met `feed-native-bron.ts` (bron koppelen: native of hls.js) en `feed-native-waak.ts` (stilstand- en framewaakhond).
 - `src/feed-swipe.ts`: swipe herstellen en de volgende speler direct starten.
 - `src/feed-gebaren.ts`: touch- en geluidsgebaren op de feed.
+- `src/filmveeg.ts`: terugvegen uit de feed (horizontaal); `veegtFilm` houdt de verticale gebaren van `feed-gebaren.ts` buiten een lopende veeg.
 - `src/feed-zicht.ts`: pauzeren bij verbergen en de geparkeerde pool in de feed.
 - `src/feed-geluid-vrij.ts`: poolelementen eenmalig vrijgeven voor geluid.
 
