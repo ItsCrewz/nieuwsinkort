@@ -5,6 +5,7 @@ import heeswijk from "./fixtures/1683-heeswijk-dinther.json";
 
 const kwartier = 15 * 60e3, start = Date.parse("2026-12-30T12:00:00Z");
 let nu = start, inFeed = true, aanroepen = 0;
+let oudeLezing: { tekst: string | null } | null = null;
 const href = heeswijk.bronnen[0].href, feed = "https://nos.nl/voorbeeld.rss";
 const rss = [heeswijk.ai, heeswijk.samenvatting, ...heeswijk.punten].join(" ");
 const kv = new Map<string, string>(), waarden = new Map<string, unknown>();
@@ -17,7 +18,7 @@ const opslag = {
 const env = {
   SITE: "https://nieuwsinkort.example", MODEL: "model",
   NIEUWS: {
-    get: async (k: string, soort?: string) => { const t = kv.get(k); return t === undefined ? null : soort === "json" ? JSON.parse(t) : t; },
+    get: async (k: string, soort?: string) => { const t = k === "uur" && oudeLezing ? oudeLezing.tekst ?? undefined : kv.get(k); return t === undefined ? null : soort === "json" ? JSON.parse(t) : t; },
     put: async (k: string, t: string) => { kv.set(k, t); },
   },
   FETCHER: { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: RequestInit) => Response.json((JSON.parse(String(init.body)).jobs as { url: string }[]).map(({ url }) =>
@@ -57,6 +58,16 @@ try {
     assert.equal(uur.items[0].samenvatting, eerste.samenvatting);
   }
   assert.equal(aanroepen, na, "bewaarde kaarten kosten geen AI");
+
+  // KV loopt achter (geen of een oudere versie): niet publiceren, anders is de kaart weg
+  nu += 15 * 60e3;
+  const laatste = kv.get("uur");
+  for (const tekst of [null, JSON.stringify({ gegenereerd: new Date(start - kwartier).toISOString(), items: [], filmpjes: [] })]) {
+    oudeLezing = { tekst };
+    assert.deepEqual((await draai()).items.map((i: any) => i.id), [eerste.id]);
+    assert.equal(kv.get("uur"), laatste);
+  }
+  oudeLezing = null;
 
   // na middernacht begint de dag opnieuw
   nu = Date.parse("2026-12-31T06:00:00Z");

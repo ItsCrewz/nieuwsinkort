@@ -7,6 +7,7 @@ import { dagkaarten } from "../../worker/src/dagkaarten";
 import { meetVandaag, type VandaagHistorie } from "../../src/vandaagmeting";
 import { magPubliceren } from "../../src/publicatie";
 import { normLink } from "../../worker/src/cluster";
+import { runDagcheck } from "../../worker/src/ophalen";
 import type { RunCtx } from "../../worker/src/run-ctx";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
@@ -20,7 +21,7 @@ function ctx(opties: { items?: any[]; vorig?: any; entries?: any[]; bronnen?: st
   return {
     A: { iso: "2026-12-29" }, vorigUur: vorig, items: opties.items ?? kopie(middag.items), statItems: [], shown: [], clusters: [], st: {},
     srcFeeds: namen.map((naam, n) => ({ s: { naam }, urls: n ? [] : ["feed"] })), R: new Map([["feed", { entries: opties.entries ?? [] }]]),
-    meer: {}, meerKeys: [], env: { NIEUWS: { get: async () => opties.meer ?? null } },
+    meer: {}, meerKeys: [], env: { NIEUWS: { get: async () => opties.meer === undefined ? null : JSON.stringify(opties.meer) } }, now: Date.parse("2026-12-29T17:46:00+01:00"), opslag: { get: async () => undefined, put: async () => {} },
   } as unknown as RunCtx;
 }
 const heeft = (c: RunCtx, id: string) => c.items.some((i) => i.id === id);
@@ -94,5 +95,81 @@ test("het dagrapport verklaart een niet teruggezette kaart met de reden van de W
   meetVandaag("1130", Date.parse("2026-12-29T11:30:13+01:00"), kopie(ochtend), { uur: null, "data-vooraf": null, statisch: null }, ochtend.items, historie, new Map());
   const m = meetVandaag("1745", nu, { ...kopie(middag), routine_gegenereerd: null }, { uur: JSON.stringify(uur), "data-vooraf": null, statisch: null }, middag.items, historie, new Map(), "uurmerge");
   assert.deepEqual(m.sindsVorige!.respons.verschillen.find((v) => v.id === weg.id)?.soort, "uitgesloten");
+  assert.match(m.sindsVorige!.respons.verschillen.find((v) => v.id === weg.id)!.reden, /^Worker: zelfde verhaal/);
+});
+
+test("een veto voor een ander nieuwsfeit gaat voor woordovereenkomst: twee dartsnederlagen", async () => {
+  const c = ctx();
+  await dagkaarten(c);
+  assert.ok(heeft(c, "5ipenl84"), "Kevin Doets is niet hetzelfde verhaal als Gian van Veen");
+  assert.ok(heeft(c, "9pefqugy"));
+});
+
+test("buiten de feed: verwijderd of gewijzigd bij de bron komt niet terug, onleesbaar blijft staan", async () => {
+  const k = ruil();
+  k.bronnen = [k.bronnen[0]];
+  const opslag = new Map<string, unknown>();
+  let antwoord = { status: 200, text: "kop een" };
+  const proef = async (na: number) => {
+    const c = ctx({ items: [], vorig: vorigMet(kopie(k)) });
+    c.now += na;
+    c.opslag = { get: async (s: string) => structuredClone(opslag.get(s)), put: async (s: string, v: unknown) => { opslag.set(s, v); } } as any;
+    (c.env as any).FETCHER = { idFromName: (x: string) => x, get: () => ({ fetch: async (_u: string, init: RequestInit) =>
+      Response.json(JSON.parse(String(init.body)).jobs.map((j: any) => ({ url: j.url, ...antwoord }))) }) };
+    await dagkaarten(c);
+    return heeft(c, k.id) ? "" : reden(c, k.id);
+  };
+  const uur = 61 * 60e3;
+  assert.equal(await proef(0), "");
+  antwoord = { status: 403, text: "" };
+  assert.equal(await proef(uur), "", "niet te beoordelen");
+  antwoord = { status: 200, text: "kop twee" };
+  assert.equal(await proef(uur + 60e3), "", "pas na een uur opnieuw controleren");
+  assert.equal(await proef(2 * uur), "artikel gewijzigd bij de bron");
+  assert.equal(await proef(2 * uur + 60e3), "artikel gewijzigd bij de bron", "het oordeel blijft");
+  opslag.clear();
+  antwoord = { status: 410, text: "" };
+  assert.equal(await proef(0), "artikel verwijderd bij de bron");
+});
+
+test("de broncontrole herkent 404, doorverwijzing naar de voorpagina en een andere site", async () => {
+  const echt = globalThis.fetch;
+  const pagina = (titel: string) => new Response(`<head><meta property="og:title" content="${titel}"></head>`, { headers: { "content-type": "text/html" } });
+  const proef = async (antwoord: (url: string) => Response) => {
+    globalThis.fetch = (async (u: any) => Object.defineProperty(antwoord(String(u)), "url", { value: String(u) })) as typeof fetch;
+    return runDagcheck({ url: "https://www.voorbeeld.nl/nieuws/1", kind: "dagcheck" }, Date.now());
+  };
+  const naar = (doel: string) => (u: string) => u.includes("/nieuws/") ? new Response(null, { status: 302, headers: { location: doel } }) : pagina("x");
+  try {
+    assert.equal((await proef(() => new Response(null, { status: 404 }))).status, 410);
+    assert.equal((await proef(naar("https://www.voorbeeld.nl/"))).status, 410);
+    assert.equal((await proef(naar("https://toestemming.example/muur"))).status, 0);
+    assert.match((await proef(() => pagina("Kop van nu"))).text!, /Kop van nu/);
+  } finally { globalThis.fetch = echt; }
+});
+
+test("een mislukte of achterlopende lezing van meer houdt de publicatie tegen en wist niets blijvend", async () => {
+  const k = { ...ruil(), meer: "sleutel" };
+  const proef = async (get: () => Promise<string | null>, stand?: unknown) => {
+    const c = ctx({ items: [], vorig: vorigMet(kopie(k)) });
+    (c.env as any).NIEUWS = { get };
+    c.opslag = { get: async (s: string) => s === "kvstand" ? stand : undefined, put: async () => {} } as any;
+    await dagkaarten(c);
+    return !!c.publicatieOverslaan;
+  };
+  const nu = ctx().now;
+  assert.equal(await proef(async () => { throw new Error("KV"); }), true);
+  assert.equal(await proef(async () => null, { meer: { at: nu - 60e3, h: "nieuwer" } }), true);
+  assert.equal(await proef(async () => null), false);
+});
+
+test("het dagrapport leest de redenen uit uur ook bij een respons uit data-vooraf", () => {
+  const nu = Date.parse("2026-12-29T17:46:00+01:00"), gen = middag.gegenereerd;
+  const weg = kopie(ochtend.items.find((i: any) => i.id === "3baon39m"));
+  const uur = { gegenereerd: gen, items: middag.items, dagVervangen: [{ id: weg.id, reden: "zelfde verhaal staat op een andere kaart", naar: [] }] };
+  const historie: VandaagHistorie = [];
+  meetVandaag("1130", Date.parse("2026-12-29T11:30:13+01:00"), kopie(ochtend), { uur: null, "data-vooraf": null, statisch: null }, ochtend.items, historie, new Map());
+  const data = { ...kopie(middag), uur: { gegenereerd: gen }, routine_gegenereerd: undefined };
+  const m = meetVandaag("1745", nu, data, { uur: JSON.stringify(uur), "data-vooraf": JSON.stringify(data), statisch: null }, middag.items, historie, new Map(), "data-vooraf");
   assert.match(m.sindsVorige!.respons.verschillen.find((v) => v.id === weg.id)!.reden, /^Worker: zelfde verhaal/);
 });

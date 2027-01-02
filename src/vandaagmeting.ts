@@ -197,8 +197,12 @@ export function meetVandaag(
   const invoerVersies = bronkaarten.filter(tijdensMeting);
   const invoer = perId([...invoerVersies, ...eerderGepubliceerd]);
   const geldigeIds = new Set([...eerdereGeldigeIds, ...invoerVersies.filter(magKaartPubliceren).map((k) => k.id)]);
-  // De Worker legt vast waarom hij een eerder gepubliceerde kaart niet heeft teruggezet (#1653).
-  const vervangen = gelezen.flatMap((d) => Array.isArray(d.dagVervangen) ? d.dagVervangen : []).map((v) => [v.id, `Worker: ${v.reden}`] as const);
+  // De Worker legt vast waarom hij een eerder gepubliceerde kaart niet heeft teruggezet (#1653). Die redenen staan alleen in `uur`:
+  // ook bij een respons uit data-vooraf (die ze weglaat) lezen we de generatie waaruit hij is gemaakt.
+  const uurBron = route === "data-vooraf" && bronnen.uur ? leesDataset(bronnen.uur, false) : null;
+  const uurBronTijd = leesMeettijd(uurBron?.gegenereerd);
+  const redenBronnen = uurBron && uurBronTijd === (Number.isFinite(uurGen) ? uurGen : gen) && uurBronTijd <= nu && ams(uurBronTijd).iso === dag ? [uurBron] : gelezen;
+  const vervangen = redenBronnen.flatMap((d) => Array.isArray(d.dagVervangen) ? d.dagVervangen : []).map((v) => [v.id, `Worker: ${v.reden}`] as const);
   const uitsluitingen = new Map([...vervangen, ...invoerVersies.filter((k) => !geldigeIds.has(k.id))
     .map((k) => [k.id, "publicatieregel (magPubliceren of controle van de bronkaart)"] as const)]);
   const geldigeInvoer = invoer.filter((k) => !k.item.ingetrokken && !intrekkingen.some((v) => pastBij(v, artikelId(k.item) || k.id, dag)) && !uitsluitingen.has(k.id));

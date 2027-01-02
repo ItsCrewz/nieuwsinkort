@@ -25,7 +25,7 @@ import { XFout, xEntry, xPosts, xUser, xVideo } from "./x";
 import { DurableObject } from "cloudflare:workers";
 
 // ---------------------------------------------------------------- fetcher-DO
-export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
+export type Job = { url: string; kind: "feed" | "json" | "text" | "insta" | "og" | "x" | "art" | "artj" | "ytembed" | "ytoembed" | "dagcheck"; label?: string; max?: number; pad?: string; alleenVideo?: boolean };
 
 export type Res = { auteursrecht?: true; openMeta?: { titel: string; datum: string }; openWachtTot?: number; rssToegestaan?: boolean; uitgesteld?: boolean; geblokkeerd?: boolean; code?: Broncode; url: string; ok: boolean; status: number; err?: string; xFout?: { fx: string; syn: string }; ms: number; via?: string; cachedAt?: number; terugvalFout?: string; ytPad?: "primair" | "fallback"; entries?: Entry[]; newest?: number | null; total?: number; videos?: Video[]; json?: any; text?: string };
 
@@ -104,6 +104,33 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
   } else r.body?.cancel().catch(() => {}); // best-effort
   const img = ogImage(html, r.url || j.url);
   return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, text: img, ...(r.ok ? {} : { err: `HTTP ${r.status}` }) };
+}
+
+/** Staat een artikel van een bewaarde kaart er nog ongewijzigd (#1653)? `text` is de vingerafdruk (eindpad, titel en beschrijving); leeg = niet te beoordelen. */
+export async function runDagcheck(j: Job, t0: number): Promise<Res> {
+  const uit = (status: number, text = ""): Res => ({ url: j.url, ok: status === 200, status, ms: Date.now() - t0, text });
+  if (openBron(j.url) || alleenTekst(j.url) || !externeUrl(j.url)) return uit(0);
+  const r = await haal(j.url, { ua: BR_UA, accept: "text/html", timeout: 8000, redirect: "follow", extern: true });
+  const van = new URL(j.url), naar = new URL(r.url || j.url);
+  const zelfdeSite = van.hostname.replace(/^www\./, "") === naar.hostname.replace(/^www\./, "");
+  // Doorverwezen naar de voorpagina = het artikel is weg; naar een andere site (toestemmingsmuur) zegt niets.
+  if (r.status === 404 || r.status === 410 || (zelfdeSite && naar.pathname === "/" && van.pathname !== "/")) { r.body?.cancel().catch(() => {}); return uit(410); }
+  if (!r.ok || !r.body || !zelfdeSite || !/html/i.test(r.headers.get("content-type") || "html")) { r.body?.cancel().catch(() => {}); return uit(0); }
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let html = "";
+  while (html.length < 250000) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    html += dec.decode(value, { stream: true });
+    if (/<\/head>/i.test(html)) break;
+  }
+  rd.cancel().catch(() => {}); // best-effort: stream sluiten
+  const meta = (naam: string) => {
+    const tag = (html.match(/<meta\b[^>]*>/gi) || []).find((t) => new RegExp(`\\b(?:property|name)\\s*=\\s*["']${naam}["']`, "i").test(t));
+    return (/\bcontent\s*=\s*(["'])([\s\S]*?)\1/i.exec(tag || "")?.[2] || "").trim();
+  };
+  const titel = meta("og:title");
+  return uit(200, titel ? JSON.stringify([titel, meta("og:description"), naar.pathname]) : "");
 }
 
 // "Lees verder": de artikeltekst zelf (alinea's, zonder AI). Browser-UA (DPG e.d. weigeren bots), max 900 kB lezen.
@@ -274,6 +301,7 @@ export async function runJob(j: Job, since: number, ig?: IgCache): Promise<Res> 
     }
     if (j.kind === "insta") return instagramToegestaan(igUser(j.url)) ? await runInsta(j, since, t0, ig) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "og") return await runOg(j, t0);
+    if (j.kind === "dagcheck") return await runDagcheck(j, t0);
     if (j.kind === "art") return await runArt(j, t0);
     if (j.kind === "artj") return jinaHostToegestaan(j.url) ? await runArtJ(j, t0) : { url: j.url, ok: false, status: 403, err: "bronrechten ontbreken", ms: 0 };
     if (j.kind === "x") return await runX(j, since, t0);

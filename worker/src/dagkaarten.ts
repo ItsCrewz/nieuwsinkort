@@ -1,14 +1,17 @@
 // Gepubliceerde kaarten van vandaag blijven staan als ze uit de bronfeed vallen (#1653). De vorige `uur` is de dagstand:
 // geen extra opslag en geen AI. Een verse kaart wint altijd; bij twijfel komt een oude kaart niet terug, met een reden voor het dagrapport.
 import { aparteKaart } from "../../src/aparte-kaart";
-import { dagVergelijker } from "../../src/dagontdubbel";
+import { dagFeitenVergelijker, dagVergelijker } from "../../src/dagontdubbel";
 import { openKaart } from "../../src/open-kaart";
 import { alleenTekst } from "../../src/primaire-bronnen";
 import { magPubliceren, schoonPubItem } from "../../src/publicatie";
 import { ams } from "../../src/tijd";
 import { zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { normLink, sim, toks } from "./cluster";
+import { broncontrole } from "./dagcontrole";
+import { verouderd, type KvStand } from "./opslag";
 import type { RunCtx } from "./run-ctx";
+import { hash } from "./state";
 
 export type DagVervangen = { id: string; reden: string; naar: string[] };
 const MAX_KAARTEN = 800;
@@ -21,11 +24,13 @@ const bewaarbaar = (i: any) => i?.geverifieerd === true && !i.alleenLink && !i.i
 
 /** Ruimer dan de gewone ontdubbeling: liever een oude kaart missen dan hetzelfde nieuwsfeit twee keer tonen. */
 export function misschienZelfde(kaarten: any[]) {
-  const dag = dagVergelijker(kaarten);
+  const dag = dagVergelijker(kaarten), botsen = dagFeitenVergelijker(kaarten);
   const tok = new Map<any, { kop: Set<string>; vol: Set<string> }>();
   const van = (i: any) => tok.get(i) || tok.set(i, { kop: toks(i.kop || ""), vol: toks(`${i.kop || ""} ${i.ai || ""}`) }).get(i)!;
   const verhaal = (i: any) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
   return (a: any, b: any): boolean => {
+    // Een veto (andere deelnemers, plaats, bedrag, uitslag…) gaat vóór elke ruime woordovereenkomst.
+    if (botsen(a, b)) return false;
     const kop = sim(van(a).kop, van(b).kop), vol = sim(van(a).vol, van(b).vol);
     return kop.n >= 3 && kop.j >= 0.4 || vol.n >= 4 && vol.j >= 0.2 || dag(a, b) >= 0.5 || zelfdeVerhaal(verhaal(a), verhaal(b));
   };
@@ -80,14 +85,16 @@ export async function dagkaarten(c: RunCtx): Promise<void> {
   const feeds = feedTeksten(c), herzien = ingehaald(c);
   const bekend = new Set(c.srcFeeds.map((f) => f.s.naam));
   const terug: any[] = [];
+  // Buiten de feed ziet de Worker een correctie of verwijdering alleen op de artikelpagina zelf.
+  const weg = await broncontrole(c, oud.flatMap((i) => links(i).some((l) => dragers.has(l)) ? [] : i.bronnen.filter((b: any) => bekend.has(b.site)).map((b: any) => b.href)));
   // Meeste bronnen eerst: van twee oude kaarten over hetzelfde feit blijft de volledigste.
   for (const i of [...oud].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t)) {
     const eigen = links(i);
     const drager = eigen.map((l) => dragers.get(l)).find(Boolean) || aanwezig.find((a) => zelfde(i, a));
     const reden = drager ? "zelfde verhaal staat op een andere kaart"
-      : eigen.some((l) => herzien.has(l)) || bronGewijzigd(i, feeds) ? "bron gewijzigd of samenvatting ingetrokken"
-      : !i.bronnen.some((b: any) => bekend.has(b.site)) ? "bron niet meer ingesteld"
-      : ids.size >= MAX_KAARTEN ? "dagstand vol" : "";
+      : eigen.map((l) => weg.get(l)).find(Boolean) || (eigen.some((l) => herzien.has(l)) || bronGewijzigd(i, feeds) ? "bron gewijzigd of samenvatting ingetrokken" : "")
+      || (!i.bronnen.some((b: any) => bekend.has(b.site)) ? "bron niet meer ingesteld"
+      : ids.size >= MAX_KAARTEN ? "dagstand vol" : "");
     if (reden) { vervangen.set(i.id, { id: i.id, reden, naar: drager?.id ? [drager.id] : [] }); continue; }
     const kaart = schoonPubItem({ ...i, bronnen: i.bronnen.filter((b: any) => bekend.has(b.site)) });
     terug.push(kaart);
@@ -106,10 +113,19 @@ export async function dagkaarten(c: RunCtx): Promise<void> {
 /** "Lees verder" staat in een eigen KV-blob die elke run opnieuw wordt opgebouwd: neem de tekst van teruggezette kaarten mee. */
 async function bewaarLeesVerder(c: RunCtx, kaarten: any[]) {
   if (!kaarten.some((i) => i.meer)) return;
-  const vorig: any = await c.env.NIEUWS.get("meer", "json").catch(() => { console.error("dagkaarten: KV meer lezen mislukt"); return null; });
+  let blob: any = null, gelezen = true;
+  try {
+    const tekst = await c.env.NIEUWS.get("meer");
+    try { blob = tekst ? JSON.parse(tekst) : null; } catch { console.error("dagkaarten: KV meer onleesbaar"); }
+  } catch { console.error("dagkaarten: KV meer lezen mislukt"); gelezen = false; }
+  // Ontbreekt een tekst door een mislukte of achterlopende lezing, dan publiceert deze run niet: anders is hij definitief weg.
+  if (kaarten.some((i) => i.meer && !c.meer[i.meer] && !blob?.items?.[i.meer])) {
+    const stand = ((await c.opslag.get("kvstand")) as KvStand | undefined)?.meer;
+    if (!gelezen || verouderd(stand, blob?.gegenereerd, blob ? await hash(JSON.stringify({ datum: blob.datum, items: blob.items })) : undefined, c.now)) c.publicatieOverslaan = true;
+  }
   for (const i of kaarten) {
     if (!i.meer) continue;
-    const tekst = c.meer[i.meer] || vorig?.items?.[i.meer];
+    const tekst = c.meer[i.meer] || blob?.items?.[i.meer];
     if (!tekst) { delete i.meer; continue; }
     if (!c.meer[i.meer]) { c.meer[i.meer] = tekst; c.meerKeys.push(i.meer); }
   }

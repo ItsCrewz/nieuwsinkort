@@ -117,7 +117,7 @@ export interface RunCtx {
   ogOnbekend: string[];
   items: any[];
   vorigUur?: Uur | null;
-  vorigUurFout?: boolean;
+  publicatieOverslaan?: boolean;
   dagVervangen?: import("./dagkaarten").DagVervangen[];
   mc: MC[];
   nodig: string[];

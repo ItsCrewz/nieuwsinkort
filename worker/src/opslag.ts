@@ -78,6 +78,11 @@ export function moetSchrijven(vorig: { at: number; h?: string } | undefined, h: 
   return !vorig || vorig.at > nu || nu - vorig.at >= max || (h !== undefined && vorig.h !== h);
 }
 
+/** KV loopt achter: de gelezen waarde is niet de laatst geschreven versie (`stand`) en ook niet nieuwer. Na de hartslag geldt wat KV geeft, zodat niets blijft hangen. */
+export function verouderd(stand: { at: number; h?: string } | undefined, gegenereerd: string | undefined, h: string | undefined, nu: number): boolean {
+  return !!stand?.h && nu - stand.at < HARTSLAG_MS && stand.h !== h && !(Date.parse(gegenereerd || "") >= stand.at);
+}
+
 /** Minimale tussenpoos tussen inhoudsschrijfacties, afhankelijk van de KV-writes van vandaag; Infinity = alleen de hartslag. */
 export function publiceerInterval(kvWritesDag: number): number {
   return kvWritesDag > REM_HARTSLAG ? Infinity : kvWritesDag > REM_LANGZAAM ? 30 * 60e3 : PUBLICEER_MIN_MS;
