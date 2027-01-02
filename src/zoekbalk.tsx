@@ -1,7 +1,7 @@
 import { Icon } from "./icons";
 import { createPortal, flushSync } from "react-dom";
 import { type ComponentType, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { staatFocusInInvoer } from "./zoekfocus";
+import { isInCompositie, staatFocusInInvoer } from "./zoekfocus";
 import { heeftZoekinvoer, begrensZoekterm, type BronOptie, MAX_ZOEKTEKENS, normaliseer, resultaatTekst, type Zoekmodus } from "./zoek";
 import type { ZoekTijd } from "./zoek-tijdvenster";
 import { touchNu } from "./invoer";
@@ -107,7 +107,7 @@ export function Zoekbalk({ desktop, snelkeuzes, openZoekroute, filtert, query, o
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       if (document.querySelector('[aria-modal="true"]')) return;
-      if (e.key === "Escape" && toon && !e.isComposing && e.keyCode !== 229) {
+      if (e.key === "Escape" && toon && !isInCompositie(e)) {
         e.preventDefault();
         e.stopPropagation();
         sluit();
@@ -148,11 +148,11 @@ export function ZoekFormulier({ snelkeuzes, start, bewaarPlek, filtert, id, quer
   const keuze = (label: string, alle: string, k?: ZoekKeuze) => k && <label className="zoek-scope">{label} <select value={k.waarde} onChange={(e) => k.onKies(e.target.value)}><option value="">{alle}</option>{k.opties.map(([w, l]) => <option key={w} value={w}>{l}</option>)}</select></label>;
   return <form id={id} className={`zoek-formulier${zoekt ? "" : " leeg"}${start ? " start" : ""}`} role="search" onChangeCapture={bewaarPlek} onSubmit={(e) => { e.preventDefault(); if (!compositie.current && touchNu()) invoer.current?.blur(); }} onKeyDown={(e) => { if (rubriek && !compositie.current) rubriekPijlToets(e, invoer.current); }}>
         <input ref={invoer} className="zoek-invoer" type="search" enterKeyHint="search" aria-label="Zoek in het nieuws" aria-describedby={scope ? scopeId : hintId} value={query} onChange={(e) => wijzig(e.target.value)} onCompositionStart={() => { compositie.current = true; }} onCompositionEnd={() => { compositie.current = false; }} onBlur={() => { compositie.current = false; }} onKeyDown={(e) => {
-          if (e.key === "Enter" && (compositie.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) { e.preventDefault(); return; }
+          const bezig = compositie.current || isInCompositie(e.nativeEvent);
+          if (e.key === "Enter" && bezig) e.preventDefault();
           if (e.key === "Escape") {
             e.stopPropagation();
-            if (compositie.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            e.preventDefault(); sluit();
+            if (!bezig) { e.preventDefault(); sluit(); }
           }
         }} />
         <button type="button" className="zoek-sluit" onClick={sluit}>Sluiten</button>

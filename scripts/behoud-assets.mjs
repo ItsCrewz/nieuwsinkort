@@ -78,7 +78,7 @@ function leesManifest(inhoud, nu) {
     throw new Error("Ongeldig productie-assetmanifest");
   }
   const regels = Object.entries(assets);
-  if (!regels.length || regels.length > MAX_BESTANDEN) throw new Error("Ongeldig aantal assets in productiemanifest");
+  if (!regels.length) throw new Error("Ongeldig aantal assets in productiemanifest");
   for (const [naam, vervalt] of regels) {
     if (!bestandspatroon.test(naam) || (vervalt !== null
       && (!Number.isSafeInteger(vervalt) || vervalt > nu + WEEK))) {
@@ -110,9 +110,18 @@ export async function behoudAssets(map, haal = fetch, nu = Date.now()) {
   }
 
   if (manifest) {
-    for (const [naam, vervalt] of leesManifest(manifest, nu)) {
-      if ((vervalt === null || vervalt > nu) && !assets.has(naam)) await bewaar(naam, LIVE, vervalt ?? nu + WEEK);
-    }
+    const regels = leesManifest(manifest, nu).filter(([naam]) => !assets.has(naam));
+    const huidig = regels.filter(([, vervalt]) => vervalt === null);
+    const ruimte = MAX_BESTANDEN - assets.size - huidig.length;
+    if (ruimte < 0) throw new Error("Limiet voor het aantal assets overschreden");
+
+    // Reserveer eerst plaats voor open tabbladen van de huidige productie.
+    const historisch = regels
+      .filter(([, vervalt]) => vervalt !== null && vervalt > nu)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, ruimte);
+    for (const [naam] of huidig) await bewaar(naam, LIVE, nu + WEEK);
+    for (const [naam, vervalt] of historisch) await bewaar(naam, LIVE, vervalt);
   } else {
     for (const oorsprong of OVERGANG) {
       const html = await publiek(haal, oorsprong, "", ["text/html"], MAX_BESTAND, signaal);
