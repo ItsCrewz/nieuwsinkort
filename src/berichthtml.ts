@@ -9,8 +9,8 @@ import { indexeerbaar } from "./indexeerbaar";
 import { LINKKAART_MELDING } from "./leesverder";
 import { veiligeUrl } from "./url";
 
-const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-type Bericht = { officieel?: true; aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
+import { esc, zetMeta } from "./htmlmeta";
+export type Bericht = { officieel?: true; aanvulling?: string[]; alleenLink?: boolean; geverifieerd?: boolean; bijgewerkt?: string; id?: string; kop: string; ai?: string; samenvatting?: string; punten?: string[]; bronnen?: { site: string; href: string }[]; ruw?: boolean; cat?: string; t?: number | string; gewijzigd?: number | string; beeld?: string; beelden?: string[] };
 type Verwant = { id?: string; kop: string; bronnen?: { href: string }[] };
 const BASIS = "https://nieuwsinkort.nl";
 // Laat een aanvullend Unicode-teken heel als de grens tussen zijn surrogaten valt.
@@ -24,12 +24,6 @@ export function beschrijving(tekst: string): string {
   if (t.length <= 155) return t;
   const knip = veiligKnippen(t, 154), i = knip.lastIndexOf(" ");
   return `${(i > 0 ? knip.slice(0, i) : knip).replace(/[\s,;:.-]+$/, "")}…`;
-}
-// Vervang de content van één meta-tag (op name of property); bestaat hij niet, dan wordt hij vlak voor </head> toegevoegd.
-function zetMeta(html: string, attr: "name" | "property", sleutel: string, waarde: string): string {
-  const tag = `<meta ${attr}="${sleutel}" content="${esc(waarde)}" />`;
-  const re = new RegExp(`<meta\\s+${attr}="${sleutel}"[^>]*>`, "i");
-  return re.test(html) ? html.replace(re, () => tag) : html.replace("</head>", () => `${tag}</head>`);
 }
 export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwant: Verwant[] = []): string {
   const url = `https://nieuwsinkort.nl${artikelPad(item, dag)}`, title = item.kop, indexeer = indexeerbaar(item);
@@ -68,5 +62,6 @@ export function berichtHtml(sjabloon: string, item: Bericht, dag: string, verwan
   const element = item.alleenLink ? "section" : "article";
   const melding = item.alleenLink ? `<p>${LINKKAART_MELDING}</p>` : "";
   const body = `<${element}><h1>${esc(title)}</h1>${bij}${melding}${tekst ? `<p>${esc(tekst)}</p>` : ""}${toonTekst && item.samenvatting ? `<p>${esc(item.samenvatting)}</p>` : ""}${toonTekst && item.punten?.length ? `<ul>${item.punten.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${!item.alleenLink && (open || tekstKaart(item)) && Array.isArray(item.aanvulling) && item.aanvulling.length ? `<h2>Belangrijke details van de bron</h2><ul>${item.aanvulling.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}<h2>Bronnen</h2><ul>${bronnen.map((b) => `<li><a href="${esc(b.href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(b.site)}</a>${b.vermelding ? ` – ${esc(b.vermelding)}` : ""}${b.licentieUrl ? ` <a href="${esc(b.licentieUrl)}" target="_blank" rel="license noopener noreferrer">${esc(b.licentie || "")}</a>` : ""}</li>`).join("")}</ul>${verwant.length ? `<h2>Meer nieuws</h2><ul>${verwant.map((v) => `<li><a href="${esc(artikelPad(v, dag))}">${esc(v.kop)}</a></li>`).join("")}</ul>` : ""}<p><a href="/vandaag">Al het nieuws van vandaag</a> · <a href="/">Naar Nieuws in Kort</a></p></${element}>`;
-  return h.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
+  return h.replace(/<noscript>[\s\S]*?<\/noscript>/, "")
+    .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
 }

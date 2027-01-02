@@ -8,7 +8,7 @@ import { useData } from "./app-data";
 import { useTheme } from "./app-thema";
 import { TopBar } from "./app-topbar";
 import { gedeeldeDagBeschikbaar } from "./gedeeldelink";
-import { openBericht, registreerBerichten, stuurOudeBerichtlinkDoor, verlaatBerichtPadVoorHash, isBerichtPad, meldRoute } from "./berichtnavigatie";
+import { openBericht, registreerBerichten, stuurOudeBerichtlinkDoor, verlaatBerichtPadVoorHash, isBerichtPad, isRubriekPad, meldRoute } from "./berichtnavigatie";
 import { Foutgrens, lazyHerstel } from "./foutgrens";
 import { rustig, scrollGedrag } from "./beweging";
 import { artikelId } from "./artikelid";
@@ -204,7 +204,7 @@ export default function App() {
         return;
       }
     }
-    if (!isBerichtPad() && viewHash(v) === (window.location.hash || "#/")) { verlaatBewaard?.(); return; }
+    if (!isBerichtPad() && !isRubriekPad() && viewHash(v) === (window.location.hash || "#/")) { verlaatBewaard?.(); return; }
     navigeerHash(viewHash(v));
   };
   const openFeed = useCallback((cat: "filmpjes", slug: string) => {
@@ -219,7 +219,7 @@ export default function App() {
   const goHome = () => {
     document.querySelector<HTMLButtonElement>(".zoek-sluit")?.click();
     if (isStatisch) { window.location.href = "/#/"; return; }
-    if (isBerichtPad()) verlaatBerichtPadVoorHash("#/");
+    if (isBerichtPad() || isRubriekPad()) verlaatBerichtPadVoorHash("#/");
     else if (window.location.hash && window.location.hash !== "#/" && window.location.hash !== "#") window.location.hash = "#/";
     else {
       window.dispatchEvent(new Event("nf-top"));
@@ -454,11 +454,10 @@ export default function App() {
     return (
       <Frame top={top} feed>
         <main className="nf-main" id="top" tabIndex={-1}>
-          {!zoekt && <h1 className="sr-only">{alles ? "Nieuws" : view}</h1>}
           {rubriekenBalk}
           {filterBlad}
           <div id="rubriek-paneel" className="nf-panel" {...!(zoekt || geenRubriek) && { role: "tabpanel", "aria-labelledby": rubriekTabId(view) }}>
-          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={keepOrder} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekInvoerTerm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
+          <Foutgrens key={view} code="CLIENT_FEED"><Suspense fallback={<><h1 className="sr-only">{alles || view === "filmpjes" ? "Nieuws" : CAT_LABEL[view]}</h1><p className="redactie-laden" role="status">Het nieuws wordt klaargezet…</p></>}><Redactie live={!error} zoeken={zoekt} terugZoeken={zoekcontext ? route.bewaard ? openZoekroute : naarZoekresultaten : undefined} filterBronnen={filterBronnen} items={lijstItems} data={raw} view={view} bionic={bionic} onOpen={open} keepOrder={keepOrder} empty={zoekLeeg} footer={<Footer />} note={briefNote} zoekterm={route.bewaard ? "" : zoekInvoerTerm} heleWoorden={heleWoorden} rubrieken={!!route.rubrieken} opZonderRubriek={setVerlaatBewaard}><NewsFeed footer={<Footer />}
             key={view}
             tab={view}
             ververs={reload}

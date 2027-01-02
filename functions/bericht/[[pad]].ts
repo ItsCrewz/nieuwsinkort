@@ -7,7 +7,8 @@ import { dagdataEdge, etag } from "../../src/dagdata";
 import { etagMatch } from "../../src/etagmatch";
 import { ams } from "../../src/tijd";
 import { GELDIG_TOT, nogGeldig, overzichtBeleid, datasetVerlopen } from "../../src/overzichtcache";
-import { magPubliceren } from "../../src/publicatie";
+import { heeftBerichtpagina } from "../../src/publicatie";
+import { CATS } from "../../src/rubrieken-config";
 
 interface Env { NIEUWS?: { get(key: string, opts: { type: "json" | "text"; cacheTtl?: number }): Promise<any> }; ASSETS: { fetch(req: Request | string): Promise<Response> } }
 interface Ctx { request: Request; env: Env; waitUntil(p: Promise<unknown>): void }
@@ -18,12 +19,9 @@ const redirect = (status: number, locatie: string, cache: string) => new Respons
 const nietGevonden = () => new Response('<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Niet gevonden – Nieuws in Kort</title><style>body{font:1.1rem system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.6}a{color:#174aaa}</style></head><body><main><h1>Niet gevonden</h1><p>Dit bericht bestaat niet (meer).</p><p><a href="/">Naar het nieuws van vandaag</a></p></main></body></html>', { status: 404, headers: { ...basis, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const echteDatum = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 // og:image per bericht (#1611): /bericht/<dag>/<id>-<slug>/og.png. Gegenereerde kaart, gecachet; bij een fout de algemene og-image.png.
-// Zelfde labels als CAT_LABEL in src/tabs.ts (die module gebruikt de DOM en past niet in de Functions-typecheck).
-const RUBRIEK: Record<string, string> = { nl: "Nederland", buitenland: "Buitenland", politiek: "Politiek", voetbal: "Voetbal", f1: "Formule 1", auto: "Auto", sport: "Sport", tech: "Tech & AI", haarlem: "Haarlem", showbizz: "Showbizz" };
 const OG_PAD = /^\/bericht\/(\d{4}-\d{2}-\d{2})\/([a-z0-9]{8})-([a-z0-9-]+)\/og\.png$/;
 const OG_VERSIE = "1669a";
 type Bericht = Parameters<typeof berichtHtml>[1];
-const publiceerbaar = (i: Bericht | undefined): i is Bericht & { geverifieerd: true; alleenLink?: false } => i?.geverifieerd === true && !i.alleenLink && magPubliceren(i);
 const leesDag = (ctx: Ctx, origin: string) => dagdataEdge({ ...ctx, request: new Request(`${origin}/data.json`) });
 async function ogTerugval(env: Env, origin: string): Promise<Response> {
   const r = await env.ASSETS.fetch(new Request(`${origin}/og-image.png`)).catch(() => null);
@@ -50,12 +48,12 @@ async function ogBeeld(ctx: Ctx, m: RegExpExecArray): Promise<Response> {
     const matches = exact.length ? exact : d.items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === id || oudeLinkId(b.href) === id));
     item = matches.length === 1 ? matches[0] : undefined;
   } catch { console.error("og: dagdata laden mislukt"); return ogTerugval(env, u.origin); }
-  if (!publiceerbaar(item) || !item.kop) return ogTerugval(env, u.origin);
+  if (!heeftBerichtpagina(item) || !item.kop) return ogTerugval(env, u.origin);
   const canoniek = `${artikelPad(item, dag)}/og.png`;
   if (u.pathname !== canoniek) return redirect(301, canoniek, "no-store");
   let png: Uint8Array;
-  try { png = await maakOgPng(item.kop, (item.cat && RUBRIEK[item.cat]) || ""); }
-  catch (e) { console.error("og: genereren mislukt", e instanceof Error ? e.message : ""); return ogTerugval(env, u.origin); }
+  try { png = await maakOgPng(item.kop, CATS.find((c) => c.id === item.cat)?.label ?? ""); }
+  catch { console.error("og: genereren mislukt"); return ogTerugval(env, u.origin); }
   const response = new Response(png as Uint8Array<ArrayBuffer>, { headers: { ...basis, "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
   if (cache) ctx.waitUntil(cache.put(sleutel, response.clone()).catch(() => {}));
   return response;
@@ -95,11 +93,11 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   const exact = items.filter((i) => artikelId(i) === pad.id);
   const matches = exact.length ? exact : items.filter((i) => i.bronnen?.some((b) => linkId(b.href) === pad.id || oudeLinkId(b.href) === pad.id));
   const item = matches.length === 1 ? matches[0] : undefined;
-  if (!publiceerbaar(item)) return redirect(302, "/", "no-store");
+  if (!heeftBerichtpagina(item)) return redirect(302, "/", "no-store");
   const canoniek = artikelPad(item, pad.dag);
   if (u.pathname !== canoniek) return redirect(301, `${canoniek}${u.search}`, "no-store");
   // Hergebruik HTML alleen als de gedeelde dagdata nog dezelfde versie heeft.
-  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1669-1683&dag=${encodeURIComponent(dagTag)}`) : null;
+  const sleutel = dagTag ? new Request(`${u.origin}${canoniek}?versie=r1603&dag=${encodeURIComponent(dagTag)}`) : null;
   const bestaand = sleutel && await cache?.match(sleutel).catch(() => undefined);
   const naarClient = (r: Response) => {
     const headers = new Headers(r.headers);
@@ -117,7 +115,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
   if (!sjabloon?.ok || !(sjabloon.headers.get("Content-Type") || "").includes("text/html")) return redirect(302, `/${u.search}#/bericht/${artikelId(item)}`, "no-store");
   const tekst = await sjabloon.text().catch(() => { console.error("bericht: sjabloon lezen mislukt"); return null; });
   if (tekst === null) return terugval();
-  const verwant = !item.cat ? [] : items.filter((i) => i !== item && publiceerbaar(i) && i.cat === item.cat && heeftArtikelId(i) && indexeerbaar(i) && i.kop).slice(0, 5); // interne links naar dezelfde rubriek
+  const verwant = !item.cat ? [] : items.filter((i) => i !== item && heeftBerichtpagina(i) && i.cat === item.cat && heeftArtikelId(i) && indexeerbaar(i) && i.kop).slice(0, 5); // interne links naar dezelfde rubriek
   // De app start met dezelfde momentopname, ook als /data.json ondertussen is ververst.
   const sjabloonMetData = tekst.replace('<script type="application/json" id="dagdata-start"></script>',
     () => `<script type="application/json" id="dagdata-start">${dagBody.replace(/</g, "\\u003c")}</script>`);

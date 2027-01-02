@@ -8,7 +8,7 @@ import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
 const { defaultBrowserType, ...iphone } = devices["iPhone 15"];
-const BASIS = "http://127.0.0.1:4173";
+const BASIS = `http://127.0.0.1:${Number(process.env.PW_PORT) || 4173}`;
 const nu = new Date();
 const dag = nu.toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
 const item = { geverifieerd: true, kop: "Verdachten aangehouden voor mishandeling", ai: "Twee verdachten zijn aangehouden.", samenvatting: "De politie zocht al langer.", punten: ["Eerste punt over de zaak", "Tweede punt over de aanhouding"], cat: "nl", tijd: "10:00", t: nu.getTime(), bronnen: [{ site: "NOS", href: "https://nos.nl/artikel/1" }, { site: "NU.nl", href: "https://nu.nl/artikel/2" }] };
@@ -90,6 +90,19 @@ test("verlopen datum geeft 301 naar de voorpagina", async ({ page, browserName }
   await expect(page).toHaveURL(/127\.0\.0\.1:4173\/(#.*)?$/);
 });
 
+test.describe("zonder JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("artikel behoudt zijn URL, metadata en enige hoofdkop", async ({ page }) => {
+    const pad = await serveer(page);
+    expect((await page.goto(pad)).status()).toBe(200);
+    await expect(page).toHaveURL(new URL(pad, BASIS).href);
+    await expect(page).toHaveTitle(`${item.kop} – Nieuws in Kort`);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://nieuwsinkort.nl${pad}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "max-image-preview:large");
+    await expect(page.locator("h1")).toHaveText(item.kop);
+  });
+});
+
 test.describe("iPhone-emulatie", () => {
   test.use({ ...iphone });
   test.skip(({ browserName }) => browserName === "firefox", "isMobile wordt niet door Firefox ondersteund");
@@ -104,6 +117,8 @@ test.describe("iPhone-emulatie", () => {
     expect(html).toContain(`<link rel="canonical" href="https://nieuwsinkort.nl${pad}" />`);
     expect(html).toContain(`<meta property="og:title" content="${item.kop}" />`);
     expect(html).toContain('"@type":"NewsArticle"');
+    expect(html).toContain('<meta name="robots" content="max-image-preview:large"');
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain(`<h1>${item.kop}</h1>`);
   });
 
@@ -118,8 +133,12 @@ test.describe("iPhone-emulatie", () => {
     await expect(page.locator("article.detail .d-lead")).toBeVisible();
     const inApp = await page.locator("article.detail").evaluate((el) => ({ klasse: el.className, tekst: el.innerText, stijl: getComputedStyle(el.querySelector(".d-title")).fontSize + getComputedStyle(el).maxWidth, koppen: [...el.querySelectorAll("h1,h2")].map((h) => h.textContent) }));
     // 2. gedeelde pagina
-    await page.goto(pad);
+    expect((await page.goto(pad)).status()).toBe(200);
     await expect(page.locator("article.detail")).toBeVisible();
+    await expect(page).toHaveURL(new URL(pad, BASIS).href);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://nieuwsinkort.nl${pad}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "max-image-preview:large");
     await expect(page).toHaveTitle(`${item.kop} – Nieuws in Kort`);
     await expect(page.locator("article.detail .d-lead")).toBeVisible();
     const gedeeld = await page.locator("article.detail").evaluate((el) => ({ klasse: el.className, tekst: el.innerText, stijl: getComputedStyle(el.querySelector(".d-title")).fontSize + getComputedStyle(el).maxWidth, koppen: [...el.querySelectorAll("h1,h2")].map((h) => h.textContent) }));

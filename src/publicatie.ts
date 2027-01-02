@@ -50,6 +50,11 @@ export function magPubliceren(item: PubItem | null | undefined): boolean {
   return true;
 }
 
+/** De gedeelde artikelpagina is alleen beschikbaar voor gecontroleerde samenvattingen. */
+export function heeftBerichtpagina<T extends PubItem>(item: T | undefined): item is T & { geverifieerd: true; alleenLink?: false } {
+  return item?.geverifieerd === true && !item.alleenLink && magPubliceren(item);
+}
+
 /** Filtert meta-punten uit een bestaand item (ook bij oudere caches of statische data.json). */
 export function schoonPubItem<T extends PubItem>(item: T): T {
   if (Array.isArray(item.bronnen) && item.bronnen.some((b) => b && verwijderdeBronNaam(b.site, b.href))) {

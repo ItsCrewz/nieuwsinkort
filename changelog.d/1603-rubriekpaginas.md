@@ -1,0 +1,1 @@
+- Elke nieuwsrubriek heeft een eigen webadres en toont ook zonder JavaScript de actuele berichten. Gedeelde artikelen hebben één hoofdkop en een deelafbeelding in de huisstijl van Nieuws in Kort (#1603).

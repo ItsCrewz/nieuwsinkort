@@ -1,4 +1,4 @@
-import { CATS } from "./tabs";
+import { CATS } from "./rubrieken-config";
 import type { View } from "./types";
 
 // `rubrieken` staat alleen op #/rubrieken (de ontdekkingspagina, #2612 fase 5); view blijft dan "alles".
