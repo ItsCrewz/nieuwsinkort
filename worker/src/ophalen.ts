@@ -106,7 +106,7 @@ export async function runOg(j: Job, t0: number): Promise<Res> {
   return { url: j.url, ok: r.ok, status: r.status, ms: Date.now() - t0, text: img, ...(r.ok ? {} : { err: `HTTP ${r.status}` }) };
 }
 
-/** Staat een artikel van een bewaarde kaart er nog ongewijzigd (#1653)? `text` is de vingerafdruk (eindpad, titel en beschrijving); leeg = niet te beoordelen. */
+/** Staat een artikel van een bewaarde kaart er nog ongewijzigd (#1653)? `text` is de vingerafdruk (eindpad, titel, beschrijving en artikeltekst); leeg = niet te beoordelen. */
 export async function runDagcheck(j: Job, t0: number): Promise<Res> {
   const uit = (status: number, text = ""): Res => ({ url: j.url, ok: status === 200, status, ms: Date.now() - t0, text });
   if (openBron(j.url) || alleenTekst(j.url) || !externeUrl(j.url)) return uit(0);
@@ -118,11 +118,10 @@ export async function runDagcheck(j: Job, t0: number): Promise<Res> {
   if (!r.ok || !r.body || !zelfdeSite || !/html/i.test(r.headers.get("content-type") || "html")) { r.body?.cancel().catch(() => {}); return uit(0); }
   const rd = r.body.getReader(), dec = new TextDecoder();
   let html = "";
-  while (html.length < 250000) {
+  while (html.length < 900000) {
     const { done, value } = await rd.read();
     if (done) break;
     html += dec.decode(value, { stream: true });
-    if (/<\/head>/i.test(html)) break;
   }
   rd.cancel().catch(() => {}); // best-effort: stream sluiten
   const meta = (naam: string) => {
@@ -130,7 +129,7 @@ export async function runDagcheck(j: Job, t0: number): Promise<Res> {
     return (/\bcontent\s*=\s*(["'])([\s\S]*?)\1/i.exec(tag || "")?.[2] || "").trim();
   };
   const titel = meta("og:title");
-  return uit(200, titel ? JSON.stringify([titel, meta("og:description"), naar.pathname]) : "");
+  return uit(200, titel ? JSON.stringify([titel, meta("og:description"), naar.pathname, ...artikelTekst(html, 30000)]) : "");
 }
 
 // "Lees verder": de artikeltekst zelf (alinea's, zonder AI). Browser-UA (DPG e.d. weigeren bots), max 900 kB lezen.

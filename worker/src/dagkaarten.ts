@@ -1,14 +1,14 @@
 // Gepubliceerde kaarten van vandaag blijven staan als ze uit de bronfeed vallen (#1653). De vorige `uur` is de dagstand:
 // geen extra opslag en geen AI. Een verse kaart wint altijd; bij twijfel komt een oude kaart niet terug, met een reden voor het dagrapport.
 import { aparteKaart } from "../../src/aparte-kaart";
-import { dagFeitenVergelijker, dagVergelijker } from "../../src/dagontdubbel";
+import { dagFeitenVergelijker, dagVergelijker, dagWoorden } from "../../src/dagontdubbel";
 import { openKaart } from "../../src/open-kaart";
 import { alleenTekst } from "../../src/primaire-bronnen";
 import { magPubliceren, schoonPubItem } from "../../src/publicatie";
 import { ams } from "../../src/tijd";
 import { zelfdeVerhaal } from "../../src/verhaaldubbel";
 import { normLink, sim, toks } from "./cluster";
-import { broncontrole, type Controle } from "./dagcontrole";
+import { broncontrole, VERWIJDERD, type Controle } from "./dagcontrole";
 import { verouderd, type KvStand } from "./opslag";
 import type { RunCtx } from "./run-ctx";
 import { hash } from "./state";
@@ -28,14 +28,20 @@ export function misschienZelfde(kaarten: any[]) {
   const dag = dagVergelijker(kaarten), botsen = dagFeitenVergelijker(kaarten);
   const tok = new Map<any, { kop: Set<string>; vol: Set<string> }>();
   const van = (i: any) => tok.get(i) || tok.set(i, { kop: toks(i.kop || ""), vol: toks(`${i.kop || ""} ${i.ai || ""}`) }).get(i)!;
+  const namen = (i: any) => dagWoorden((String(i.kop || "").match(/(?<!\p{L})\p{Lu}[\p{L}-]+/gu) || []).join(" "));
+  const inhoud = new Map<any, Set<string>>();
+  const woorden = (i: any) => inhoud.get(i) || inhoud.set(i, new Set(dagWoorden(`${i.kop || ""} ${i.ai || ""} ${i.samenvatting || ""}`))).get(i)!;
+  // Beide koppen noemen iets dat in het andere bericht niet voorkomt (Haarlem en Leiden): dan telt alleen de strenge vergelijking.
+  const eigenNaam = (a: any, b: any) => namen(a).some((n) => !woorden(b).has(n));
   const verhaal = (i: any) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
   return (a: any, b: any): boolean => {
     // Een veto (andere deelnemers, plaats, bedrag, uitslag…) gaat vóór elke ruime woordovereenkomst.
     if (botsen(a, b)) return false;
-    const kop = sim(van(a).kop, van(b).kop), vol = sim(van(a).vol, van(b).vol);
-    if (kop.n >= 3 && kop.j >= 0.4 || kop.n >= 2 && vol.n >= 4 && vol.j >= 0.2) return true;
     const score = dag(a, b);
-    return score >= 0.9 || score >= 0.5 && kop.n >= 3 || zelfdeVerhaal(verhaal(a), verhaal(b));
+    if (score >= 0.9 || zelfdeVerhaal(verhaal(a), verhaal(b))) return true;
+    if (eigenNaam(a, b) && eigenNaam(b, a)) return false;
+    const kop = sim(van(a).kop, van(b).kop), vol = sim(van(a).vol, van(b).vol);
+    return kop.n >= 3 && (kop.j >= 0.4 || score >= 0.5) || kop.n >= 2 && vol.n >= 4 && vol.j >= 0.2;
   };
 }
 
@@ -104,6 +110,17 @@ export async function dagkaarten(c: RunCtx): Promise<void> {
     for (const l of links(i)) dragers.delete(l);
     ids.delete(i.id);
     vervangen.set(i.id, { id: i.id, reden, naar: [] });
+  }
+  // Ook wat nog in de feed staat: een verwijderd artikel blijft niet gelinkt, zonder andere bron vervalt de kaart.
+  for (const i of c.items.filter(bewaarbaar)) {
+    const over = i.bronnen.filter((b: any) => typeof b?.href !== "string" || weg.get(normLink(b.href)) !== VERWIJDERD);
+    if (over.length === i.bronnen.length) continue;
+    if (over.length) { i.bronnen = over; continue; }
+    c.items.splice(c.items.indexOf(i), 1);
+    aanwezig.splice(aanwezig.indexOf(i), 1);
+    for (const l of links(i)) dragers.delete(l);
+    ids.delete(i.id);
+    vervangen.set(i.id, { id: i.id, reden: VERWIJDERD, naar: [] });
   }
   // Meeste bronnen eerst: van twee oude kaarten over hetzelfde feit blijft de volledigste.
   for (const i of [...oud].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t)) {

@@ -109,7 +109,7 @@ test("buiten de feed: verwijderd of gewijzigd bij de bron komt niet terug, onlee
   const k = ruil();
   k.bronnen = [k.bronnen[0]];
   const opslag = new Map<string, unknown>();
-  let antwoord = { status: 200, text: "kop een" };
+  let antwoord = { status: 200, text: JSON.stringify(["kop een", "", "/a"]) };
   const proef = async (na: number) => {
     const c = ctx({ items: [], vorig: vorigMet(kopie(k)) });
     c.now += na;
@@ -123,7 +123,7 @@ test("buiten de feed: verwijderd of gewijzigd bij de bron komt niet terug, onlee
   assert.equal(await proef(0), "");
   antwoord = { status: 403, text: "" };
   assert.equal(await proef(uur), "", "niet te beoordelen");
-  antwoord = { status: 200, text: "kop twee" };
+  antwoord = { status: 200, text: JSON.stringify(["kop twee", "", "/a"]) };
   assert.equal(await proef(uur + 60e3), "", "pas na een uur opnieuw controleren");
   assert.equal(await proef(2 * uur), "artikel gewijzigd bij de bron");
   assert.equal(await proef(2 * uur + 60e3), "artikel gewijzigd bij de bron", "het oordeel blijft");
@@ -238,4 +238,64 @@ test("een kaart uit de samenvatwachtrij wordt ook bij de bron gecontroleerd", as
   paginas(c, new Map(), { status: 410, text: "" });
   await dagkaarten(c);
   assert.deepEqual(c.items, []);
+});
+
+test("stroomuitval in Haarlem en in Leiden blijven twee kaarten", async () => {
+  const kaart = (id: string, plaats: string) => ({ ...ruil(), id, kop: `Grote stroomuitval in ${plaats} treft duizenden huishoudens`,
+    ai: `In ${plaats} zitten duizenden huishoudens zonder stroom.`, samenvatting: `Door een storing hebben duizenden huishoudens in ${plaats} geen stroom. De netbeheerder werkt aan herstel.`,
+    bronnen: [{ ...ruil().bronnen[0], href: `https://voorbeeld.nl/${id}` }] });
+  const c = ctx({ items: [kaart("leiden", "Leiden")], vorig: vorigMet(kaart("haarlem", "Haarlem")) });
+  await dagkaarten(c);
+  assert.ok(heeft(c, "haarlem") && heeft(c, "leiden"));
+});
+
+const artikel = (titel: string, ...alineas: string[]) => ({ status: 200, text: JSON.stringify([titel, "Paginabeschrijving", "/artikel", ...alineas]) });
+
+test("andere kop en beschrijving op de pagina dan in de feed is geen wijziging", async () => {
+  const proef = async (antwoord: { status: number; text: string }) => {
+    const c = ctx({ items: [], vorig: vorigMet(metBron("Rusland en Oekraïne ruilen gevangenen")) });
+    paginas(c, new Map(), antwoord);
+    await dagkaarten(c);
+    return c.items.length;
+  };
+  assert.equal(await proef(artikel("Honderden militairen weer thuis na deal met Moskou")), 1);
+  assert.equal(await proef(artikel("Honderden militairen weer thuis", "Correctie: eerder stond hier een verkeerd aantal militairen.")), 0);
+});
+
+test("een verwijderd artikel verdwijnt ook als de oude feedvermelding nog binnenkomt", async () => {
+  const k = metBron("Kop in de feed"), opslag = new Map<string, unknown>();
+  const entries = [{ l: k.bronnen[0].href, t: "Kop in de feed", s: k.bronnen[0].fd }];
+  const draai = async (na: number, antwoord: { status: number; text: string }) => {
+    const c = ctx({ items: [kopie(k)], vorig: vorigMet(kopie(k)), entries });
+    c.now += na;
+    paginas(c, opslag, antwoord);
+    await dagkaarten(c);
+    return c;
+  };
+  assert.equal((await draai(0, artikel("Kop"))).items.length, 1);
+  for (const na of [61 * 60e3, 62 * 60e3]) {
+    const c = await draai(na, { status: 410, text: "" });
+    assert.deepEqual(c.items, []);
+    assert.equal(reden(c, k.id), "artikel verwijderd bij de bron");
+  }
+});
+
+test("een correctie in alleen de artikeltekst wordt herkend", async () => {
+  const k = metBron("Kop in de feed"), opslag = new Map<string, unknown>(), echt = globalThis.fetch;
+  let bedrag = "tien";
+  globalThis.fetch = (async (u: any) => Object.defineProperty(new Response(`<head><meta property="og:title" content="Kop"></head><body><article><p>Bij de brand in het centrum raakten volgens de brandweer ${bedrag} mensen gewond, meldt een woordvoerder.</p></article></body>`, { headers: { "content-type": "text/html" } }), "url", { value: String(u) })) as typeof fetch;
+  try {
+    const draai = async (na: number) => {
+      const c = ctx({ items: [], vorig: vorigMet(kopie(k)) });
+      c.now += na;
+      const res = await runDagcheck({ url: k.bronnen[0].href, kind: "dagcheck" }, Date.now());
+      paginas(c, opslag, { status: res.status, text: res.text! });
+      await dagkaarten(c);
+      return c.items.length;
+    };
+    assert.equal(await draai(0), 1);
+    assert.equal(await draai(61 * 60e3), 1);
+    bedrag = "twee";
+    assert.equal(await draai(122 * 60e3), 0);
+  } finally { globalThis.fetch = echt; }
 });
