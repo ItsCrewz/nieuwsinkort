@@ -1,3 +1,4 @@
+import type { Uur } from "./samenvat-wachtrij";
 import { type FilmGroep } from "../../src/filmgroep";
 import { type AiLaatsteFout, type Sum, type Usage } from "./ai";
 import { Env } from "./basis";
@@ -115,6 +116,9 @@ export interface RunCtx {
   ogLinks: string[];
   ogOnbekend: string[];
   items: any[];
+  vorigUur?: Uur | null;
+  vorigUurFout?: boolean;
+  dagVervangen?: import("./dagkaarten").DagVervangen[];
   mc: MC[];
   nodig: string[];
   artOk: number;

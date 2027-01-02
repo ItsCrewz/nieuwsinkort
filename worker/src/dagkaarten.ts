@@ -1,0 +1,116 @@
+// Gepubliceerde kaarten van vandaag blijven staan als ze uit de bronfeed vallen (#1653). De vorige `uur` is de dagstand:
+// geen extra opslag en geen AI. Een verse kaart wint altijd; bij twijfel komt een oude kaart niet terug, met een reden voor het dagrapport.
+import { aparteKaart } from "../../src/aparte-kaart";
+import { dagVergelijker } from "../../src/dagontdubbel";
+import { openKaart } from "../../src/open-kaart";
+import { alleenTekst } from "../../src/primaire-bronnen";
+import { magPubliceren, schoonPubItem } from "../../src/publicatie";
+import { ams } from "../../src/tijd";
+import { zelfdeVerhaal } from "../../src/verhaaldubbel";
+import { normLink, sim, toks } from "./cluster";
+import type { RunCtx } from "./run-ctx";
+
+export type DagVervangen = { id: string; reden: string; naar: string[] };
+const MAX_KAARTEN = 800;
+
+const links = (i: any): string[] => (Array.isArray(i?.bronnen) ? i.bronnen : []).flatMap((b: any) => typeof b?.href === "string" && b.href ? [normLink(b.href)] : []);
+
+/** Alleen gewone kaarten met gecontroleerde samenvatting; officiële, open en primaire stukken houden hun eigen dagstand. */
+const bewaarbaar = (i: any) => i?.geverifieerd === true && !i.alleenLink && !i.ingetrokken && !i.officieel && !openKaart(i) && !aparteKaart(i)
+  && links(i).length > 0 && !i.bronnen.some((b: any) => alleenTekst(b.href)) && magPubliceren(i);
+
+/** Ruimer dan de gewone ontdubbeling: liever een oude kaart missen dan hetzelfde nieuwsfeit twee keer tonen. */
+export function misschienZelfde(kaarten: any[]) {
+  const dag = dagVergelijker(kaarten);
+  const tok = new Map<any, { kop: Set<string>; vol: Set<string> }>();
+  const van = (i: any) => tok.get(i) || tok.set(i, { kop: toks(i.kop || ""), vol: toks(`${i.kop || ""} ${i.ai || ""}`) }).get(i)!;
+  const verhaal = (i: any) => ({ kop: i.kop || "", tekst: `${i.ai || ""} ${i.samenvatting || ""}`, tijd: i.t || 0 });
+  return (a: any, b: any): boolean => {
+    const kop = sim(van(a).kop, van(b).kop), vol = sim(van(a).vol, van(b).vol);
+    return kop.n >= 3 && kop.j >= 0.4 || vol.n >= 4 && vol.j >= 0.2 || dag(a, b) >= 0.5 || zelfdeVerhaal(verhaal(a), verhaal(b));
+  };
+}
+
+/** Feedvermeldingen per link, ook buiten het feedmaximum: daar staat een correctie het eerst. */
+function feedTeksten(c: RunCtx) {
+  const uit = new Map<string, { t: string; s: string }[]>();
+  for (const f of c.srcFeeds) for (const u of f.urls) for (const e of c.R.get(u)?.entries || []) {
+    if (!e.l) continue;
+    const k = normLink(e.l);
+    (uit.get(k) || uit.set(k, []).get(k)!).push({ t: (e.t || "").slice(0, 200), s: (e.s || "").slice(0, 300) });
+  }
+  return uit;
+}
+
+function bronGewijzigd(i: any, feeds: ReturnType<typeof feedTeksten>) {
+  return i.bronnen.some((b: any) => {
+    if (typeof b?.href !== "string" || typeof b.ft !== "string") return false;
+    const nu = feeds.get(normLink(b.href));
+    return !!nu && (nu.some((e) => e.t !== b.ft) || !nu.some((e) => e.s === (b.fd || "")));
+  });
+}
+
+/** Links van clusters waarvan de inhoud deze run is herzien of afgekeurd. */
+function ingehaald(c: RunCtx) {
+  const uit = new Set<string>();
+  for (const k of c.clusters) {
+    if (!(c.geweigerd?.has(k.key) || c.herzienClusters?.has(k.key) || c.artikelGewijzigd?.has(k.key) || c.controleUitval?.has(k.key) || c.st.somAfgekeurd?.[k.key])) continue;
+    for (const b of k.c) uit.add(normLink(b.href));
+  }
+  return uit;
+}
+
+export async function dagkaarten(c: RunCtx): Promise<void> {
+  const vorig = c.vorigUur as any;
+  const vandaag = (t: unknown) => typeof t === "number" && Number.isFinite(t) && ams(t).iso === c.A.iso;
+  if (!vorig || !Array.isArray(vorig.items) || !vandaag(Date.parse(vorig.gegenereerd))) return;
+
+  const vervangen = new Map<string, DagVervangen>((Array.isArray(vorig.dagVervangen) ? vorig.dagVervangen : []).map((v: DagVervangen) => [v.id, v]));
+  const ids = new Set(c.items.map((i) => i.id));
+  const aanwezig: any[] = [...c.items, ...(c.statItems || [])];
+  const dragers = new Map<string, any>();
+  for (const i of aanwezig) for (const l of links(i)) dragers.set(l, i);
+  // Ook clusterleden die niet op de kaart passen (zes bronnen) horen bij dat verse bericht.
+  for (const k of c.shown || []) {
+    const drager = k.c.map((b) => dragers.get(normLink(b.href))).find(Boolean);
+    if (drager) for (const b of k.c) dragers.set(normLink(b.href), drager);
+  }
+  const oud: any[] = vorig.items.filter((i: any) => i?.id && !ids.has(i.id) && vandaag(i.t) && bewaarbaar(i));
+  const zelfde = misschienZelfde([...aanwezig, ...oud]);
+  const feeds = feedTeksten(c), herzien = ingehaald(c);
+  const bekend = new Set(c.srcFeeds.map((f) => f.s.naam));
+  const terug: any[] = [];
+  // Meeste bronnen eerst: van twee oude kaarten over hetzelfde feit blijft de volledigste.
+  for (const i of [...oud].sort((a, b) => b.bronnen.length - a.bronnen.length || b.t - a.t)) {
+    const eigen = links(i);
+    const drager = eigen.map((l) => dragers.get(l)).find(Boolean) || aanwezig.find((a) => zelfde(i, a));
+    const reden = drager ? "zelfde verhaal staat op een andere kaart"
+      : eigen.some((l) => herzien.has(l)) || bronGewijzigd(i, feeds) ? "bron gewijzigd of samenvatting ingetrokken"
+      : !i.bronnen.some((b: any) => bekend.has(b.site)) ? "bron niet meer ingesteld"
+      : ids.size >= MAX_KAARTEN ? "dagstand vol" : "";
+    if (reden) { vervangen.set(i.id, { id: i.id, reden, naar: drager?.id ? [drager.id] : [] }); continue; }
+    const kaart = schoonPubItem({ ...i, bronnen: i.bronnen.filter((b: any) => bekend.has(b.site)) });
+    terug.push(kaart);
+    aanwezig.push(i); // het origineel: de vergelijker kent alleen de vooraf opgegeven kaarten
+    ids.add(kaart.id);
+    for (const l of eigen) dragers.set(l, kaart);
+  }
+  for (const id of ids) vervangen.delete(id);
+  c.dagVervangen = [...vervangen.values()].slice(-MAX_KAARTEN);
+  if (!terug.length) return;
+  await bewaarLeesVerder(c, terug);
+  c.items.push(...terug);
+  c.items.sort((a, b) => (b.t || 0) - (a.t || 0));
+}
+
+/** "Lees verder" staat in een eigen KV-blob die elke run opnieuw wordt opgebouwd: neem de tekst van teruggezette kaarten mee. */
+async function bewaarLeesVerder(c: RunCtx, kaarten: any[]) {
+  if (!kaarten.some((i) => i.meer)) return;
+  const vorig: any = await c.env.NIEUWS.get("meer", "json").catch(() => { console.error("dagkaarten: KV meer lezen mislukt"); return null; });
+  for (const i of kaarten) {
+    if (!i.meer) continue;
+    const tekst = c.meer[i.meer] || vorig?.items?.[i.meer];
+    if (!tekst) { delete i.meer; continue; }
+    if (!c.meer[i.meer]) { c.meer[i.meer] = tekst; c.meerKeys.push(i.meer); }
+  }
+}

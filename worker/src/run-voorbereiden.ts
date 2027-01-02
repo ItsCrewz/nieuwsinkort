@@ -77,9 +77,14 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;
-    if (!c.nacht && !st.samenvatWachtrij) {
-      const vorigUur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Uur | null;
-      c.linkkaarten = linkkaarten(vorigUur, now);
+    if (!c.nacht) {
+      // De vorige publicatie is ook de dagstand van kaarten die uit hun feed vallen (#1653).
+      // Alleen een mislukte KV-lezing houdt de publicatie tegen; onleesbare inhoud mag een nieuwe `uur` niet blijvend blokkeren.
+      const tekst = await env.NIEUWS.get("uur").catch(() => { console.error("voorbereiden: KV vorige uur lezen mislukt"); c.vorigUurFout = true; return null; });
+      let vorigUur: Uur | null = null;
+      try { vorigUur = tekst ? JSON.parse(tekst) as Uur : null; } catch { console.error("voorbereiden: vorige uur onleesbaar"); }
+      if (!st.samenvatWachtrij) c.linkkaarten = linkkaarten(vorigUur, now);
+      c.vorigUur = vorigUur;
     }
 }
 

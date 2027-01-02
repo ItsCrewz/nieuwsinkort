@@ -119,7 +119,7 @@ export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: nu
 /** Velden die de site niet leest (alleen diagnose); weg uit de respons. */
 export function slim(d: any) {
   if (!d || typeof d !== "object") return d;
-  const { ontdubbeld, routine_gegenereerd, oud, linkkaartRss, linkkaartBronnen, ...rest } = d;
+  const { ontdubbeld, routine_gegenereerd, oud, linkkaartRss, linkkaartBronnen, dagVervangen, ...rest } = d;
   if ("artikelVideos" in rest) rest.artikelVideos = verseYoutube(rest.artikelVideos);
   // ft/fd = oorspronkelijke feedtitel en -beschrijving per bron (alleen voor de sportindeling in de Worker)
   const zonderFeedtekst = (i: any) => {

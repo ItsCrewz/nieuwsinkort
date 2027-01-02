@@ -1,0 +1,1 @@
+- Een gepubliceerde kaart met gecontroleerde samenvatting blijft de hele dag staan, ook als het bericht uit de bronfeed valt. Correcties, intrekkingen en een verse kaart over hetzelfde verhaal gaan voor; er zijn geen extra AI-aanroepen (#1653).

@@ -18,6 +18,7 @@ type Dataset = {
   items: Bericht[];
   ingetrokken?: unknown[];
   uur?: { gegenereerd?: string };
+  dagVervangen?: { id: string; reden: string }[];
   routine_gegenereerd?: string | null;
 };
 type Kaart = { id: string; links: string[]; tijd: number | null; item: Bericht };
@@ -196,8 +197,10 @@ export function meetVandaag(
   const invoerVersies = bronkaarten.filter(tijdensMeting);
   const invoer = perId([...invoerVersies, ...eerderGepubliceerd]);
   const geldigeIds = new Set([...eerdereGeldigeIds, ...invoerVersies.filter(magKaartPubliceren).map((k) => k.id)]);
-  const uitsluitingen = new Map(invoerVersies.filter((k) => !geldigeIds.has(k.id))
-    .map((k) => [k.id, "publicatieregel (magPubliceren of controle van de bronkaart)"]));
+  // De Worker legt vast waarom hij een eerder gepubliceerde kaart niet heeft teruggezet (#1653).
+  const vervangen = gelezen.flatMap((d) => Array.isArray(d.dagVervangen) ? d.dagVervangen : []).map((v) => [v.id, `Worker: ${v.reden}`] as const);
+  const uitsluitingen = new Map([...vervangen, ...invoerVersies.filter((k) => !geldigeIds.has(k.id))
+    .map((k) => [k.id, "publicatieregel (magPubliceren of controle van de bronkaart)"] as const)]);
   const geldigeInvoer = invoer.filter((k) => !k.item.ingetrokken && !intrekkingen.some((v) => pastBij(v, artikelId(k.item) || k.id, dag)) && !uitsluitingen.has(k.id));
   const vandaagUitsluitingen = new Map([...uitsluitingen, ...[...clientRedenen].filter(([id]) => !eerdereGeldigeIds.has(id))]);
   const respons = maakKaarten(data.items, gen);
