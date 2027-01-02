@@ -52,7 +52,7 @@ const [kerst] = maakDagrapport(
 assert.ok("oppervlakken" in kerst);
 assert.deepEqual(meetwaarden(kerst.oppervlakken.dagfeed), [0, 168]);
 const bevestigd2512 = kerst.oppervlakken.dagfeed.dedup1608;
-assert.ok(bevestigd2512 !== "niet beschikbaar");
+assert.ok(typeof bevestigd2512 === "object");
 assert.equal(bevestigd2512.groepen.length, 9);
 assert.equal(bevestigd2512.overbodig, 17);
 
