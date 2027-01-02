@@ -176,9 +176,9 @@ export { escapeSluit } from "./kopfocus";
 export { kaartReis } from "./kaartreis";
 
 function useArtikelMeta(kop: string, robotsInhoud: string, bewaard: boolean) {
-  const pad = !bewaard && typeof window !== "undefined" ? window.location.pathname : "";
+  const pad = !bewaard && typeof window !== "undefined" ? window.location?.pathname : undefined;
   useEffect(() => {
-    if (bewaard) return;
+    if (!pad) return;
     document.title = `${kop} – Nieuws in Kort`;
     if (!parsePad(pad)) return;
     const canonical = document.querySelector('link[rel="canonical"]');
@@ -194,7 +194,7 @@ function useArtikelMeta(kop: string, robotsInhoud: string, bewaard: boolean) {
       canonical?.setAttribute("href", "https://nieuwsinkort.nl/");
       robots.remove();
     };
-  }, [pad, kop, robotsInhoud, bewaard]);
+  }, [pad, kop, robotsInhoud]);
 }
 
 export function DetailView({ item, onBack, bionic, dag, meerBronnen, bewaard, filterBronnen, zonderNavigatie, filmpjes }: { filmpjes?: ArtikelYoutube[]; zonderNavigatie?: boolean; bewaard?: BewaardBericht; filterBronnen?: (item: Item) => Item | null; item: Item; onBack: (opties?: { geveegd?: boolean }) => void; bionic: boolean; dag: string; meerBronnen?: Bron[] }) {

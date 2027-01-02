@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 
 // Controleer de onderling uitsluitende renderpaden voor laden, detail, nieuws en video.
 const bron = readFileSync("src/App.tsx", "utf8");
-const laden = bron.slice(bron.indexOf("  if (!data || !raw)"), bron.indexOf("  if (selectedItem)"));
+const beginLaden = bron.indexOf("  if (!data || !raw)");
+const laden = bron.slice(beginLaden, bron.indexOf("  if (selectedItem)", beginLaden));
 const detailBron = readFileSync("src/detail.tsx", "utf8");
 const detail = detailBron.slice(detailBron.indexOf("function DetailView"));
 const naNieuws = bron.indexOf("  if (!isVideo) {", bron.indexOf("export default function App"));
