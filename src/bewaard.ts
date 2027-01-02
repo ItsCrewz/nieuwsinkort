@@ -39,7 +39,7 @@ export function maakBewaard(item: Item, dag: string): BewaardBericht {
   const id = artikelId(item);
   const kopie: Item = {
     ...(id ? { id } : {}),
-    cat: item.cat, kop: item.kop, ai: item.ai, samenvatting: item.samenvatting,
+    cat: item.cat, kop: item.kop, slug: item.slug, ai: item.ai, samenvatting: item.samenvatting,
     punten: [...(item.punten ?? [])], tijd: item.tijd,
     bronnen: (item.bronnen ?? []).map(({ site, href, ft, licentie, licentieUrl, vermelding }) => ({ site, href, ...(ft ? { ft } : {}), licentie, licentieUrl, vermelding })),
     ...(strings(item.aanvulling) ? { aanvulling: [...item.aanvulling] } : {}),

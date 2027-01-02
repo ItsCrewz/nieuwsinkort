@@ -9,6 +9,7 @@ import { merge } from "../../src/dagdata";
 import { normLink } from "../../worker/src/cluster";
 import { leesState, schrijfState } from "../../worker/src/opslag";
 import { cronSoort } from "../../worker/src/samenvat-wachtrij";
+import { ARTIKEL_SEO, type ArtikelSeo } from "../../worker/src/artikel-seo";
 import heeswijk from "./fixtures/1683-heeswijk-dinther.json";
 
 const nu = Date.UTC(2026, 11, 31, 0), uurMs = 3600e3;
@@ -23,7 +24,7 @@ const eersteBron = heeswijk.bronnen[0];
 const sleutel = normLink(eersteBron.href), id = linkId(sleutel);
 const t = nu - 3 * uurMs;
 const alleenLink = maakControleTerugval({ id, cat: "nl", tijd: "22:00", t, bronnen: [eersteBron] }, heeswijk.kop);
-const bestaandeKaart = { ...heeswijk, id: "ander", t, geverifieerd: true };
+const bestaandeKaart = { ...heeswijk, id: "andere01", t, geverifieerd: true };
 const routineKaarten = [
   { ...heeswijk, id: "routine1", t: t - 60e3, bronnen: [heeswijk.bronnen[1]] },
   { ...heeswijk, id: "routine2", t: t - 60e3, bronnen: [heeswijk.bronnen[2]], kop: "Minderjarige opgepakt na ontruiming in Heeswijk-Dinther" },
@@ -171,6 +172,10 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht", "kvst
       assert.equal(uit.items[0].geverifieerd, true);
       assert.equal(uit.items[0].alleenLink, undefined);
       assert.equal(uit.items[0].id, id);
+      assert.equal(uit.items[0].gepubliceerd, uit.items[0].t);
+      const seo = waarden.get(ARTIKEL_SEO) as ArtikelSeo;
+      assert.equal(seo.versies[id].gepubliceerd, uit.items[0].t);
+      assert.equal(uit.items[0].gewijzigd, undefined);
       assert.equal(uit.items[0].samenvatting, heeswijk.samenvatting);
       assert.deepEqual(uit.items[0].beelden, [heeswijk.beelden[0]]);
       assert.ok(writes.includes("data-vooraf"));
@@ -236,7 +241,7 @@ for (const oordeel of ["goedgekeurd", "afgekeurd", "uitval", "overdracht", "kvst
       const res = await runner.fetch(new Request("https://do/run?force=1"));
       assert.equal(res.status, 429, "ook na een nachtrun geldt de tienminutenrem");
     } else {
-      assert.deepEqual(uit.items[1], bestaandeKaart);
+      assert.deepEqual(uit.items[1], goedgekeurd ? { ...bestaandeKaart, gepubliceerd: t } : bestaandeKaart);
     }
     assert.equal(uit.gegenereerd, uur.gegenereerd);
     assert.deepEqual(uit.filmpjes, uur.filmpjes);

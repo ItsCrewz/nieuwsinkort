@@ -20,8 +20,7 @@ export function herstelBronvermelding<T>(bron: T): T {
   return vermelding === bron.vermelding ? bron : { ...bron, vermelding };
 }
 
-function corrigeerDagItem<T>(item: T): T {
-  const i = corrigeerItem(item);
+function corrigeerDagItem<T>(i: T): T {
   if (!isObj(i) || !Array.isArray(i.bronnen)) return i;
   const bronnen = i.bronnen.map(herstelBronvermelding);
   return bronnen.some((b, n) => b !== i.bronnen[n]) ? { ...i, bronnen } : i;
@@ -41,12 +40,12 @@ const zin = (s: string) => s.includes("0900-0904") ? s.replace(FOUT_ZIN, BRAND_Z
 const diep = (v: any, n = 0): any => typeof v === "string" ? zin(v) : n < 4 && Array.isArray(v) ? v.map((x) => diep(x, n + 1)) : n < 4 && isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, diep(w, n + 1)])) : v;
 
 /** Dagdata (data.json): items, hoofdselectie, dag- en tabsamenvatting. Geeft hetzelfde object terug als er niets te corrigeren valt. */
-export function corrigeerData<T>(d: T): T {
+export function corrigeerData<T>(d: T, corrigeer = corrigeerItem): T {
   if (!isObj(d)) return d;
   const x: any = d;
   let uit = x;
   const zet = (k: string, w: unknown) => { if (w !== x[k]) uit = uit === x ? { ...x, [k]: w } : { ...uit, [k]: w }; };
-  const items = (l: any) => { if (!Array.isArray(l)) return l; const n = l.map(corrigeerDagItem); return n.some((v, k) => v !== l[k]) ? n : l; };
+  const items = (l: any) => { if (!Array.isArray(l)) return l; const n = l.map((i) => corrigeerDagItem(corrigeer(i))); return n.some((v, k) => v !== l[k]) ? n : l; };
   zet("items", items(x.items));
   if (isObj(x.hoofdselectie)) { const h = items(x.hoofdselectie.items); if (h !== x.hoofdselectie.items) zet("hoofdselectie", { ...x.hoofdselectie, items: h }); }
   if (typeof x.dag_samenvatting === "string") zet("dag_samenvatting", zin(x.dag_samenvatting));

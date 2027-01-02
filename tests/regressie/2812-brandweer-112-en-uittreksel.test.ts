@@ -14,8 +14,11 @@ import { prefetchMeer } from "../../src/meer";
 import { laadData } from "../../src/vroeg";
 import { onRequestGet as indexGet } from "../../functions/index";
 import { onRequestGet as vandaagGet } from "../../functions/vandaag";
-import { etag } from "../../src/dagdata";
+import { etag, merge } from "../../src/dagdata";
 import { artikelPad } from "../../src/artikelid";
+import { sitemap } from "../../functions/sitemap.xml";
+import { berichtHtml } from "../../src/berichthtml";
+import type { Item } from "../../src/types";
 import { uitgebreidAlineas, uitgebreidOntdubbeld } from "../../src/uitgebreid";
 import { normLink } from "../../worker/src/cluster";
 import { leesVerder } from "../../worker/src/run-uitleg";
@@ -45,6 +48,21 @@ await t("andere berichten en data zonder fout blijven dezelfde referentie", () =
   assert.equal(corrigeerItem(ander), ander);
   const schoon = { items: [ander], dag_samenvatting: "Rustige dag." };
   assert.equal(corrigeerData(schoon), schoon);
+});
+await t("redactionele correctie krijgt een vaste wijzigingstijd in artikel en sitemap", () => {
+  const dag = "2026-12-28";
+  const gepubliceerd = Date.parse(`${dag}T08:00:00Z`);
+  const correctie = "2026-12-28T09:52:15.000Z";
+  const kaart: Item = { ...item, t: gepubliceerd, gepubliceerd };
+  const uitgeven = (i: Item): Item => merge(null, { ...data, items: [i], gegenereerd: correctie }, Date.parse(correctie)).items[0];
+  const gecorrigeerd = uitgeven(kaart);
+  assert.equal(gecorrigeerd.gewijzigd, Date.parse(correctie));
+  assert.equal(gecorrigeerd.gepubliceerd, gepubliceerd);
+  assert.equal(corrigeerItem(gecorrigeerd), gecorrigeerd);
+  const later = gepubliceerd + 3 * 3600e3;
+  assert.equal(uitgeven({ ...kaart, gewijzigd: later }).gewijzigd, later);
+  assert.ok(berichtHtml(readFileSync("index.html", "utf8"), gecorrigeerd, dag).includes(`"dateModified":"${correctie}"`));
+  assert.ok(sitemap([gecorrigeerd], dag).includes(`<lastmod>${correctie}</lastmod>`));
 });
 
 const dagTekst = (body: string, tag = "W/\"" + "a".repeat(40) + "\"") => `${dagIso}\n${tag}\n${body}`;

@@ -7,7 +7,9 @@ import { aparteKaart, officieleKaart } from "./aparte-kaart";
 // - nieuwere berichten van het uur komen erbovenop, weer en filmpjes worden ververst;
 // - geen of verouderde uur-data (of ?statisch=1) -> gewoon de statische data.json.
 import { corrigeerRubriek } from "./rubriekcorrectie";
-import { corrigeerData, INGETROKKEN_BERICHTEN, OUDE_BRONVERMELDING, pastBij } from "./correcties";
+import { BRAND_AI, BRAND_SAMENVATTING, corrigeerData, corrigeerItem, INGETROKKEN_BERICHTEN, OUDE_BRONVERMELDING, pastBij } from "./correcties";
+import { artikelTijd } from "./artikeldatums";
+import type { Item } from "./types";
 import { artikelId, linkId, oudeLinkId } from "./artikelid";
 import { openPubliekeKaart } from "./open-bronnen";
 import { openKaart } from "./open-kaart";
@@ -37,6 +39,22 @@ let voorafGeheugen: { vooraf: string; dag: string; tot: number; body: string; ta
 let statGeheugen: { ruw: string; body: string } | undefined;
 // Wachttijden (ms): een promise die nooit afrondt mag het verzoek niet laten hangen; bij een time-out gebruikt de aanroeper zijn terugval.
 export const wacht = { kv: 2500, asset: 4000 };
+
+// Tijdstippen van de redactionele hotfixes, ook voor eerder opgeslagen dagdata.
+const HEESWIJK_CORRECTIE = Date.parse("2026-12-30T11:05:46+01:00");
+const BRAND_CORRECTIE = Date.parse("2026-12-28T10:52:15+01:00");
+function corrigeerMetDatum<T>(data: T): T {
+  return corrigeerData(data, (item) => {
+    const uit = corrigeerItem(item);
+    if (uit === item) return uit;
+    const i = item as Item, gecorrigeerd = uit as Item, gewijzigd = artikelTijd(i.gewijzigd);
+    if (i.kop === gecorrigeerd.kop && i.ai === gecorrigeerd.ai && i.samenvatting === gecorrigeerd.samenvatting) return item;
+    const correctie = i.id === "47jfbzvx" && i.kop !== gecorrigeerd.kop ? HEESWIJK_CORRECTIE
+      : gecorrigeerd.ai === BRAND_AI && gecorrigeerd.samenvatting === BRAND_SAMENVATTING ? BRAND_CORRECTIE : NaN;
+    return correctie >= artikelTijd(i.gepubliceerd ?? i.t) && !(gewijzigd >= correctie)
+      ? { ...uit, gewijzigd: correctie } : uit;
+  });
+}
 /** Wacht hooguit `ms` op `p`; daarna verwerpt het resultaat en wordt een laat antwoord genegeerd. `bijTijd` annuleert waar mogelijk. */
 export function begrens<T>(p: Promise<T>, ms: number, bijTijd?: () => void): Promise<T> {
   return new Promise<T>((ok, fout) => {
@@ -85,7 +103,7 @@ function zonderOverzichten<T>(data: T): T {
 
 /** Ontdubbel de uitgaande dagfeed (ook vooraf/statisch) en maak daaruit de hoofdselectie. */
 export function metHoofdselectie<T extends { items?: unknown }>(data0: T, nu: number) {
-  const data = corrigeerData(zonderOverzichten(data0));
+  const data = corrigeerMetDatum(zonderOverzichten(data0));
   const basisItems = Array.isArray(data?.items) ? data.items : [];
   const gecontroleerdeOpen = basisItems.map((i: any) => openPubliekeKaart(i));
   const rawItems = gecontroleerdeOpen.some((i: any, n: number) => i !== basisItems[n]) ? gecontroleerdeOpen : basisItems;
@@ -166,12 +184,12 @@ export function merge(S: any, H: any, nu = Date.now()) {
   };
   const routineTijd = sOk ? Date.parse(S.gegenereerd) : -Infinity;
   const hNieuwer = uurTijd > routineTijd;
-  const routine: any[] = (corrigeerData(metOorspronkelijkeKoppen(base, H)).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
+  const routine: any[] = (corrigeerMetDatum(metOorspronkelijkeKoppen(base, H)).items || []).filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).filter((i: any) => !openKaart(i) && !aparteKaart(i));
   const links = (i: any) => (i.bronnen || []).map((b: any) => typeof b?.href === "string" ? norm(b.href) : "").filter(Boolean);
   const sLinks = routine.map((i: any) => new Set<string>(links(i)));
   const ids = routine.map((i) => i.id);
   const vervangen = new Set<number>();
-  const uurItems = corrigeerData(metOorspronkelijkeKoppen(alleenVandaag(H, nu, true), base)).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
+  const uurItems = corrigeerMetDatum(metOorspronkelijkeKoppen(alleenVandaag(H, nu, true), base)).items.filter(magPubliceren).map(schoonPubItem).map(veiligGepubliceerdItem).map(publiekePrimaireKaart).filter((i: any) => i !== null);
   const nieuw = uurItems.flatMap((i: any) => {
     if (officieleKaart(i)) return [i];
     const uurLinks = links(i);
@@ -311,7 +329,7 @@ export const dagdata = async ({ request, env }: Ctx, video = true): Promise<Resp
             const ruw = vooraf.slice(einde + 1);
             // Alleen een mogelijk verouderde body parsen en na correcties een nieuwe ETag maken.
             if (ruw.includes("0900-0904") || /"(?:dag_samenvatting|tab_samenvatting)"/.test(ruw) || OUDE_BRONVERMELDING.test(ruw)) {
-              const parsed = JSON.parse(ruw), fix = zonderOverzichten(corrigeerData(parsed));
+              const parsed = JSON.parse(ruw), fix = zonderOverzichten(corrigeerMetDatum(parsed));
               if (fix !== parsed) { const nieuw = JSON.stringify(fix), t = await etag(nieuw); return etagPast(request.headers.get("If-None-Match"), t) ? new Response(null, { status: 304, headers: { ...kop, ETag: t } }) : new Response(nieuw, { headers: { ...kop, ETag: t } }); }
             }
             if (etagPast(request.headers.get("If-None-Match"), tag)) return new Response(null, { status: 304, headers: { ...kop, ETag: tag } });

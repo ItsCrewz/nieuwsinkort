@@ -1,4 +1,4 @@
-import { ARTIKEL_SEO, versieerArtikelen, type ArtikelSeo } from "./artikel-seo";
+import { ARTIKEL_SEO, schrijfUurMetSeo, versieerArtikelen, type ArtikelSeo } from "./artikel-seo";
 import type { Uur } from "./samenvat-wachtrij";
 import type { RunCtx } from "./run-ctx";
 import { berekenBody, etag, voorafTekst } from "../../functions/data.json";
@@ -113,7 +113,9 @@ export async function kvOpslaan(c: RunCtx) {
     // tellende proxy: slaagt de put niet, dan komt de stand niet in `wijz` en probeert de volgende run het opnieuw
     const kvPut = async (naam: string, v: string, h: string | undefined) => { await env.NIEUWS.put(naam, v); wijz[naam] = { at: now, ...(h !== undefined ? { h } : {}) }; };
     const uurGelukt = await schrijfRun({ put: async (k: string, v: string) => {
-      if (k === "uur") { if (schrijfUur) await kvPut("uur", v, uurH); }
+      if (k === "uur") {
+        if (schrijfUur) await schrijfUurMetSeo(opslag, seo, vorigeSeo, () => kvPut("uur", v, uurH));
+      }
       else if (k === "meer") { if (schrijfMeer) await kvPut("meer", v, meerH); }
       else await bewaarRunState(c, () => kvPut("state", v, undefined), schrijfStateKv, () => { stateOpgeslagen = true; });
     } }, out, st, { datum: A.iso, gegenereerd: out.gegenereerd, items: meer }, async () => {
@@ -123,9 +125,6 @@ export async function kvOpslaan(c: RunCtx) {
       const gepland = await opslag.getAlarm(), over = Date.now() + 60e3;
       if (gepland === null || gepland > over) await opslag.setAlarm(over);
     });
-    if (schrijfUur && uurGelukt && seo.veranderd) {
-      await opslag.put(ARTIKEL_SEO, seo.stand).catch(() => console.error("artikelmetadata opslaan mislukt"));
-    }
     if (schrijfUur && uurGelukt) for (const [sleutel, moment] of momenten) {
       await opslag.put(sleutel, moment).catch(() => console.error("videomoment schrijven mislukt"));
     }

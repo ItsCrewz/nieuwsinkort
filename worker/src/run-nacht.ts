@@ -1,4 +1,4 @@
-import { ARTIKEL_SEO, versieerArtikelen, type ArtikelSeo } from "./artikel-seo";
+import { ARTIKEL_SEO, schrijfUurMetSeo, versieerArtikelen, type ArtikelSeo } from "./artikel-seo";
 import { linkId } from "../../src/artikelid";
 import { ams } from "../../src/tijd";
 import { dataVerouderd } from "../../src/vandaag";
@@ -110,8 +110,7 @@ export async function nachtSamenvatten(c: RunCtx, bindings: Env) {
     if (moetPubliceren(ks.uur, h, now, max)) {
       const stand = { h, at: now };
       await bewaarKvStand(opslag, { "uur-nacht": stand });
-      await env.NIEUWS.put("uur", JSON.stringify(uit));
-      if (seo.veranderd) await opslag.put(ARTIKEL_SEO, seo.stand).catch(() => console.error("artikelmetadata opslaan mislukt"));
+      await schrijfUurMetSeo(opslag, seo, vorigeSeo, () => env.NIEUWS.put("uur", JSON.stringify(uit)));
       ks.uur = stand;
       await bewaarKvStand(opslag, { uur: ks.uur });
       await herstelDataVooraf(c, uit, ks);

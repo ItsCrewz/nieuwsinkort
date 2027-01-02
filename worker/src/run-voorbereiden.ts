@@ -78,9 +78,9 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.hashes ||= {};
     st.runs++;
     if (!c.nacht && !st.samenvatWachtrij) {
-      const vorigUur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Uur | null;
+      const vorigUur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return undefined; }) as Uur | null | undefined;
       c.vorigUur = vorigUur;
-      c.linkkaarten = linkkaarten(vorigUur, now);
+      c.linkkaarten = linkkaarten(vorigUur ?? null, now);
     }
 }
 

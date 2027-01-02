@@ -9,6 +9,25 @@ export const ARTIKEL_SEO = "artikel-seo";
 type Versie = { slug: string; gepubliceerd: number; inhoud: string; gewijzigd?: number };
 export type ArtikelSeo = { dag: string; versies: Record<string, Versie> };
 
+export async function schrijfUurMetSeo(
+  opslag: { put(sleutel: string, stand: ArtikelSeo): Promise<unknown>; delete(sleutel: string): Promise<unknown> },
+  seo: ReturnType<typeof versieerArtikelen>,
+  vorige: ArtikelSeo | undefined,
+  publiceer: () => Promise<void>,
+) {
+  if (!seo.veranderd) return publiceer();
+  await opslag.put(ARTIKEL_SEO, seo.stand);
+  try { await publiceer(); }
+  catch (fout) {
+    // Een geweigerde uurversie mag de eerstvolgende publicatie niet als herziening laten tellen.
+    try {
+      if (vorige) await opslag.put(ARTIKEL_SEO, vorige);
+      else await opslag.delete(ARTIKEL_SEO);
+    } catch { console.error("artikelmetadata terugzetten mislukt"); }
+    throw fout;
+  }
+}
+
 function inhoudVan(item: Item): string {
   const tekst = { ...item };
   herstelItemTekst(tekst);
@@ -48,7 +67,7 @@ export function versieerArtikelen(items: Item[], dag: string, nu: number, vorige
     return {
       ...item,
       slug: versie.slug === (artikelSlug(item.kop) || "bericht") ? undefined : versie.slug,
-      gepubliceerd: versie.gepubliceerd === item.t ? undefined : versie.gepubliceerd,
+      gepubliceerd: versie.gepubliceerd,
       gewijzigd: versie.gewijzigd,
     };
   });

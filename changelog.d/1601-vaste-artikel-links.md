@@ -1,1 +1,2 @@
 - De voorpagina linkt ook zonder JavaScript naar de eigen artikelpagina’s. Een gewijzigd artikel houdt zijn vaste URL en oorspronkelijke publicatietijd. Alleen inhoudelijke wijzigingen krijgen een nieuwe wijzigingstijd.
+- Samenvoegen behoudt de publicatietijd, bewaarde berichten delen het vaste adres en redactionele correcties krijgen een vaste wijzigingsdatum in artikelmetadata en sitemap.
