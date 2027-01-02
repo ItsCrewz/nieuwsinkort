@@ -1,0 +1,1 @@
+- Leg de meting van dubbele nieuwsfeiten, de oorzaken en het voorstel voor dagelijkse bewaking vast (#1608).
