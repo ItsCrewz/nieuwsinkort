@@ -1,3 +1,4 @@
+import { dagkaarten } from "./dagkaarten";
 import { laadOfficieleStand, officieleKaarten, planOfficieleTaak, toonOfficieleKaarten, type OfficieleStand, type OfficieleTaak } from "./officieel-run";
 // nieuwsinkort-uur: elke 5 minuten (06:00–23:00 Amsterdam; zwaardere bronnen elke 15 of 30 minuten, zie tier.ts) feeds ophalen, samenvatten met Workers AI en in KV zetten.
 // De Pages Function /data.json voegt dit samen met de data.json van de routine.
@@ -235,6 +236,7 @@ export class Runner extends DurableObject<Env> {
     await weer(c);
     const ruimte = Math.min(c.BUDGET - c.used(), c.runBudget - c.usage.neurons);
     toonOfficieleKaarten(c);
+    await dagkaarten(c);
     await wegschrijven(c);
     const resultaat = await kvOpslaan(c);
     await planOfficieleTaak(c, ruimte).catch(() => console.error("officiële stukken: plannen mislukt"));

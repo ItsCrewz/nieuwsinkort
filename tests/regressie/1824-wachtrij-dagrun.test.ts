@@ -107,7 +107,7 @@ try {
   nu += kwartier;
   uurLezingen = 0;
   assert.equal((await draai()).status, 200);
-  assert.equal(uurLezingen, 0, "met wachtrij en een nieuwe publicatie hoeft de dagrun uur niet te lezen");
+  assert.equal(uurLezingen, 1, "ook met wachtrij leest de dagrun de vorige publicatie eenmaal: de dagstand van bewaarde kaarten (#1653)");
   const volgende = JSON.parse(kv.get("uur")!);
   assert.equal(volgende.items.length, 1);
   assert.equal(volgende.items[0].id, kaart.id);

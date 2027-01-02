@@ -31,7 +31,7 @@ export async function wegschrijven(c: RunCtx) {
     const linkkaartBronnen = Object.fromEntries(items.filter((i) => i.alleenLink && c.linkkaartBronnen?.[i.id]).map((i) => [i.id, c.linkkaartBronnen![i.id]]));
     const out = {
       ...(Object.keys(linkkaartBronnen).length ? { linkkaartBronnen } : {}),
-      datum: datumNL(now), gegenereerd: new Date(now).toISOString(), weer: W.weer, filmpjes: fOut, ...(env.YOUTUBE_API_KEY ? { artikelVideos: c.artikelVideos || [] } : {}), items, bronstats, meerKeys, ytGeblokkeerd,
+      datum: datumNL(now), gegenereerd: new Date(now).toISOString(), weer: W.weer, filmpjes: fOut, ...(env.YOUTUBE_API_KEY ? { artikelVideos: c.artikelVideos || [] } : {}), items, bronstats, meerKeys, ytGeblokkeerd, ...(c.dagVervangen?.length ? { dagVervangen: c.dagVervangen } : {}),
       meta: { tier: bronTier, xFouten: xDiagnose, ytStoring: c.ytStoring, ytFeeds: gehaaldYt.filter((r) => r.ytPad).map((r) => ({ url: r.url, pad: r.ytPad })), bronnenOvergeslagen: vd.overgeslagen, fetcherHoofd: c.fetcherHoofd, kvWrites: 0, kvWritesRun: 0, kvWritesDag: 0, publiceerInterval: 10 as number | string, kvSleutels: [] as string[], kvWritesOg: 0, ogTreffers: ogLinks.length - ogOnbekend.length, ogNieuw: ogOnbekend.length, ytWeggelaten, ytControles: c.ytControles, ytDiag, model, routine: stat?.gegenereerd || null, nieuweSamenvattingen: Object.values(st.sums).filter((s) => s.at === now).length, kandidaten: cands.length, clusters: c.clusters.length + nCovered, alInRoutine: nCovered, items: items.length, ruw: items.filter((i) => i.ruw).length, quotaOp: c.quotaOut, aiStand: ["", "normaal", "zuinig", "krap", "op"][c.quotaOut ? 4 : tier()], aiModellen: [...modelsUsed], runBudget: Math.round(runBudget), runInterval: interval, runsLeft: Math.round(runsLeft * 100) / 100, runVol: c.runCapped, aiWachtend: bundel.uitgesteld ? bundel.wachtend : 0, aiGebundeld: bundel.uitgesteld, dubbeleFilmpjes: dF.removed, filmGroepNieuw: fg.nieuw, filmGroepAi: fg.aiCall, filmGroepUitgesteld: fg.uitgesteld, dubbelVoorbeelden: dF.groups.slice(0, 8), metFoto: items.filter((i) => i.beelden?.length).length, ogOpgehaald: ogLinks.length, leesVerder: { berichten: mc.length, metMeer: meerKeys.length, metUitleg: meerKeys.filter((k) => meer[k].uitleg).length, nieuweUitleg: c.diepNieuw, uitlegStop: c.diepStop, uitlegRunBudget: Math.round(diepRun), neuronenUitleg: Math.round(diepN), artikelenOpgehaald: nodig.length, artikelenMetTekst: c.artOk, artikelenZonderTekst: c.artFout, viaJina: c.artJina, jinaGeprobeerd: jLinks.length, artikelFouten: artErr }, neuronenRun: Math.round(usage.neurons), tokensRun: { in: usage.inTok, uit: usage.outTok }, aiGeschat: usage.geschat || 0, neuronenFoutRun: Math.round(usage.foutN || 0), aiTijdelijk: c.tijdelijk, quotaReden: c.quotaReden || null, neuronFactor: FACTOR, budgetDag: U, dag: { neuronen: Math.round(st.neurons), calls: st.calls, tokensIn: st.inTok || 0, tokensUit: st.outTok || 0, geschat: st.geschat || 0, neuronenFout: Math.round(st.foutN || 0) }, neuronenVandaag: Math.round(st.neurons), neuronenVideo: Math.round(c.vidN), aiTokens: usage.aanbieders || {}, aiCalls: usage.calls, aiFouten: usage.fails, aiFoutenAanroep: usage.fAanroep || 0, aiFoutenOutput: usage.fOutput || 0, aiLaatsteFout: usage.laatsteFout || null, aiTerugval: usage.terugval || 0, aiTerugvalGroq: usage.terugvalGroq || 0, somAfgekeurd: usage.somAfgekeurd || 0, somHerpoging: usage.somHerpoging || 0, somOpgegeven: usage.somOpgegeven || 0, somOpgegevenOpen: Object.keys(st.somAfgekeurd!).length, groqTokensVandaag: groqVandaag, feeds: results.length, feedsFout: results.filter((r) => !r.ok).map((r) => `${r.url} ${r.err}`), msOphalen: T1 - T0, msTotaal: Date.now() - T0 },
     };
     c.out = out;
@@ -74,13 +74,16 @@ export async function kvOpslaan(c: RunCtx) {
     const uurH = await hash(`${A.iso}\n${uurInhoudVandaag(out)}`), meerH = await hash(JSON.stringify({ datum: A.iso, items: meer }));
     // publicatie hooguit elke PUBLICEER_MIN_MS (en bij veel writes vandaag langzamer, zie publiceerInterval); hartslag blijft 50 minuten
     const kvDag = await leesKvDag(opslag, U), pubInt = publiceerInterval(kvDag);
-    const schrijfUur = moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
-    // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag
+    // Zonder actuele vorige `uur` of `meer` zou publiceren de bewaarde kaarten van vandaag wissen (#1653): de volgende run probeert het opnieuw.
+    const schrijfUur = !c.publicatieOverslaan && moetPubliceren(ks.uur, uurH, now, pubInt), schrijfStateKv = moetSchrijven(ks.state, undefined, now);
+    // data-vooraf: de body volgt `uur` (nieuw, of anders de laatst geschreven versie), de statische data en sv-klaar; alleen schrijven bij een andere etag.
+    // Is de vorige `uur` niet actueel te lezen, dan ook geen data-vooraf: die gaat in /data.json voor en zou bewaarde kaarten missen (#1653).
     let voorafNieuw: { h: string; waarde: string } | null = null;
-    if (stat) {
+    if (stat && !c.publicatieOverslaan) {
       try {
         const sv = await env.NIEUWS.get("sv-klaar", "json");
-        const H: any = schrijfUur ? out : await env.NIEUWS.get("uur", "json");
+        // De lezing uit het begin van de run is op achterlopen getoetst; een tweede lezing niet.
+        const H: any = schrijfUur ? out : c.vorigUur ? { ...c.vorigUur } : await env.NIEUWS.get("uur", "json");
         if (Array.isArray(H?.items)) H.items = H.items.filter((i: any) => !isWeigering(i));
         if (H) {
           const body = await berekenBody(stat, H, sv, Date.now()), tag = await etag(body), h = `${A.iso}|${await etag(zonderOphaaltijd(await berekenBody(zonderGisteren(stat), zonderGisteren(H), sv, Date.now())))}`;
@@ -90,7 +93,7 @@ export async function kvOpslaan(c: RunCtx) {
     }
     // H2 (#2712): `uur` en `data-vooraf` verwijzen naar sleutels in KV "meer"; die blob volgt de afgeremde cadans (MEER_MIN_MS), tenzij er gepubliceerd wordt
     // terwijl hij gewijzigd is. Dan gaat hij in dezelfde run mee, voor data-vooraf (die als laatste wordt geschreven), zodat /meer geen 404 geeft op nieuwe sleutels.
-    const schrijfMeer = moetPubliceren(ks.meer, meerH, now, Math.max(pubInt, MEER_MIN_MS)) || (ks.meer?.h !== meerH && (schrijfUur || !!voorafNieuw));
+    const schrijfMeer = !c.publicatieOverslaan && (moetPubliceren(ks.meer, meerH, now, Math.max(pubInt, MEER_MIN_MS)) || (ks.meer?.h !== meerH && (schrijfUur || !!voorafNieuw)));
     // vooraf meegeteld zodat de opgeslagen `uur`-metadata ze bevat (kvWritesRun = puts tot nu + de geplande eindschrijfacties)
     const gepland = [...(schrijfUur ? ["uur"] : []), ...(schrijfStateKv ? ["state"] : []), ...(schrijfMeer ? ["meer"] : []), ...(voorafNieuw ? ["data-vooraf"] : [])];
     out.meta.kvWritesRun = out.meta.kvWrites = tel.kvN() + gepland.length;

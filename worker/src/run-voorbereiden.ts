@@ -10,7 +10,8 @@ import { batchesOphalen, foutcode } from "./bronfouten";
 import { neuronFactor, utcDag, zetDagTeller } from "./budget";
 import { normLink } from "./cluster";
 import { Job, Res } from "./ophalen";
-import { OPENROUTER_TELLER, herstelBasis, herstelOpenRouter, kvStateWint, leesState, onvolledigMelding } from "./opslag";
+import { OPENROUTER_TELLER, herstelBasis, herstelOpenRouter, kvStateWint, leesState, onvolledigMelding, uurInhoudVandaag, verouderd, type KvStand } from "./opslag";
+import { hash } from "./state";
 import { linkkaarten, type Uur } from "./samenvat-wachtrij";
 import { State } from "./state";
 import { jobGroep, tierVan, type TierCache, verdeelJobs } from "./tier";
@@ -77,9 +78,21 @@ export async function voorbereiden(c: RunCtx, bindings: Env) {
     st.okAt ||= {};
     st.hashes ||= {};
     st.runs++;
-    if (!c.nacht && !st.samenvatWachtrij) {
-      const vorigUur = await env.NIEUWS.get("uur", "json").catch(() => { console.error("voorbereiden: KV linkkaarten lezen mislukt"); return null; }) as Uur | null;
-      c.linkkaarten = linkkaarten(vorigUur, now);
+    if (!c.nacht) {
+      // De vorige publicatie is ook de dagstand van kaarten die uit hun feed vallen (#1653).
+      // Alleen een mislukte of achterlopende KV-lezing houdt de publicatie tegen; onleesbare inhoud mag een nieuwe `uur` niet blijvend blokkeren.
+      const tekst = await env.NIEUWS.get("uur").catch(() => { console.error("voorbereiden: KV vorige uur lezen mislukt"); c.publicatieOverslaan = true; return null; });
+      let vorigUur: Uur | null = null;
+      try { vorigUur = tekst ? JSON.parse(tekst) as Uur : null; } catch { console.error("voorbereiden: vorige uur onleesbaar"); }
+      // Een achterlopende lezing (KV is niet direct overal gelijk) zou kaarten uit de laatste publicatie wissen.
+      const ks = ((await opslag.get("kvstand")) as KvStand | undefined) || {};
+      const h = vorigUur ? await hash(`${ams(Date.parse(vorigUur.gegenereerd) || 0).iso}\n${uurInhoudVandaag({ ...vorigUur, filmpjes: (vorigUur as any).filmpjes || [] })}`) : undefined;
+      if (verouderd(ks.uur, vorigUur?.gegenereerd, h, now) && ks["uur-nacht"]?.h !== (h ?? null)) {
+        console.error("voorbereiden: KV vorige uur loopt achter");
+        c.publicatieOverslaan = true;
+      }
+      if (!st.samenvatWachtrij) c.linkkaarten = linkkaarten(vorigUur, now);
+      c.vorigUur = vorigUur;
     }
 }
 
