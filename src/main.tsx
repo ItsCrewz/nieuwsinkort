@@ -2,7 +2,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { Foutgrens, registreerClientfouten } from "./foutgrens";
-import { startAnalytics } from "./analytics";
 import "./index.css";
 import { openGedeeld } from "./gedeeldelink";
 
@@ -19,7 +18,10 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>
 );
 
-requestAnimationFrame(() => requestAnimationFrame(() => startAnalytics()));
+// Houd de bezoekmeting buiten het hoofdbundel. De opstart blijft na de eerste render.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  void import("./analytics").then(({ startAnalytics }) => startAnalytics()).catch(() => {});
+}));
 
 // Niet-kritieke CSS (beweging en later geopende panelen) na de eerste paint: houdt de eerste weergave onder budget.
 // Het toepassen van de sheet start animaties op elementen die al staan (bijv. .nf-start.off, een open videofeed): die zouden opnieuw infaden/flitsen.

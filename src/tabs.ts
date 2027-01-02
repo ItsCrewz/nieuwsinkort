@@ -3,18 +3,8 @@ import type { KeyboardEvent } from "react";
 import type { Cat, View } from "./types";
 import { isInCompositie } from "./zoekfocus";
 
-export const CATS: { id: Cat; label: string; slug: string }[] = [
-  { id: "nl", label: "Nederland", slug: "nederland" },
-  { id: "buitenland", label: "Buitenland", slug: "buitenland" },
-  { id: "politiek", label: "Politiek", slug: "politiek" },
-  { id: "voetbal", label: "Voetbal", slug: "voetbal" },
-  { id: "f1", label: "Formule 1", slug: "formule-1" },
-  { id: "auto", label: "Auto", slug: "auto" },
-  { id: "sport", label: "Sport", slug: "sport" },
-  { id: "tech", label: "Tech & AI", slug: "tech" },
-  { id: "haarlem", label: "Haarlem", slug: "haarlem" },
-  { id: "showbizz", label: "Showbizz", slug: "showbizz" },
-];
+import { CATS } from "./rubrieken-config";
+export { CATS };
 export const CAT_LABEL = Object.fromEntries(CATS.map((c) => [c.id, c.label])) as Record<Cat, string>;
 
 /** Stabiele id van een rubriektab; het tabpaneel verwijst ernaar via aria-labelledby. */

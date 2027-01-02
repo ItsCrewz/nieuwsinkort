@@ -1,6 +1,7 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { parseHash, type Route } from "./route";
+import { rubriekOpPad } from "./rubrieken-config";
 import { parsePad } from "./artikelid";
 import { stuurOudeBerichtlinkDoor } from "./berichtnavigatie";
 import { ruimOudeFocusKeuzeOp, browserStorage } from "./focuslezen";
@@ -21,7 +22,8 @@ export function huidigeRoute(): AppRoute {
   if (window.location.hash === "#/alles" || /^#\/dumpert(?:\/.*)?$/i.test(window.location.hash)) {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/`);
   }
-  const route = parseHash(window.location.hash);
+  const rubriek = !window.location.hash && rubriekOpPad(window.location.pathname);
+  const route = parseHash(rubriek ? `#/${rubriek.slug}` : window.location.hash);
   const gedeeld = window.history.state?.gedeeld;
   return gedeeld?.id === route.selected && typeof gedeeld.dag === "string" ? { ...route, gedeeldeDag: gedeeld.dag } : route;
 }

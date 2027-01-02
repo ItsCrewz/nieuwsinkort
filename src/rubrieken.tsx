@@ -96,9 +96,19 @@ export default function Rubrieken({ data, view, onKies }: { data: Data; view: Vi
   };
   const ster = (id: string) => zet({ ...prefs, fav: wissel(prefs.fav, id) });
 
-  const link = (r: Rub, kaart = false) => <a className="rub-link" href={viewHash(r.id as View)} onClick={() => { markeerGezien(r.id); onKies(); }} aria-label={`${r.label}, ${eenheid(r)}${r.nieuw ? `, ${r.nieuw} nieuw` : ""}`}>
-    <Pictogram id={r.id} /><Tekst r={r} />{kaart ? null : <Icon name="next" className="rub-pijl" />}
-  </a>;
+  const link = (r: Rub, kaart = false) => {
+    const hash = viewHash(r.id as View);
+    const href = video(r.id) ? `/${hash}` : hash.slice(1);
+    return <a className="rub-link" href={href} onClick={(e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      markeerGezien(r.id);
+      onKies();
+      window.location.hash = hash;
+    }} aria-label={`${r.label}, ${eenheid(r)}${r.nieuw ? `, ${r.nieuw} nieuw` : ""}`}>
+      <Pictogram id={r.id} /><Tekst r={r} />{kaart ? null : <Icon name="next" className="rub-pijl" />}
+    </a>;
+  };
   const sterKnop = (r: Rub) => { const aan = prefs.fav.includes(r.id); return <button type="button" className="rub-ster" aria-pressed={aan} aria-label={`${r.label} als favoriet`} onClick={() => ster(r.id)}><Ster vol={aan} /></button>; };
 
   const rij = (id: string, n: number, lijst: string[]) => { const r = perId.get(id); if (!r) return null; return <li className="rub-rij" key={id} data-rub={id} onKeyDown={(e) => { if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); beweeg(id, e.key === "ArrowUp" ? -1 : 1); } }}>
