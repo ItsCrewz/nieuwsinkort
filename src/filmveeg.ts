@@ -64,9 +64,9 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     const e = laag.current;
     b = nu.current.bron();
     const r = b.speler?.getBoundingClientRect();
-    if (!e || !r?.width || !r.height) return false;
+    if (!e || !r?.width || !r.height) return;
     const src = b.kaart?.currentSrc || b.kaart?.src || b.thumb;
-    if (!src) return true;
+    if (!src) return;
     doel = r;
     // De kaart van het bekeken filmpje komt achter de nog dekkende laag in beeld, zodat het beeld altijd thuis kan landen.
     const { kaart } = b;
@@ -91,7 +91,6 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     animeer(beeld, [{ opacity: 0 }, { opacity: 1 }], { duration: DUUR[1] });
     for (const d of delen()) { d.style.transition = "opacity var(--dur-2)"; d.style.opacity = "0"; }
     veeg.current = { land };
-    return true;
   };
   const land = () => {
     const e = laag.current;
@@ -146,8 +145,9 @@ function luisterFilmVeeg(laag: RefObject<HTMLElement>, nu: { current: { bron: ()
     if (stand === "wacht") {
       const keuze = besluit(dx, dy);
       if (keuze === "wacht") return;
-      stand = keuze === "veeg" && (rustig() || pak()) ? "veeg" : "uit";
+      stand = keuze === "veeg" ? "veeg" : "uit";
       if (stand === "uit") return;
+      if (!rustig()) pak();
       if (laag.current) laag.current.dataset.filmReis = "veeg";
     }
     if (ev.cancelable) ev.preventDefault();

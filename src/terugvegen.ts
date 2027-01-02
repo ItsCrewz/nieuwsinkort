@@ -26,17 +26,18 @@ export function besluit(dx: number, dy: number): Besluit {
 export type Punt = { dx: number; t: number };
 
 // Snelheid over het laatste venster voor loslaten (zodat vasthouden of langzaam slepen eerder niet meetelt); geen punt in het venster = vinger stond stil.
-export function recenteSnelheid(punten: Punt[], nu: number): { dx: number; ms: number } | undefined {
+export function recenteSnelheid(punten: Punt[], nu: number): PuntSnelheid {
   const i = punten.findIndex((p) => p.t >= nu - VENSTER);
+  if (i < 0) return { dx: 0, ms: 0 };
   const laatste = punten[punten.length - 1];
-  if (i < 0 || !laatste) return undefined;
   const basis = punten[i < punten.length - 1 ? i : Math.max(0, i - 1)]; // eerste punt in het venster; bij één punt het vorige
-  const ms = laatste.t - basis.t;
-  return ms > 0 ? { dx: laatste.dx - basis.dx, ms } : undefined;
+  return { dx: laatste.dx - basis.dx, ms: laatste.t - basis.t };
 }
 
+type PuntSnelheid = { dx: number; ms: number };
+
 // Sluiten bij ≥30% van de breedte of een snelle flick naar rechts; `recent` (laatste beweging) vervangt de gemiddelde snelheid.
-export function sluit(dx: number, breedte: number, ms: number, recent?: { dx: number; ms: number }): boolean {
+export function sluit(dx: number, breedte: number, ms: number, recent?: PuntSnelheid): boolean {
   if (dx <= 0 || breedte <= 0) return false;
   if (dx >= breedte * DREMPEL) return true;
   if (dx < FLICK_MIN) return false;

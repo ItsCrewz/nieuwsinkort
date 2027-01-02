@@ -94,7 +94,7 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
             <NativePlayer {...props} kind={p!.kind} src={p!.src} pool={pool} slot={slotVan(i)} />
           )
         ) : null}
-        {/* De linkerstrook vangt het terugvegen boven de YouTube-bediening op. */}
+        {/* De linkerstrook laat de boven- en onderrand van de YouTube-speler vrij. */}
         {active && playable && mount && p?.kind === "youtube" ? (
           <div className="f-veeg" aria-hidden="true" onClick={onTap} />
         ) : null}

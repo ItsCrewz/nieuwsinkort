@@ -9,14 +9,16 @@ const films = Array.from({ length: 6 }, (_, i) => ({ ...film, titel: `Filmpje ${
 const direct = films.map((v, i) => ({ ...v, bron: "Voorbeeld", href: `https://media.test/${i}`, embed: `https://media.test/${i}.mp4` }));
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-const open = async (page, lijst) => {
+const open = async (page, lijst, { afspeelfout = false } = {}) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await page.route("https://i.ytimg.com/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: beeld }));
   await page.route(`${youtube}/embed/**`, (r) => r.fulfill({
     contentType: "text/html",
-    body: '<button style="position:absolute;bottom:8px;left:8px" onclick="this.textContent=\'Gepauzeerd\'">Pauzeer YouTube</button>',
+    body: `<a href="#kanaal" style="position:absolute;top:43px;left:8px" onclick="this.dataset.getikt='ja';return false">Kanaal</a>
+      <button style="position:absolute;bottom:8px;left:8px" onclick="this.textContent='Gepauzeerd'">Pauzeer YouTube</button>`,
   }));
   await page.route("https://media.test/**", (r) => r.fulfill({ contentType: "video/webm", body: media }));
+  if (afspeelfout) await page.route("https://media.test/0.mp4", (r) => r.abort());
   await page.route("**/data.json*", async (r) => {
     const data = await (await r.fetch()).json();
     data.gegenereerd = new Date().toISOString();
@@ -93,13 +95,50 @@ for (const [thema, colorScheme] of [["licht", "light"], ["donker", "dark"]]) {
   });
 }
 
-test("de linkerbediening van een liggende YouTube-speler ontvangt de tik", async ({ page }) => {
-  await open(page, films.map((v, i) => ({ ...v, href: `https://www.youtube.com/watch?v=testfilm0${i}x` })));
-  const knop = speler(page).contentFrame().getByRole("button");
-  const r = await knop.boundingBox();
-  await page.touchscreen.tap(r.x + 15, r.y + r.height / 2);
-  await expect(knop).toHaveText("Gepauzeerd");
-  const g = await veeg(page, [40, 390], [230, 410]);
+for (const [vorm, lijst] of [
+  ["staande", films],
+  ["liggende", films.map((v, i) => ({ ...v, href: `https://www.youtube.com/watch?v=testfilm0${i}x` }))],
+]) {
+  test(`de linkerbediening van een ${vorm} YouTube-speler ontvangt tikken`, async ({ page }) => {
+    await open(page, lijst);
+    const frame = speler(page).contentFrame();
+    const kanaal = frame.getByRole("link", { name: "Kanaal" });
+    const link = await kanaal.boundingBox();
+    await page.touchscreen.tap(link.x + 30, link.y + link.height / 2);
+    await expect(kanaal).toHaveAttribute("data-getikt", "ja");
+    const knop = frame.getByRole("button");
+    const r = await knop.boundingBox();
+    await page.touchscreen.tap(r.x + 15, r.y + r.height / 2);
+    await expect(knop).toHaveText("Gepauzeerd");
+    const g = await veeg(page, [40, 390], [230, 410]);
+    await g.los();
+    await schoon(page);
+  });
+}
+
+test("pinch-zoom werkt vanaf de YouTube-veegstrook", async ({ page }) => {
+  await open(page, films);
+  const cdp = await page.context().newCDPSession(page);
+  const punten = (d) => [{ x: 40, y: 380 - d, id: 1 }, { x: 40, y: 380 + d, id: 2 }];
+  const begin = punten(10);
+  expect(await page.evaluate((p) => p.every(({ x, y }) => document.elementFromPoint(x, y)?.matches(".f-veeg")), begin)).toBe(true);
+  const raak = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await raak("touchStart", begin);
+  for (let d = 15; d <= 100; d += 5) await raak("touchMove", punten(d));
+  await raak("touchEnd", []);
+  await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1);
+  await expect(page.locator(".feed")).toBeVisible();
+  await expect(page.locator(".film-reis")).toHaveCount(0);
+});
+
+test("terugvegen sluit na een afspeelfout zonder speler", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page, direct, { afspeelfout: true });
+  await expect(page.locator(".f-fail").first()).toContainText("Afspelen lukt even niet");
+  await expect(speler(page)).toHaveCount(0);
+  const g = await veeg(page, [40, 400], [230, 420]);
+  await expect(page.locator(".feed")).toHaveAttribute("data-film-reis", "veeg");
+  await expect(page.locator(".film-reis")).toHaveCount(0);
   await g.los();
   await schoon(page);
 });
@@ -138,12 +177,13 @@ test("na doorscrollen landt het beeld op de kaart van het bekeken filmpje", asyn
 test("te kort geveegd: het filmpje blijft open en alles is hersteld", async ({ page }) => {
   await open(page, films);
   await laatsteFilm(page);
+  await expect(page).toHaveURL(/#\/filmpjes\/yt-testfilm05x$/);
   const url = page.url();
   const scrollY = () => page.evaluate(() => window.scrollY);
   const voor = await scrollY();
-  const g = await veeg(page, [40, 400], [120, 405]);
+  const g = await veeg(page, [40, 400], [140, 405], 1);
   expect(await scrollY()).toBeGreaterThan(voor);
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(115);
   await g.los();
   await expect(page.locator(".film-reis")).toHaveCount(0);
   await expect(page.locator(".feed")).toHaveAttribute("data-film-reis", "geopend");
