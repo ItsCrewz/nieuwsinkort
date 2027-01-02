@@ -89,14 +89,10 @@ export const Slide = memo(function Slide({ pool, v, i, total, cat, active, mount
       <div className={`fcol${p?.kind === "youtube" && playable ? " yt-slide" : ""}`}>
         {playable && mount ? (
           p!.kind === "youtube" ? (
-            <YouTubePlayer {...props} id={ytId!} vangnet={ytVangnet} setVangnet={setVangnet} onYtFout={ytFout} onYtSpeelt={onYtSpeelt} />
+            <YouTubePlayer {...props} id={ytId!} vangnet={ytVangnet} setVangnet={setVangnet} onYtFout={ytFout} onYtSpeelt={onYtSpeelt} onTap={onTap} />
           ) : (
             <NativePlayer {...props} kind={p!.kind} src={p!.src} pool={pool} slot={slotVan(i)} />
           )
-        ) : null}
-        {/* De linkerstrook laat de boven- en onderrand van de YouTube-speler vrij. */}
-        {active && playable && mount && p?.kind === "youtube" ? (
-          <div className="f-veeg" aria-hidden="true" onClick={onTap} />
         ) : null}
         {/* Poster boven de speler tot er echt beeld is. */}
         {v.thumb && posterOk && !(p?.kind === "youtube" && playable && mount) ? (

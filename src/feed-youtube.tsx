@@ -3,7 +3,7 @@ import type { PlayerProps, SeekApi } from "./feed-bar";
 import { debugEvent } from "./debug";
 import { ytBufferVast, ytStartBesluit, ytEchteFout, autoplayGeblokkeerd, ytEmbedUrl, ytBericht, ytLuister, ytOpdracht } from "./ytstart";
 
-export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld, onAutoplayBlocked, vangnet, setVangnet, onYtFout, onYtSpeelt }: PlayerProps & { id: string; vangnet: boolean; setVangnet: (aan: boolean) => void; onYtFout: (code: unknown) => void; onYtSpeelt: () => void }) {
+export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld, onAutoplayBlocked, vangnet, setVangnet, onYtFout, onYtSpeelt, onTap }: PlayerProps & { id: string; vangnet: boolean; setVangnet: (aan: boolean) => void; onYtFout: (code: unknown) => void; onYtSpeelt: () => void; onTap: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const klaar = useRef(false);
   const start = useRef({ status: null as number | null, pogingen: 0, sinds: performance.now() });
@@ -206,6 +206,17 @@ export function YouTubePlayer({ v, id, active, paused, muted, bar, seek, onBeeld
         setVast(false);
       }}>Video haperkt. Tik om opnieuw te proberen</button>
     ) : active && !paused && vangnet ? <div className="f-yt-start">Tik om af te spelen</div> : null}
+    {/* De veegstrook reist mee met de uitgesteld geladen speler en houdt de YouTube-bediening aan beide randen vrij. */}
+    {active && (
+      <div className="f-veeg" aria-hidden="true" onClick={onTap} style={{
+        position: "absolute",
+        width: 72,
+        inset: "64px auto 64px 0",
+        insetBlock: isShort ? undefined : "calc(50% - 28.125cqw + 64px)",
+        zIndex: 1,
+        touchAction: "pan-y pinch-zoom",
+      }} />
+    )}
     </>
   );
 }
