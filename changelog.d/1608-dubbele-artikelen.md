@@ -1,0 +1,1 @@
+- Leg vast waar dubbele nieuwsfeiten ontstaan en hoe we ze dagelijks kunnen meten. Vergelijk openbare en KV-opnamen van 29 tot en met 31 december en beoordeel ook kaarten zonder automatische treffer (#1608).
